@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.38",
+      "date": "2026-11-29",
+      "title": "v0.0.38",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Aclarar errores públicos y correlacionar diagnóstico (#71)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "f135e167d883fe80c689b3ba4431f66a33a04f89",
+          "type": "fix",
+          "scope": "DEV-83",
+          "breaking": false,
+          "description": "Aclarar errores públicos y correlacionar diagnóstico (#71)"
+        }
+      ]
+    },
+    {
       "version": "0.0.37",
       "date": "2026-11-28",
       "title": "v0.0.37",

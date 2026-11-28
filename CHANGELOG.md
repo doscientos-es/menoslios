@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.38
+
+### Correcciones
+
+- Aclarar errores públicos y correlacionar diagnóstico (#71)
+
 ## 2026-11-28 — v0.0.37
 
 ### Correcciones
