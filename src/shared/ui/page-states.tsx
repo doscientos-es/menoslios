@@ -12,8 +12,10 @@ import {
   Skeleton,
   Spinner,
 } from '@doscientos/ui'
-import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { Link, useRouter } from '@tanstack/react-router'
+import { useRef, useState, type ReactNode } from 'react'
+
+import { describePageFailure } from '@/shared/lib/app-error-feedback'
 
 /** Shown while a page is loading: mimics the layout (title, 4 cards, 2 panels) so nothing jumps. */
 export function PageLoading() {
@@ -41,19 +43,34 @@ export function PageLoading() {
 }
 
 /** Friendly error for a whole page. Explains what to do in plain words. */
-export function PageError({ reset }: { reset?: () => void }) {
+export function PageError({ error }: { error: unknown }) {
+  const router = useRouter()
+  const retrying = useRef(false)
+  const [pending, setPending] = useState(false)
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  const feedback = describePageFailure(error, offline)
+
+  async function retry() {
+    if (retrying.current) return
+    retrying.current = true
+    setPending(true)
+    try {
+      await router.invalidate()
+    } finally {
+      retrying.current = false
+      setPending(false)
+    }
+  }
+
   return (
     <ErrorState className="mx-auto mt-8 max-w-lg py-10">
       <ErrorStateIcon className="size-8" />
-      <ErrorStateTitle>{offline ? 'Sin conexión' : 'Algo no ha ido bien'}</ErrorStateTitle>
-      <ErrorStateDescription>
-        {offline
-          ? 'Esta pantalla necesita datos o una sesión que aún no se han cargado. Conéctate y vuelve a intentarlo.'
-          : 'No hemos podido mostrar esta pantalla. Prueba a intentarlo de nuevo o vuelve al inicio.'}
-      </ErrorStateDescription>
+      <ErrorStateTitle>{feedback.title}</ErrorStateTitle>
+      <ErrorStateDescription>{feedback.description}</ErrorStateDescription>
       <ErrorStateActions>
-        {reset ? <Button onPress={reset}>Intentarlo de nuevo</Button> : null}
+        <Button isDisabled={pending} onPress={() => void retry().catch(() => undefined)}>
+          {pending ? 'Reintentando…' : 'Reintentar'}
+        </Button>
         <Button variant="outline" onPress={() => window.location.assign('/')}>
           Ir al inicio
         </Button>

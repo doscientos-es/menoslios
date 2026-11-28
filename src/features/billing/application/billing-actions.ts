@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 
+import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import {
@@ -101,11 +102,10 @@ export const tenantAccessQuery = (tenantId: string) =>
     queryKey: ['tenant-access', tenantId],
     staleTime: 0,
     queryFn: async (): Promise<boolean> => {
-      const { data, error } = await createBrowserSupabaseClient().rpc('tenant_can_write', {
+      const { data, error, status } = await createBrowserSupabaseClient().rpc('tenant_can_write', {
         p_tenant: tenantId,
       })
-      if (error || typeof data !== 'boolean')
-        throw new Error('No se pudo comprobar la suscripción.')
+      if (error || typeof data !== 'boolean') throw new AppCheckError('subscription', status)
       return data
     },
   })

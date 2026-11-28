@@ -14,6 +14,7 @@ import { NoCompanyPage, rememberReferral, sessionQuery } from '@/features/auth'
 import { SubscriptionAccessPage, tenantAccessQuery } from '@/features/billing'
 import { equipmentScanPath, tagFromFragment } from '@/features/equipment-labels'
 import { companyOnboardingQuery, onboardingDestination } from '@/features/onboarding'
+import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { hydrateStore, refreshStore, setActiveTenantId } from '@/shared/store/store'
 import { PageError, PageNotFound } from '@/shared/ui/page-states'
 
@@ -39,7 +40,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
     const cached = context.queryClient.getQueryState(sessionQuery.queryKey)
     if (offline && (!cached || cached.isInvalidated || cached.data === undefined)) {
-      throw new Error('Se necesita conexión para comprobar la sesión.')
+      throw new AppCheckError('session')
     }
     const session = offline
       ? (cached?.data ?? null)
@@ -73,7 +74,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         offline &&
         (!cachedOnboarding || cachedOnboarding.isInvalidated || cachedOnboarding.data === undefined)
       ) {
-        throw new Error('Se necesita conexión para comprobar el alta de la empresa.')
+        throw new AppCheckError('onboarding')
       }
       const onboarding = offline
         ? cachedOnboarding?.data
@@ -110,7 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         offline &&
         (!cachedAccess || cachedAccess.isInvalidated || cachedAccess.data === undefined)
       ) {
-        throw new Error('Se necesita conexión para comprobar la suscripción.')
+        throw new AppCheckError('subscription')
       }
       hasTenantAccess = offline
         ? cachedAccess?.data === true

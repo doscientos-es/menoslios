@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 const statusSchema = z.object({
@@ -15,11 +16,16 @@ export const companyOnboardingQuery = (tenantId: string) =>
     queryKey: ['company-onboarding', tenantId],
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await createBrowserSupabaseClient().rpc('company_onboarding_status', {
-        p_tenant: tenantId,
-      })
-      if (error) throw new Error('No se pudo comprobar el alta de la empresa.')
-      return statusSchema.nullable().parse(data)
+      const { data, error, status } = await createBrowserSupabaseClient().rpc(
+        'company_onboarding_status',
+        {
+          p_tenant: tenantId,
+        },
+      )
+      if (error) throw new AppCheckError('onboarding', status)
+      const result = statusSchema.nullable().safeParse(data)
+      if (!result.success) throw new AppCheckError('onboarding')
+      return result.data
     },
   })
 

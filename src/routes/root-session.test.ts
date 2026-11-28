@@ -105,7 +105,7 @@ describe('root session guard', () => {
         context: { queryClient },
         location: { pathname: '/', href: '/' },
       } as Parameters<typeof beforeLoad>[0])
-    await expect(visit()).rejects.toThrow('Se necesita conexión')
+    await expect(visit()).rejects.toMatchObject({ check: 'session' })
     const session = {
       userId: 'user-1',
       email: '',
@@ -122,7 +122,7 @@ describe('root session guard', () => {
     await expect(visit()).resolves.toEqual({ session, hasTenantAccess: true })
     expect(loadSession).not.toHaveBeenCalled()
     await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey, refetchType: 'none' })
-    await expect(visit()).rejects.toThrow('Se necesita conexión')
+    await expect(visit()).rejects.toMatchObject({ check: 'session' })
     queryClient.clear()
   })
 
