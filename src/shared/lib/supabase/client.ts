@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
+import { AppCheckError } from '../app-error-feedback'
+
 let browserClient: SupabaseClient | undefined
 
 /**
@@ -11,9 +13,7 @@ export function createBrowserSupabaseClient(): SupabaseClient {
 
   const { VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey, VITE_SUPABASE_URL: url } = import.meta.env
   if (!url || !publishableKey) {
-    throw new Error(
-      'Configura VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY para usar Supabase.',
-    )
+    throw new AppCheckError('configuration')
   }
 
   // Email links carry a token_hash that /confirmar verifies by hand, so the SDK must not parse the URL.
