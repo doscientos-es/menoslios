@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { withSupportReference } from '@/shared/lib/public-error-feedback'
+
 import './intervention-intake.css'
 
 const token = /^#[0-9a-f]{64}$/.test(location.hash) ? location.hash.slice(1) : ''
 if (location.hash) history.replaceState(null, '', location.pathname)
 const maximumPhotos = 3
 const maximumBytes = 2_097_152
+const checkError =
+  'No podemos abrir la solicitud ahora. Reintenta en unos minutos con el mismo enlace.'
+const submitError =
+  'No se pudo confirmar el envío. Tu formulario sigue aquí; reintenta sin cerrar esta página.'
 const actionErrors: Record<string, string> = {
   unavailable_link: 'Este enlace ya no está disponible. Pide a la empresa un enlace nuevo.',
   try_later:
@@ -44,12 +50,22 @@ async function request(
         : {}),
     },
     body: JSON.stringify(body),
-  })
-  const value = await response.json()
-  if (!response.ok)
+  }).catch(() => {
     throw new Error(
-      actionErrors[value.error] ?? 'No se pudo confirmar. Reintenta sin cerrar esta página.',
+      navigator.onLine
+        ? action === 'check'
+          ? checkError
+          : submitError
+        : 'Estás sin conexión. Vuelve a conectarte y reintenta sin cerrar la página.',
     )
+  })
+  const value = await response.json().catch(() => null)
+  if (!response.ok || !value) {
+    const code = typeof value?.error === 'string' ? value.error : ''
+    const fallback = action === 'check' ? checkError : submitError
+    const message = Object.hasOwn(actionErrors, code) ? (actionErrors[code] ?? fallback) : fallback
+    throw new Error(withSupportReference(message, response.headers))
+  }
   return value
 }
 
@@ -90,6 +106,9 @@ function Intake() {
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [openingError, setOpeningError] = useState(
+    token ? checkError : actionErrors.unavailable_link,
+  )
   const [receipt, setReceipt] = useState('')
   const operation = useRef<{ signature: string; id: string } | null>(null)
   const processing = useRef(false)
@@ -102,8 +121,10 @@ function Intake() {
       .then(() => {
         if (current) setState('ready')
       })
-      .catch(() => {
-        if (current) setState('unavailable')
+      .catch((problem: unknown) => {
+        if (!current) return
+        setOpeningError(problem instanceof Error ? problem.message : checkError)
+        setState('unavailable')
       })
     return () => {
       current = false
@@ -172,9 +193,8 @@ function Intake() {
         {state === 'checking' ? <output>Comprobando la invitación…</output> : null}
         {state === 'unavailable' ? (
           <div className="space-y-2">
-            <p role="alert">
-              No se pudo abrir la invitación. Comprueba la conexión o pide un enlace nuevo a la
-              empresa.
+            <p role="alert" className="break-words">
+              {openingError}
             </p>
             {token ? (
               <button
@@ -184,7 +204,10 @@ function Intake() {
                   setState('checking')
                   void request('check', {})
                     .then(() => setState('ready'))
-                    .catch(() => setState('unavailable'))
+                    .catch((problem: unknown) => {
+                      setOpeningError(problem instanceof Error ? problem.message : checkError)
+                      setState('unavailable')
+                    })
                 }}
               >
                 Reintentar comprobación

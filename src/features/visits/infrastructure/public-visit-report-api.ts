@@ -1,3 +1,4 @@
+import { withSupportReference } from '@/shared/lib/public-error-feedback'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 export type PublicVisitReport = {
@@ -30,13 +31,23 @@ export async function loadPublicVisitReport(token: string): Promise<PublicVisitR
 }
 
 export async function getPublicVisitReportPdfUrl(token: string): Promise<string> {
+  const temporaryError =
+    'El PDF no está disponible ahora. Puedes seguir consultando el parte y reintentar la descarga en unos minutos.'
   const response = await fetch('/api/visit_report_pdf', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token }),
     cache: 'no-store',
+  }).catch(() => {
+    throw new Error(
+      navigator.onLine
+        ? temporaryError
+        : 'Estás sin conexión. Vuelve a conectarte para descargar el PDF.',
+    )
   })
-  if (!response.ok) throw new Error('No se pudo preparar el PDF. Inténtalo de nuevo.')
+  if (response.status === 404)
+    throw new Error('Este enlace del parte ya no está disponible. Pide uno nuevo a la empresa.')
+  if (!response.ok) throw new Error(withSupportReference(temporaryError, response.headers))
   const result = (await response.json()) as { url?: unknown }
   const url = typeof result.url === 'string' ? result.url : ''
   const configuredUrl = import.meta.env.VITE_SUPABASE_URL

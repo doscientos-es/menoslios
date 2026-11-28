@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 const token = 'b'.repeat(64)
 const digest = createHash('sha256').update(token).digest('hex')
+const rejectDigest = createHash('sha256').update('c'.repeat(64)).digest('hex')
 
 async function listen(server) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -30,6 +31,12 @@ void test(
       for await (const chunk of request) chunks.push(chunk)
       const input = JSON.parse(Buffer.concat(chunks).toString())
       calls.push(input)
+      if (input.p_token_hash === rejectDigest) {
+        response
+          .writeHead(403, { 'Content-Type': 'application/json' })
+          .end('{"message":"fixture internal"}')
+        return
+      }
       const grant =
         input.p_token_hash === digest
           ? {
@@ -111,6 +118,11 @@ void test(
       assert.deepEqual(received.documents, [document])
       assert.equal(Object.hasOwn(received, 'sourceNote'), false)
       assert.deepEqual(calls[1], { p_token_hash: digest })
+      assert.equal(denied.headers.get('x-menoslios-reference'), null)
+      const failed = await lookup('c'.repeat(64))
+      assert.equal(failed.status, 502)
+      assert.match(failed.headers.get('x-menoslios-reference'), /^[a-f0-9-]{36}$/)
+      assert.deepEqual(await failed.json(), { error: 'unavailable' })
     } finally {
       worker.kill()
       await new Promise((resolve) => db.close(resolve))

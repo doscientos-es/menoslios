@@ -51,3 +51,27 @@ Este límite de emergencia no se comparte entre aislamientos y no guarda IPs; lo
 límites por invitación y el presupuesto del proyecto siguen aplicándose en SQL.
 Los avisos internos de esta ruta identifican el tipo de fallo sin grabar la IP,
 la invitación, las credenciales ni el contenido del formulario.
+
+### Diagnóstico de enlaces públicos
+
+La solicitud, el portal de clientes y la descarga del PDF distinguen un enlace no
+disponible, una caída temporal y un fallo de conexión en la pantalla. Si nuestro
+servidor devuelve un 5xx, añade una referencia opaca en `X-Menoslios-Reference`.
+El cliente puede comunicar esa referencia, **nunca el enlace original**.
+
+En el Worker activo, abre **Logs → Live** y reproduce con datos ficticios. Filtra
+`menoslios_public_failure` y busca la referencia. No guardes el evento completo:
+el diagnóstico de la app solo contiene área, referencia, motivo y, cuando existe,
+el estado HTTP de la dependencia. Un mismo motivo reutiliza una referencia hasta
+60 s por aislamiento para limitar ruido; si ya había ocurrido antes de conectar
+Live, espera ese intervalo para capturarlo al volver a probar. No se activa la
+persistencia global de logs.
+
+- `missing_runtime_url`, `missing_runtime_secret`, `missing_runtime_url_and_secret`,
+  `invalid_runtime_url`: comprobar primero la versión activa y la configuración
+  del Worker, no el formulario ni la base de datos.
+- `upstream_http`, `upstream_timeout`, `upstream_transport`, `upstream_payload`:
+  la configuración pasó la comprobación local; revisar el estado de Supabase o
+  de la dependencia sin copiar cuerpos ni identificadores.
+- `missing_runtime_images`, `photo_quota`, `photo_processing_unavailable`,
+  `pdf_processing`: revisar la etapa que falló, no regenerar enlaces válidos.

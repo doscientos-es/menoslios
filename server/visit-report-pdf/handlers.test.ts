@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import publicHandler from '../../api/visit_report_pdf'
 import workerHandler from '../../api/visit_report_pdf_worker'
 import { createOrGetPdf } from './public'
+import { UpstreamError } from './upstream'
 import { processOnePdfJob } from './worker'
 
 vi.mock('./public', () => ({ createOrGetPdf: vi.fn() }))
@@ -50,6 +51,7 @@ async function invoke(
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
 })
 
 describe('Vercel report endpoints', () => {
@@ -68,6 +70,44 @@ describe('Vercel report endpoints', () => {
     expect(result.status).toBe(200)
     expect(result.headers['Cache-Control']).toBe('no-store')
     expect(result.body.url).toBe('https://example.test/report.pdf')
+  })
+
+  it('correlates missing config and upstream errors without exposing the cause publicly', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const body = JSON.stringify({ token: 'a'.repeat(64) })
+    vi.stubEnv('SUPABASE_URL', '')
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'fixture-secret')
+    const config = await invoke(publicHandler, { body })
+    expect(createOrGetPdf).not.toHaveBeenCalled()
+    vi.stubEnv('SUPABASE_URL', 'https://db.example.test')
+    vi.mocked(createOrGetPdf).mockRejectedValueOnce(new UpstreamError(502, 'upstream_http', 401))
+    const upstream = await invoke(publicHandler, { body })
+    vi.mocked(createOrGetPdf).mockRejectedValueOnce(new UpstreamError(404))
+    const expired = await invoke(publicHandler, { body })
+    expect([config.status, upstream.status, expired.status]).toEqual([503, 502, 404])
+    expect(config.body).toEqual({ error: 'unavailable' })
+    expect(upstream.body).toEqual(config.body)
+    expect(expired.headers['X-Menoslios-Reference']).toBeUndefined()
+    expect(log.mock.calls).toEqual([
+      [
+        'menoslios_public_failure',
+        {
+          area: 'visit_report_pdf',
+          reason: 'missing_runtime_url',
+          reference: config.headers['X-Menoslios-Reference'],
+          upstreamStatus: undefined,
+        },
+      ],
+      [
+        'menoslios_public_failure',
+        {
+          area: 'visit_report_pdf',
+          reason: 'upstream_http',
+          reference: upstream.headers['X-Menoslios-Reference'],
+          upstreamStatus: 401,
+        },
+      ],
+    ])
   })
 
   it('requires the cron secret before executing the worker', async () => {

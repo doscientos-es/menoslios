@@ -4,7 +4,15 @@ export const MAX_PDF_BYTES = 20 * 1024 * 1024
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export class UpstreamError extends Error {
-  constructor(public readonly status: number = 502) {
+  constructor(
+    public readonly status: number = 502,
+    public readonly diagnostic:
+      | 'upstream_payload'
+      | 'upstream_http'
+      | 'upstream_transport'
+      | 'upstream_timeout' = 'upstream_payload',
+    public readonly upstreamStatus?: number,
+  ) {
     super('Upstream unavailable')
   }
 }
@@ -48,8 +56,13 @@ export class SupabaseReportStore {
         redirect: 'manual',
         signal: AbortSignal.timeout(25_000),
       })
-    } catch {
-      throw new UpstreamError()
+    } catch (error) {
+      throw new UpstreamError(
+        502,
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'upstream_timeout'
+          : 'upstream_transport',
+      )
     }
     if (!response.ok) {
       await response.body?.cancel()
@@ -101,7 +114,8 @@ export class SupabaseReportStore {
 
   async one(path: string): Promise<Record<string, unknown> | null> {
     const result = await this.json(path)
-    if (result.status !== 200 || !Array.isArray(result.data)) throw new UpstreamError()
+    if (result.status !== 200) throw new UpstreamError(502, 'upstream_http', result.status)
+    if (!Array.isArray(result.data)) throw new UpstreamError()
     return result.data.length ? record(result.data[0]) : null
   }
 
