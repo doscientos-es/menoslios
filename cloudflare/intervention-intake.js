@@ -1,18 +1,13 @@
 import { handleInterventionRequest } from '../server/intervention-intake/http.js'
+import { missingSupabaseConfig, reportPublicFailure } from '../server/public-error-diagnostics.ts'
 
 const windowMs = 60_000
 const emergencyLimit = 10
 // Per isolate, not a shared edge limit. Keep only ten aggregate timestamps, never IPs.
 const admissions = Array.from({ length: emergencyLimit }, () => -Infinity)
 let cursor = 0
-const lastDiagnostic = new Map()
-
 function reportOperationalProblem(reason, status) {
-  const now = Date.now()
-  if (now - (lastDiagnostic.get(reason) ?? -Infinity) < windowMs) return
-  lastDiagnostic.set(reason, now)
-  // oxlint-disable-next-line no-console -- Fixed diagnostic fields only; never log the request or exception.
-  console.warn('intervention_intake', reason, ...(status === undefined ? [] : [status]))
+  return reportPublicFailure('intervention_intake', reason, status)
 }
 
 function emergencyAdmission(reason) {
@@ -24,7 +19,7 @@ function emergencyAdmission(reason) {
   return true
 }
 
-export function interventionIntake(request, env, fetcher = fetch) {
+export async function interventionIntake(request, env, fetcher = fetch) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
   const key = env.SUPABASE_SERVICE_ROLE_KEY
   let appOrigin
@@ -33,7 +28,9 @@ export function interventionIntake(request, env, fetcher = fetch) {
   } catch {
     // An unconfigured deployment must fail closed instead of trusting the request URL.
   }
-  return handleInterventionRequest(request, {
+  let reference
+  if (!appOrigin) reportOperationalProblem('invalid_runtime_app_origin')
+  const result = await handleInterventionRequest(request, {
     appOrigin,
     images: env.IMAGES,
     async allowRequest(incoming) {
@@ -51,8 +48,9 @@ export function interventionIntake(request, env, fetcher = fetch) {
       return emergencyAdmission('edge_rate_binding_failed')
     },
     async rpc(name, params) {
-      if (typeof url !== 'string' || !url || typeof key !== 'string' || !key) {
-        reportOperationalProblem('rpc_not_configured')
+      const missing = missingSupabaseConfig(url, key)
+      if (missing) {
+        reference = reportOperationalProblem(missing)
         throw new Error('Intake unavailable')
       }
       const headers = { 'Content-Type': 'application/json', apikey: key }
@@ -69,14 +67,38 @@ export function interventionIntake(request, env, fetcher = fetch) {
           signal: AbortSignal.timeout(8_000),
         })
         if (!response.ok) {
-          reportOperationalProblem('rpc_http_error', response.status)
+          reference = reportOperationalProblem('upstream_http', response.status)
         } else {
-          return await response.json()
+          try {
+            return await response.json()
+          } catch {
+            reference = reportOperationalProblem('upstream_payload')
+          }
         }
-      } catch {
-        reportOperationalProblem('rpc_transport_error')
+      } catch (error) {
+        reference = reportOperationalProblem(
+          error instanceof Error && error.name === 'TimeoutError'
+            ? 'upstream_timeout'
+            : 'upstream_transport',
+        )
       }
       throw new Error('Intake unavailable')
     },
   })
+  if (result.status >= 500) {
+    if (!reference) {
+      const payload = await result.clone().json()
+      const reason =
+        payload.error === 'photo_quota'
+          ? 'photo_quota'
+          : payload.error === 'photo_unavailable'
+            ? env.IMAGES
+              ? 'photo_processing_unavailable'
+              : 'missing_runtime_images'
+            : 'worker_unexpected'
+      reference = reportOperationalProblem(reason)
+    }
+    result.headers.set('X-Menoslios-Reference', reference)
+  }
+  return result
 }

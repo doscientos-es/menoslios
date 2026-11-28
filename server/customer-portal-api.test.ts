@@ -48,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('isolated customer portal API', () => {
@@ -118,11 +119,33 @@ describe('isolated customer portal API', () => {
   })
 
   it('fails safely for unexpected projection/status or upstream deployment errors', async () => {
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
     mock.mockResolvedValueOnce(Response.json({ ...valid, visits: [{}] }))
-    expect((await request()).value).toEqual({ error: 'unavailable' })
     mock.mockResolvedValueOnce(Response.json({ message: 'very internal message' }, { status: 403 }))
-    expect((await request()).value).toEqual({ error: 'unavailable' })
+    const invalid = await request()
+    const rejected = await request()
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '')
-    expect((await request()).status).toBe(503)
+    const missing = await request()
+    expect(mock).toHaveBeenCalledTimes(2)
+    expect([invalid.status, rejected.status, missing.status]).toEqual([502, 502, 503])
+    for (const result of [invalid, rejected, missing]) {
+      expect(result.value).toEqual({ error: 'unavailable' })
+      expect(result.headers.get('X-Menoslios-Reference')).toMatch(/^[0-9a-f-]{36}$/)
+    }
+    expect(log.mock.calls).toEqual(
+      [
+        [invalid, 'upstream_payload', undefined],
+        [rejected, 'upstream_http', 403],
+        [missing, 'missing_runtime_secret', undefined],
+      ].map(([response, reason, upstreamStatus]) => [
+        'menoslios_public_failure',
+        {
+          area: 'customer_portal',
+          reason,
+          reference: (response as typeof invalid).headers.get('X-Menoslios-Reference'),
+          upstreamStatus,
+        },
+      ]),
+    )
   })
 })

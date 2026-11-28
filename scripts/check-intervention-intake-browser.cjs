@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = 'http://127.0.0.1:4194'
 const token = 'a'.repeat(64)
+const reference = 'bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb'
 const image = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2YQAAAAASUVORK5CYII=',
   'base64',
@@ -22,6 +23,7 @@ async function run() {
       hasTouch: true,
       serviceWorkers: 'block',
     })
+    let checks = 0
     const writes = []
     const otherOrigin = []
     const secureURLs = []
@@ -35,10 +37,16 @@ async function run() {
       }
       if (!url.pathname.startsWith('/api/')) return route.continue()
       secureURLs.push(url.pathname)
-      const json = (data, status = 200) => route.fulfill({ json: data, status })
+      const json = (data, status = 200) =>
+        route.fulfill({
+          json: data,
+          status,
+          ...(status >= 500 ? { headers: { 'X-Menoslios-Reference': reference } } : {}),
+        })
       assert.equal(req.headers()['x-request-invitation'], token)
       if (url.pathname.endsWith('/check')) {
         assert.deepEqual(req.postDataJSON(), {})
+        if (++checks === 1) return json({ error: 'try_again', detail: 'private fixture' }, 503)
         return json({ available: true })
       }
       writes.push({
@@ -59,6 +67,13 @@ async function run() {
     const availability = page.getByRole('textbox', { name: 'Disponibilidad aproximada' })
     const consent = page.getByRole('checkbox', { name: /Autorizo el envío/ })
     const submit = page.getByRole('button', { name: 'Enviar una solicitud' })
+    await page
+      .getByRole('alert')
+      .filter({ hasText: /mismo enlace/ })
+      .waitFor()
+    assert.match(await page.getByRole('alert').innerText(), new RegExp(reference))
+    assert.doesNotMatch(await page.getByRole('alert').innerText(), /private fixture/)
+    await page.getByRole('button', { name: 'Reintentar comprobación' }).press('Enter')
     await address.waitFor()
     assert.equal(new URL(page.url()).hash, '')
     await address.fill('Calle Ficticia 19')
@@ -115,6 +130,7 @@ async function run() {
       photos: [],
     })
     assert.deepEqual(secureURLs, [
+      '/api/intervention-request/check',
       '/api/intervention-request/check',
       ...Array.from({ length: 4 }, () => '/api/intervention-request/submit'),
     ])

@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
 
+import { withSupportReference } from '@/shared/lib/public-error-feedback'
+
 import { decodePortalSnapshot, portalApi, type PortalSnapshot } from '../domain/customer-portal'
 import { CustomerPortalContent, formatPortalDate } from './customer-portal-content'
 
-type State = { kind: 'loading' | 'gone' | 'error' } | { kind: 'ready'; data: PortalSnapshot }
+type State =
+  | { kind: 'loading' }
+  | { kind: 'gone' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; data: PortalSnapshot }
+
+const temporaryError = 'El portal no responde ahora. Reintenta en unos minutos.'
 
 export function CustomerPortalPage({ token }: { token: string | null }) {
   const [request, setRequest] = useState(0)
@@ -25,16 +33,26 @@ export function CustomerPortalPage({ token }: { token: string | null }) {
         })
         if (controller.signal.aborted) return
         if (response.status === 404) return setState({ kind: 'gone' })
-        if (!response.ok) return setState({ kind: 'error' })
+        if (!response.ok)
+          return setState({
+            kind: 'error',
+            message: withSupportReference(temporaryError, response.headers),
+          })
         const value: unknown = await response.json()
         if (controller.signal.aborted) return
         const data = decodePortalSnapshot(value)
-        if (!data) return setState({ kind: 'error' })
+        if (!data) return setState({ kind: 'error', message: temporaryError })
         setState(
           Date.parse(data.expiresAt) > Date.now() ? { kind: 'ready', data } : { kind: 'gone' },
         )
       } catch {
-        if (!controller.signal.aborted) setState({ kind: 'error' })
+        if (!controller.signal.aborted)
+          setState({
+            kind: 'error',
+            message: navigator.onLine
+              ? temporaryError
+              : 'Estás sin conexión. Vuelve a conectarte y reintenta.',
+          })
       }
     })()
     return () => controller.abort()
@@ -71,7 +89,7 @@ export function CustomerPortalPage({ token }: { token: string | null }) {
         ? 'Comprobando el acceso…'
         : state.kind === 'gone'
           ? 'Este enlace no está disponible.'
-          : 'No hemos podido consultar el contenido. Comprueba la conexión e inténtalo de nuevo.'
+          : state.message
   return (
     <main className="ml-portal-main">
       <header>
@@ -106,7 +124,7 @@ export function CustomerPortalPage({ token }: { token: string | null }) {
             refresh()
           }}
         >
-          Actualizar
+          {state.kind === 'error' ? 'Reintentar' : 'Actualizar'}
         </button>
       ) : null}
       <noscript>Activa JavaScript y vuelve a abrir el enlace original.</noscript>

@@ -185,9 +185,30 @@ describe('intervention intake Worker production adapter', () => {
     const failed = await run(request(), env, fetcher)
     expect(failed.status).toBe(503)
     expect(await failed.json()).toEqual({ error: 'try_again' })
+    const missingRef = missing.headers.get('X-Menoslios-Reference')
+    const failedRef = failed.headers.get('X-Menoslios-Reference')
+    expect(missingRef).toMatch(/^[0-9a-f-]{36}$/)
+    expect(failedRef).toMatch(/^[0-9a-f-]{36}$/)
+    expect(failedRef).not.toBe(missingRef)
     expect(log.mock.calls).toEqual([
-      ['intervention_intake', 'rpc_not_configured'],
-      ['intervention_intake', 'rpc_http_error', 403],
+      [
+        'menoslios_public_failure',
+        {
+          area: 'intervention_intake',
+          reason: 'missing_runtime_secret',
+          reference: missingRef,
+          upstreamStatus: undefined,
+        },
+      ],
+      [
+        'menoslios_public_failure',
+        {
+          area: 'intervention_intake',
+          reason: 'upstream_http',
+          reference: failedRef,
+          upstreamStatus: 403,
+        },
+      ],
     ])
   })
 })

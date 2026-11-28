@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
+import { missingSupabaseConfig, reportPublicFailure } from '../server/public-error-diagnostics'
 import { readJson, reply } from '../server/visit-report-pdf/http'
 import {
   decodePortalSnapshot,
@@ -31,9 +32,18 @@ export default async function customerPortal(request: IncomingMessage, response:
   if (typeof token !== 'string' || !portalTokenPattern.test(token)) return notFound()
   const base = process.env.SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!base || !key) return reply(response, 503, { error: 'unavailable' })
+  const fail = (status: 502 | 503, reason: string, upstreamStatus?: number) => {
+    response.setHeader(
+      'X-Menoslios-Reference',
+      reportPublicFailure('customer_portal', reason, upstreamStatus),
+    )
+    return reply(response, status, { error: 'unavailable' })
+  }
+  const missing = missingSupabaseConfig(base, key)
+  if (!base || !key || missing) return fail(503, missing ?? 'missing_runtime_url_and_secret')
+  let upstream: Response
   try {
-    const upstream = await fetch(new URL('/rest/v1/rpc/read_client_portal_grant', base), {
+    upstream = await fetch(new URL('/rest/v1/rpc/read_client_portal_grant', base), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
       body: JSON.stringify({ p_token_hash: createHash('sha256').update(token).digest('hex') }),
@@ -41,14 +51,23 @@ export default async function customerPortal(request: IncomingMessage, response:
       redirect: 'manual',
       signal: AbortSignal.timeout(8_000),
     })
-    if (!upstream.ok) return reply(response, 502, { error: 'unavailable' })
+  } catch (error) {
+    return fail(
+      502,
+      error instanceof Error && error.name === 'TimeoutError'
+        ? 'upstream_timeout'
+        : 'upstream_transport',
+    )
+  }
+  if (!upstream.ok) return fail(502, 'upstream_http', upstream.status)
+  try {
     const output: unknown = await upstream.json()
     if (output === null) return notFound()
     const grant = decodePortalSnapshot(output)
-    if (!grant) return reply(response, 502, { error: 'unavailable' })
+    if (!grant) return fail(502, 'upstream_payload')
     if (Date.parse(grant.expiresAt) <= Date.now()) return notFound()
     return reply(response, 200, grant)
   } catch {
-    return reply(response, 502, { error: 'unavailable' })
+    return fail(502, 'upstream_payload')
   }
 }
