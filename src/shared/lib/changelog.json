@@ -1,8 +1,30 @@
 {
   "releases": [
     {
-      "version": "0.0.38",
+      "version": "0.0.39",
       "date": "2026-11-29",
+      "title": "v0.0.39",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Explicar y reintentar fallos globales de la app (#72)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0bbbec8e1be6885639464333de962011689af4bd",
+          "type": "fix",
+          "scope": "DEV-83",
+          "breaking": false,
+          "description": "Explicar y reintentar fallos globales de la app (#72)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.38",
+      "date": "2026-11-28",
       "title": "v0.0.38",
       "sections": [
         {

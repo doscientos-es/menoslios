@@ -2,7 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
-## 2026-11-29 — v0.0.38
+## 2026-11-29 — v0.0.39
+
+### Correcciones
+
+- Explicar y reintentar fallos globales de la app (#72)
+
+## 2026-11-28 — v0.0.38
 
 ### Correcciones
 
