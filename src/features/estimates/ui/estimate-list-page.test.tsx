@@ -109,9 +109,19 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: () => ({}),
   useNavigate: () => mocks.navigate,
 }))
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
+    queryKey[2] === 'count-all'
+      ? { data: 2, isPending: false, isError: false }
+      : queryKey[2] === 'count-follow-up'
+        ? { data: 1, isPending: false, isError: false }
+        : { data: { items: [draft, sent], count: 2 }, isPending: false, isError: false },
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}))
 vi.mock('@/features/auth', () => ({ can, useSession: () => ({ role: mocks.role }) }))
 vi.mock('@/shared/store/store', () => ({
   useTenantData: () => ({
+    tenant: { id: 'tenant' },
     estimates: [draft, sent],
     clients: [{ id: 'client', name: 'Cliente' }],
     invoices: mocks.invoices,
@@ -140,7 +150,7 @@ vi.mock('@/shared/ui/navigable-table-row', () => ({
   },
 }))
 vi.mock('@/shared/ui/use-pagination', () => ({
-  usePagination: (items: unknown[]) => ({ pageItems: items }),
+  useServerPagination: () => ({ page: 1, pageSize: 10, total: 2, setTotal: vi.fn() }),
   TablePagination: () => null,
 }))
 vi.mock('@/shared/ui/workspace-page-chrome', () => ({ WorkspacePageHeading: () => null }))

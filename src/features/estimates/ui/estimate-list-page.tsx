@@ -15,8 +15,9 @@ import {
   toast,
 } from '@doscientos/ui'
 import { DotsThree, Eye, Plus, Trash } from '@phosphor-icons/react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { ClientFormDialog } from '@/features/clients/ui/client-form-dialog'
@@ -24,7 +25,6 @@ import { estimateTotalCents } from '@/shared/domain/estimate'
 import type { EstimateFormat } from '@/shared/domain/estimate-document'
 import { estimateRemovalError } from '@/shared/domain/estimate-removal'
 import { formLimits } from '@/shared/domain/form-limits'
-import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { formatEuros } from '@/shared/domain/money'
 import type { Estimate, EstimateStatus } from '@/shared/domain/types'
 import { calendarDate, todayInMadrid } from '@/shared/lib/date-range'
@@ -37,13 +37,13 @@ import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { StatusBadge, statusLabels } from '@/shared/ui/status-badge'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
-import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
+import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorklistFilters } from '@/shared/ui/worklist-filters'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { deleteEstimate } from '../application/estimate-actions'
+import { countEstimates, listEstimates } from '../application/estimate-list-actions'
 import {
-  compareEstimateValidity,
   type EstimateFollowUp,
   hasEstimateValidity,
   matchesEstimateFollowUp,
@@ -122,7 +122,7 @@ function EstimateActions({
 }
 
 export function EstimateListPage() {
-  const { estimates, clients, invoices } = useTenantData()
+  const { tenant, clients, invoices } = useTenantData()
   const session = useSession()
   const activeClients = clients.filter((client) => !client.archivedAt)
   const navigate = useNavigate()
@@ -138,23 +138,52 @@ export function EstimateListPage() {
   const [toDelete, setToDelete] = useState<Estimate | null>(null)
   const [newFormat, setNewFormat] = useState<EstimateFormat>('sections')
   const [purpose, setPurpose] = useState<'all' | EstimatePurpose>('all')
-  const pending = estimates.filter((e) => matchesEstimateFollowUp(e, 'sin-respuesta', today))
-  const past = pending.filter((e) => matchesEstimateFollowUp(e, 'fecha-pasada', today))
-  const visible = estimates.filter((e) => {
-    const client = clients.find((c) => c.id === e.clientId)
-    const statusLabel = statusLabels[e.status]
-    return (
-      matchesEstimateFollowUp(e, followUp, today) &&
-      (followUp !== 'todos' || status === 'all' || e.status === status) &&
-      (purpose === 'all' || (e.conversionDestination ?? 'work') === purpose) &&
-      fuzzySearch(query, e.number, e.title, statusLabel, client?.name ?? '')
-    )
+  const queryClient = useQueryClient()
+  const filterKey = `${followUp}|${status}|${purpose}|${query.trim().toLocaleLowerCase('es')}`
+  const pager = useServerPagination(filterKey)
+  const estimateQuery = useQuery({
+    queryKey: ['estimates', tenant.id, filterKey, pager.page, pager.pageSize],
+    queryFn: () =>
+      listEstimates(tenant.id, {
+        page: pager.page - 1,
+        pageSize: pager.pageSize,
+        status,
+        purpose,
+        followUp,
+        today,
+        query,
+      }),
   })
-  if (followUp !== 'todos') visible.sort(compareEstimateValidity)
-  const pager = usePagination(
-    visible,
-    `${followUp}|${status}|${purpose}|${query.trim().toLocaleLowerCase('es')}`,
-  )
+  const allCountQuery = useQuery({
+    queryKey: ['estimates', tenant.id, 'count-all'],
+    queryFn: () => countEstimates(tenant.id, {}),
+  })
+  const pendingCountQuery = useQuery({
+    queryKey: ['estimates', tenant.id, 'count-follow-up', 'sin-respuesta'],
+    queryFn: () =>
+      countEstimates(tenant.id, {
+        followUp: 'sin-respuesta',
+        today,
+      }),
+  })
+  const pastCountQuery = useQuery({
+    queryKey: ['estimates', tenant.id, 'count-follow-up', 'fecha-pasada', today],
+    queryFn: () =>
+      countEstimates(tenant.id, {
+        followUp: 'fecha-pasada',
+        today,
+      }),
+  })
+  const setPageTotal = pager.setTotal
+  useEffect(() => {
+    if (estimateQuery.data) setPageTotal(estimateQuery.data.count)
+  }, [estimateQuery.data, setPageTotal])
+  const estimates = estimateQuery.data?.items ?? []
+  const totalEstimates = allCountQuery.data ?? 0
+  const pending = pendingCountQuery.data ?? 0
+  const past = pastCountQuery.data ?? 0
+  const visible = estimates
+  const filteredEstimateCount = estimateQuery.data?.count ?? pager.total
 
   const columns = useTableColumns('presupuestos', estimateColumns)
 
@@ -207,15 +236,15 @@ export function EstimateListPage() {
         }
       />
 
-      {estimates.length > 0 ? (
+      {totalEstimates > 0 ? (
         <WorklistFilters<EstimateFollowUp>
           label="Seguimiento de presupuestos"
           selected={followUp}
           onSelect={selectFollowUp}
           options={[
-            { value: 'todos', label: 'Todos', detail: String(estimates.length) },
-            { value: 'sin-respuesta', label: 'Sin respuesta', detail: String(pending.length) },
-            { value: 'fecha-pasada', label: 'Vigencia pasada', detail: String(past.length) },
+            { value: 'todos', label: 'Todos', detail: String(totalEstimates) },
+            { value: 'sin-respuesta', label: 'Sin respuesta', detail: String(pending) },
+            { value: 'fecha-pasada', label: 'Vigencia pasada', detail: String(past) },
           ]}
         />
       ) : null}
@@ -323,12 +352,18 @@ export function EstimateListPage() {
           </p>
         ) : null}
         <output aria-live="polite" className="text-muted-foreground ml-auto text-sm tabular-nums">
-          {visible.length} {visible.length === 1 ? 'presupuesto' : 'presupuestos'}
+          {filteredEstimateCount} {filteredEstimateCount === 1 ? 'presupuesto' : 'presupuestos'}
         </output>
       </div>
 
-      {visible.length === 0 ? (
-        estimates.length === 0 ? (
+      {estimateQuery.isPending ? <output aria-live="polite">Cargando presupuestos…</output> : null}
+      {estimateQuery.isError ? (
+        <p role="alert" className="text-destructive text-sm">
+          No se pudieron cargar los presupuestos. Vuelve a intentarlo.
+        </p>
+      ) : null}
+      {visible.length === 0 && !estimateQuery.isPending && !estimateQuery.isError ? (
+        totalEstimates === 0 ? (
           <EmptyPanel
             icon={fieldIcons.file}
             title="Sin presupuestos"
@@ -365,10 +400,10 @@ export function EstimateListPage() {
             </Button>
           </EmptyPanel>
         )
-      ) : (
+      ) : visible.length > 0 ? (
         <>
           <ul className="space-y-2 md:hidden">
-            {pager.pageItems.map((estimate) => (
+            {visible.map((estimate) => (
               <li
                 key={estimate.id}
                 className="border-border bg-card rounded-lg border shadow-(--ui-shadow-hairline)"
@@ -420,7 +455,7 @@ export function EstimateListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pager.pageItems.map((estimate) => (
+              {visible.map((estimate) => (
                 <NavigableTableRow
                   key={estimate.id}
                   onOpen={() =>
@@ -490,7 +525,7 @@ export function EstimateListPage() {
             </TableBody>
           </Table>
         </>
-      )}
+      ) : null}
       <TablePagination controller={pager} noun="presupuestos" />
 
       <ConfirmDialog
@@ -510,6 +545,7 @@ export function EstimateListPage() {
           if (!toDelete || !can(session?.role, 'estimates:write')) return
           try {
             deleteEstimate(toDelete.id)
+            void queryClient.invalidateQueries({ queryKey: ['estimates', tenant.id] })
             setToDelete(null)
           } catch (error) {
             toast.error('No se pudo eliminar el presupuesto', {

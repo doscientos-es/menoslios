@@ -16,13 +16,13 @@ import {
   toast,
 } from '@doscientos/ui'
 import { DotsThree, DownloadSimple } from '@phosphor-icons/react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { downloadTextFile } from '@/shared/domain/csv'
 import { formLimits } from '@/shared/domain/form-limits'
-import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { formatEuros } from '@/shared/domain/money'
 import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
@@ -34,24 +34,24 @@ import { SelectField } from '@/shared/ui/form'
 import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
-import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
+import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorklistFilters } from '@/shared/ui/worklist-filters'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
+import {
+  countInvoices,
+  listInvoices,
+  listInvoicesForExport,
+  loadInvoiceCollectionTotals,
+} from '../application/invoice-list-actions'
 import { buildCollectionsWorklistCsv } from '../domain/collections-worklist-csv'
 import {
-  compareInvoiceDueDate,
   type InvoiceCollection,
   invoiceOutstandingCents,
   isCollectionOverdue,
   isCollectionPending,
-  matchesInvoiceCollection,
 } from '../domain/invoice-collection'
-import {
-  isReversedIssuePeriod,
-  matchesInvoiceIssuePeriod,
-  type IssuePeriod,
-} from '../domain/invoice-issue-period'
+import { isReversedIssuePeriod, type IssuePeriod } from '../domain/invoice-issue-period'
 import { InvoiceDrafts } from './invoice-drafts'
 import { InvoiceIssuePeriodFields } from './invoice-issue-period-fields'
 import { invoiceTabs, type InvoiceTab } from './invoices-tabs'
@@ -80,21 +80,22 @@ const invoiceColumns = [
 export function InvoicesPage() {
   const session = useSession()
   const columns = useTableColumns('facturas', invoiceColumns)
-  const { invoices, clients, estimates } = useTenantData()
+  const { tenant, clients, invoices } = useTenantData()
   const navigate = useNavigate()
   const search = useSearch({ from: '/facturas/' })
   const requestedTab = search.tab
   const query = search.q ?? ''
   const collection = search.cobro ?? 'todas'
-  const tenantId = session?.role === 'admin' ? session.tenantId : undefined
-  const canReviewBilling = Boolean(tenantId)
+  const tenantId = tenant.id
+  const canReviewBilling = session?.role === 'admin' && session.tenantId === tenantId
   const tab = canReviewBilling ? (requestedTab ?? 'emitidas') : 'emitidas'
   const [selectedStatus, setStatus] = useState<'all' | InvoiceStatus>('all')
   const status = collection === 'todas' ? selectedStatus : 'all'
   const [clientId, setClientId] = useState('all')
+  const [exporting, setExporting] = useState(false)
   const today = todayInMadrid()
+  const queryClient = useQueryClient()
   const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? 'Sin cliente'
-  const estimateOf = (id: string | null) => (id ? estimates.find((e) => e.id === id) : undefined)
   const q = query.trim()
   const { desde, hasta } = search
   const issuePeriod: IssuePeriod = {
@@ -103,32 +104,55 @@ export function InvoicesPage() {
   }
   const hasIssuePeriod = Boolean(desde || hasta)
   const reversedIssuePeriod = isReversedIssuePeriod(issuePeriod)
-  const visible = invoices.filter(
-    (i) =>
-      matchesInvoiceCollection(i, collection, today) &&
-      matchesInvoiceIssuePeriod(i.issuedAt, issuePeriod) &&
-      (collection !== 'todas' || status === 'all' || i.status === status) &&
-      (clientId === 'all' || i.clientId === clientId) &&
-      fuzzySearch(
-        q,
-        i.number,
-        i.concept,
-        clientName(i.clientId),
-        estimateOf(i.estimateId)?.number ?? '',
-        i.snapshot?.workTitle ?? '',
-        i.snapshot?.contractTitle ?? '',
-      ),
-  )
-  if (collection !== 'todas') visible.sort(compareInvoiceDueDate)
-  const pager = usePagination(visible, `${collection}|${status}|${clientId}|${q}|${desde}|${hasta}`)
-  const visibleTotal = visible.reduce((sum, invoice) => sum + rowAmount(invoice), 0)
-  const pendingCents = invoices
-    .filter(isCollectionPending)
-    .reduce((sum, i) => sum + invoiceOutstandingCents(i), 0)
-  const overdueCents = invoices
-    .filter((i) => isCollectionOverdue(i, today))
-    .reduce((sum, i) => sum + invoiceOutstandingCents(i), 0)
+  const filterKey = `${collection}|${status}|${clientId}|${q.trim().toLocaleLowerCase('es')}|${desde ?? ''}|${hasta ?? ''}|${today}`
+  const pager = useServerPagination(filterKey)
+  const invoiceQuery = useQuery({
+    queryKey: ['invoice-list', tenantId, filterKey, pager.page, pager.pageSize],
+    enabled: tab === 'emitidas' && !reversedIssuePeriod,
+    queryFn: () =>
+      listInvoices(tenantId, {
+        page: pager.page - 1,
+        pageSize: pager.pageSize,
+        collection,
+        status,
+        clientId,
+        query: q,
+        today,
+        issuePeriod,
+      }),
+  })
+  const allCountQuery = useQuery({
+    queryKey: ['invoice-list-count', tenantId],
+    enabled: tab === 'emitidas',
+    queryFn: () =>
+      countInvoices(tenantId, {
+        collection: 'todas',
+        status: 'all',
+        clientId: 'all',
+        query: '',
+        today,
+      }),
+  })
+  const collectionTotalsQuery = useQuery({
+    queryKey: ['invoice-collection-totals', tenantId, today],
+    enabled: tab === 'emitidas',
+    queryFn: () => loadInvoiceCollectionTotals(tenantId, today),
+  })
+  const setPageTotal = pager.setTotal
+  useEffect(() => {
+    if (invoiceQuery.data) setPageTotal(invoiceQuery.data.count)
+  }, [invoiceQuery.data, setPageTotal])
+  const visible = invoiceQuery.data?.items ?? []
+  const filteredCount = invoiceQuery.data?.count ?? pager.total
+  const totalInvoices = allCountQuery.data ?? 0
+  const pendingCents = collectionTotalsQuery.data?.pendingCents ?? 0
+  const overdueCents = collectionTotalsQuery.data?.overdueCents ?? 0
   const filtered = status !== 'all' || clientId !== 'all' || q !== '' || hasIssuePeriod
+  const visibleTotal = visible.reduce(
+    (sum, invoice) =>
+      sum + (collection === 'todas' ? invoice.totalCents : invoiceOutstandingCents(invoice)),
+    0,
+  )
 
   function rowAmount(invoice: Invoice) {
     return collection === 'todas' ? invoice.totalCents : invoiceOutstandingCents(invoice)
@@ -138,6 +162,7 @@ export function InvoicesPage() {
     void navigate({
       to: '/facturas',
       search: {
+        ...(tab === 'emitidas' ? {} : { tab }),
         ...(query ? { q: query } : {}),
         ...(search.cobro ? { cobro: search.cobro } : {}),
         ...next,
@@ -193,15 +218,27 @@ export function InvoicesPage() {
     })
   }
 
-  function exportWorklist() {
-    if (!visible.length || !can(session?.role, 'invoices:read')) return
+  async function exportWorklist() {
+    if (!filteredCount || exporting || !can(session?.role, 'invoices:read')) return
+    setExporting(true)
     try {
+      const invoices = await listInvoicesForExport(tenantId, {
+        collection,
+        status,
+        clientId,
+        query: q,
+        today,
+        issuePeriod,
+      })
+      const names = new Map(invoices.map((invoice) => [invoice.clientId, invoice.clientName]))
       downloadTextFile(
         `menoslios-cobros-${collection}-${today}.csv`,
-        buildCollectionsWorklistCsv(visible, clientName),
+        buildCollectionsWorklistCsv(invoices, (id) => names.get(id) || clientName(id)),
       )
     } catch {
       toast.error('No se pudo preparar el CSV', { description: 'Vuelve a intentarlo.' })
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -275,7 +312,12 @@ export function InvoicesPage() {
       return
     }
     const sent = await sendDocument('invoice', invoice.id)
-    if (sent) await refreshStore()
+    if (sent) {
+      await refreshStore()
+      await queryClient.invalidateQueries({ queryKey: ['invoice-list', tenantId] })
+      await queryClient.invalidateQueries({ queryKey: ['invoice-list-count', tenantId] })
+      await queryClient.invalidateQueries({ queryKey: ['invoice-collection-totals', tenantId] })
+    }
   }
 
   return (
@@ -305,7 +347,7 @@ export function InvoicesPage() {
             selected={collection}
             onSelect={selectCollection}
             options={[
-              { value: 'todas', label: 'Todas', detail: String(invoices.length) },
+              { value: 'todas', label: 'Todas', detail: String(totalInvoices) },
               { value: 'pendientes', label: 'Por cobrar', detail: formatEuros(pendingCents) },
               { value: 'vencidas', label: 'Vencidas', detail: formatEuros(overdueCents) },
             ]}
@@ -362,17 +404,19 @@ export function InvoicesPage() {
             ) : null}
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:ml-auto sm:flex-none">
               <output className="text-muted-foreground text-sm tabular-nums">
-                {visible.length} {visible.length === 1 ? 'factura' : 'facturas'} ·{' '}
-                {collection === 'todas' ? 'Total' : 'Saldo pendiente'}: {formatEuros(visibleTotal)}
+                {filteredCount} {filteredCount === 1 ? 'factura' : 'facturas'}
+                {visible.length > 0 ? (
+                  <> · Importe en esta página: {formatEuros(visibleTotal)}</>
+                ) : null}
               </output>
               {can(session?.role, 'invoices:read') ? (
                 <Button
                   size="sm"
                   variant="outline"
                   className="max-md:min-h-11"
-                  isDisabled={!visible.length}
+                  isDisabled={!filteredCount || exporting}
                   aria-label="Exportar facturas filtradas a CSV"
-                  onPress={exportWorklist}
+                  onPress={() => void exportWorklist()}
                 >
                   <DownloadSimple aria-hidden="true" className="size-4" />
                   CSV
@@ -395,11 +439,23 @@ export function InvoicesPage() {
             <p role="alert" className="text-destructive text-sm">
               La fecha de emisión desde no puede ser posterior a la fecha hasta.
             </p>
-          ) : visible.length === 0 ? (
+          ) : null}
+          {invoiceQuery.isPending && !reversedIssuePeriod ? (
+            <output aria-live="polite">Cargando facturas…</output>
+          ) : null}
+          {invoiceQuery.isError ? (
+            <p role="alert" className="text-destructive text-sm">
+              No se pudieron cargar las facturas. Vuelve a intentarlo.
+            </p>
+          ) : null}
+          {visible.length === 0 &&
+          !invoiceQuery.isPending &&
+          !invoiceQuery.isError &&
+          !reversedIssuePeriod ? (
             <EmptyPanel
-              icon={invoices.length === 0 ? fieldIcons.file : fieldIcons.search}
+              icon={totalInvoices === 0 ? fieldIcons.file : fieldIcons.search}
               title={
-                invoices.length === 0
+                totalInvoices === 0
                   ? 'Aún no has hecho ninguna factura'
                   : !filtered && collection === 'vencidas'
                     ? 'No hay facturas vencidas'
@@ -408,14 +464,14 @@ export function InvoicesPage() {
                       : 'Ninguna factura coincide'
               }
               description={
-                invoices.length === 0
+                totalInvoices === 0
                   ? 'Las facturas se preparan como borradores desde un presupuesto aceptado y se emiten tras revisarlas.'
                   : !filtered && collection !== 'todas'
                     ? 'Este seguimiento solo muestra facturas con saldo pendiente.'
                     : 'Prueba con otra búsqueda o quita los filtros.'
               }
             >
-              {invoices.length === 0 ? (
+              {totalInvoices === 0 ? (
                 <Link
                   to="/presupuestos"
                   className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-8 items-center rounded-md px-3 text-sm font-medium"
@@ -432,10 +488,10 @@ export function InvoicesPage() {
                 </Button>
               )}
             </EmptyPanel>
-          ) : (
+          ) : visible.length > 0 ? (
             <>
               <ul className="space-y-2 xl:hidden">
-                {pager.pageItems.map((invoice) => {
+                {visible.map((invoice) => {
                   const { label, variant } = statusConfig[invoice.status]
                   return (
                     <li
@@ -474,7 +530,7 @@ export function InvoicesPage() {
                           params={{ clientId: invoice.clientId }}
                           className="underline-offset-4 hover:underline"
                         >
-                          {clientName(invoice.clientId)}
+                          {invoice.clientName || clientName(invoice.clientId)}
                         </Link>
                         {' · '}
                         {invoice.estimateId ? (
@@ -483,7 +539,7 @@ export function InvoicesPage() {
                             params={{ estimateId: invoice.estimateId }}
                             className="underline-offset-4 hover:underline"
                           >
-                            Presupuesto {estimateOf(invoice.estimateId)?.number ?? ''}
+                            Presupuesto {invoice.estimateNumber}
                           </Link>
                         ) : invoice.contractPeriodId ? (
                           <span>Contrato · {invoice.snapshot?.contractTitle ?? 'Periodo'}</span>
@@ -505,7 +561,7 @@ export function InvoicesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pager.pageItems.map((invoice) => {
+                  {visible.map((invoice) => {
                     const { label, variant } = statusConfig[invoice.status]
                     return (
                       <NavigableTableRow key={invoice.id} onOpen={() => openInvoice(invoice.id)}>
@@ -541,7 +597,7 @@ export function InvoicesPage() {
                                   params={{ clientId: invoice.clientId }}
                                   className="underline-offset-4 hover:underline"
                                 >
-                                  {clientName(invoice.clientId)}
+                                  {invoice.clientName || clientName(invoice.clientId)}
                                 </Link>
                               </TableCell>
                             ),
@@ -553,7 +609,7 @@ export function InvoicesPage() {
                                     params={{ estimateId: invoice.estimateId }}
                                     className="underline-offset-4 hover:underline"
                                   >
-                                    {estimateOf(invoice.estimateId)?.number ?? 'Ver'}
+                                    {invoice.estimateNumber || 'Ver'}
                                   </Link>
                                 ) : invoice.contractPeriodId ? (
                                   <span>
@@ -598,7 +654,7 @@ export function InvoicesPage() {
                 </TableBody>
               </Table>
             </>
-          )}
+          ) : null}
           <TablePagination controller={pager} noun="facturas" />
         </section>
       ) : null}

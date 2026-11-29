@@ -15,8 +15,9 @@ import {
   toast,
 } from '@doscientos/ui'
 import { Paperclip, Plus } from '@phosphor-icons/react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
@@ -29,7 +30,6 @@ import { useSession } from '@/features/auth'
 import { quarterlyVat } from '@/shared/domain/csv'
 import { ledgerNetCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
-import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
@@ -48,7 +48,7 @@ import { FormDialog } from '@/shared/ui/form-dialog'
 import { ImportDialog } from '@/shared/ui/import-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
-import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
+import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { hasProtectedLedgerHistory } from '../application/expense-allocation-actions'
@@ -58,6 +58,7 @@ import {
   type PendingLedgerAttachment,
 } from '../application/ledger-attachment-actions'
 import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
+import { listLedgerEntries } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
@@ -177,6 +178,7 @@ function LedgerContent({
   const requestedTab = search.tab
   const tab = requestedTab ?? 'resumen'
   const saveStatus = useSaveStatus()
+  const queryClient = useQueryClient()
   const [month, setMonth] = useState('')
   const [quarterKey, setQuarterKey] = useState('')
   const query = search.q ?? ''
@@ -203,30 +205,28 @@ function LedgerContent({
     receiptDefaults('expense', tenant.defaultVatRate),
   )
 
+  const filterKey = `${month}|${kindFilter}|${query.trim().toLocaleLowerCase('es')}`
+  const pager = useServerPagination(filterKey)
+  const entriesQuery = useQuery({
+    queryKey: ['ledger-list', tenant.id, filterKey, pager.page, pager.pageSize],
+    enabled: tab === 'apuntes',
+    queryFn: () =>
+      listLedgerEntries(tenant.id, {
+        page: pager.page - 1,
+        pageSize: pager.pageSize,
+        month,
+        kind: kindFilter,
+        query,
+      }),
+  })
+  const setPageTotal = pager.setTotal
+  useEffect(() => {
+    if (entriesQuery.data) setPageTotal(entriesQuery.data.count)
+  }, [entriesQuery.data, setPageTotal])
+  const visible = entriesQuery.data?.items ?? []
   const orderedEntries = useMemo(
     () => [...ledger].sort((a, b) => b.date.localeCompare(a.date)),
     [ledger],
-  )
-  const monthEntries = month
-    ? orderedEntries.filter((entry) => entry.date.startsWith(month))
-    : orderedEntries
-  const visible = monthEntries.filter(
-    (entry) =>
-      (kindFilter === 'all' || entry.kind === kindFilter) &&
-      fuzzySearch(
-        query,
-        entry.concept,
-        entry.category,
-        entry.date,
-        entry.kind,
-        entry.counterpartyName ?? '',
-        entry.counterpartyTaxId ?? '',
-        entry.documentNumber ?? '',
-      ),
-  )
-  const pager = usePagination(
-    visible,
-    `${month}|${kindFilter}|${query.trim().toLocaleLowerCase('es')}`,
   )
   const quarters = useMemo(() => quarterlyVat(ledger), [ledger])
   const quarterOptions = useMemo(
@@ -306,11 +306,16 @@ function LedgerContent({
       milestoneId: null,
     }
     updateTenantData((data) => ({ ...data, ledger: [entry, ...data.ledger] }))
+    const save = synchronizeStoreSaves()
+    void save.then(
+      () => queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+      () => undefined,
+    )
     const pending = receipt && isAdmin ? { id: newId(), file: receipt } : null
     if (pending) {
       setAdding(true)
       try {
-        await synchronizeStoreSaves()
+        await save
         if (currentTenantData()?.tenant.id === entry.tenantId) {
           await uploadLedgerAttachment(entry, pending)
           toast.success('Apunte y justificante guardados')
@@ -499,7 +504,7 @@ function LedgerContent({
               <p className="text-muted-foreground text-sm">Consulta y filtra ingresos y gastos.</p>
             </div>
             <p className="text-muted-foreground text-sm tabular-nums">
-              {visible.length} {visible.length === 1 ? 'apunte' : 'apuntes'}
+              {pager.total} {pager.total === 1 ? 'apunte' : 'apuntes'}
             </p>
           </div>
           <MonthFilter month={month} onChange={setMonth} />
@@ -546,7 +551,7 @@ function LedgerContent({
         onClose={() => setImportOpen(false)}
         schema={ledgerImportSchema}
         existingKeys={ledgerKeys(ledger)}
-        onImport={(values) =>
+        onImport={(values) => {
           updateTenantData((data) => ({
             ...data,
             ledger: [
@@ -554,7 +559,11 @@ function LedgerContent({
               ...data.ledger,
             ],
           }))
-        }
+          void synchronizeStoreSaves().then(
+            () => queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+            () => undefined,
+          )
+        }}
       />
 
       <FormDialog
@@ -735,34 +744,44 @@ function LedgerContent({
 
       {tab === 'apuntes' ? (
         visible.length === 0 ? (
-          <EmptyPanel
-            icon={ledger.length === 0 ? fieldIcons.euro : fieldIcons.search}
-            title={ledger.length === 0 ? 'Aún no hay apuntes' : 'No hay apuntes para estos filtros'}
-            description={
-              ledger.length === 0
-                ? 'Añade un ingreso o gasto para empezar tu libro.'
-                : 'Prueba con otro periodo o limpia los filtros para ver todos los apuntes.'
-            }
-          >
-            {ledger.length === 0 ? (
-              <Button onPress={() => openAdd('expense')}>Añadir gasto</Button>
-            ) : (
-              <Button
-                variant="outline"
-                onPress={() => {
-                  setMonth('')
-                  setKindFilter('all')
-                  setQuery('')
-                }}
-              >
-                Limpiar filtros
-              </Button>
-            )}
-          </EmptyPanel>
+          entriesQuery.isPending ? (
+            <output aria-live="polite">Cargando apuntes…</output>
+          ) : entriesQuery.isError ? (
+            <p role="alert" className="text-destructive text-sm">
+              No se pudieron cargar los apuntes. Vuelve a intentarlo.
+            </p>
+          ) : (
+            <EmptyPanel
+              icon={ledger.length === 0 ? fieldIcons.euro : fieldIcons.search}
+              title={
+                ledger.length === 0 ? 'Aún no hay apuntes' : 'No hay apuntes para estos filtros'
+              }
+              description={
+                ledger.length === 0
+                  ? 'Añade un ingreso o gasto para empezar tu libro.'
+                  : 'Prueba con otro periodo o limpia los filtros para ver todos los apuntes.'
+              }
+            >
+              {ledger.length === 0 ? (
+                <Button onPress={() => openAdd('expense')}>Añadir gasto</Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onPress={() => {
+                    setMonth('')
+                    setKindFilter('all')
+                    setQuery('')
+                  }}
+                >
+                  Limpiar filtros
+                </Button>
+              )}
+            </EmptyPanel>
+          )
         ) : (
           <>
             <ul className="space-y-3 md:hidden">
-              {pager.pageItems.map((entry) => (
+              {visible.map((entry) => (
                 <li
                   key={entry.id}
                   className="border-border bg-card space-y-3 rounded-lg border p-4 shadow-(--ui-shadow-hairline)"
@@ -825,7 +844,7 @@ function LedgerContent({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pager.pageItems.map((entry) => (
+                {visible.map((entry) => (
                   <TableRow key={entry.id}>
                     <TableColumnsCells
                       columns={columns}
@@ -919,6 +938,10 @@ function LedgerContent({
           if (!toDelete) return
           const id = toDelete.id
           updateTenantData((d) => ({ ...d, ledger: d.ledger.filter((l) => l.id !== id) }))
+          void synchronizeStoreSaves().then(
+            () => queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+            () => undefined,
+          )
           setToDelete(null)
         }}
       />

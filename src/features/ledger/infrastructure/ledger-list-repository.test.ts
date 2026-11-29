@@ -1,0 +1,99 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { listLedgerEntries } from './ledger-list-repository'
+
+const { query, from } = vi.hoisted(() => {
+  const query = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    gte: vi.fn(),
+    lt: vi.fn(),
+    or: vi.fn(),
+    order: vi.fn(),
+    range: vi.fn(),
+  }
+  return { query, from: vi.fn() }
+})
+
+vi.mock('@/shared/lib/supabase/client', () => ({
+  createBrowserSupabaseClient: () => ({ from }),
+}))
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  from.mockReturnValue(query)
+  for (const method of ['select', 'eq', 'gte', 'lt', 'or', 'order'] as const)
+    query[method].mockReturnValue(query)
+  query.range.mockResolvedValue({
+    data: [
+      {
+        id: 'entry-1',
+        tenant_id: 'tenant',
+        kind: 'expense',
+        entry_date: '2026-11-04',
+        concept: 'Material',
+        category: 'Obra',
+        amount_cents: 1210,
+        vat_rate: 21,
+        estimate_id: null,
+        milestone_id: null,
+      },
+    ],
+    count: 31,
+    error: null,
+  })
+})
+
+describe('ledger list repository', () => {
+  it('applies tenant, month, kind and text filters before stable server pagination', async () => {
+    const result = await listLedgerEntries('tenant', {
+      page: 1,
+      pageSize: 25,
+      month: '2026-11',
+      kind: 'expense',
+      query: 'Material',
+    })
+
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['kind', 'expense'],
+    ])
+    expect(query.gte).toHaveBeenCalledWith('entry_date', '2026-11-01')
+    expect(query.lt).toHaveBeenCalledWith('entry_date', '2026-12-01')
+    expect(query.or).toHaveBeenCalledWith(
+      'concept.ilike."%Material%",category.ilike."%Material%",kind.ilike."%Material%",counterparty_name.ilike."%Material%",counterparty_tax_id.ilike."%Material%",document_number.ilike."%Material%"',
+    )
+    expect(query.order.mock.calls).toEqual([
+      ['entry_date', { ascending: false }],
+      ['id', { ascending: false }],
+    ])
+    expect(query.range).toHaveBeenCalledWith(25, 49)
+    expect(result).toMatchObject({ count: 31, items: [{ id: 'entry-1', amountCents: 1210 }] })
+  })
+
+  it('does not silently render an empty page when the database query fails', async () => {
+    query.range.mockResolvedValue({ error: { message: 'Offline' } })
+    await expect(
+      listLedgerEntries('tenant', {
+        page: 0,
+        pageSize: 10,
+        month: '',
+        kind: 'all',
+        query: '',
+      }),
+    ).rejects.toThrow('Offline')
+  })
+
+  it('searches dates with date operators instead of applying text operators to date columns', async () => {
+    await listLedgerEntries('tenant', {
+      page: 0,
+      pageSize: 10,
+      month: '',
+      kind: 'all',
+      query: '2026-11-04',
+    })
+    expect(query.or).toHaveBeenCalledWith(
+      'concept.ilike."%2026-11-04%",category.ilike."%2026-11-04%",kind.ilike."%2026-11-04%",counterparty_name.ilike."%2026-11-04%",counterparty_tax_id.ilike."%2026-11-04%",document_number.ilike."%2026-11-04%",entry_date.eq.2026-11-04',
+    )
+  })
+})

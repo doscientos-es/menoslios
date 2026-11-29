@@ -8,6 +8,23 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   rows: [] as Array<() => void>,
   search: { q: 'F-2026-003' } as Record<string, string>,
+  invoices: [
+    {
+      id: 'invoice-3',
+      number: 'F-2026-003',
+      concept: 'Reparación',
+      clientId: 'client-1',
+      clientName: 'Cliente',
+      estimateId: null,
+      estimateNumber: '',
+      contractPeriodId: null,
+      issuedAt: '2026-01-01',
+      dueDate: '2026-01-01',
+      status: 'issued',
+      totalCents: 23141,
+      paidCents: 0,
+    },
+  ],
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -17,6 +34,15 @@ vi.mock('@tanstack/react-router', () => ({
   ),
   useNavigate: () => mocks.navigate,
   useSearch: () => mocks.search,
+}))
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
+    queryKey[0] === 'invoice-list'
+      ? { data: { items: mocks.invoices, count: 1 }, isPending: false, isError: false }
+      : queryKey[0] === 'invoice-list-count'
+        ? { data: 2, isPending: false, isError: false }
+        : { data: { pendingCents: 23141, overdueCents: 0 }, isPending: false, isError: false },
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock('@/shared/ui/navigable-table-row', () => ({
   NavigableTableRow: ({ children, onOpen }: { children: ReactNode; onOpen: () => void }) => {
@@ -59,9 +85,19 @@ vi.mock('@/shared/store/store', () => ({
         paidCents: 0,
       },
     ],
+    tenant: { id: 'tenant' },
     clients: [{ id: 'client-1', name: 'Cliente' }],
-    estimates: [],
   }),
+}))
+vi.mock('@/shared/ui/use-pagination', () => ({
+  useServerPagination: () => ({
+    page: 1,
+    pageSize: 10,
+    total: 1,
+    setTotal: vi.fn(),
+    pageItems: [],
+  }),
+  TablePagination: () => null,
 }))
 
 describe('lista de facturas emitidas', () => {
@@ -93,7 +129,7 @@ describe('lista de facturas emitidas', () => {
       const html = renderToStaticMarkup(<InvoicesPage />)
       expect(html).toContain('F-2026-003')
       expect(html).not.toContain('F-2026-002')
-      expect(html).toContain('Saldo pendiente: 231,41')
+      expect(html).toContain('Importe en esta página: 231,41')
       expect(html).toContain('Emisión: del 2026-01-01 al 2026-03-31')
     } finally {
       mocks.search = { q: 'F-2026-003' }

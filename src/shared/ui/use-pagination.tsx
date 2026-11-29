@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@doscientos/ui'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 /**
  * Client-side pagination. `resetKey` should change whenever the filters change so the
@@ -31,6 +31,55 @@ export function usePagination<T>(items: T[], resetKey: string, initialPageSize =
     pageSize,
     from: items.length === 0 ? 0 : start + 1,
     to: Math.min(start + pageSize, items.length),
+  }
+}
+
+/** Pagination controller for rows that have already been fetched from the server. */
+export function useServerPagination(resetKey: string, initialPageSize = 10) {
+  const [state, setState] = useState({
+    page: 1,
+    key: resetKey,
+    pageSize: initialPageSize,
+    total: 0,
+  })
+  const requested = state.key === resetKey ? state.page : 1
+  const pageSize = state.pageSize
+  const total = state.key === resetKey ? state.total : 0
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  const page = Math.min(requested, pageCount)
+  const start = total === 0 ? 0 : (page - 1) * pageSize
+  const setTotal = useCallback(
+    (next: number) => setState((current) => serverPaginationWithTotal(current, resetKey, next)),
+    [resetKey],
+  )
+
+  return {
+    page,
+    pageCount,
+    total,
+    pageItems: [] as never[],
+    setPage: (next: number) => setState((current) => ({ ...current, page: next, key: resetKey })),
+    setPageSize: (next: number) =>
+      setState((current) => ({ ...current, page: 1, key: resetKey, pageSize: next })),
+    setTotal,
+    pageSize,
+    from: total === 0 ? 0 : start + 1,
+    to: Math.min(start + pageSize, total),
+  }
+}
+
+export function serverPaginationWithTotal(
+  state: { page: number; key: string; pageSize: number; total: number },
+  resetKey: string,
+  total: number,
+) {
+  const normalizedTotal = Math.max(0, Math.floor(total))
+  if (state.key !== resetKey) return { ...state, page: 1, key: resetKey, total: normalizedTotal }
+  const pageCount = Math.max(1, Math.ceil(normalizedTotal / state.pageSize))
+  return {
+    ...state,
+    page: Math.min(state.page, pageCount),
+    total: normalizedTotal,
   }
 }
 
