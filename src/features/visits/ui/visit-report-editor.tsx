@@ -54,12 +54,14 @@ export function VisitReportEditor({
   userId,
   guardRef,
   offlineBase,
+  allowAutomaticQueue = false,
 }: {
   visit: VisitSummary
   tenantId: string
   userId: string
   guardRef?: RefObject<'saving' | 'unpersisted' | null>
   offlineBase?: OfflineReportBase | undefined
+  allowAutomaticQueue?: boolean
 }) {
   const queryClient = useQueryClient()
   const session = useSession()
@@ -194,7 +196,11 @@ export function VisitReportEditor({
   }
 
   function saveAsPending(current: LocalVisitReportDraft) {
-    const pending = { ...current, delivery: 'queued' } as const
+    const pending: LocalVisitReportDraft = {
+      ...current,
+      delivery: 'queued',
+      ...(allowAutomaticQueue ? { automatic: true as const } : {}),
+    } as const
     if (!writeVisitReportLocalDraft(key, pending)) {
       setLocalStorageFailed(true)
       return
@@ -573,7 +579,9 @@ export function VisitReportEditor({
                       : 'Guardar parte'
                     : queued
                       ? 'Pendiente de enviar'
-                      : 'Guardar para enviar'}
+                      : allowAutomaticQueue
+                        ? 'Dejar pendiente para enviar al volver'
+                        : 'Guardar para enviar'}
               </Button>
               {changed && !conflict ? (
                 <Button

@@ -135,7 +135,7 @@ export async function saveVisitReport(input: {
     p_data: input.data,
     p_operation_id: input.operationId,
   })
-  if (error) throw new Error(error.message)
+  if (error) throw new Error(error.message, { cause: error.code })
   const revision = Number(data)
   if (!Number.isSafeInteger(revision) || revision < 1)
     throw new Error('La respuesta no confirma que se haya recibido el parte.')

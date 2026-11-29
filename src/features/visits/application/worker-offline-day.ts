@@ -66,6 +66,8 @@ export async function prepareWorkerDay(
   return { scope: `${tenantId}:${userId}`, date, visits: assigned.map(minimizeVisit), reports }
 }
 
+export class OfflineAssignmentChanged extends Error {}
+
 export async function requireOpenAssignedVisit(tenantId: string, visitId: string, day: string) {
   const assigned = await listMyVisits(tenantId, day, day)
   if (
@@ -73,7 +75,7 @@ export async function requireOpenAssignedVisit(tenantId: string, visitId: string
       ({ id, status }) => id === visitId && (status === 'scheduled' || status === 'in_progress'),
     )
   ) {
-    throw new Error(
+    throw new OfflineAssignmentChanged(
       'La visita ya no está abierta o asignada en esta fecha. El borrador sigue en el dispositivo.',
     )
   }

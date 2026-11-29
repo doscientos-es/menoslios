@@ -8,6 +8,7 @@ export type LocalVisitReportDraft = {
   operationId: string
   visitDay?: string
   delivery?: 'queued'
+  automatic?: true
 }
 
 const prefix = 'abaco:visit-report-draft:v1:'
@@ -103,6 +104,8 @@ export function readVisitReportLocalDraft(key: string): LocalVisitReportDraft | 
       (draft.baseRevision ?? -1) < 0 ||
       typeof draft.operationId !== 'string' ||
       (draft.delivery !== undefined && draft.delivery !== 'queued') ||
+      (draft.automatic !== undefined &&
+        (draft.automatic !== true || draft.delivery !== 'queued')) ||
       !draft.data ||
       typeof draft.data.notes !== 'string' ||
       (draft.data.recommendations !== undefined &&
@@ -123,6 +126,7 @@ export function readVisitReportLocalDraft(key: string): LocalVisitReportDraft | 
       operationId: draft.operationId,
       ...(validDraftVisitDay(draft.visitDay) ? { visitDay: draft.visitDay } : {}),
       ...(draft.delivery === 'queued' ? { delivery: draft.delivery } : {}),
+      ...(draft.automatic === true ? { automatic: true } : {}),
       data: {
         notes: draft.data.notes,
         ...(draft.data.recommendations !== undefined
@@ -141,7 +145,12 @@ export function writeVisitReportLocalDraft(key: string, draft: LocalVisitReportD
   try {
     const previous = readVisitReportLocalDraft(key)
     localStorage.setItem(key, JSON.stringify(draft))
-    if (!previous || previous.delivery !== draft.delivery || previous.visitDay !== draft.visitDay)
+    if (
+      !previous ||
+      previous.delivery !== draft.delivery ||
+      previous.visitDay !== draft.visitDay ||
+      previous.automatic !== draft.automatic
+    )
       notifyDraftChange()
     return true
   } catch {
