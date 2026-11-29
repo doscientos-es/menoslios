@@ -120,6 +120,7 @@ async function run() {
         assert.equal(url.search, '')
         const payloadBuffer = req.postDataBuffer()
         assert.ok(payloadBuffer?.includes(fixtureImage))
+        assert.ok(payloadBuffer?.includes(Buffer.from('name="cacheControl"\r\n\r\n3600\r\n')))
         assert.equal(req.headers()['x-upsert'], 'false')
         if (offline) return route.abort('internetdisconnected')
         const duplicate = uploads.includes(expected)

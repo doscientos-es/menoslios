@@ -94,6 +94,7 @@ describe('paper visit persistence', () => {
     await uploadSignedDocument('tenant-1', 'visit-1', file, 'operation-1')
     expect(mocks.upload).toHaveBeenCalledWith('tenant-1/visit-1/operation-1', file, {
       upsert: false,
+      cacheControl: '3600',
       contentType: 'application/pdf',
     })
     expect(mocks.upsert).toHaveBeenCalledWith(

@@ -1,10 +1,18 @@
-import type { FileStorage } from '@doscientos/files-core'
+import type { FileStorage, UploadInput } from '@doscientos/files-core'
 import { createSupabaseFileStorage } from '@doscientos/files-supabase'
 
 import { createBrowserSupabaseClient } from './client'
 
 export function browserFileStorage(bucket: string) {
   return createSupabaseFileStorage(createBrowserSupabaseClient(), { bucket })
+}
+
+/** Preserve Supabase Storage's prior default; the adapter forwards unset fields. */
+export function uploadStorageFile(
+  storage: Pick<FileStorage, 'upload'>,
+  input: Omit<UploadInput, 'upsert' | 'cacheControl'>,
+) {
+  return storage.upload({ ...input, cacheControl: '3600', upsert: false })
 }
 
 export async function downloadStorageBlob(storage: Pick<FileStorage, 'download'>, path: string) {

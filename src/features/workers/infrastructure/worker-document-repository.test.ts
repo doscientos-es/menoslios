@@ -29,6 +29,7 @@ describe('private worker documents', () => {
     expect(mocks.upload).toHaveBeenCalledWith('tenant/worker/document', file, {
       contentType: 'application/pdf',
       upsert: false,
+      cacheControl: '3600',
     })
     expect(mocks.rpc).toHaveBeenCalledWith('register_worker_document', {
       p_tenant_id: 'tenant',

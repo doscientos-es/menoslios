@@ -1,12 +1,14 @@
 import type { FileStorage, UploadInput } from '@doscientos/files-core'
 
+import { uploadStorageFile } from './browser-file-storage'
+
 /** Retry a stable operation path without replacing a previously uploaded object. */
 export async function uploadImmutableFile(
   storage: Pick<FileStorage, 'upload'>,
-  input: Omit<UploadInput, 'upsert'>,
+  input: Omit<UploadInput, 'upsert' | 'cacheControl'>,
 ) {
   try {
-    await storage.upload({ ...input, upsert: false })
+    await uploadStorageFile(storage, input)
   } catch (error) {
     const conflict =
       typeof error === 'object' &&

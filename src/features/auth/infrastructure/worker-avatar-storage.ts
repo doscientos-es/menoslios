@@ -1,5 +1,9 @@
 import { logoUpload, uploadExtension } from '@/shared/domain/upload-file'
-import { browserFileStorage, signedStorageUrl } from '@/shared/lib/supabase/browser-file-storage'
+import {
+  browserFileStorage,
+  signedStorageUrl,
+  uploadStorageFile,
+} from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 const bucket = 'worker-avatars'
@@ -29,7 +33,7 @@ export async function saveWorkerAvatar(tenantId: string, userId: string, file: F
     const extension = uploadExtension(file, logoUpload)
     path = `${tenantId}/${userId}/${crypto.randomUUID()}.${extension}`
     try {
-      await storage.upload({ path, body: file, contentType: file.type, upsert: false })
+      await uploadStorageFile(storage, { path, body: file, contentType: file.type })
     } catch {
       throw new Error('No se pudo subir la foto. Inténtalo de nuevo.')
     }

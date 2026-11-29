@@ -85,6 +85,7 @@ describe('contract signature persistence', () => {
       file,
       {
         upsert: false,
+        cacheControl: '3600',
         contentType: 'application/pdf',
       },
     )

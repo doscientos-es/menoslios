@@ -1,6 +1,10 @@
 import type { LedgerEntry } from '@/shared/domain/types'
 import { receiptUpload, uploadExtension } from '@/shared/domain/upload-file'
-import { browserFileStorage, downloadStorageBlob } from '@/shared/lib/supabase/browser-file-storage'
+import {
+  browserFileStorage,
+  downloadStorageBlob,
+  uploadStorageFile,
+} from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 type AttachmentOwner = Pick<LedgerEntry, 'tenantId' | 'id'>
@@ -46,11 +50,10 @@ export async function uploadLedgerAttachment(
   const key = ledgerAttachmentKey(pending)
   const path = `${folder(entry)}/${key}`
   try {
-    await browserFileStorage('ledger-attachments').upload({
+    await uploadStorageFile(browserFileStorage('ledger-attachments'), {
       path,
       body: pending.file,
       contentType: pending.file.type,
-      upsert: false,
     })
   } catch {
     // Keep the existing provider-specific check for an ambiguous upload outcome.
