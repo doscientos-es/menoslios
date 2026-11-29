@@ -31,6 +31,7 @@ import {
 } from '../application/visit-report-local-draft'
 import type { OfflineReportBase } from '../application/worker-offline-day'
 import { localVisitDay } from '../domain/next-assigned-visit'
+import { visitReportReviewAnchor } from '../domain/visit-report-close-review'
 import { ClosedVisitReport } from './closed-visit-report'
 import { VisitHandoffsPanel } from './visit-handoffs-panel'
 import { VisitMeasurementsPanel } from './visit-measurements-panel'
@@ -414,7 +415,13 @@ export function VisitReportEditor({
             </output>
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-1">
-                <h3 className="text-sm font-semibold">Lista de comprobación</h3>
+                <h3
+                  id={visitReportReviewAnchor(visit.id, 'checklist')}
+                  tabIndex={-1}
+                  className="focus-visible:outline-ring scroll-m-3 text-sm font-semibold outline-offset-2"
+                >
+                  Lista de comprobación
+                </h3>
                 {data.checklist.length ? (
                   <p className="text-muted-foreground text-xs">
                     {completedChecks} de {data.checklist.length} hechas
@@ -520,7 +527,13 @@ export function VisitReportEditor({
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div
+                id={visitReportReviewAnchor(visit.id, 'notes')}
+                tabIndex={-1}
+                role="group"
+                aria-label="Notas y seguimiento del parte"
+                className="focus-visible:outline-ring scroll-m-3 space-y-3 outline-offset-2"
+              >
                 <TextareaField
                   label="Notas del técnico"
                   value={data.notes}
