@@ -4,19 +4,27 @@ import { createRoot } from 'react-dom/client'
 
 import { AppRuntime } from '@/app/pwa/app-runtime'
 import { queryClient, router } from '@/app/router'
-import { sessionQuery } from '@/features/auth'
+import { sessionQuery } from '@/features/auth/application/auth-actions'
 import { clearVisitReportLocalDrafts } from '@/features/visits/application/visit-report-local-draft'
 import { purgeWorkerOfflinePackForSession } from '@/features/visits/application/worker-offline-pack'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
-import { resetStore, setRepository } from '@/shared/store/store'
-import { createSupabaseRepository } from '@/shared/store/supabase-repository'
+import { resetStore, setRepository, type TenantRepository } from '@/shared/store/store'
 
 import './styles.css'
 
 // Keeps the cached session in sync (sign-out in another tab, token refresh, password change).
 const supabase = createBrowserSupabaseClient()
-// All data is read and written through Supabase.
-setRepository(createSupabaseRepository(supabase))
+// Only the office uses the legacy business store. Its adapter is not needed
+// for login, platform administration or the technician's dedicated queries.
+let officeRepository: Promise<TenantRepository> | undefined
+const loadOfficeRepository = () =>
+  (officeRepository ??= import('@/shared/store/supabase-repository').then((module) =>
+    module.createSupabaseRepository(supabase),
+  ))
+setRepository({
+  load: async () => (await loadOfficeRepository()).load(),
+  save: async (previous, next) => (await loadOfficeRepository()).save(previous, next),
+})
 let activeUserId: string | undefined
 supabase.auth.onAuthStateChange((event, session) => {
   const nextUserId = session?.user.id

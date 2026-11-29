@@ -35,17 +35,31 @@ export function pwaPlugin(): Plugin {
       async handler(_options, bundle) {
         const worker = await readFile(`${root}/src/app/pwa/service-worker.js`, 'utf8')
         const manifest = await readFile(`${root}/public/manifest.webmanifest`)
-        const assets = Object.keys(bundle)
-          .filter(
-            (name) =>
-              name === 'index.html' ||
-              name.startsWith('assets/') ||
-              name.startsWith('menoslios-pwa-'),
-          )
-          .map((name) => `/${name}`)
-        if (!assets.includes('/index.html')) this.error('PWA: falta index.html en el build.')
-        assets.push('/manifest.webmanifest', '/menoslios-mark.svg')
-        assets.sort()
+        const entry = bundle['index.html']
+        if (entry?.type !== 'asset') this.error('PWA: falta index.html en el build.')
+        // Vite writes the entry's static dependencies as script, modulepreload
+        // and stylesheet links. The cold offline screen is part of this graph.
+        const shellUrls = [
+          ...String(entry.source).matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),
+        ].flatMap(([, url]) => (url ? [url] : []))
+        const essentials = [
+          '/index.html',
+          '/manifest.webmanifest',
+          '/menoslios-mark.svg',
+          ...shellUrls,
+          ...Object.keys(bundle)
+            .filter((name) => name.startsWith('menoslios-pwa-'))
+            .map((name) => `/${name}`),
+        ]
+        const precache = Array.from(new Set(essentials)).sort()
+        const assets = Array.from(
+          new Set([
+            ...precache,
+            ...Object.keys(bundle)
+              .filter((name) => name.startsWith('assets/'))
+              .map((name) => `/${name}`),
+          ]),
+        ).sort()
         const hash = createHash('sha256')
           .update(worker)
           .update(manifest)
@@ -62,7 +76,8 @@ export function pwaPlugin(): Plugin {
           fileName: 'sw.js',
           source: worker
             .replace('__PWA_VERSION__', version)
-            .replace('__PWA_ASSETS__', JSON.stringify(assets)),
+            .replace('__PWA_ASSETS__', JSON.stringify(assets))
+            .replace('__PWA_PRECACHE__', JSON.stringify(precache)),
         })
       },
     },

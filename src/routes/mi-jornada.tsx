@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { requirePermission, useSession } from '@/features/auth'
-import { MyDayPage, parseCalendarVisitLink } from '@/features/visits'
+import { MyDayPage } from '@/features/visits'
+import { parseCalendarVisitLink } from '@/features/visits/domain/calendar-visit-link'
 
 export const Route = createFileRoute('/mi-jornada')({
   beforeLoad: requirePermission('visits:assigned'),

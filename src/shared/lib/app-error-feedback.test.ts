@@ -27,3 +27,11 @@ it('provides a safe next step without echoing arbitrary thrown messages', () => 
     /internal credential/,
   )
 })
+
+it('offers a full reload for a missing build chunk but not while offline', () => {
+  const error = new TypeError(
+    'Failed to fetch dynamically imported module: https://app.test/assets/missing.js',
+  )
+  expect(describePageFailure(error, false)).toMatchObject({ reload: true })
+  expect(describePageFailure(error, true)).not.toHaveProperty('reload')
+})

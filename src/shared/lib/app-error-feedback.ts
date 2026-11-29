@@ -25,6 +25,17 @@ export function describePageFailure(error: unknown, offline: boolean) {
       title: 'Sin conexión',
       description: `Necesitas conexión para ${action}. Vuelve a conectarte y reintenta.`,
     }
+  if (
+    error instanceof Error &&
+    /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css/i.test(
+      error.message,
+    )
+  )
+    return {
+      title: 'No se pudo cargar esta pantalla',
+      description: 'Recarga la página para volver a descargarla.',
+      reload: true as const,
+    }
   if (typed?.check === 'configuration')
     return {
       title: 'La app no está disponible ahora',

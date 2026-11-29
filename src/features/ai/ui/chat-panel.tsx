@@ -292,15 +292,7 @@ export function AiChatPanel({
   if (!access.data) return null
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      {!open ? (
-        <Button
-          type="button"
-          className="fixed right-4 bottom-20 z-40 shadow-lg md:bottom-6"
-          onPress={() => onOpenChange(true)}
-        >
-          <Sparkle aria-hidden="true" className="size-4" /> Asistente
-        </Button>
-      ) : (
+      {open ? (
         <aside
           aria-label="Asistente de Menos Líos"
           className="bg-background border-border fixed right-2 bottom-2 z-40 flex h-[min(46rem,calc(100dvh-1rem))] w-[min(30rem,calc(100vw-1rem))] flex-col rounded-2xl border shadow-xl"
@@ -778,7 +770,7 @@ export function AiChatPanel({
             </ComposerPrimitive.Root>
           </div>
         </aside>
-      )}
+      ) : null}
     </AssistantRuntimeProvider>
   )
 }
