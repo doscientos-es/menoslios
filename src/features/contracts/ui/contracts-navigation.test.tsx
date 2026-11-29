@@ -3,6 +3,8 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { todayInMadrid } from '@/shared/lib/date-range'
+
 import { ContractsPage } from './contracts-page'
 
 const state = vi.hoisted(() => ({
@@ -12,7 +14,7 @@ const state = vi.hoisted(() => ({
   queries: [] as unknown[][],
   states: [] as unknown[],
   cursor: 0,
-  filter: undefined as ((value: string) => void) | undefined,
+  filters: new Map<string, (value: string) => void>(),
   actions: new Map<string, () => void>(),
   rows: [] as Array<() => void>,
   statuses: [] as string[],
@@ -30,7 +32,8 @@ vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof React>()),
   useState: (initial: unknown) => {
     const index = state.cursor++
-    if (!(index in state.states)) state.states[index] = initial
+    if (!(index in state.states))
+      state.states[index] = typeof initial === 'function' ? initial() : initial
     return [
       state.states[index],
       (value: unknown) => {
@@ -172,7 +175,7 @@ vi.mock('@/shared/ui/form', () => ({
     value: string
     onChange: (value: string) => void
   }) => {
-    state.filter = onChange
+    state.filters.set(label, onChange)
     return <span aria-label={label}>{value}</span>
   },
 }))
@@ -192,7 +195,7 @@ describe('contracts navigation', () => {
     state.navigate.mockClear()
     state.states = []
     state.cursor = 0
-    state.filter = undefined
+    state.filters.clear()
     state.actions.clear()
     state.rows = []
     state.statuses = []
@@ -286,12 +289,31 @@ describe('contracts navigation', () => {
     render()
     expect(state.queries.at(-1)).toEqual(['service-contracts', 'tenant', 1, 'all'])
     for (const status of ['inactive', 'active', 'all']) {
-      state.filter?.(status)
+      state.filters.get('Estado del contrato')?.(status)
       render()
       expect(state.queries.at(-1)).toEqual(['service-contracts', 'tenant', 0, status])
       await state.queryFn?.()
-      expect(state.loadContracts).toHaveBeenLastCalledWith('tenant', 0, status)
+      expect(state.loadContracts).toHaveBeenLastCalledWith('tenant', 0, status, undefined)
     }
+  })
+
+  it('combines date and state filters under the current tenant and resets pagination', async () => {
+    state.statuses = ['active']
+    const render = () => {
+      state.cursor = 0
+      return renderToStaticMarkup(<ContractsPage />)
+    }
+    render()
+    state.filters.get('Estado del contrato')?.('active')
+    render()
+    state.actions.get('Siguiente')?.()
+    render()
+    state.filters.get('Vencimiento')?.('expired')
+    render()
+    const window = { kind: 'expired', before: todayInMadrid() }
+    expect(state.queries.at(-1)).toEqual(['service-contracts', 'tenant', 0, 'active', window])
+    await state.queryFn?.()
+    expect(state.loadContracts).toHaveBeenLastCalledWith('tenant', 0, 'active', window)
   })
 
   it('renders contract rows with their next collection date and handles unscheduled collections', () => {

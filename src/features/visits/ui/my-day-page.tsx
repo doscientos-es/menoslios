@@ -51,9 +51,14 @@ import {
 import type { CalendarVisitLink } from '../domain/calendar-visit-link'
 import { nextAssignedVisit } from '../domain/next-assigned-visit'
 import { visitCanPrepareDelay } from '../domain/visit-delay-notice'
+import {
+  visitReportReviewAnchor,
+  type VisitReportReviewSection,
+} from '../domain/visit-report-close-review'
 import { MyVisitsCalendar } from './my-visits-calendar'
 import { useWorkerOfflineOutbox } from './use-worker-offline-outbox'
 import { groupVisitsByContractDay } from './visit-calendar-groups'
+import { VisitReportCloseReview } from './visit-report-close-review'
 import { VisitReportEditor } from './visit-report-editor'
 import { VisitSwapsPanel } from './visit-swaps-panel'
 import { WorkerAgendaChangeNotices } from './worker-agenda-change-notices'
@@ -306,9 +311,14 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     }
   }
 
-  function openReport(id: string, section?: EvidenceKind) {
+  function openReport(id: string, section?: EvidenceKind | VisitReportReviewSection) {
     if (openReportId !== id && !allowLeaveReport()) return
-    const anchor = section ? visitEvidenceAnchor(id, section) : reportAnchor(id)
+    const anchor =
+      section === 'checklist' || section === 'notes'
+        ? visitReportReviewAnchor(id, section)
+        : section
+          ? visitEvidenceAnchor(id, section)
+          : reportAnchor(id)
     setOpenReportId(id)
     setFocusTarget(anchor)
     if (openReportId === id) focusSection(anchor)
@@ -1003,14 +1013,16 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         )}
                       />
                     ) : null}
-                    {visit.status === 'in_progress' ? (
-                      <Button
-                        className="min-h-11"
-                        isDisabled={!online || Boolean(busyId)}
-                        onPress={() => void changeStatus(visit, 'completed')}
-                      >
-                        {busyId === visit.id ? 'Completando…' : 'Completar visita'}
-                      </Button>
+                    {visit.status === 'in_progress' && tenantId && userId ? (
+                      <VisitReportCloseReview
+                        visitId={visit.id}
+                        tenantId={tenantId}
+                        userId={userId}
+                        disabled={!online || Boolean(busyId)}
+                        completing={busyId === visit.id}
+                        onReview={(section) => openReport(visit.id, section)}
+                        onConfirm={() => void changeStatus(visit, 'completed')}
+                      />
                     ) : null}
                     <Button
                       variant="outline"

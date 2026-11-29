@@ -1,6 +1,65 @@
 {
   "releases": [
     {
+      "version": "0.0.42",
+      "date": "2026-11-29",
+      "title": "v0.0.42",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Preparar faltantes agrupados por proveedor (#80)",
+            "DEV-97 · Contratos que vencen en 30 o 60 días (#76)",
+            "DEV-98 · Repetir una visita puntual desde Trabajos (#81)",
+            "DEV-95: revisar el parte antes de completar la visita (#77)"
+          ]
+        },
+        {
+          "title": "Mejoras",
+          "items": [
+            "Evitar invocar workers con colas vacías (#78)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "f9582364024da4c4736b50eeee1bdb35c451d32f",
+          "type": "perf",
+          "scope": null,
+          "breaking": false,
+          "description": "Evitar invocar workers con colas vacías (#78)"
+        },
+        {
+          "sha": "9e75a3111b9c36ddb7856ae42a7d047150cd0b26",
+          "type": "feat",
+          "scope": "DEV-96",
+          "breaking": false,
+          "description": "Preparar faltantes agrupados por proveedor (#80)"
+        },
+        {
+          "sha": "86f9ccc88fdf93f9a7c2220ec56e014e3277eece",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-97 · Contratos que vencen en 30 o 60 días (#76)"
+        },
+        {
+          "sha": "ae69aa2d88d4f98778c4b87a342e1278ce5b67da",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-98 · Repetir una visita puntual desde Trabajos (#81)"
+        },
+        {
+          "sha": "a0a6c249889c9c8290d6262bc5c054366c80c188",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-95: revisar el parte antes de completar la visita (#77)"
+        }
+      ]
+    },
+    {
       "version": "0.0.41",
       "date": "2026-11-29",
       "title": "v0.0.41",
