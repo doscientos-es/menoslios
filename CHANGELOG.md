@@ -2,6 +2,14 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.43
+
+### Nuevas funciones
+
+- Qué toca hoy en el panel de oficina (#79)
+- Avisar de coincidencias exactas entre clientes (#83)
+- DEV-101 · Duración prevista y real en revisión de partes (#82)
+
 ## 2026-11-29 — v0.0.42
 
 ### Nuevas funciones

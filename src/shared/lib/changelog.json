@@ -1,6 +1,44 @@
 {
   "releases": [
     {
+      "version": "0.0.43",
+      "date": "2026-11-29",
+      "title": "v0.0.43",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Qué toca hoy en el panel de oficina (#79)",
+            "Avisar de coincidencias exactas entre clientes (#83)",
+            "DEV-101 · Duración prevista y real en revisión de partes (#82)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "76fcfacefa94217d358579f6617855bf91fabdc5",
+          "type": "feat",
+          "scope": "DEV-94",
+          "breaking": false,
+          "description": "Qué toca hoy en el panel de oficina (#79)"
+        },
+        {
+          "sha": "e2c94179946537a5b6bc421c4bfdad9e1ffa4ebd",
+          "type": "feat",
+          "scope": "DEV-100",
+          "breaking": false,
+          "description": "Avisar de coincidencias exactas entre clientes (#83)"
+        },
+        {
+          "sha": "25ce9ca918e6c4809714e0d16dbb55ffabb11ce8",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-101 · Duración prevista y real en revisión de partes (#82)"
+        }
+      ]
+    },
+    {
       "version": "0.0.42",
       "date": "2026-11-29",
       "title": "v0.0.42",
