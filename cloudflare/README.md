@@ -65,6 +65,22 @@ la invitación, las credenciales ni el contenido del formulario.
 
 ### Diagnóstico de enlaces públicos
 
+Antes de verificar una publicación, se puede reproducir la integración local
+desde la raíz del repositorio (Node y dependencias del proyecto instalados):
+
+```sh
+pnpm build:assets
+pnpm test:worker:smoke
+```
+
+Wrangler arranca en modo local y el upstream de las tres rutas públicas apunta
+a un servidor de prueba en `127.0.0.1`. No copiar claves de producción para este
+paso. El smoke valida una invitación ficticia, el portal con un grant simulado y
+la generación y descarga de un PDF real con una foto de prueba. Comprueba
+también que los identificadores no emitidos devuelven 404, no un fallo de
+configuración. No verifica los permisos ni bindings del entorno desplegado, ni
+la entrega de enlaces reales.
+
 La solicitud, el portal de clientes y la descarga del PDF distinguen un enlace no
 disponible, una caída temporal y un fallo de conexión en la pantalla. Si nuestro
 servidor devuelve un 5xx, añade una referencia opaca en `X-Menoslios-Reference`.

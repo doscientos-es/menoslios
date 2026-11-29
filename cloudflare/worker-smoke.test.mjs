@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 
@@ -32,6 +33,18 @@ const tenant = '5c000000-0000-4000-8000-000000000001'
 const versionId = '5c000000-0000-4000-8000-000000000002'
 const visit = '5c000000-0000-4000-8000-000000000003'
 const lease = '5c000000-0000-4000-8000-000000000004'
+const pdfToken = 'a'.repeat(64)
+const missingToken = 'b'.repeat(64)
+const intakeToken = 'c'.repeat(64)
+const revokedPdfToken = 'd'.repeat(64)
+const appOrigin = 'https://app.example.test'
+const digest = (key) => createHash('sha256').update(key).digest('hex')
+const photoPath = `${tenant}/${visit}/image.png`
+const pdfPath = `${tenant}/${versionId}.pdf`
+const signedPdfPath = `/object/sign/visit-report-pdfs/${pdfPath}`
+const signedPhotoPath = `/storage/v1/object/sign/visit-photos/${photoPath}`
+const intakeLookups = []
+const pdfLookups = []
 const photo = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWNYffb96rPvGSAUAEJCCZ0WY1CJAAAAAElFTkSuQmCC',
   'base64',
@@ -65,11 +78,17 @@ function startWorker(port, args) {
       '127.0.0.1',
       '--port',
       String(port),
+      '--inspector-port',
+      '0',
       '--show-interactive-dev-session=false',
       ...args,
     ],
     {
-      env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false' },
+      env: {
+        ...process.env,
+        CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false',
+        WRANGLER_SEND_METRICS: 'false',
+      },
       stdio: 'ignore',
     },
   )
@@ -91,7 +110,8 @@ async function waitUntilReady(url, child) {
 before(
   async () => {
     const handleMockRequest = async (request, response) => {
-      const path = new URL(request.url, 'http://localhost').pathname
+      const url = new URL(request.url, 'http://localhost')
+      const { pathname: path } = url
       requests.push(`${request.method} ${path}`)
       const chunks = []
       for await (const chunk of request) chunks.push(chunk)
@@ -107,13 +127,24 @@ before(
         events.push(JSON.parse(body.toString()))
         return json(null)
       }
+      if (path === '/rest/v1/rpc/guard_intervention_intake') {
+        assert.equal(request.method, 'POST')
+        assert.equal(request.headers.apikey, 'test-only')
+        const input = JSON.parse(body.toString())
+        intakeLookups.push(input)
+        return json(input.p_token_hash === digest(intakeToken) ? { state: 'pending' } : null)
+      }
       if (path === '/rest/v1/service_visit_report_shares') {
+        const tokenHash = url.searchParams.get('token_hash')
+        pdfLookups.push(tokenHash)
+        const revoked = tokenHash === `eq.${digest(revokedPdfToken)}`
+        if (!revoked && tokenHash !== `eq.${digest(pdfToken)}`) return json([])
         return json([
           {
             tenant_id: tenant,
             report_version_id: versionId,
             expires_at: '2099-01-01T00:00:00Z',
-            revoked_at: null,
+            revoked_at: revoked ? '2026-10-24T12:00:00Z' : null,
           },
         ])
       }
@@ -134,23 +165,50 @@ before(
               client: { name: 'Test' },
               visit: { id: visit, title: 'Test' },
               report: { data: {} },
-              photos: [{ storage_path: `${tenant}/${visit}/image.png`, phase: 'before' }],
+              photos: [{ storage_path: photoPath, phase: 'before' }],
             },
           },
         ])
       }
-      if (path === `/storage/v1/object/authenticated/visit-photos/${tenant}/${visit}/image.png`) {
+      if (path === '/functions/v1/public-visit-report') {
+        assert.deepEqual(JSON.parse(body.toString()), { token: pdfToken })
+        const origin = `http://127.0.0.1:${mock.address().port}`
+        return json({
+          version: 1,
+          closedAt: '2026-10-23T12:00:00Z',
+          company: { name: 'Empresa de prueba' },
+          client: { name: 'Cliente ficticio' },
+          visit: { title: 'Visita simulada', actualStartAt: '', actualEndAt: '' },
+          location: null,
+          asset: null,
+          report: { notes: '', checklist: [], recommendations: '', nextActions: '' },
+          measurements: [],
+          activities: [],
+          incidents: [],
+          photos: [{ phase: 'before', caption: 'Foto de prueba', url: origin + signedPhotoPath }],
+        })
+      }
+      if (
+        path === `/storage/v1/object/authenticated/visit-photos/${photoPath}` ||
+        path === signedPhotoPath
+      ) {
         return response
           .writeHead(200, { 'content-type': 'image/png' })
           .end(invalidPhoto ? 'invalid' : photo)
       }
-      if (path === `/storage/v1/object/info/visit-report-pdfs/${tenant}/${versionId}.pdf`) {
+      if (path === `/storage/v1/object/info/visit-report-pdfs/${pdfPath}`) {
         return response.writeHead(uploadedPdf ? 200 : 404).end()
       }
-      if (path === `/storage/v1/object/sign/visit-report-pdfs/${tenant}/${versionId}.pdf`) {
-        return json({ signedURL: '/object/sign/visit-report-pdfs/example.pdf?token=test' })
+      if (path === `/storage/v1${signedPdfPath}`) {
+        if (request.method === 'GET' && uploadedPdf && url.searchParams.get('token') === 'fixture')
+          return response.writeHead(200, { 'content-type': 'application/pdf' }).end(uploadedPdf)
+        assert.equal(request.method, 'POST')
+        assert.deepEqual(JSON.parse(body.toString()), { expiresIn: 60 })
+        return json({ signedURL: `${signedPdfPath}?token=fixture` })
       }
-      if (path === `/storage/v1/object/visit-report-pdfs/${tenant}/${versionId}.pdf`) {
+      if (path === `/storage/v1/object/visit-report-pdfs/${pdfPath}`) {
+        assert.equal(request.method, 'POST')
+        assert.equal(request.headers['content-type'], 'application/pdf')
         uploadedPdf = body
         return json({})
       }
@@ -183,7 +241,9 @@ before(
       '--var',
       'CRON_SECRET:test-only',
       '--var',
-      'APP_ORIGIN:https://app.example.test',
+      `APP_ORIGIN:${appOrigin}`,
+      '--var',
+      `APP_URL:${appOrigin}`,
       '--var',
       'OPENAI_API_KEY:test-only',
     ])
@@ -263,6 +323,39 @@ void test('workerd renders a PDF with transformed photo evidence', async () => {
   assert.ok(pdf.includes(Buffer.from('/Subtype /Image')))
 })
 
+void test('intervention check resolves an issued invitation locally, rejects unissued and wrong-origin requests', async () => {
+  const check = (token, origin = appOrigin) =>
+    fetch(`${workerUrl}/api/intervention-request/check`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: origin,
+        'Sec-Fetch-Site': 'same-origin',
+        'X-Request-Invitation': token,
+      },
+      body: '{}',
+    })
+  const allowed = await check(intakeToken)
+  assert.equal(allowed.status, 200)
+  assert.deepEqual(await allowed.json(), { available: true })
+  assert.match(allowed.headers.get('cache-control'), /no-store/)
+  const missing = await check(missingToken)
+  assert.equal(missing.status, 404)
+  assert.deepEqual(await missing.json(), { error: 'unavailable_link' })
+  assert.equal(missing.headers.get('x-menoslios-reference'), null)
+  const badOrigin = await check(intakeToken, 'https://other.example.test')
+  assert.equal(badOrigin.status, 403)
+  assert.deepEqual(await badOrigin.json(), { error: 'forbidden' })
+  assert.deepEqual(
+    intakeLookups,
+    [intakeToken, missingToken].map((token) => ({
+      p_token_hash: digest(token),
+      p_op: null,
+      p_with_photos: null,
+    })),
+  )
+})
+
 void test('PDF job downloads evidence, uploads the PDF and marks the job ready', async () => {
   const response = await fetch(`${workerUrl}/api/visit_report_pdf_worker`, {
     method: 'POST',
@@ -280,13 +373,59 @@ void test('PDF job downloads evidence, uploads the PDF and marks the job ready',
   })
 })
 
-void test('public report endpoint reuses and signs a previously generated PDF', async () => {
-  const response = await fetch(`${workerUrl}/api/visit_report_pdf`, {
+function requestPublicPdf(token) {
+  return fetch(`${workerUrl}/api/visit_report_pdf`, {
     method: 'POST',
-    body: JSON.stringify({ token: 'a'.repeat(64) }),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
   })
+}
+
+void test('public report renders, uploads and serves a real PDF when no cached object exists', async () => {
+  uploadedPdf = undefined
+  const start = requests.length
+  const response = await requestPublicPdf(pdfToken)
   assert.equal(response.status, 200)
-  assert.match((await response.json()).url, /download=parte-de-visita\.pdf$/)
+  assert.match(response.headers.get('cache-control'), /no-store/)
+  const { url } = await response.json()
+  assert.equal(
+    url,
+    `http://127.0.0.1:${mock.address().port}/storage/v1${signedPdfPath}?token=fixture&download=parte-de-visita.pdf`,
+  )
+  const download = await fetch(url)
+  assert.equal(download.status, 200)
+  assert.equal(download.headers.get('content-type'), 'application/pdf')
+  const pdf = Buffer.from(await download.arrayBuffer())
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+  assert.ok(pdf.includes(Buffer.from('/Subtype /Image')))
+  assert.deepEqual(pdf, uploadedPdf)
+  assert.ok(requests.slice(start).includes('POST /functions/v1/public-visit-report'))
+
+  const warm = requests.length
+  const cached = await requestPublicPdf(pdfToken)
+  assert.equal(cached.status, 200)
+  assert.deepEqual(await cached.json(), { url })
+  assert.ok(!requests.slice(warm).includes('POST /functions/v1/public-visit-report'))
+  assert.ok(!requests.slice(warm).includes(`POST /storage/v1/object/visit-report-pdfs/${pdfPath}`))
+})
+
+void test('unissued and revoked report links do not touch storage or generate a PDF', async () => {
+  const start = requests.length
+  const lookupStart = pdfLookups.length
+  for (const token of [missingToken, revokedPdfToken]) {
+    const response = await requestPublicPdf(token)
+    assert.equal(response.status, 404)
+    assert.deepEqual(await response.json(), { error: 'not_found' })
+    assert.equal(response.headers.get('x-menoslios-reference'), null)
+  }
+  assert.deepEqual(requests.slice(start), [
+    'GET /rest/v1/service_visit_report_shares',
+    'GET /rest/v1/service_visit_report_shares',
+  ])
+  assert.deepEqual(
+    pdfLookups.slice(lookupStart),
+    [missingToken, revokedPdfToken].map((token) => `eq.${digest(token)}`),
+  )
 })
 
 void test('PDF job retries when the photo cannot be transformed', async () => {
