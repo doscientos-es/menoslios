@@ -78,6 +78,27 @@ describe('visit report recovery', () => {
     ])
   })
 
+  it('indexes only known delivery metadata and does not lose a draft with unknown metadata', () => {
+    const key = visitReportDraftKey('a', 'b', 'queued')
+    const draft = {
+      baseRevision: 1,
+      data: { notes: 'No perder', checklist: [] },
+      operationId: 'original',
+      visitDay: '2026-11-27',
+      delivery: 'queued',
+    } as const
+    writeVisitReportLocalDraft(key, {
+      ...draft,
+      data: { ...draft.data, checklist: [] },
+      deliveryIssue: 'retry',
+    })
+    expect(listVisitReportLocalDrafts('a', 'b')).toEqual([
+      { visitId: 'queued', day: '2026-11-27', delivery: 'queued', deliveryIssue: 'retry' },
+    ])
+    values.set(key, JSON.stringify({ ...draft, deliveryIssue: 'unknown' }))
+    expect(readVisitReportLocalDraft(key)).toEqual(draft)
+  })
+
   it('leaves newer changes from another tab alone when removing an already saved draft', () => {
     const key = visitReportDraftKey('a', 'b', 'recent')
     writeVisitReportLocalDraft(key, {

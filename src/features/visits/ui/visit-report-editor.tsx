@@ -13,7 +13,11 @@ import { TextareaField } from '@/shared/ui/form'
 import { WorkerLoading } from '@/shared/ui/worker-state'
 
 import { visitEvidenceAnchor } from '../application/pending-visit-evidence'
-import { sendQueuedVisitReport } from '../application/send-queued-visit-report'
+import {
+  markQueuedReportIssue,
+  queuedReportDeliveryIssue,
+  sendQueuedVisitReport,
+} from '../application/send-queued-visit-report'
 import type { VisitSummary } from '../application/visit-actions'
 import {
   loadVisitReport,
@@ -185,8 +189,9 @@ export function VisitReportEditor({
 
   function keepLocalVersion() {
     if (!draft || !report.isSuccess || busy) return
+    const { deliveryIssue: _previousIssue, ...copy } = draft
     const updated = {
-      ...draft,
+      ...copy,
       visitDay: localVisitDay(visit),
       baseRevision: serverRevision,
       operationId: crypto.randomUUID(),
@@ -257,6 +262,8 @@ export function VisitReportEditor({
         if (result.state === 'conflict') {
           queryClient.setQueryData<VisitReport | null>(queryKey, result.serverReport)
           setReviewConflictId(draft.operationId)
+          const updated = markQueuedReportIssue(key, draft.operationId, 'review')
+          if (updated) setDraft(updated)
           return
         }
         acknowledge(draft, result.revision, result.serverReport)
@@ -278,6 +285,14 @@ export function VisitReportEditor({
       if (!browserOnline()) {
         if (!queued) saveAsPending(draft)
         return
+      }
+      if (queued) {
+        const updated = markQueuedReportIssue(
+          key,
+          draft.operationId,
+          queuedReportDeliveryIssue(error),
+        )
+        if (updated) setDraft(updated)
       }
       const fresh = queued ? null : await report.refetch()
       if (!scopeIsCurrent()) return
@@ -619,7 +634,13 @@ export function VisitReportEditor({
                     ? localStorageFailed
                       ? 'Cambios sin guardar; el dispositivo no pudo conservar una copia.'
                       : queued
-                        ? 'Pendiente de enviar · todavía no recibido por la empresa.'
+                        ? !online
+                          ? 'Esperando conexión · el parte sigue en este dispositivo.'
+                          : draft?.deliveryIssue === 'review'
+                            ? 'Requiere revisión · el parte sigue en este dispositivo.'
+                            : draft?.deliveryIssue === 'retry'
+                              ? 'Sin acuse de la empresa · puedes reintentar el envío.'
+                              : 'Pendiente de enviar · todavía no recibido por la empresa.'
                         : 'Borrador en este dispositivo. Guarda el parte para enviarlo a la empresa.'
                     : received !== null
                       ? `Recibido por la empresa · revisión ${received}`

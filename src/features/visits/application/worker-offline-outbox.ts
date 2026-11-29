@@ -1,11 +1,13 @@
-import { sendQueuedVisitReport } from './send-queued-visit-report'
+import {
+  markQueuedReportIssue,
+  queuedReportDeliveryIssue,
+  sendQueuedVisitReport,
+} from './send-queued-visit-report'
 import {
   readVisitReportLocalDraft,
   removeVisitReportLocalDraft,
   visitReportDraftKey,
-  writeVisitReportLocalDraft,
 } from './visit-report-local-draft'
-import { OfflineAssignmentChanged } from './worker-offline-day'
 import {
   notifyWorkerReceipt,
   readWorkerOfflinePack,
@@ -53,12 +55,6 @@ export async function flushAutomaticWorkerReports({
       )
     }
 
-    function leaveForManualReview() {
-      if (!draft) return
-      const { automatic: _automatic, ...manual } = draft
-      writeVisitReportLocalDraft(key, manual)
-    }
-
     try {
       const receipt = await sendQueuedVisitReport({
         tenantId,
@@ -70,7 +66,7 @@ export async function flushAutomaticWorkerReports({
       })
       if (!stillActive()) continue
       if (receipt.state === 'conflict') {
-        leaveForManualReview()
+        markQueuedReportIssue(key, draft.operationId, 'review')
         result.needsReview++
         continue
       }
@@ -78,12 +74,8 @@ export async function flushAutomaticWorkerReports({
       result.received++
     } catch (error) {
       if (!stillActive()) continue
-      // Keep the command but don't automatically retry definitive access errors.
-      if (
-        error instanceof OfflineAssignmentChanged ||
-        (error instanceof Error && ['42501', 'P0402', 'P0409'].includes(String(error.cause)))
-      )
-        leaveForManualReview()
+      // Keep the same operation (including its receipt key). Definitive failures stop auto-send.
+      markQueuedReportIssue(key, draft.operationId, queuedReportDeliveryIssue(error))
       result.needsReview++
     }
   }

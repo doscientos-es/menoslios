@@ -5,8 +5,14 @@ import {
   saveVisitReport,
   type VisitReport,
 } from './visit-report-actions'
-import { equalVisitReportData, type LocalVisitReportDraft } from './visit-report-local-draft'
-import { requireOpenAssignedVisit } from './worker-offline-day'
+import {
+  equalVisitReportData,
+  readVisitReportLocalDraft,
+  writeVisitReportLocalDraft,
+  type LocalVisitReportDraft,
+  type VisitReportDeliveryIssue,
+} from './visit-report-local-draft'
+import { OfflineAssignmentChanged, requireOpenAssignedVisit } from './worker-offline-day'
 
 type QueuedReportCommand = {
   tenantId: string
@@ -20,6 +26,33 @@ type QueuedReportCommand = {
 export type QueuedReportResult =
   | { state: 'received'; revision: number; serverReport: VisitReport | null }
   | { state: 'conflict'; serverReport: VisitReport | null }
+
+class ReviewQueuedReport extends Error {}
+
+export function queuedReportDeliveryIssue(error: unknown): VisitReportDeliveryIssue {
+  return error instanceof OfflineAssignmentChanged ||
+    error instanceof ReviewQueuedReport ||
+    (error instanceof Error && ['42501', 'P0402', 'P0409'].includes(String(error.cause)))
+    ? 'review'
+    : 'retry'
+}
+
+/** Record a status for this command only, never replacing newer changes in another editor. */
+export function markQueuedReportIssue(
+  key: string,
+  expectedOperationId: string,
+  issue: VisitReportDeliveryIssue,
+) {
+  const current = readVisitReportLocalDraft(key)
+  if (current?.operationId !== expectedOperationId || current.delivery !== 'queued') return null
+  const { automatic, ...draft } = current
+  const updated: LocalVisitReportDraft = {
+    ...draft,
+    ...(issue === 'retry' && automatic ? { automatic } : {}),
+    deliveryIssue: issue,
+  }
+  return writeVisitReportLocalDraft(key, updated) ? updated : null
+}
 
 export async function sendQueuedVisitReport({
   tenantId,
@@ -48,7 +81,9 @@ export async function sendQueuedVisitReport({
       found.revision !== draft.baseRevision + 1 ||
       !equalVisitReportData(found.data, draft.data)
     ) {
-      throw new Error('El acuse no corresponde a esta versión. Se conserva el borrador local.')
+      throw new ReviewQueuedReport(
+        'El acuse no corresponde a esta versión. Se conserva el borrador local.',
+      )
     }
     return found.revision
   }
@@ -75,7 +110,7 @@ export async function sendQueuedVisitReport({
       data: draft.data,
     })
     if (revision !== draft.baseRevision + 1)
-      throw new Error('La respuesta no confirma la revisión esperada.')
+      throw new ReviewQueuedReport('La respuesta no confirma la revisión esperada.')
     return { state: 'received', revision, serverReport: null }
   } catch (error) {
     // The network may have lost the response after commit. Content equality alone
