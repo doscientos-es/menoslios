@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.45
+
+### Nuevas funciones
+
+- Update save method to return reload requirement after edits
+- Implement pagination for fetching all pages of data
+
 ## 2026-11-29 — v0.0.44
 
 ### Nuevas funciones

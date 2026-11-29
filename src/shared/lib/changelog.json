@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.45",
+      "date": "2026-11-29",
+      "title": "v0.0.45",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Update save method to return reload requirement after edits",
+            "Implement pagination for fetching all pages of data"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6820c4abc92f91adc081eb74d67894317abc79ab",
+          "type": "feat",
+          "scope": "store",
+          "breaking": false,
+          "description": "Update save method to return reload requirement after edits"
+        },
+        {
+          "sha": "ed5027736a86eb85cbeb0718fa43f9b425d7f114",
+          "type": "feat",
+          "scope": "supabase",
+          "breaking": false,
+          "description": "Implement pagination for fetching all pages of data"
+        }
+      ]
+    },
+    {
       "version": "0.0.44",
       "date": "2026-11-29",
       "title": "v0.0.44",
