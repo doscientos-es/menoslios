@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.47
+
+### Nuevas funciones
+
+- Implement server-side pagination and queries
+
 ## 2026-11-29 — v0.0.46
 
 ### Nuevas funciones

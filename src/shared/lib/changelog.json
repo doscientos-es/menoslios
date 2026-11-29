@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.47",
+      "date": "2026-11-29",
+      "title": "v0.0.47",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Implement server-side pagination and queries"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "359a1cff4a5e339750fb4f00ca3ef0a99990cf36",
+          "type": "feat",
+          "scope": "invoices, ledger, estimates",
+          "breaking": false,
+          "description": "Implement server-side pagination and queries"
+        }
+      ]
+    },
+    {
       "version": "0.0.46",
       "date": "2026-11-29",
       "title": "v0.0.46",
