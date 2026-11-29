@@ -35,7 +35,7 @@ async function run() {
     const payload = Buffer.from(JSON.stringify({ sub: user.id, exp })).toString('base64url')
     await context.addInitScript(
       (session) => {
-        const setItem = Storage.prototype.setItem
+        const setItem = Reflect.get(Storage.prototype, 'setItem')
         Object.defineProperty(Storage.prototype, 'setItem', {
           value(key, value) {
             if (window.blockDraftStorage && key.startsWith('abaco:visit-report-draft:'))
