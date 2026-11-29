@@ -7,7 +7,7 @@ import {
   PageHeaderTitle,
   toast,
 } from '@doscientos/ui'
-import { EnvelopeSimple, Printer } from '@phosphor-icons/react'
+import { EnvelopeSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useRef, useState, type ReactNode } from 'react'
@@ -121,8 +121,11 @@ export function PublishedEstimatePage({
 
   const workId = accepted ? existingWork.data : null
   const contractId = accepted ? existingContract.data : null
-  const manualApproval = accepted ? manualAcceptance.data : null
   const { automaticContract, conversionDestination } = snapshot.estimate
+  const canPlanWork = accepted && conversionDestination !== 'contract' && can(role, 'work:write')
+  const emailIsPrimary = !workId && !contractId && !canPlanWork
+
+  const manualApproval = accepted ? manualAcceptance.data : null
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-8">
@@ -132,9 +135,7 @@ export function PublishedEstimatePage({
             {estimate.number} <StatusBadge status={estimate.status} />
           </PageHeaderTitle>
           <p className="text-muted-foreground text-sm">
-            {conversionDestination === 'contract'
-              ? 'Mantenimiento · con contrato'
-              : 'Instalación · obra puntual'}
+            {conversionDestination === 'contract' ? 'Mantenimiento' : 'Instalación'}
           </p>
         </PageHeaderHeading>
         <PageHeaderActions>
@@ -157,7 +158,7 @@ export function PublishedEstimatePage({
             >
               {conversionDestination !== 'contract' ? 'Planear trabajo' : 'Abrir trabajo'}
             </Link>
-          ) : accepted && conversionDestination !== 'contract' && can(role, 'work:write') ? (
+          ) : canPlanWork ? (
             <Button
               isDisabled={converting || existingWork.isPending || existingWork.isError}
               onPress={() => void convertToWork()}
@@ -170,29 +171,23 @@ export function PublishedEstimatePage({
               Abrir contrato
             </Link>
           ) : null}
-          <Button
-            variant="outline"
-            aria-label="Enviar por email"
-            className="max-sm:min-h-11 max-sm:w-11 max-sm:px-0"
-            onPress={() => void actions.sendByEmail()}
-          >
-            <EnvelopeSimple aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">Enviar por email</span>
-          </Button>
-          <Button
-            variant="outline"
-            aria-label="Imprimir o guardar PDF"
-            className="max-sm:min-h-11 max-sm:w-11 max-sm:px-0"
-            onPress={print}
-          >
-            <Printer aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">Imprimir o guardar PDF</span>
-          </Button>
+          {emailIsPrimary ? (
+            <Button
+              aria-label="Enviar por email"
+              className="max-sm:min-h-11"
+              onPress={() => void actions.sendByEmail()}
+            >
+              <EnvelopeSimple aria-hidden="true" className="size-4" />
+              Enviar por email
+            </Button>
+          ) : null}
           <EstimateOptionsMenu
             estimateId={estimateId}
             draft={false}
             onCopyLink={actions.copyPublicLink}
             onSendWhatsapp={actions.sendByWhatsapp}
+            {...(!emailIsPrimary ? { onSendEmail: actions.sendByEmail } : {})}
+            onPrint={print}
           />
         </PageHeaderActions>
       </PageHeader>

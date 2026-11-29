@@ -1,6 +1,10 @@
 import {
   Button,
   ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   IconButton,
   Input,
   Table,
@@ -10,7 +14,7 @@ import {
   TableRow,
   toast,
 } from '@doscientos/ui'
-import { Eye, Plus, Trash } from '@phosphor-icons/react'
+import { DotsThree, Eye, Plus, Trash } from '@phosphor-icons/react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -87,27 +91,33 @@ function EstimateActions({
   onOpen: () => void
   onDelete: () => void
 }) {
+  if (!canDelete || estimate.status !== 'draft') return null
+
   return (
-    <div className="inline-flex items-center gap-1">
+    <DropdownMenuTrigger>
       <IconButton
-        label={`Abrir presupuesto ${estimate.number}`}
-        variant="outline"
+        label={`Acciones de presupuesto ${estimate.number}`}
+        variant="ghost"
         className="max-md:min-h-11 max-md:min-w-11"
-        onPress={onOpen}
       >
-        <Eye aria-hidden="true" className="size-4" />
+        <DotsThree weight="bold" aria-hidden="true" className="size-5" />
       </IconButton>
-      {canDelete && estimate.status === 'draft' ? (
-        <IconButton
-          label={`Eliminar presupuesto ${estimate.number}`}
-          variant="ghost"
-          className="text-destructive max-md:min-h-11 max-md:min-w-11"
-          onPress={onDelete}
+      <DropdownMenuContent placement="bottom end" aria-label={`Presupuesto ${estimate.number}`}>
+        <DropdownMenuItem aria-label={`Abrir presupuesto ${estimate.number}`} onAction={onOpen}>
+          <Eye aria-hidden="true" className="size-4" />
+          Abrir
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          aria-label={`Eliminar presupuesto ${estimate.number}`}
+          variant="destructive"
+          onAction={onDelete}
         >
           <Trash aria-hidden="true" className="size-4" />
-        </IconButton>
-      ) : null}
-    </div>
+          Eliminar borrador
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenuTrigger>
   )
 }
 
@@ -188,10 +198,11 @@ export function EstimateListPage() {
       <WorkspacePageHeading
         title="Presupuestos"
         actions={
-          <Button aria-label="Crear presupuesto" className="max-md:min-h-11" onPress={startNew}>
+          <Button aria-label="Nuevo presupuesto" className="max-md:min-h-11" onPress={startNew}>
             <Plus aria-hidden="true" className="size-4" />
-            <span className="md:hidden">Nuevo</span>
-            <span className="max-md:hidden">Crear presupuesto</span>
+            <span>
+              Nuevo<span className="max-sm:sr-only"> presupuesto</span>
+            </span>
           </Button>
         }
       />
@@ -320,11 +331,9 @@ export function EstimateListPage() {
         estimates.length === 0 ? (
           <EmptyPanel
             icon={fieldIcons.file}
-            title="Aún no has hecho ningún presupuesto"
-            description="Crea el primero en menos de un minuto: eliges el cliente, añades las partidas y se lo envías."
-          >
-            <Button onPress={startNew}>+ Crear mi primer presupuesto</Button>
-          </EmptyPanel>
+            title="Sin presupuestos"
+            description="Elige un cliente y añade las partidas de la propuesta."
+          />
         ) : followUp !== 'todos' && !query && status === 'all' && purpose === 'all' ? (
           <EmptyPanel
             icon={fieldIcons.file}
@@ -333,7 +342,6 @@ export function EstimateListPage() {
                 ? 'Sin presupuestos con vigencia pasada'
                 : 'Ningún presupuesto espera respuesta'
             }
-            description="Aquí solo aparecen presupuestos enviados y todavía sin una respuesta registrada."
           >
             <Button variant="outline" onPress={() => selectFollowUp('todos')}>
               Ver todos
@@ -343,7 +351,7 @@ export function EstimateListPage() {
           <EmptyPanel
             icon={fieldIcons.search}
             title="Sin resultados"
-            description="Prueba otra búsqueda o limpia los filtros para ver todos los presupuestos."
+            description="Prueba otro término o quita algún filtro."
           >
             <Button
               variant="outline"
@@ -368,13 +376,13 @@ export function EstimateListPage() {
                 <Link
                   to="/presupuestos/$estimateId"
                   params={{ estimateId: estimate.id }}
-                  className="active:bg-muted/60 block space-y-1 rounded-lg px-3 pt-3"
+                  className="focus-visible:ring-ring hover:bg-muted/50 active:bg-muted/60 block space-y-1 rounded-lg px-3 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
                 >
                   <span className="flex items-start justify-between gap-3">
                     <span className="min-w-0 font-medium break-words">{estimate.title}</span>
                     <StatusBadge status={estimate.status} />
                   </span>
-                  <span className="text-muted-foreground block text-xs max-md:text-[0.8125rem]">
+                  <span className="text-muted-foreground block text-sm leading-snug">
                     {estimate.number} ·{' '}
                     {clients.find((c) => c.id === estimate.clientId)?.name ?? 'Sin cliente'}
                     {' · '}
@@ -433,7 +441,7 @@ export function EstimateListPage() {
                           <Link
                             to="/presupuestos/$estimateId"
                             params={{ estimateId: estimate.id }}
-                            className="underline-offset-4 hover:underline"
+                            className="focus-visible:ring-ring rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                           >
                             {estimate.title}
                           </Link>

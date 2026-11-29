@@ -76,6 +76,21 @@ vi.mock('@doscientos/ui', () => {
       mocks.actions.set(label, [...(mocks.actions.get(label) ?? []), onPress])
       return <button aria-label={label} />
     },
+    DropdownMenuTrigger: Container,
+    DropdownMenuContent: Container,
+    DropdownMenuSeparator: () => <hr />,
+    DropdownMenuItem: ({
+      children,
+      'aria-label': label,
+      onAction,
+    }: {
+      children: ReactNode
+      'aria-label': string
+      onAction: () => void
+    }) => {
+      mocks.actions.set(label, [...(mocks.actions.get(label) ?? []), onAction])
+      return <button aria-label={label}>{children}</button>
+    },
     ConfirmDialog: (props: NonNullable<typeof mocks.dialog>) => {
       mocks.dialog = props
       return null
@@ -184,10 +199,10 @@ describe('estimate list actions', () => {
 
   it('offers opening and deleting drafts on mobile and desktop, but never deletes a published estimate', () => {
     const html = renderToStaticMarkup(<EstimateListPage />)
-    expect(html).toContain('Acciones')
+    expect(html).toContain('aria-label="Acciones de presupuesto P-1"')
     expect(mocks.actions.get('Abrir presupuesto P-1')).toHaveLength(2)
     expect(mocks.actions.get('Eliminar presupuesto P-1')).toHaveLength(2)
-    expect(mocks.actions.get('Abrir presupuesto P-2')).toHaveLength(2)
+    expect(mocks.actions.has('Acciones de presupuesto P-2')).toBe(false)
     expect(mocks.actions.has('Eliminar presupuesto P-2')).toBe(false)
     mocks.actions.get('Abrir presupuesto P-1')?.[0]?.()
     expect(mocks.navigate).toHaveBeenCalledWith({
@@ -223,7 +238,8 @@ describe('estimate list actions', () => {
     mocks.invoices = [{ tenantId: 'tenant', estimateId: 'draft', milestoneId: 'milestone' }]
     renderToStaticMarkup(<EstimateListPage />)
     expect(mocks.actions.has('Eliminar presupuesto P-1')).toBe(false)
-    expect(mocks.actions.get('Abrir presupuesto P-1')).toHaveLength(2)
+    expect(mocks.actions.has('Acciones de presupuesto P-1')).toBe(false)
+    expect(mocks.rows).toHaveLength(2)
   })
 
   it('shows a clear error if deletion becomes invalid after opening confirmation', () => {

@@ -1,5 +1,11 @@
-import { Button, Input } from '@doscientos/ui'
-import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import {
+  Button,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Input,
+} from '@doscientos/ui'
+import { CaretDownIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 
 import type { WorkPlanningSearch } from '@/shared/domain/work-planning-search'
 import { calendarDate, dateValue } from '@/shared/lib/date-range'
@@ -81,21 +87,34 @@ export function PlanningToolbar({
           onViewChange={(period) => onChange({ period })}
           actions={
             <>
-              <fieldset className="flex items-center gap-0.5">
-                <legend className="sr-only">Vista de trabajos</legend>
-                {(Object.keys(views) as AgendaView[]).map((id) => (
-                  <Button
-                    key={id}
-                    size="sm"
-                    className="max-md:min-h-11"
-                    variant={view === id ? 'outline' : 'ghost'}
-                    aria-pressed={view === id}
-                    onPress={() => onChange({ view: id })}
-                  >
-                    {views[id]}
-                  </Button>
-                ))}
-              </fieldset>
+              <DropdownMenuTrigger>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="max-md:min-h-11"
+                  aria-label={`Vista: ${views[view]}`}
+                >
+                  {views[view]}
+                  <CaretDownIcon aria-hidden="true" className="size-3.5" />
+                </Button>
+                <DropdownMenuContent
+                  placement="bottom end"
+                  selectionMode="single"
+                  disallowEmptySelection
+                  selectedKeys={[view]}
+                >
+                  {(Object.keys(views) as AgendaView[]).map((id) => (
+                    <DropdownMenuItem
+                      id={id}
+                      key={id}
+                      textValue={views[id]}
+                      onAction={() => onChange({ view: id })}
+                    >
+                      {views[id]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenuTrigger>
               <Button size="sm" className="max-md:min-h-11" onPress={onCreate}>
                 <PlusIcon aria-hidden="true" />
                 Nueva visita
@@ -160,10 +179,7 @@ export function PlanningToolbar({
           </Button>
         ) : null}
         {count !== undefined ? (
-          <output
-            aria-live="polite"
-            className="text-muted-foreground ml-auto text-xs tabular-nums max-md:text-[0.8125rem]"
-          >
+          <output aria-live="polite" className="text-muted-foreground ml-auto text-sm tabular-nums">
             {count} {count === 1 ? 'trabajo' : 'trabajos'}
           </output>
         ) : null}
