@@ -337,3 +337,22 @@ que lee la landing. La cuota anual base se calcula como 10 mensualidades; cada
 asiento adicional se factura por 12 meses. Los módulos se tarifan por empresa
 salvo IA (una licencia individual en el alta). Se conservan las condiciones
 pactadas y los importes de facturas ya emitidas.
+
+### Incidencias técnicas abiertas
+
+**Superadmin → Incidencias** muestra solo los grupos abiertos: empresa verificada
+(o plataforma), área, HTTP, causa normalizada, repeticiones, primera y última
+detección y referencia opaca. Se refresca cada 30 s con la pantalla visible. Marcar
+un grupo como resuelto elimina la fila; una ocurrencia posterior crea otro grupo
+sin historial. Si cambió desde que se abrió la página, la acción no borra los fallos
+nuevos. El límite de 5.000 grupos conserva los abiertos y se anuncia en la bandeja.
+
+El Worker de Cloudflare registra únicamente respuestas HTTP 5xx finales de rutas
+`/api/` seleccionadas. Solo se asigna una empresa cuando el servidor ya autorizó
+esa operación para ella (hoy: sugerencias y chat de IA antes del streaming).
+Las peticiones del navegador a Supabase, los fallos en streams HTTP 200 y los
+fallos antes de ejecutar el Worker no entran en esta bandeja. No se almacenan
+cuerpos, correos, IP, tokens, URL ni errores brutos. El registro es asíncrono y
+necesita acceso a la base de datos con el secreto de servidor ya existente:
+si faltan el binding o Supabase, la bandeja no es una prueba de salud y se deben
+consultar los diagnósticos del despliegue.

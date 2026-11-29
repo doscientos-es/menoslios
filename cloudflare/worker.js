@@ -11,6 +11,7 @@ import stripeWebhook from '../api/stripe_connect_webhook'
 import reportPdf from '../api/visit_report_pdf'
 import reportPdfWorker from '../api/visit_report_pdf_worker'
 import { interventionIntake } from './intervention-intake.js'
+import { recordFinalFailure } from './open-incidents.js'
 import { publicPricing } from './public-pricing.js'
 
 const handlers = {
@@ -38,11 +39,27 @@ const server = createServer((request, response) => {
 })
 server.listen(8080)
 export default {
-  fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
-    if (pathname.startsWith('/api/intervention-request/')) return interventionIntake(request, env)
-    if (pathname === '/api/public-pricing') return publicPricing(request, env)
-    if (pathname.startsWith('/api/')) return handleAsNodeRequest(8080, request)
-    return env.ASSETS.fetch(request)
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    let response
+    try {
+      if (pathname.startsWith('/api/intervention-request/')) {
+        response = await interventionIntake(request, env)
+      } else if (pathname === '/api/public-pricing') {
+        response = await publicPricing(request, env)
+      } else {
+        response = await handleAsNodeRequest(8080, request)
+      }
+    } catch {
+      response = Response.json(
+        { error: 'unavailable' },
+        {
+          status: 500,
+          headers: { 'Cache-Control': 'no-store' },
+        },
+      )
+    }
+    return recordFinalFailure(pathname, response, env, ctx)
   },
 }

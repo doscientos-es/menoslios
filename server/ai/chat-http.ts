@@ -9,6 +9,7 @@ import {
 import { z } from 'zod'
 
 import { maxChatRequestBytes } from '../../src/features/ai/domain/chat-attachment-limits.js'
+import { incidentReferenceHeader, newIncidentReference } from '../incident-reference.js'
 import { readJson, reply } from '../visit-report-pdf/http.js'
 import { validateChatAttachments } from './chat-attachments.js'
 import { chatTools, type streamChat } from './chat-provider.js'
@@ -150,7 +151,17 @@ export function createChatHandler(dependencies: Dependencies) {
         }),
       })
     } catch {
-      if (!response.headersSent) return reply(response, 503, { error: 'unavailable' })
+      if (!response.headersSent) {
+        response.setHeader(
+          incidentReferenceHeader,
+          newIncidentReference({
+            area: 'ai_chat',
+            reason: 'ai_unavailable',
+            tenant: tenantId,
+          }),
+        )
+        return reply(response, 503, { error: 'unavailable' })
+      }
       response.end()
     } finally {
       response.off('close', onClose)

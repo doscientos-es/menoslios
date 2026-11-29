@@ -27,6 +27,7 @@ let workerUrl
 let probeUrl
 const events = []
 const requests = []
+const openIncidents = []
 const tenant = '5c000000-0000-4000-8000-000000000001'
 const versionId = '5c000000-0000-4000-8000-000000000002'
 const visit = '5c000000-0000-4000-8000-000000000003'
@@ -97,6 +98,10 @@ before(
       const body = Buffer.concat(chunks)
       const json = (data) =>
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data))
+      if (path === '/rest/v1/rpc/platform_record_open_incident') {
+        openIncidents.push(JSON.parse(body.toString()))
+        return json(true)
+      }
       if (path === '/rest/v1/rpc/receive_stripe_connect_event') {
         if (failWebhook) return response.writeHead(500).end()
         events.push(JSON.parse(body.toString()))
@@ -180,7 +185,7 @@ before(
       '--var',
       'APP_ORIGIN:https://app.example.test',
       '--var',
-      'GEMINI_API_KEY:test-only',
+      'OPENAI_API_KEY:test-only',
     ])
     probe = startWorker(probePort, ['--config', 'cloudflare/wrangler.probe.jsonc'])
     await Promise.all([waitUntilReady(workerUrl, worker), waitUntilReady(probeUrl, probe)])
@@ -231,8 +236,23 @@ void test('Stripe webhook verifies raw bytes and persists before acknowledging',
   assert.equal((await send(`${payload} `)).status, 400)
   assert.equal(events.length, 1)
   failWebhook = true
-  assert.equal((await send(payload)).status, 503)
+  const failure = await send(payload)
+  assert.equal(failure.status, 503)
+  const reference = failure.headers.get('X-Menoslios-Reference')
+  assert.match(reference, /^[0-9a-f-]{36}$/)
   failWebhook = false
+  for (let i = 0; i < 40 && !openIncidents.length; i++)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.deepEqual(openIncidents, [
+    {
+      p_tenant: null,
+      p_area: 'stripe_connect',
+      p_status: 503,
+      p_reason: 'server_failure',
+      p_upstream_status: 0,
+      p_reference: reference,
+    },
+  ])
 })
 
 void test('workerd renders a PDF with transformed photo evidence', async () => {
