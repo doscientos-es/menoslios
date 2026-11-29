@@ -164,7 +164,7 @@ describe('acceso a la aprobación del presupuesto', () => {
     state.status = 'accepted'
     state.purpose = 'work'
     const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
-    expect(html).toContain('Instalación · obra puntual')
+    expect(html).toContain('>Instalación<')
     expect(html).toContain('Planear trabajo')
     expect(html).not.toContain('Crear contrato')
   })
@@ -376,7 +376,8 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(html).toContain('Cliente')
     expect(html).toContain('2026-12-01')
     expect(html).toContain('aria-label="Enviar por email"')
-    expect(html).toContain('aria-label="Imprimir o guardar PDF"')
+    expect(html).toContain('aria-label="Más opciones del presupuesto"')
+    expect(html).not.toContain('aria-label="Imprimir o guardar PDF"')
     expect(html).toContain('aria-label="Páginas del presupuesto"')
     expect(html).toContain('max-h-[65dvh]')
   })

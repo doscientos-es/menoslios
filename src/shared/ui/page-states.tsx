@@ -98,7 +98,7 @@ export function EmptyPanel({
 }: {
   icon: ReactNode
   title: string
-  description: string
+  description?: string
   children?: ReactNode
 }) {
   return (
@@ -110,7 +110,9 @@ export function EmptyPanel({
         {icon}
       </span>
       <DataViewStateTitle>{title}</DataViewStateTitle>
-      <DataViewStateDescription className="max-w-sm">{description}</DataViewStateDescription>
+      {description ? (
+        <DataViewStateDescription className="max-w-sm">{description}</DataViewStateDescription>
+      ) : null}
       {children ? <DataViewStateActions>{children}</DataViewStateActions> : null}
     </DataViewState>
   )

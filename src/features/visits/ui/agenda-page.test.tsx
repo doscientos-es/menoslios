@@ -80,6 +80,20 @@ vi.mock('@doscientos/ui', () => {
       if (Array.isArray(children) && onPress) mocks.buttons.set(String(children[1]), onPress)
       return <button aria-label={ariaLabel}>{children}</button>
     },
+    DropdownMenuTrigger: Container,
+    DropdownMenuContent: Container,
+    DropdownMenuItem: ({
+      children,
+      textValue,
+      onAction,
+    }: {
+      children: ReactNode
+      textValue: string
+      onAction: () => void
+    }) => {
+      mocks.buttons.set(textValue, onAction)
+      return <button>{children}</button>
+    },
     Input: ({
       'aria-label': label,
       onChange,

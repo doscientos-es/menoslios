@@ -44,6 +44,7 @@ const tables = {
   tenants: [{ id: tenant, name: 'Empresa ficticia' }],
   clients: [{ id: client, tenant_id: tenant, name: 'Cliente ficticio' }],
   estimates: [
+    estimate(5, 'draft', null, 'Borrador de prueba'),
     estimate(3, 'sent', '2090-12-13', 'Enviado futuro'),
     estimate(2, 'sent', '2020-01-08', 'Enviado antiguo'),
     estimate(4, 'accepted', '2020-01-07', 'Ya aceptado'),
@@ -118,6 +119,24 @@ async function main() {
     }
     const shown = (text) => page.getByText(text, { exact: true }).filter({ visible: true }).first()
     await page.goto(`${origin}/presupuestos`)
+    await page.getByRole('button', { name: 'Nuevo presupuesto' }).waitFor()
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 740 })
+      const actions = page
+        .getByRole('button', { name: 'Acciones de presupuesto P-5' })
+        .filter({ visible: true })
+      await actions.press('Enter')
+      const menu = page.getByRole('menu', { name: 'Presupuesto P-5' })
+      await menu.waitFor()
+      await menu.getByRole('menuitem', { name: 'Eliminar presupuesto P-5' }).press('Enter')
+      const confirmation = page.getByRole('alertdialog', { name: '¿Eliminar presupuesto?' })
+      await confirmation.getByRole('button', { name: 'Cancelar' }).press('Enter')
+      await confirmation.waitFor({ state: 'hidden' })
+      assert.equal(new URL(page.url()).pathname, '/presupuestos')
+      await shown('Borrador de prueba').waitFor()
+      await noOverflow()
+    }
+    await page.setViewportSize({ width: 320, height: 740 })
     const quotes = page.getByRole('group', { name: 'Seguimiento de presupuestos' })
     const awaiting = quotes.getByRole('button', { name: 'Sin respuesta 3' })
     await awaiting.tap()

@@ -90,7 +90,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
         <PageHeaderHeading>
           <PageHeaderTitle>{client.name}</PageHeaderTitle>
         </PageHeaderHeading>
-        <PageHeaderActions>
+        <PageHeaderActions className="min-w-0 flex-wrap">
           {canWrite ? (
             <>
               <Link
