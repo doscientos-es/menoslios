@@ -96,7 +96,12 @@ describe('report review inbox', () => {
     button('Revisar parte').onPress()
     render()
     expect(mocks.reportProps).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 'company', visitId: 'visit', versionId: 'version' }),
+      expect.objectContaining({
+        tenantId: 'company',
+        visitId: 'visit',
+        versionId: 'version',
+        showOfficeTiming: true,
+      }),
       undefined,
     )
     expect(button('Marcar como revisado').isDisabled).toBe(true)
