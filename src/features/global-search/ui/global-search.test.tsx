@@ -3,6 +3,7 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { rememberSection } from '../application/recent-sections'
 import type { SearchItem } from '../domain/search'
 import { GlobalSearch, type SearchMode } from './global-search'
 
@@ -31,7 +32,10 @@ vi.mock('react', async (load) => ({
     ]
   },
 }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mocks.navigate,
+  useRouterState: () => '/clientes',
+}))
 vi.mock('../application/use-search-results', () => ({
   useSearchResults: () => ({
     items: mocks.items,
@@ -67,20 +71,26 @@ vi.mock('@doscientos/ui', () => ({
 
 const navigation: SearchItem[] = [
   {
-    id: 'clients',
+    id: 'page:/clientes',
     title: 'Clientes',
     category: 'Navegación',
     shortcut: 'g c',
     target: { to: '/clientes' },
   },
-  { id: 'work', title: 'Planificación', category: 'Navegación', target: { to: '/trabajos' } },
+  {
+    id: 'page:/trabajos',
+    title: 'Planificación',
+    category: 'Navegación',
+    target: { to: '/trabajos' },
+  },
 ]
-function render(navigationOnly = false) {
+function render(navigationOnly = false, recentScope?: string) {
   mocks.cursor = 0
   return renderToStaticMarkup(
     <GlobalSearch
       navigation={navigation}
       navigationOnly={navigationOnly}
+      recentScope={recentScope}
       mode={mocks.mode}
       onModeChange={(mode) => {
         mocks.mode = mode
@@ -181,5 +191,29 @@ describe('global command palette', () => {
     key('Enter')
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/clientes' })
     expect(mocks.mode).toBeNull()
+  })
+
+  it('puts authorized recents first in mobile and keyboard search, never retaining record results', () => {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => storage.get(key),
+      setItem: (key: string, value: string) => storage.set(key, value),
+    })
+    try {
+      rememberSection('company-a', 'page:/facturas')
+      rememberSection('company-a', 'page:/trabajos')
+      mocks.mode = 'mobile'
+      const html = render(false, 'company-a')
+      expect(html).toContain('Secciones recientes primero')
+      expect(html).not.toContain('Facturas')
+      expect(mocks.input['aria-activedescendant']).toMatch(/page:\/trabajos$/)
+      key('Enter')
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/trabajos' })
+
+      mocks.mode = 'search'
+      expect(render(false, 'company-b')).not.toContain('Secciones recientes primero')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -1,12 +1,18 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- An editable ARIA combobox requires a custom listbox, not a native select. */
 import { Button, Dialog, DialogContent, DialogTitle, Input, Kbd } from '@doscientos/ui'
 import { ArrowElbowDownLeft, MagnifyingGlass, Question, ArrowRight } from '@phosphor-icons/react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import type { TenantData } from '@/shared/domain/types'
 
 import { shortcutCommand } from '../application/keyboard-shortcuts'
+import {
+  currentSectionId,
+  prioritizeRecentSections,
+  readRecentSectionIds,
+  rememberSection,
+} from '../application/recent-sections'
 import { useSearchResults } from '../application/use-search-results'
 import type { SearchItem } from '../domain/search'
 
@@ -18,18 +24,25 @@ export function GlobalSearch({
   data,
   navigation,
   navigationOnly = false,
+  recentScope,
   mode,
   onModeChange,
 }: {
   data?: TenantData | undefined
   navigation: SearchItem[]
   navigationOnly?: boolean
+  recentScope?: string | undefined
   mode: SearchMode
   onModeChange: (mode: SearchMode) => void
 }) {
   const open = mode !== null
   const help = mode === 'help'
   const navigate = useNavigate()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const sectionId = currentSectionId(navigation, pathname)
+  useEffect(() => {
+    rememberSection(recentScope, sectionId)
+  }, [recentScope, sectionId])
   useEffect(() => {
     let prefixUntil = 0
     function onKeyDown(event: KeyboardEvent) {
@@ -143,9 +156,11 @@ export function GlobalSearch({
               </div>
             ) : (
               <SearchPanel
+                key={recentScope}
                 data={data}
                 navigation={navigation}
                 navigationOnly={navigationOnly}
+                recentScope={recentScope}
                 focusInput={mode !== 'mobile'}
                 onSelect={(item) => {
                   onModeChange(null)
@@ -164,19 +179,25 @@ function SearchPanel({
   data,
   navigation,
   navigationOnly,
+  recentScope,
   focusInput,
   onSelect,
 }: {
   data?: TenantData | undefined
   navigation: SearchItem[]
   navigationOnly: boolean
+  recentScope?: string | undefined
   focusInput: boolean
   onSelect: (item: SearchItem) => void
 }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listId = useId()
-  const { items, loading, failed, retry } = useSearchResults(data, navigation, query, true)
+  const results = useSearchResults(data, navigation, query, true)
+  const { loading, failed, retry } = results
+  const { items, recentIds } = query.trim()
+    ? { items: results.items, recentIds: null }
+    : prioritizeRecentSections(results.items, readRecentSectionIds(recentScope))
   const selected = items[Math.min(active, Math.max(0, items.length - 1))]
   const optionRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -230,9 +251,11 @@ function SearchPanel({
             ? 'Buscando…'
             : query.trim()
               ? `${items.length} resultados`
-              : navigationOnly
-                ? 'Ir a una sección'
-                : 'Ir a una sección o buscar un recurso'}
+              : recentIds?.size
+                ? 'Secciones recientes primero'
+                : navigationOnly
+                  ? 'Ir a una sección'
+                  : 'Ir a una sección o buscar un recurso'}
         </output>
         <div id={listId} role="listbox" aria-label="Resultados de búsqueda">
           {items.map((item) => (
@@ -253,7 +276,9 @@ function SearchPanel({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{item.title}</span>
-                <span className="text-muted-foreground block text-xs">{item.category}</span>
+                <span className="text-muted-foreground block text-xs">
+                  {recentIds?.has(item.id) ? 'Sección reciente' : item.category}
+                </span>
               </span>
               {item.shortcut ? (
                 <Kbd className="hidden md:inline-flex">{item.shortcut}</Kbd>

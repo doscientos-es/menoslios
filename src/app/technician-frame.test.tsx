@@ -39,6 +39,7 @@ vi.mock('@/features/auth', () => ({
   roleLabels: { user: 'Usuario', admin: 'Administrador' },
 }))
 vi.mock('@/features/global-search', () => ({
+  recentSectionScope: () => undefined,
   GlobalSearch: ({ data }: { data?: unknown }) => (
     <span>{data ? 'Datos de empresa' : 'Buscar secciones'}</span>
   ),
