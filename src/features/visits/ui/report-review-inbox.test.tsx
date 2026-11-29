@@ -24,6 +24,7 @@ vi.mock('@doscientos/ui', () => ({
   toast: { success: vi.fn(), error: mocks.error },
 }))
 vi.mock('@tanstack/react-query', () => ({
+  queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
   useQuery: ({ queryKey }: { queryKey: string[] }) =>
     queryKey[0] === 'pending-report-reviews'
@@ -96,7 +97,12 @@ describe('report review inbox', () => {
     button('Revisar parte').onPress()
     render()
     expect(mocks.reportProps).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 'company', visitId: 'visit', versionId: 'version' }),
+      expect.objectContaining({
+        tenantId: 'company',
+        visitId: 'visit',
+        versionId: 'version',
+        showOfficeTiming: true,
+      }),
       undefined,
     )
     expect(button('Marcar como revisado').isDisabled).toBe(true)

@@ -25,7 +25,13 @@ export type ClosedVisitReport = {
     client: { name: string }
     location: { name: string; address: string } | null
     asset: { name: string } | null
-    visit: { title: string; actual_start_at: string | null; actual_end_at: string | null }
+    visit: {
+      title: string
+      scheduled_start_at?: string | null
+      scheduled_end_at?: string | null
+      actual_start_at: string | null
+      actual_end_at: string | null
+    }
     report: { revision: number; data: VisitReportData }
     tasks: { id: string; title: string; status: string; phase: string }[]
     measurements: {

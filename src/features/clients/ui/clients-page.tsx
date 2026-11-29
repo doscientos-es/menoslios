@@ -74,6 +74,7 @@ export function ClientsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [toArchive, setToArchive] = useState<Client | null>(null)
   const [workbookOpen, setWorkbookOpen] = useState(false)
+  const keysForImport = importOpen ? clientKeys(clients, tenant.id) : undefined
 
   const visible = clients.filter(
     (client) =>
@@ -157,24 +158,28 @@ export function ClientsPage() {
           onClose={() => setWorkbookOpen(false)}
         />
       ) : null}
-      <ImportDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        schema={clientImportSchema}
-        existingKeys={clientKeys(clients)}
-        onImport={(values) => {
-          const kind = types.data?.[0]?.value
-          if (!kind)
-            throw new Error('No hay tipos de cliente disponibles. Recarga y vuelve a intentarlo.')
-          updateTenantData((data) => ({
-            ...data,
-            clients: [
-              ...values.map((v) => ({ id: newId(), tenantId: data.tenant.id, ...v, kind })),
-              ...data.clients,
-            ],
-          }))
-        }}
-      />
+      {keysForImport ? (
+        <ImportDialog
+          key={tenant.id}
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          schema={clientImportSchema}
+          existingKeys={keysForImport.blocking}
+          advisoryKeys={keysForImport.advisory}
+          onImport={(values) => {
+            const kind = types.data?.[0]?.value
+            if (!kind)
+              throw new Error('No hay tipos de cliente disponibles. Recarga y vuelve a intentarlo.')
+            updateTenantData((data) => ({
+              ...data,
+              clients: [
+                ...values.map((v) => ({ id: newId(), tenantId: data.tenant.id, ...v, kind })),
+                ...data.clients,
+              ],
+            }))
+          }}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input

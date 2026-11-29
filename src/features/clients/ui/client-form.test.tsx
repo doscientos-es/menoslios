@@ -3,6 +3,8 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { Client } from '@/shared/domain/types'
+
 import type { ServiceLocation } from '../domain/client-location'
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   buttons: new Map<string, () => void>(),
   locations: [] as ServiceLocation[],
+  clients: [] as Client[],
   passportStatus: 'success' as 'success' | 'pending' | 'error',
   refetch: vi.fn(),
   types: [
@@ -98,7 +101,7 @@ vi.mock('../application/client-types', () => ({
   clientTypesQuery: (id: string) => ({ queryKey: ['client-types', id] }),
 }))
 vi.mock('@/shared/store/store', () => ({
-  useTenantData: () => ({ clients: [], tenant: { id: 'tenant' } }),
+  useTenantData: () => ({ clients: mocks.clients, tenant: { id: 'tenant' } }),
   synchronizeStoreSaves: mocks.synchronize,
 }))
 vi.mock('@/shared/ui/form', () => {
@@ -187,6 +190,7 @@ beforeEach(() => {
   mocks.blocker = null
   mocks.buttons.clear()
   mocks.locations = []
+  mocks.clients = []
   mocks.passportStatus = 'success'
   vi.clearAllMocks()
   mocks.create.mockReturnValue('new-client')
@@ -209,6 +213,22 @@ beforeEach(() => {
 })
 
 describe('client form', () => {
+  it('explains shared contact matches without blocking a new client', async () => {
+    mocks.clients = [
+      { ...client, name: 'Contacto actual', phone: '+34 612 345 678' },
+      { ...client, id: 'elsewhere', tenantId: 'other', name: 'Otra empresa', phone: '612345678' },
+    ]
+    const markup = render('dialog', null, { name: 'Otra ficha', phone: '612 345 678' })
+    expect(markup).toContain('Coincidencias para revisar')
+    expect(markup).toContain('Contacto actual')
+    expect(markup).toContain('mismo teléfono')
+    expect(markup).toContain('Un teléfono o email puede pertenecer a varias fichas')
+    expect(markup).not.toContain('Otra empresa')
+    mocks.submit?.()
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Otra ficha' }))
+    await vi.waitFor(() => expect(mocks.saved).toHaveBeenCalledWith('new-client'))
+  })
+
   it('updates streamed fields without overwriting edits or allowing submission during streaming', async () => {
     render('dialog', null, undefined, { name: 'Mar' }, true)
     mocks.effects.forEach((effect) => effect())
