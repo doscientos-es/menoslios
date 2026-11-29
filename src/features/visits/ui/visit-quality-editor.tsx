@@ -137,6 +137,7 @@ export function VisitQualityEditor({
           tenantId={tenantId}
           visitId={record.visit_id}
           versionId={record.report_version_id}
+          showOfficeTiming
         />
       ) : null}
       {showHistory ? (

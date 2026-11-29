@@ -142,6 +142,7 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
                   tenantId={tenantId}
                   visitId={report.visit_id}
                   versionId={report.report_version_id}
+                  showOfficeTiming
                 />
                 <VisitMaterialsForReview tenantId={tenantId} visitId={report.visit_id} />
                 <div className="flex flex-wrap gap-2">
