@@ -15,19 +15,32 @@ const mocks = vi.hoisted(() => ({
   address: 'Calle Ávila 4',
   latitude: null as number | null,
   longitude: null as number | null,
+  copyStatus: 'idle',
+  clipboardWrite: vi.fn(),
+  setCopy: vi.fn(),
   start: vi.fn(),
   actions: new Map<string, () => void>(),
 }))
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof React>()),
-  useState: () => [null, mocks.start],
+  useState: (initial: unknown) =>
+    initial === 'idle' ? [mocks.copyStatus, mocks.setCopy] : [null, mocks.start],
 }))
 vi.mock('@doscientos/ui', () => {
   const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>
   return {
-    Button: ({ children, onPress }: { children: string; onPress: () => void }) => {
-      mocks.actions.set(children, onPress)
-      return <button>{children}</button>
+    Button: ({
+      'aria-label': label,
+      children,
+      onPress,
+    }: {
+      'aria-label'?: string
+      children: ReactNode
+      onPress: () => void
+    }) => {
+      if (label) mocks.actions.set(label, onPress)
+      if (typeof children === 'string') mocks.actions.set(children, onPress)
+      return <button aria-label={label}>{children}</button>
     },
     IconButton: ({ label, onPress }: { label: string; onPress: () => void }) => {
       mocks.actions.set(label, onPress)
@@ -123,6 +136,7 @@ beforeEach(() => {
   mocks.address = 'Calle Ávila 4'
   mocks.latitude = null
   mocks.longitude = null
+  mocks.copyStatus = 'idle'
 })
 
 describe('client service centres', () => {
@@ -178,12 +192,38 @@ describe('client service centres', () => {
     expect(html).not.toContain('La dirección puede estar incompleta')
   })
 
+  it('copies only the full postal address and announces success or a manual fallback', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: mocks.clipboardWrite } })
+    try {
+      const render = () => renderToStaticMarkup(<ClientPassportPage clientId="client" />)
+      expect(render()).toContain('aria-label="Copiar dirección de Office centre"')
+      mocks.clipboardWrite.mockResolvedValueOnce(undefined)
+      mocks.actions.get('Copiar dirección de Office centre')?.()
+      expect(mocks.clipboardWrite).toHaveBeenCalledWith('Calle Ávila 4, 05001, Ávila')
+      await Promise.resolve()
+      expect(mocks.setCopy).toHaveBeenLastCalledWith('copied')
+      mocks.copyStatus = 'copied'
+      expect(render()).toMatch(/aria-live="polite"[^>]*><p[^>]*>Dirección copiada/)
+
+      mocks.clipboardWrite.mockRejectedValueOnce(new Error('blocked'))
+      mocks.actions.get('Copiar dirección de Office centre')?.()
+      await Promise.resolve()
+      expect(mocks.setCopy).toHaveBeenLastCalledWith('failed')
+      mocks.copyStatus = 'failed'
+      expect(render()).toContain('Selecciona la dirección para copiarla manualmente.')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('uses coordinates without a street and falls back when coordinates are invalid', () => {
     mocks.address = ''
     mocks.latitude = 0
     mocks.longitude = 0
     let html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('destination=0%2C0')
+    expect(html).toContain('Sin dirección postal')
+    expect(html).not.toContain('Copiar dirección')
     expect(html).toContain(' · Ávila')
     expect(html).not.toContain('Sin dirección de visita.')
 
@@ -202,6 +242,7 @@ describe('client service centres', () => {
     expect(html).toContain('WhatsApp no disponible: sin teléfono.')
     expect(html).toContain('WhatsApp no disponible: revisa el teléfono')
     expect(html).toContain('Sin dirección de visita.')
+    expect(html).not.toContain('Copiar dirección')
     expect(html).toContain(' · Ávila')
     expect(html).not.toContain('https://wa.me/')
     expect(html).not.toContain('https://www.google.com/maps/')
