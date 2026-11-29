@@ -11,20 +11,26 @@ import { EventCalendar } from '@/shared/ui/event-calendar'
 import { WorkerLoading, WorkerState } from '@/shared/ui/worker-state'
 
 import { listMyVisits } from '../application/visit-actions'
+import { workerWeekSummary } from '../domain/worker-week-summary'
 import { toCalendarWallTime } from './agenda-calendar'
 import { groupVisitsByContractDay, type VisitCalendarGroup } from './visit-calendar-groups'
 import { WorkerVisitStatus } from './worker-visit-status'
+import { WorkerWeekSummary } from './worker-week-summary'
 
 const dateLabel = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' })
 
 export function MyVisitsCalendar({
   tenantId,
+  userId,
+  online,
   date,
   onDateChange,
   onSelectDay,
   onOpenVisit,
 }: {
   tenantId: string
+  userId: string
+  online: boolean
   date: string
   onDateChange: (date: string) => void
   onSelectDay: (date: string) => void
@@ -35,7 +41,7 @@ export function MyVisitsCalendar({
   const value = calendarDate(date)
   const { from, to } = calendarVisibleRange(value, view)
   const visits = useQuery({
-    queryKey: ['my-visits', tenantId, 'calendar', from, to],
+    queryKey: ['my-visits', tenantId, 'calendar', userId, from, to],
     queryFn: async () => {
       // The assigned-visits API accepts at most 32 calendar days per request.
       const firstEnd = moveDays(from, 31) < to ? moveDays(from, 31) : to
@@ -93,8 +99,15 @@ export function MyVisitsCalendar({
           }
         />
       </div>
-      {visits.isPending ? <WorkerLoading label="Cargando calendario…" /> : null}
-      {visits.isError && !visits.data ? (
+      {online && visits.isPending ? <WorkerLoading label="Cargando calendario…" /> : null}
+      {!online ? (
+        <output className="text-muted-foreground block text-sm">
+          {visits.data
+            ? 'Sin conexión. Se muestran los últimos datos de este calendario.'
+            : 'Este calendario aún no está disponible sin conexión.'}
+        </output>
+      ) : null}
+      {online && visits.isError && !visits.data ? (
         <WorkerState
           error
           title="No se pudo cargar el calendario"
@@ -102,7 +115,7 @@ export function MyVisitsCalendar({
           onRetry={() => void visits.refetch()}
         />
       ) : null}
-      {visits.isError && visits.data ? (
+      {online && visits.isError && visits.data ? (
         <div
           role="alert"
           className="border-border bg-card flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
@@ -114,12 +127,19 @@ export function MyVisitsCalendar({
         </div>
       ) : null}
       {visits.data && view === 'week' ? (
-        <WeekAgenda
-          groups={groups}
-          today={today}
-          onSelectDay={onSelectDay}
-          onOpenVisit={onOpenVisit}
-        />
+        <>
+          <WorkerWeekSummary
+            summary={workerWeekSummary(from, visits.data)}
+            today={today}
+            onSelectDay={onSelectDay}
+          />
+          <WeekAgenda
+            groups={groups}
+            today={today}
+            onSelectDay={onSelectDay}
+            onOpenVisit={onOpenVisit}
+          />
+        </>
       ) : null}
       {visits.data && view === 'month' ? (
         <>

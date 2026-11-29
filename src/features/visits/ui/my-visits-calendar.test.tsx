@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   selectedId: null as string | null,
   view: 'week' as 'week' | 'month',
   actions: new Map<string, () => void>(),
+  queryKey: [] as readonly unknown[],
   query: null as null | (() => Promise<unknown>),
   items: [] as CalendarEvent[],
   click: null as null | ((item: CalendarEvent) => void),
@@ -62,7 +63,14 @@ vi.mock('@/shared/ui/calendar-toolbar', () => ({
   },
 }))
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: ({ queryFn }: { queryFn: () => Promise<unknown> }) => {
+  useQuery: ({
+    queryKey,
+    queryFn,
+  }: {
+    queryKey: readonly unknown[]
+    queryFn: () => Promise<unknown>
+  }) => {
+    mocks.queryKey = queryKey
     mocks.query = queryFn
     return { data: mocks.data }
   },
@@ -93,6 +101,7 @@ describe('calendario de trabajos del usuario', () => {
     mocks.actions.clear()
     mocks.data = []
     mocks.query = null
+    mocks.queryKey = []
     mocks.items = []
     mocks.click = null
     mocks.selectDay = null
@@ -104,6 +113,8 @@ describe('calendario de trabajos del usuario', () => {
     const html = renderToStaticMarkup(
       <MyVisitsCalendar
         tenantId="tenant"
+        userId="technician"
+        online
         date="2026-11-13"
         onDateChange={vi.fn()}
         onSelectDay={vi.fn()}
@@ -119,6 +130,48 @@ describe('calendario de trabajos del usuario', () => {
     expect(mocks.view).toBe('month')
   })
 
+  it('summarizes all seven dates and opens their exact local day using one scoped query', () => {
+    const completed = {
+      id: 'done',
+      title: 'Completada',
+      status: 'completed',
+      timezone: 'Europe/Madrid',
+      scheduled_start_at: '2026-11-08T23:30:00Z',
+      scheduled_end_at: '2026-11-09T00:30:00Z',
+    }
+    mocks.data = [
+      completed,
+      { ...completed, id: 'active', status: 'in_progress' },
+      { ...completed, id: 'scheduled', status: 'scheduled' },
+      { ...completed, id: 'canceled', status: 'canceled' },
+    ]
+    const selectDay = vi.fn()
+    const html = renderToStaticMarkup(
+      <MyVisitsCalendar
+        tenantId="tenant"
+        userId="another-user"
+        online
+        date="2026-11-13"
+        onDateChange={vi.fn()}
+        onSelectDay={selectDay}
+        onOpenVisit={vi.fn()}
+      />,
+    )
+    expect(html).toContain('1 visita hecha · 2 visitas previstas')
+    expect(html).toContain('lunes, 9 de noviembre de 2026: 1 hecha · 2 previstas')
+    expect(html).toContain('domingo, 15 de noviembre de 2026: Sin visitas')
+    mocks.actions.get('Abrir jornada del domingo, 15 de noviembre de 2026: Sin visitas')?.()
+    expect(selectDay).toHaveBeenCalledExactlyOnceWith('2026-11-15')
+    expect(mocks.queryKey).toEqual([
+      'my-visits',
+      'tenant',
+      'calendar',
+      'another-user',
+      '2026-11-09',
+      '2026-11-15',
+    ])
+  })
+
   it('opens the selected day without changing the calendar month navigation', () => {
     mocks.view = 'month'
     const selectDay = vi.fn()
@@ -126,6 +179,8 @@ describe('calendario de trabajos del usuario', () => {
     renderToStaticMarkup(
       <MyVisitsCalendar
         tenantId="tenant"
+        userId="technician"
+        online
         date="2026-11-13"
         onDateChange={navigateMonth}
         onSelectDay={selectDay}
@@ -145,6 +200,8 @@ describe('calendario de trabajos del usuario', () => {
     renderToStaticMarkup(
       <MyVisitsCalendar
         tenantId="tenant"
+        userId="technician"
+        online
         date="2026-11-13"
         onDateChange={vi.fn()}
         onSelectDay={vi.fn()}
@@ -175,6 +232,8 @@ describe('calendario de trabajos del usuario', () => {
       renderToStaticMarkup(
         <MyVisitsCalendar
           tenantId="tenant"
+          userId="technician"
+          online
           date="2026-11-13"
           onDateChange={vi.fn()}
           onSelectDay={vi.fn()}
