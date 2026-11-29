@@ -1,6 +1,113 @@
 {
   "releases": [
     {
+      "version": "0.0.46",
+      "date": "2026-11-29",
+      "title": "v0.0.46",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Conservar selección al retomar el alta (#88)",
+            "Simplificar acciones y jerarquía operativa (#95)",
+            "Recuperar partes pendientes desde Envíos (#93)",
+            "Resumen semanal de visitas en Mi jornada (#92)",
+            "Copiar la dirección del centro desde la ficha (#91)",
+            "Recuperar secciones recientes en la búsqueda (#90)",
+            "Revisar artículos de catálogo con precio cero (#89)",
+            "Exportar vencimientos de contratos a CSV (#85)",
+            "Filtrar facturas por periodo de emisión (#84)",
+            "Adoptar Doscientos Files en Menos Líos (#96)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Impedir secretos en configuración pública (#86)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "4e2be1b64af68017d1edb70f86522ce57b10952e",
+          "type": "feat",
+          "scope": "DEV-103",
+          "breaking": false,
+          "description": "Conservar selección al retomar el alta (#88)"
+        },
+        {
+          "sha": "d3451294c8b5545b3af689176c254566b92d2024",
+          "type": "feat",
+          "scope": "DEV-112",
+          "breaking": false,
+          "description": "Simplificar acciones y jerarquía operativa (#95)"
+        },
+        {
+          "sha": "979ef86cc393ca494f088d13ce160fef8e15e8ab",
+          "type": "feat",
+          "scope": "DEV-105",
+          "breaking": false,
+          "description": "Recuperar partes pendientes desde Envíos (#93)"
+        },
+        {
+          "sha": "d09018fc926af714840c677bfb4efe7ba98dc37d",
+          "type": "feat",
+          "scope": "DEV-104",
+          "breaking": false,
+          "description": "Resumen semanal de visitas en Mi jornada (#92)"
+        },
+        {
+          "sha": "6014d9ac9552e93f0aff72e7949902a308118831",
+          "type": "feat",
+          "scope": "DEV-109",
+          "breaking": false,
+          "description": "Copiar la dirección del centro desde la ficha (#91)"
+        },
+        {
+          "sha": "6bfafd3f88cb777b73c3ca809e094e6bed8df890",
+          "type": "feat",
+          "scope": "DEV-108",
+          "breaking": false,
+          "description": "Recuperar secciones recientes en la búsqueda (#90)"
+        },
+        {
+          "sha": "15f17ca21c80ccc92ca6dabd9f0761a372995408",
+          "type": "feat",
+          "scope": "DEV-107",
+          "breaking": false,
+          "description": "Revisar artículos de catálogo con precio cero (#89)"
+        },
+        {
+          "sha": "70d4792e5f8ca5f949adf32329ca944ce6981a9d",
+          "type": "feat",
+          "scope": "DEV-110",
+          "breaking": false,
+          "description": "Exportar vencimientos de contratos a CSV (#85)"
+        },
+        {
+          "sha": "936ef89b41b13d1bd242671700aff97e196de8c4",
+          "type": "feat",
+          "scope": "DEV-106",
+          "breaking": false,
+          "description": "Filtrar facturas por periodo de emisión (#84)"
+        },
+        {
+          "sha": "9b3759a6bb8584379228ac8cfaf242d149e78460",
+          "type": "fix",
+          "scope": "DEV-102",
+          "breaking": false,
+          "description": "Impedir secretos en configuración pública (#86)"
+        },
+        {
+          "sha": "c6a70cd7dfc56072959f3330dff351bc0759eeac",
+          "type": "feat",
+          "scope": "DEV-114",
+          "breaking": false,
+          "description": "Adoptar Doscientos Files en Menos Líos (#96)"
+        }
+      ]
+    },
+    {
       "version": "0.0.45",
       "date": "2026-11-29",
       "title": "v0.0.45",

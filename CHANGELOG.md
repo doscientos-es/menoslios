@@ -2,6 +2,25 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.46
+
+### Nuevas funciones
+
+- Conservar selección al retomar el alta (#88)
+- Simplificar acciones y jerarquía operativa (#95)
+- Recuperar partes pendientes desde Envíos (#93)
+- Resumen semanal de visitas en Mi jornada (#92)
+- Copiar la dirección del centro desde la ficha (#91)
+- Recuperar secciones recientes en la búsqueda (#90)
+- Revisar artículos de catálogo con precio cero (#89)
+- Exportar vencimientos de contratos a CSV (#85)
+- Filtrar facturas por periodo de emisión (#84)
+- Adoptar Doscientos Files en Menos Líos (#96)
+
+### Correcciones
+
+- Impedir secretos en configuración pública (#86)
+
 ## 2026-11-29 — v0.0.45
 
 ### Nuevas funciones
