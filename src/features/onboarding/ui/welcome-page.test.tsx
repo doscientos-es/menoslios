@@ -1,7 +1,8 @@
 import type * as ReactQuery from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { onboardingDraftKey } from '../application/onboarding-draft-storage'
 import { WelcomePage } from './welcome-page'
 
 const { query, navigate, refetch } = vi.hoisted(() => ({
@@ -23,7 +24,7 @@ vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({}),
 }))
 vi.mock('@/features/auth', () => ({
-  useSession: () => ({ tenantId: 'company-1', email: 'owner@example.test' }),
+  useSession: () => ({ tenantId: 'company-1', userId: 'user-1', email: 'owner@example.test' }),
   useCompanyActions: () => ({}),
   useSignOut: () => vi.fn(),
   FormError: () => null,
@@ -45,7 +46,9 @@ vi.mock('@/features/product-modules', async () => ({
 }))
 
 describe('guided onboarding screen', () => {
-  it('shows the available options before the payment or the workspace', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  beforeEach(() => {
     query.mockImplementation(({ queryKey: [key] }) => {
       if (key === 'company-onboarding') return { data: { stage: 'selection' }, refetch }
       if (key === 'catalog')
@@ -70,12 +73,28 @@ describe('guided onboarding screen', () => {
         }
       return {}
     })
+  })
+
+  it('shows the available options before the payment or the workspace', () => {
     const html = renderToStaticMarkup(<WelcomePage />)
     expect(html).toContain('Elegir licencias')
     expect(html).toContain('Añadir Asistente de IA')
     expect(html).toContain('Ver qué incluye')
     expect(html).not.toContain('Pagar y suscribirme')
     expect(html).not.toContain('prueba gratuita')
+  })
+
+  it('restores a saved module and still starts on the reviewable module screen', () => {
+    const key = onboardingDraftKey('company-1', 'user-1')
+    vi.stubGlobal('localStorage', {
+      getItem: (id: string) =>
+        id === key ? JSON.stringify({ modules: ['ai'], seats: 3, period: 'year' }) : null,
+    })
+    const html = renderToStaticMarkup(<WelcomePage />)
+    expect(html).toContain('Recuperamos tu selección')
+    expect(html).toMatch(/aria-label="Añadir Asistente de IA" checked=""/)
+    expect(html).toContain('Elegir licencias')
+    expect(html).not.toContain('Pagar con Redsys')
   })
 
   it('waits for the provider and never offers another charge while payment is pending', () => {

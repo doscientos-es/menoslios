@@ -23,6 +23,11 @@ import { moduleCatalogQuery, modules } from '@/features/product-modules'
 import { FlowBrand, FlowIllustration, FlowProgress } from '@/shared/ui/public-flow'
 
 import { companyOnboardingQuery } from '../application/company-onboarding'
+import {
+  clearConfirmedOnboardingDraft,
+  onboardingDraftKey,
+} from '../application/onboarding-draft-storage'
+import { loadOnboardingDraft, saveOnboardingDraft } from '../application/onboarding-selection-draft'
 import { offerModules, onboardingOffer, publicBookingUrl, type OfferModule } from '../domain/offer'
 import { ModuleCards } from './module-cards'
 
@@ -35,10 +40,26 @@ const bookingUrl = publicBookingUrl(
 export function WelcomePage() {
   const session = useSession()
   if (!session?.tenantId) return null
-  return <CompanyWelcome key={session.tenantId} tenantId={session.tenantId} email={session.email} />
+  const draftKey = onboardingDraftKey(session.tenantId, session.userId)
+  return (
+    <CompanyWelcome
+      key={draftKey}
+      draftKey={draftKey}
+      tenantId={session.tenantId}
+      email={session.email}
+    />
+  )
 }
 
-function CompanyWelcome({ tenantId, email }: { tenantId: string; email: string }) {
+function CompanyWelcome({
+  tenantId,
+  email,
+  draftKey,
+}: {
+  tenantId: string
+  email: string
+  draftKey: string
+}) {
   const session = useSession()
   const companyActions = useCompanyActions()
   const signOut = useSignOut()
@@ -68,6 +89,10 @@ function CompanyWelcome({ tenantId, email }: { tenantId: string; email: string }
     window.scrollTo(0, 0)
     stepHeading.current?.focus({ preventScroll: true })
   }, [activeStep])
+
+  useEffect(() => {
+    clearConfirmedOnboardingDraft(draftKey, stage)
+  }, [draftKey, stage])
 
   useEffect(() => {
     if (stage !== 'complete') return
@@ -133,6 +158,7 @@ function CompanyWelcome({ tenantId, email }: { tenantId: string; email: string }
         {status.isPending || stage === 'complete' ? <output>Comprobando tu acceso…</output> : null}
         {stage === 'selection' ? (
           <PlanSelection
+            draftKey={draftKey}
             tenantId={tenantId}
             onStep={setStep}
             step={step}
@@ -228,12 +254,14 @@ function BookingStep({
 }
 
 function PlanSelection({
+  draftKey,
   tenantId,
   step,
   onStep,
   failed,
   refresh,
 }: {
+  draftKey: string
   tenantId: string
   step: number
   onStep: (step: number) => void
@@ -252,9 +280,13 @@ function PlanSelection({
   const [fiscalDraft, setFiscalDraft] = useState(false)
   const taxReady =
     !fiscalDraft && !fiscal.isError && !fiscal.isFetching && fiscal.data?.status === 'ready'
-  const [selected, setSelected] = useState<OfferModule[]>([])
-  const [seats, setSeats] = useState('1')
-  const [selectedPeriod, setPeriod] = useState<Interval>('month')
+  const [restored] = useState(() => loadOnboardingDraft(draftKey))
+  const [selected, setSelected] = useState<OfferModule[]>(restored?.modules ?? [])
+  const [seats, setSeats] = useState(String(restored?.seats ?? 1))
+  const [selectedPeriod, setPeriod] = useState<Interval>(restored?.period ?? 'month')
+  useEffect(() => {
+    saveOnboardingDraft(draftKey, selected, seats, selectedPeriod)
+  }, [draftKey, selected, seats, selectedPeriod])
   const period = agreed?.period ?? selectedPeriod
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -320,6 +352,12 @@ function PlanSelection({
 
   return (
     <div className="space-y-4">
+      {restored && step === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          Recuperamos tu selección de este navegador. Revisa los precios actuales antes de
+          confirmar.
+        </p>
+      ) : null}
       {failed ? (
         <output className="bg-card border-border block rounded-xl border p-4">
           El último pago no se completó. Puedes volver a elegir y reintentarlo.

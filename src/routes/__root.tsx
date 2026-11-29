@@ -15,6 +15,10 @@ import {
   companyOnboardingQuery,
   onboardingDestination,
 } from '@/features/onboarding/application/company-onboarding'
+import {
+  clearConfirmedOnboardingDraft,
+  onboardingDraftKey,
+} from '@/features/onboarding/application/onboarding-draft-storage'
 import { purgeWorkerOfflinePackForVerifiedScope } from '@/features/visits/application/worker-offline-pack'
 import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { hydrateStore, refreshStore, setActiveTenantId } from '@/shared/store/store'
@@ -97,6 +101,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       const onboarding = offline
         ? cachedOnboarding?.data
         : await context.queryClient.fetchQuery(query)
+      clearConfirmedOnboardingDraft(
+        onboardingDraftKey(session.tenantId, session.userId),
+        onboarding?.stage,
+      )
       const destination = onboardingDestination(onboarding?.stage, path)
       if (destination) throw redirect({ to: destination, replace: true })
     }
