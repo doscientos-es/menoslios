@@ -42,7 +42,7 @@ describe('closed visit elapsed durations', () => {
 
   it.each<Partial<ClosedVisitTiming>>([
     { actual_start_at: null },
-    { scheduled_end_at: undefined },
+    { scheduled_end_at: null },
     { actual_end_at: sample.actual_start_at },
     { actual_end_at: '2026-11-24T07:50:00Z' },
     { actual_start_at: '2026-11-23T07:00:00Z' },
