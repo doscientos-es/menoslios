@@ -30,7 +30,12 @@ import {
 } from '@/features/auth'
 import { PlanBanner } from '@/features/billing'
 import { ClientFormDialog } from '@/features/clients'
-import { GlobalSearch, type SearchItem, type SearchMode } from '@/features/global-search'
+import {
+  GlobalSearch,
+  recentSectionScope,
+  type SearchItem,
+  type SearchMode,
+} from '@/features/global-search'
 import {
   NavigationLayoutContext,
   useNavigationLayout,
@@ -441,6 +446,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
                   onModeChange={setSearchMode}
                   data={session?.role === 'admin' ? data : undefined}
                   navigation={searchNavigation}
+                  recentScope={recentSectionScope(session)}
                 />
               </div>
               <div ref={setTabsTarget} className="workspace-topbar__tabs" />

@@ -49,7 +49,10 @@ vi.mock('@/features/auth', () => ({
   useSignOut: () => vi.fn(),
 }))
 vi.mock('@/features/billing', () => ({ PlanBanner: () => null }))
-vi.mock('@/features/global-search', () => ({ GlobalSearch: () => <span>Búsqueda global</span> }))
+vi.mock('@/features/global-search', () => ({
+  GlobalSearch: () => <span>Búsqueda global</span>,
+  recentSectionScope: () => undefined,
+}))
 vi.mock('@/features/invoices', () => ({
   ContractInvoiceNotifications: () => <span>Avisos de facturas</span>,
 }))
