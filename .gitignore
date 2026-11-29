@@ -15,3 +15,7 @@ supabase/.temp/
 .wrangler/
 .wrangler-dry-run/
 worker-startup.cpuprofile
+
+# Local diagnostics and incremental TypeScript caches.
+/client-checks.log
+*.tsbuildinfo
