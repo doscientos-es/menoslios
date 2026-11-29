@@ -563,9 +563,12 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           userId={userId}
         />
       ) : null}
-      {calendarOpen && tenantId ? (
+      {calendarOpen && tenantId && userId ? (
         <MyVisitsCalendar
+          key={`${tenantId}:${userId}`}
           tenantId={tenantId}
+          userId={userId}
+          online={online}
           date={date}
           onDateChange={goToDate}
           onSelectDay={(nextDate) => {
