@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { estimateRemovalError, invoicedMilestoneRemovalMessage } from '../domain/estimate-removal'
 import type { TenantData } from '../domain/types'
+import { fetchAllPages } from '../lib/supabase/fetch-all-pages'
 import type { AppState, TenantRepository } from './store'
 import {
   catalogFromRow,
@@ -28,9 +29,15 @@ type Row = Record<string, unknown> & { id: string }
  */
 export function createSupabaseRepository(supabase: SupabaseClient): TenantRepository {
   async function select(table: string, columns = '*'): Promise<Record<string, unknown>[]> {
-    const { data, error } = await supabase.from(table).select(columns)
-    if (error) throw new Error(`${table}: ${error.message}`)
-    return data as unknown as Record<string, unknown>[]
+    try {
+      return await fetchAllPages<Record<string, unknown>>(
+        (from, to) => supabase.from(table).select(columns).order('id').range(from, to),
+        undefined,
+        { continueUntilEmpty: true },
+      )
+    } catch (error) {
+      throw new Error(`${table}: ${error instanceof Error ? error.message : 'error al cargar'}`)
+    }
   }
 
   const byTenant = <T extends { tenantId: string }>(items: T[], tenantId: string) =>

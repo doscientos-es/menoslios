@@ -41,6 +41,88 @@ const data: TenantData = {
 }
 
 describe('Supabase repository', () => {
+  it('loads all pages of the shared collections and keeps tenants and estimate relations separate', async () => {
+    const ledger = Array.from({ length: 1201 }, (_, index) => ({
+      id: `ledger-${String(index).padStart(4, '0')}`,
+      tenant_id: index === 1200 ? 'tenant-2' : 'tenant-1',
+      kind: 'income',
+      entry_date: '2026-01-01',
+      amount_cents: 100,
+    }))
+    const tables: Record<string, Record<string, unknown>[]> = {
+      tenants: [{ id: 'tenant-1' }, { id: 'tenant-2' }],
+      clients: [],
+      catalog_items: [],
+      estimates: [
+        {
+          id: 'estimate-1',
+          tenant_id: 'tenant-1',
+          estimate_lines: [{ id: 'line-1' }],
+          estimate_milestones: [{ id: 'milestone-1' }],
+        },
+      ],
+      ledger_entries: ledger,
+      invoices: [],
+    }
+    const calls: Array<{
+      table: string
+      columns: string
+      order: string
+      from: number
+      to: number
+    }> = []
+    const supabase = {
+      from: (table: string) => ({
+        select: (columns: string) => ({
+          order: (order: string) => ({
+            range: async (from: number, to: number) => {
+              calls.push({ table, columns, order, from, to })
+              return { data: tables[table]?.slice(from, to + 1) ?? [], error: null }
+            },
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient
+
+    const state = await createSupabaseRepository(supabase).load()
+
+    expect(state.tenants['tenant-1']?.ledger).toHaveLength(1200)
+    expect(state.tenants['tenant-2']?.ledger.map((entry) => entry.id)).toEqual(['ledger-1200'])
+    expect(state.tenants['tenant-1']?.estimates[0]?.lines[0]?.id).toBe('line-1')
+    expect(state.tenants['tenant-1']?.estimates[0]?.milestones[0]?.id).toBe('milestone-1')
+    expect(
+      calls.filter((call) => call.table === 'ledger_entries').map(({ from, to }) => [from, to]),
+    ).toEqual([
+      [0, 499],
+      [500, 999],
+      [1000, 1499],
+      [1201, 1700],
+    ])
+    expect(calls.every((call) => call.order === 'id')).toBe(true)
+    expect(calls.find((call) => call.table === 'estimates')?.columns).toContain('estimate_lines(*)')
+  })
+
+  it('rejects the whole load when a later page fails', async () => {
+    const supabase = {
+      from: (table: string) => ({
+        select: () => ({
+          order: () => ({
+            range: async (from: number) =>
+              table !== 'ledger_entries'
+                ? { data: [], error: null }
+                : from === 0
+                  ? { data: Array.from({ length: 500 }, (_, id) => ({ id })), error: null }
+                  : { data: null, error: { message: 'denied' } },
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient
+
+    await expect(createSupabaseRepository(supabase).load()).rejects.toThrow(
+      'ledger_entries: denied',
+    )
+  })
+
   it('updates an existing estimate without sending its server-assigned number', async () => {
     const update = vi.fn().mockReturnValue({
       eq: () => ({ select: async () => ({ data: [{ id: estimate.id }], error: null }) }),
