@@ -2,6 +2,8 @@ import { calendarDate, dateValue } from '@/shared/lib/date-range'
 
 import type { VisitReportData } from '../infrastructure/visit-report-repository'
 
+export type VisitReportDeliveryIssue = 'retry' | 'review'
+
 export type LocalVisitReportDraft = {
   baseRevision: number
   data: VisitReportData
@@ -9,6 +11,7 @@ export type LocalVisitReportDraft = {
   visitDay?: string
   delivery?: 'queued'
   automatic?: true
+  deliveryIssue?: VisitReportDeliveryIssue
 }
 
 const prefix = 'abaco:visit-report-draft:v1:'
@@ -40,7 +43,10 @@ export function listenToVisitReportLocalDrafts(onChange: () => void) {
 
 export function listVisitReportLocalDrafts(userId: string, tenantId: string) {
   const scope = visitReportDraftKey(userId, tenantId, '')
-  const drafts: { visitId: string; day: string | undefined; delivery?: 'queued' }[] = []
+  const drafts: (Pick<LocalVisitReportDraft, 'delivery' | 'deliveryIssue'> & {
+    visitId: string
+    day: string | undefined
+  })[] = []
   try {
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index)
@@ -53,6 +59,7 @@ export function listVisitReportLocalDrafts(userId: string, tenantId: string) {
           visitId,
           day: validDraftVisitDay(draft.visitDay) ? draft.visitDay : undefined,
           ...(draft.delivery === 'queued' ? { delivery: draft.delivery } : {}),
+          ...(draft.deliveryIssue ? { deliveryIssue: draft.deliveryIssue } : {}),
         })
     }
   } catch {
@@ -127,6 +134,10 @@ export function readVisitReportLocalDraft(key: string): LocalVisitReportDraft | 
       ...(validDraftVisitDay(draft.visitDay) ? { visitDay: draft.visitDay } : {}),
       ...(draft.delivery === 'queued' ? { delivery: draft.delivery } : {}),
       ...(draft.automatic === true ? { automatic: true } : {}),
+      ...(draft.delivery === 'queued' &&
+      (draft.deliveryIssue === 'review' || draft.deliveryIssue === 'retry')
+        ? { deliveryIssue: draft.deliveryIssue }
+        : {}),
       data: {
         notes: draft.data.notes,
         ...(draft.data.recommendations !== undefined
@@ -149,7 +160,8 @@ export function writeVisitReportLocalDraft(key: string, draft: LocalVisitReportD
       !previous ||
       previous.delivery !== draft.delivery ||
       previous.visitDay !== draft.visitDay ||
-      previous.automatic !== draft.automatic
+      previous.automatic !== draft.automatic ||
+      previous.deliveryIssue !== draft.deliveryIssue
     )
       notifyDraftChange()
     return true

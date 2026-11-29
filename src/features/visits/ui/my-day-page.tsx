@@ -591,12 +591,24 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
         <WorkerClosedVisitHistory tenantId={tenantId} userId={userId} today={today} />
       ) : null}
       {tenantId && userId && view === 'evidence' ? (
-        <WorkerPendingEvidence
-          tenantId={tenantId}
-          userId={userId}
-          today={today}
-          onOpen={resumeReport}
-        />
+        <>
+          <WorkerPendingReports
+            key={`${tenantId}:${userId}:reports`}
+            dayVisits={dayVisits}
+            online={online}
+            queuedOnly
+            tenantId={tenantId}
+            today={today}
+            userId={userId}
+            onResume={resumeReport}
+          />
+          <WorkerPendingEvidence
+            tenantId={tenantId}
+            userId={userId}
+            today={today}
+            onOpen={resumeReport}
+          />
+        </>
       ) : null}
       <div hidden={!dayOpen} className="space-y-6">
         <section
@@ -813,6 +825,7 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
         {tenantId && userId && dayOpen ? (
           <WorkerPendingReports
             dayVisits={dayVisits}
+            online={online}
             tenantId={tenantId}
             today={today}
             userId={userId}

@@ -100,7 +100,7 @@ export function WorkerPendingEvidence({
       ) : null}
       {local.isSuccess && !count && !unavailable.length ? (
         <WorkerState
-          title="No tienes envíos pendientes"
+          title="No tienes fotos, incidencias ni actividad pendientes"
           description="Aquí aparecerán los elementos que prepares en los partes de visita."
         />
       ) : null}

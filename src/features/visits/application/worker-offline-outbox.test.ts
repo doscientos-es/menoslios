@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as QueuedReports from './send-queued-visit-report'
 import {
   readVisitReportLocalDraft,
   visitReportDraftKey,
@@ -11,7 +12,10 @@ import { flushAutomaticWorkerReports } from './worker-offline-outbox'
 const date = '2026-11-29'
 const mock = vi.hoisted(() => ({ send: vi.fn(), pack: vi.fn(), notify: vi.fn() }))
 
-vi.mock('./send-queued-visit-report', () => ({ sendQueuedVisitReport: mock.send }))
+vi.mock('./send-queued-visit-report', async (load) => ({
+  ...(await load<typeof QueuedReports>()),
+  sendQueuedVisitReport: mock.send,
+}))
 vi.mock('./worker-offline-pack', () => ({
   readWorkerOfflinePack: mock.pack,
   readWorkerOfflinePackForSdk: mock.pack,
@@ -83,6 +87,7 @@ describe('foreground automatic outbox', () => {
     expect(readVisitReportLocalDraft(key)).toMatchObject({
       delivery: 'queued',
       operationId: 'stable',
+      deliveryIssue: 'review',
     })
     expect(readVisitReportLocalDraft(key)?.automatic).toBeUndefined()
     await run()
@@ -93,14 +98,30 @@ describe('foreground automatic outbox', () => {
   it('leaves the exact draft on any transport/permission failure', async () => {
     mock.send.mockRejectedValue(new Error('pending'))
     expect(await run()).toEqual({ received: 0, needsReview: 1 })
-    expect(readVisitReportLocalDraft(key)?.operationId).toBe('stable')
+    expect(readVisitReportLocalDraft(key)).toMatchObject({
+      operationId: 'stable',
+      baseRevision: 1,
+      automatic: true,
+      deliveryIssue: 'retry',
+      data: { notes: 'Local' },
+    })
     expect(mock.notify).not.toHaveBeenCalled()
+    mock.send.mockResolvedValue({ state: 'received', revision: 2, serverReport: null })
+    expect((await run()).received).toBe(1)
+    expect(mock.send.mock.calls.map(([command]) => command.draft.operationId)).toEqual([
+      'stable',
+      'stable',
+    ])
+    expect(readVisitReportLocalDraft(key)).toBeNull()
   })
 
   it('stops automatic retries after a revoked assignment', async () => {
     mock.send.mockRejectedValue(new OfflineAssignmentChanged('Permiso revocado'))
     expect(await run()).toEqual({ received: 0, needsReview: 1 })
-    expect(readVisitReportLocalDraft(key)?.operationId).toBe('stable')
+    expect(readVisitReportLocalDraft(key)).toMatchObject({
+      operationId: 'stable',
+      deliveryIssue: 'review',
+    })
     expect(readVisitReportLocalDraft(key)?.automatic).toBeUndefined()
     await run()
     expect(mock.send).toHaveBeenCalledOnce()
