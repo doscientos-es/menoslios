@@ -19,7 +19,7 @@ describe('private worker documents', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.from.mockReturnValue({ upload: mocks.upload, download: mocks.download })
-    mocks.upload.mockResolvedValue({ error: null })
+    mocks.upload.mockImplementation(async (path: string) => ({ data: { path }, error: null }))
     mocks.rpc.mockResolvedValue({ error: null })
   })
 

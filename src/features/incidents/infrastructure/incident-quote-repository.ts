@@ -1,3 +1,4 @@
+import { browserFileStorage, signedStorageUrl } from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 export type IncidentQuotePhoto = {
@@ -87,8 +88,9 @@ export async function openIncidentQuotePhoto(tenantId: string, visitId: string, 
     .eq('id', photoId)
     .maybeSingle()
   if (error || !data?.storage_path) throw new Error('Esta foto privada ya no está disponible.')
-  const signed = await client.storage.from('visit-photos').createSignedUrl(data.storage_path, 120)
-  if (signed.error || !signed.data?.signedUrl)
+  try {
+    return await signedStorageUrl(browserFileStorage('visit-photos'), data.storage_path, 120)
+  } catch {
     throw new Error('No se pudo abrir esta foto privada.')
-  return signed.data.signedUrl
+  }
 }

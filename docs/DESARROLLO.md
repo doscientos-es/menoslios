@@ -48,3 +48,17 @@ Instala los hooks una vez por clon con `pnpm hooks:install`. El pre-commit corri
 - `wrangler.jsonc` apunta a `cloudflare/worker.js`; su tabla de rutas e imports conecta los handlers de `api/` con `server/`. El proyecto `cloudflare/wrangler.probe.jsonc` es un fixture de Workers y no se despliega.
 - Cada `supabase/functions/<nombre>/index.ts` puede ser una entrada HTTP/cron que no tiene importador en TypeScript. Lee `supabase/config.toml`, migraciones y referencias de URL antes de deducir que sobra.
 - El changelog es generado, pero versionado deliberadamente para servir novedades en la aplicación y conservar las notas de release. No confundas esos archivos con logs locales o `*.tsbuildinfo`.
+
+## Archivos en Supabase Storage
+
+La app reutiliza [Doscientos Files](https://github.com/doscientos-es/files):
+`@doscientos/files-core` para validaciones ligeras y `@doscientos/files-supabase`
+para subir, descargar y firmar objetos con el cliente autenticado actual. No se
+necesitan variables nuevas ni se cambian buckets, claves, RLS o registros de dominio.
+Las fotos pendientes siguen en la cola local hasta que la persona pulsa **Enviar**;
+los reintentos conservan identificadores y no sobrescriben objetos.
+
+Los justificantes mantienen el SDK directo para listar de forma ordenada, comprobar
+existencia en un reintento de subida y verificar cuántos objetos se borraron. El
+informe público sigue firmando con su propia función Edge tras comprobar el enlace
+de acceso; no pasa por el adaptador de navegador.

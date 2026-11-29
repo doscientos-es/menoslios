@@ -31,7 +31,7 @@ describe('contract signature persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.from.mockReturnValue({ upload: mocks.upload, createSignedUrl: mocks.createSignedUrl })
-    mocks.upload.mockResolvedValue({ error: null })
+    mocks.upload.mockImplementation(async (path: string) => ({ data: { path }, error: null }))
     mocks.rpc.mockResolvedValue({ error: null })
   })
 
@@ -136,7 +136,11 @@ describe('contract signature persistence', () => {
     expect(await signedContractDocumentUrl('tenant/contract/document.pdf')).toBe(
       'private-document-url',
     )
-    expect(mocks.createSignedUrl).toHaveBeenCalledWith('tenant/contract/document.pdf', 60)
+    expect(mocks.createSignedUrl).toHaveBeenCalledWith(
+      'tenant/contract/document.pdf',
+      60,
+      undefined,
+    )
     mocks.createSignedUrl.mockResolvedValue({ data: null, error: { message: 'Acceso denegado' } })
     await expect(signedContractDocumentUrl('other/path.pdf')).rejects.toThrow('Acceso denegado')
   })
