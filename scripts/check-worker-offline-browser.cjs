@@ -49,6 +49,7 @@ async function run() {
     )
 
     let disconnected = false
+    let refuseAssignment = false
     let serverReport = null
     let receipt = null
     const sends = []
@@ -94,9 +95,17 @@ async function run() {
           outgoing: [],
         })
       if (name === 'is_platform_superadmin') return send(false)
+      if (name === 'visit_measurement_context')
+        return send({ supported: false, parameters: [], readings: [] })
       if (name === 'my_assigned_visits') {
         const args = req.postDataJSON()
-        if (args.p_tenant_id !== tenant || args.p_from > today || args.p_to < today) return send([])
+        if (
+          refuseAssignment ||
+          args.p_tenant_id !== tenant ||
+          args.p_from > today ||
+          args.p_to < today
+        )
+          return send([])
         return send([
           {
             id: visit,
@@ -193,8 +202,14 @@ async function run() {
     const sendPending = card.getByRole('button', { name: 'Enviar parte pendiente' })
     await sendPending.waitFor()
     assert.equal(sends.length, 0)
-    // Revocation is tested without manipulating the passive agenda refetch
-    // in worker-offline-day.test.ts and worker-offline-outbox.test.ts.
+    refuseAssignment = true
+    await sendPending.click()
+    await card
+      .getByText(/No se pudo guardar el parte.*La visita ya no está abierta o asignada/)
+      .waitFor()
+    assert.equal((await readDraft()).operationId, first.operationId)
+    assert.equal(sends.length, 0)
+    refuseAssignment = false
 
     serverReport = {
       tenant_id: tenant,
@@ -248,7 +263,7 @@ async function run() {
     assert.deepEqual(deniedControls, [])
     assert.equal(sends.length, 1)
     process.stdout.write(
-      'Worker offline smoke: actual Chromium disconnect/reconnect, bounded preparation, no auto-send, conflict, exact receipt, tenant isolation and logout purge.\n',
+      'Worker offline smoke: actual Chromium disconnect/reconnect, bounded preparation, no auto-send, revoked assignment, conflict, exact receipt, tenant isolation and logout purge.\n',
     )
   } finally {
     await browser.close()
