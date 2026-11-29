@@ -4,3 +4,4 @@ export { ReportReviewInbox, ReportReviewTabLabel } from './ui/report-review-inbo
 export { parseCalendarVisitLink } from './domain/calendar-visit-link'
 export { VisitReportTemplateLibrary } from './ui/visit-report-template-library'
 export { PublicAppointmentPage } from './ui/public-appointment-page'
+export { pendingReportReviewsQuery } from './application/report-review-queries'

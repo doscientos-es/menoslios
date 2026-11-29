@@ -1,19 +1,25 @@
+import type * as ReactQuery from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DashboardConfig, LedgerEntry } from '@/shared/domain/types'
+import type { DashboardConfig, Invoice, LedgerEntry } from '@/shared/domain/types'
+import { moveDays, todayInMadrid } from '@/shared/lib/date-range'
 
 import { DashboardExpenseChart, DashboardIncomeChart } from './dashboard-charts'
 import { DashboardPage } from './dashboard-page'
 
 const mocks = vi.hoisted(() => ({
   role: 'admin',
+  company: 'office',
+  invoices: [] as Invoice[],
+  queue: {} as Record<string, unknown>,
+  queryKeys: [] as unknown[][],
   config: { version: 1, widgets: [] } as DashboardConfig,
   ledger: [] as LedgerEntry[],
 }))
 
 vi.mock('@/features/auth', () => ({
-  useSession: () => ({ role: mocks.role }),
+  useSession: () => ({ role: mocks.role, tenantId: mocks.company, userId: 'user' }),
   can: (role: string) => role === 'admin',
 }))
 vi.mock('@/shared/store/store', () => ({
@@ -21,15 +27,37 @@ vi.mock('@/shared/store/store', () => ({
     estimates: [],
     ledger: mocks.ledger,
     clients: [],
-    invoices: [],
-    tenant: { name: 'Empresa', dashboardConfig: mocks.config },
+    invoices: mocks.invoices,
+    tenant: { id: 'office', name: 'Empresa', dashboardConfig: mocks.config },
   }),
   useSaveStatus: () => ({ state: 'saved' }),
   updateTenantData: vi.fn(),
 }))
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+    mocks.queryKeys.push(queryKey)
+    return mocks.queue
+  },
+}))
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, title }: { children: React.ReactNode; to: string; title?: string }) => (
-    <a href={to} title={title}>
+  Link: ({
+    children,
+    to,
+    title,
+    search,
+    hash,
+  }: {
+    children: React.ReactNode
+    to: string
+    title?: string
+    search?: Record<string, string>
+    hash?: string
+  }) => (
+    <a
+      href={to + (search ? `?${new URLSearchParams(search)}` : '') + (hash ? `#${hash}` : '')}
+      title={title}
+    >
       {children}
     </a>
   ),
@@ -38,6 +66,10 @@ vi.mock('@tanstack/react-router', () => ({
 describe('dashboard customization', () => {
   beforeEach(() => {
     mocks.role = 'admin'
+    mocks.company = 'office'
+    mocks.invoices = []
+    mocks.queue = { isPending: true, fetchStatus: 'fetching' }
+    mocks.queryKeys = []
     mocks.config = { version: 1, widgets: [] }
     mocks.ledger = []
   })
@@ -54,6 +86,73 @@ describe('dashboard customization', () => {
     expect(html).not.toContain('aria-label="Personalizar resumen"')
     expect(html).not.toContain('Personalizar resumen</button>')
     expect(html).not.toContain('Módulos disponibles')
+  })
+
+  it('opens the correct three queues only for an admin of the active company', () => {
+    const html = renderToStaticMarkup(<DashboardPage />)
+    expect(html).toContain('Qué toca hoy')
+    expect(html).toContain(
+      `/trabajos?tab=planificacion&amp;period=day&amp;date=${todayInMadrid()}#agenda-por-resolver`,
+    )
+    expect(html).toContain('/trabajos?tab=revision')
+    expect(html).toContain('/facturas?tab=emitidas&amp;cobro=vencidas')
+    expect(mocks.queryKeys).toEqual([['pending-report-reviews', 'office', 0]])
+
+    mocks.queryKeys = []
+    mocks.company = 'other-office'
+    expect(renderToStaticMarkup(<DashboardPage />)).not.toContain('Qué toca hoy')
+    mocks.company = 'office'
+    mocks.role = 'user'
+    expect(renderToStaticMarkup(<DashboardPage />)).not.toContain('Qué toca hoy')
+    expect(mocks.queryKeys).toEqual([])
+  })
+
+  it('distinguishes queue loading, error/offline, a known empty queue and partial counts', () => {
+    const view = () => renderToStaticMarkup(<DashboardPage />)
+    expect(view()).toContain('Comprobando la cola…')
+    mocks.queue = { isError: true, fetchStatus: 'idle' }
+    expect(view()).toContain('No se pudo comprobar. Puedes abrir la cola.')
+    expect(view()).not.toContain('No hay partes pendientes.')
+    mocks.queue = { fetchStatus: 'paused', data: { items: [], hasMore: false } }
+    expect(view()).toContain('Conéctate para comprobar la cola.')
+    expect(view()).not.toContain('No hay partes pendientes.')
+    mocks.queue = { fetchStatus: 'idle', data: { items: [], hasMore: false } }
+    expect(view()).toContain('No hay partes pendientes.')
+    mocks.queue = {
+      fetchStatus: 'idle',
+      data: { items: Array.from({ length: 20 }), hasMore: true },
+    }
+    expect(view()).toContain('Más de 20 pendientes.')
+  })
+
+  it('only shows a known loaded balance, matching the overdue invoice filter', () => {
+    const view = () => renderToStaticMarkup(<DashboardPage />)
+    const invoice: Invoice = {
+      id: 'one',
+      tenantId: 'office',
+      number: 'F-1',
+      estimateId: null,
+      milestoneId: null,
+      workExtraId: null,
+      clientId: 'client',
+      concept: 'Visita',
+      totalCents: 10000,
+      paidCents: 2000,
+      vatRate: 21,
+      status: 'issued',
+      documentStatus: 'issued',
+      emailAcceptedAt: null,
+      issuedAt: '2026-01-01',
+      dueDate: moveDays(todayInMadrid(), -1),
+    }
+    expect(view()).toContain('Abre las emitidas con saldo y vencimiento pasado.')
+    mocks.invoices = [
+      invoice,
+      { ...invoice, id: 'two', dueDate: todayInMadrid() },
+      { ...invoice, id: 'three', dueDate: '' },
+      { ...invoice, id: 'four', paidCents: 10000 },
+    ]
+    expect(view()).toMatch(/80,00(?:\s|&nbsp;)€ pendientes en el resumen/)
   })
 
   it('lists only missing modules below the active grid', () => {
