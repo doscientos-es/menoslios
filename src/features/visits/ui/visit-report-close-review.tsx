@@ -95,7 +95,7 @@ function ReviewBody({
     enabled: !disabled,
   })
   const fresh = !disabled && report.isSuccess && report.isFetchedAfterMount && !report.isFetching
-  const review = fresh ? reviewSavedVisitReport(report.data) : null
+  const review = fresh ? reviewSavedVisitReport(report.data?.data ?? null) : null
   const warningCount = review ? Number(review.missingNotes) + Number(review.pendingChecks > 0) : 0
   let summary = 'Comprobando el parte guardado…'
   if (disabled) summary = 'Ahora mismo no se puede completar la visita.'

@@ -527,10 +527,9 @@ export function VisitReportEditor({
                 </p>
               </div>
             ) : (
-              <div
+              <section
                 id={visitReportReviewAnchor(visit.id, 'notes')}
                 tabIndex={-1}
-                role="group"
                 aria-label="Notas y seguimiento del parte"
                 className="focus-visible:outline-ring scroll-m-3 space-y-3 outline-offset-2"
               >
@@ -562,7 +561,7 @@ export function VisitReportEditor({
                   onChange={(nextActions) => change({ ...data, next_actions: nextActions })}
                   placeholder="Trabajo pendiente o próxima revisión"
                 />
-              </div>
+              </section>
             )}
           </fieldset>
         )}
