@@ -126,13 +126,27 @@ sus hipótesis; las cifras previstas no son resultados medidos.
    sesión. Guarda el parte para enviarlo a la empresa.
 
    Usa **Preparar jornada sin conexión** antes de salir: carga hasta 20 visitas
-   abiertas asignadas de un solo día y las versiones de sus partes en memoria.
-   Mantén Mi jornada abierta. Al perder conexión no se inician ni cierran visitas
-   ni se envían partes, fotos o avisos automáticamente. **Guardar para enviar**
-   distingue el borrador pendiente; de vuelta en línea, el envío manual verifica
-   asignación y versión. El estado **Recibido** exige la respuesta o el acuse de
-   esa operación exacta. Quitar la copia no borra los borradores; cerrar sesión sí.
-   No se ofrece arranque en frío sin red y falta probar en Android físico.
+   abiertas asignadas de un día. Si no marcas **Guardar en este dispositivo de
+   confianza**, la copia solo vive en la pestaña. Si lo marcas, tras una primera
+   carga con conexión, podrás reabrir **Mi jornada** sin red y consultar la fecha
+   de actualización o editar notas. Se guarda una sola jornada, hasta 24 horas,
+   y únicamente se muestra con la misma sesión local vigente. No se descargan
+   direcciones, contactos ni notas de centro. No usar en dispositivos compartidos.
+
+   **Guardar para enviar** conserva un parte local. Si activas **Enviar los partes
+   pendientes al volver**, los partes que hayas puesto expresamente en esa cola
+   se intentan con Mi jornada abierta en primer plano. Cada envío revalida la sesión,
+   empresa, asignación y versión. Si hay conflicto se conserva el parte para
+   revisar. **Recibido** exige una respuesta o acuse exacto del servidor. Con
+   permiso se puede mostrar un aviso genérico del dispositivo, no push con la app
+   cerrada. No envía fotos ni inicia o cierra visitas. Borrar la copia conserva los
+   borradores de parte; cerrar sesión los borra.
+
+   Prueba manual Android pendiente: usar una visita ficticia, preparar la copia,
+   forzar modo avión y reabrir desde el icono, confirmar fecha y notas, dejar
+   pendiente, volver a conectar con la app abierta y verificar **Recibido**. Si
+   se concede permiso, verificar también el aviso del dispositivo. Chromium
+   cubre el reinicio offline; no sustituye esta prueba física.
 
    **Envíos** reúne las fotos, incidencias y registros de actividad locales de las
    visitas asignadas en el periodo consultado. Cada acceso abre la sección exacta

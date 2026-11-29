@@ -95,6 +95,8 @@ async function run() {
           outgoing: [],
         })
       if (name === 'is_platform_superadmin') return send(false)
+      if (name === 'visit_measurement_context')
+        return send({ supported: false, parameters: [], readings: [] })
       if (name === 'my_assigned_visits') {
         const args = req.postDataJSON()
         if (
@@ -170,7 +172,11 @@ async function run() {
       page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), draftKey)
     await page.goto(`${origin}/mi-jornada`)
     const preparation = page.getByRole('region', { name: 'Jornada sin conexión' })
-    await preparation.getByText(/Mantén Mi jornada abierta/).waitFor()
+    await preparation.getByText(/mantén Mi jornada abierta/i).waitFor()
+    assert.equal(
+      await preparation.getByRole('checkbox', { name: /Guardar en este dispositivo/ }).isChecked(),
+      false,
+    )
     await preparation.getByRole('button', { name: 'Preparar jornada sin conexión' }).click()
     await preparation.getByText('Copia preparada · 1 visita abierta', { exact: true }).waitFor()
 
