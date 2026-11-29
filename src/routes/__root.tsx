@@ -14,6 +14,7 @@ import { NoCompanyPage, rememberReferral, sessionQuery } from '@/features/auth'
 import { SubscriptionAccessPage, tenantAccessQuery } from '@/features/billing'
 import { equipmentScanPath, tagFromFragment } from '@/features/equipment-labels'
 import { companyOnboardingQuery, onboardingDestination } from '@/features/onboarding'
+import { purgeWorkerOfflinePackForVerifiedScope } from '@/features/visits/application/worker-offline-pack'
 import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { hydrateStore, refreshStore, setActiveTenantId } from '@/shared/store/store'
 import { PageError, PageNotFound } from '@/shared/ui/page-states'
@@ -45,6 +46,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const session = offline
       ? (cached?.data ?? null)
       : await context.queryClient.fetchQuery(sessionQuery)
+    if (!offline) purgeWorkerOfflinePackForVerifiedScope(session ?? null)
     const path = location.pathname
     if (!session && typeof window !== 'undefined' && path !== '/cita')
       rememberReferral(location.searchStr)

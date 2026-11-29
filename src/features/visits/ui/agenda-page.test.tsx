@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   selectedVisitId: null as string | null,
   role: 'admin',
   activeTenantId: 'tenant-1',
+  knownClients: [] as { id: string; name: string }[],
   visitsLoaded: false,
   visitsFetching: false,
   setSelected: vi.fn(),
@@ -168,7 +169,7 @@ vi.mock('@/features/clients/ui/related-record-creation', () => ({
   }),
 }))
 vi.mock('@/shared/store/store', () => ({
-  useTenantData: () => ({ tenant: { id: 'tenant-1' }, clients: [] }),
+  useTenantData: () => ({ tenant: { id: 'tenant-1' }, clients: mocks.knownClients }),
 }))
 vi.mock('@/features/work-orders/application/work-order-actions', () => ({
   loadWorkTargetOptions: vi.fn(),
@@ -235,6 +236,7 @@ describe('AgendaPage: nueva visita', () => {
     mocks.selectedVisitId = null
     mocks.role = 'admin'
     mocks.activeTenantId = 'tenant-1'
+    mocks.knownClients = []
     mocks.visitsLoaded = false
     mocks.visitsFetching = false
     mocks.change = undefined
@@ -335,6 +337,38 @@ describe('AgendaPage: nueva visita', () => {
     expect(html).toContain('Omitida')
     mocks.role = 'user'
     expect(render()).not.toMatch(/Mover esta visita|Omitir esta visita/)
+  })
+
+  it('offers a repeat draft only to the active office tenant and never writes when opening', () => {
+    mocks.search = { view: 'list', period: 'day', date: '2026-11-13' }
+    mocks.knownClients = [{ id: 'client-1', name: 'Cliente' }]
+    mocks.visitsLoaded = true
+    mocks.visits = [
+      {
+        id: 'standalone',
+        title: 'Revisión',
+        client_name: 'Cliente',
+        location_name: 'Centro',
+        address: '',
+        timezone: 'Europe/Madrid',
+        scheduled_start_at: '2026-11-13T08:00:00Z',
+        scheduled_end_at: '2026-11-13T09:00:00Z',
+        priority: 'urgent',
+        status: 'completed',
+        notes: 'Instrucciones anteriores',
+        updated_at: 'initial',
+        repeatTarget: { clientId: 'client-1', locationId: 'centre' },
+      },
+    ]
+    expect(render()).toContain('Repetir visita')
+    mocks.buttons.get('Repetir visita')?.()
+    expect(mocks.setOpen).toHaveBeenCalledWith(true)
+    expect(mocks.create).not.toHaveBeenCalled()
+    mocks.activeTenantId = 'another'
+    expect(render()).not.toContain('Repetir visita')
+    mocks.activeTenantId = 'tenant-1'
+    mocks.role = 'user'
+    expect(render()).not.toContain('Repetir visita')
   })
 
   it('muestra la agenda sin el formulario y lo abre mediante el botón', () => {

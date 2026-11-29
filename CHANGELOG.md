@@ -2,7 +2,32 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
-## 2026-11-29 — v0.0.39
+## 2026-11-29 — v0.0.42
+
+### Nuevas funciones
+
+- Preparar faltantes agrupados por proveedor (#80)
+- DEV-97 · Contratos que vencen en 30 o 60 días (#76)
+- DEV-98 · Repetir una visita puntual desde Trabajos (#81)
+- DEV-95: revisar el parte antes de completar la visita (#77)
+
+### Mejoras
+
+- Evitar invocar workers con colas vacías (#78)
+
+## 2026-11-29 — v0.0.41
+
+### Nuevas funciones
+
+- Reabrir Mi jornada sin red y sincronizar partes al volver (#74)
+
+## 2026-11-29 — v0.0.40
+
+### Nuevas funciones
+
+- Bandeja de incidencias abiertas en Superadmin (#73)
+
+## 2026-11-28 — v0.0.39
 
 ### Correcciones
 

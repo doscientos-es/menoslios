@@ -1,12 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { PwaRuntime } from '@/app/pwa/pwa-runtime'
+import { AppRuntime } from '@/app/pwa/app-runtime'
 import { queryClient, router } from '@/app/router'
 import { sessionQuery } from '@/features/auth'
 import { clearVisitReportLocalDrafts } from '@/features/visits/application/visit-report-local-draft'
+import { purgeWorkerOfflinePackForSession } from '@/features/visits/application/worker-offline-pack'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { resetStore, setRepository } from '@/shared/store/store'
 import { createSupabaseRepository } from '@/shared/store/supabase-repository'
@@ -22,6 +22,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   const nextUserId = session?.user.id
   const replacedAccount = Boolean(activeUserId && nextUserId && activeUserId !== nextUserId)
   activeUserId = nextUserId
+  purgeWorkerOfflinePackForSession(session)
   if (event === 'INITIAL_SESSION') return
   // Deferred: awaiting Supabase calls inside this callback can deadlock the auth client.
   setTimeout(() => {
@@ -41,8 +42,7 @@ if (!rootElement) throw new Error('No se ha encontrado el elemento raíz de la a
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <PwaRuntime />
-      <RouterProvider router={router} />
+      <AppRuntime />
     </QueryClientProvider>
   </StrictMode>,
 )

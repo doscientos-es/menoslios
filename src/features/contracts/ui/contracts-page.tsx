@@ -13,11 +13,12 @@ import {
 } from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { contractBillingLabels } from '@/shared/domain/contract-billing'
 import { formatEuros } from '@/shared/domain/money'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import { useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField } from '@/shared/ui/form'
@@ -27,8 +28,15 @@ import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { listServiceContracts } from '../application/contract-actions'
+import {
+  contractExpiryOptions,
+  contractExpiryWindow,
+  isContractExpiryFilter,
+  type ContractExpiryFilter,
+} from '../domain/contract-expiry'
 import type { ContractStatusFilter } from '../domain/contract-status'
 import { ContractActions } from './contract-actions'
+import { ContractExpiry } from './contract-expiry'
 import { ContractJobsPage } from './contract-jobs-page'
 import { ContractNextCollectionCell } from './contract-next-collection'
 import { ContractStatusBadge } from './contract-status-badge'
@@ -39,6 +47,7 @@ const contractColumns = [
   { id: 'client', label: 'Cliente' },
   { id: 'status', label: 'Estado' },
   { id: 'signature', label: 'Firma' },
+  { id: 'expiry', label: 'Vencimiento' },
   { id: 'amount', label: 'Importe', headClassName: 'text-right' },
   { id: 'billing', label: 'Facturación' },
   { id: 'collection', label: 'Próximo cobro' },
@@ -105,19 +114,35 @@ function ContractsList() {
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState<ContractStatusFilter>('all')
+  const [expiry, setExpiry] = useState<ContractExpiryFilter>('all')
+  const [today, setToday] = useState(() => todayInMadrid())
+  useEffect(() => {
+    const refreshDay = () => setToday(todayInMadrid())
+    const interval = window.setInterval(refreshDay, 60_000)
+    window.addEventListener('focus', refreshDay)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refreshDay)
+    }
+  }, [])
+  const expiryWindow = contractExpiryWindow(expiry, today)
   const query = useQuery({
-    queryKey: ['service-contracts', tenant.id, page, status],
-    queryFn: () => listServiceContracts(tenant.id, page, status),
+    queryKey: [
+      'service-contracts',
+      tenant.id,
+      page,
+      status,
+      ...(expiryWindow ? [expiryWindow] : []),
+    ],
+    queryFn: () => listServiceContracts(tenant.id, page, status, expiryWindow),
   })
   const columns = useTableColumns('contratos', contractColumns)
   return (
     <div className="min-w-0 space-y-4 md:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-muted-foreground text-xs font-medium">Estado</span>
+        <div className="grid w-full min-w-0 gap-2 sm:w-auto sm:grid-cols-2">
           <SelectField
             label="Estado del contrato"
-            hideLabel
             value={status}
             options={[
               { value: 'all', label: 'Todos' },
@@ -128,7 +153,20 @@ function ContractsList() {
               setStatus(value as ContractStatusFilter)
               setPage(0)
             }}
-            className="max-w-xs min-w-0"
+            className="min-w-0"
+            controlClassName="max-md:min-h-11"
+          />
+          <SelectField
+            label="Vencimiento"
+            value={expiry}
+            options={contractExpiryOptions.map((option) => ({ ...option }))}
+            onChange={(value) => {
+              if (!isContractExpiryFilter(value)) return
+              setExpiry(value)
+              setPage(0)
+            }}
+            className="min-w-0"
+            controlClassName="max-md:min-h-11"
           />
         </div>
         <Link
@@ -138,6 +176,12 @@ function ContractsList() {
           Ver presupuestos
         </Link>
       </div>
+      {expiry !== 'all' ? (
+        <p className="text-muted-foreground text-sm">
+          El vencimiento se basa en la fecha de fin, independientemente del estado o de la
+          renovación indicada en el contrato.
+        </p>
+      ) : null}
       {query.isPending ? <output>Cargando contratos…</output> : null}
       {query.isError ? (
         <p role="alert" className="text-destructive text-sm">
@@ -150,16 +194,20 @@ function ContractsList() {
           title={
             page > 0
               ? 'No hay contratos en esta página'
-              : status === 'all'
-                ? 'Aún no hay contratos'
-                : `No hay contratos ${status === 'active' ? 'activos' : 'inactivos'}`
+              : expiry !== 'all'
+                ? 'Ningún contrato coincide con estos filtros'
+                : status === 'all'
+                  ? 'Aún no hay contratos'
+                  : `No hay contratos ${status === 'active' ? 'activos' : 'inactivos'}`
           }
           description={
             page > 0
               ? 'El listado ha cambiado. Vuelve al inicio para consultar los contratos disponibles.'
-              : status === 'all'
-                ? 'Al aceptar un nuevo presupuesto aparecerá aquí su contrato, con las partidas pendientes de configurar como trabajos.'
-                : 'Prueba con otro estado para consultar el resto de contratos.'
+              : expiry !== 'all'
+                ? 'Cambia el vencimiento o el estado para revisar otros contratos.'
+                : status === 'all'
+                  ? 'Al aceptar un nuevo presupuesto aparecerá aquí su contrato, con las partidas pendientes de configurar como trabajos.'
+                  : 'Prueba con otro estado para consultar el resto de contratos.'
           }
         >
           {page > 0 ? (
@@ -190,6 +238,11 @@ function ContractsList() {
                     {contract.signed_at ? 'Firmado' : 'Pendiente de firma'} ·{' '}
                     {contractBillingLabels[contract.billing_frequency]}
                   </span>
+                  <ContractExpiry
+                    endsOn={contract.ends_on}
+                    today={today}
+                    renewalMode={contract.renewal_mode}
+                  />
                   <div className="text-xs">
                     <ContractNextCollectionCell collection={contract.next_collection} />
                   </div>
@@ -250,6 +303,15 @@ function ContractsList() {
                           <Badge variant={contract.signed_at ? 'success' : 'neutral'}>
                             {contract.signed_at ? 'Firmado' : 'Pendiente de firma'}
                           </Badge>
+                        </TableCell>
+                      ),
+                      expiry: (
+                        <TableCell className="min-w-44">
+                          <ContractExpiry
+                            endsOn={contract.ends_on}
+                            today={today}
+                            renewalMode={contract.renewal_mode}
+                          />
                         </TableCell>
                       ),
                       amount: (

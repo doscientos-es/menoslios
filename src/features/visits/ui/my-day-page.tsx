@@ -8,7 +8,7 @@ import {
   NotePencilIcon,
 } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useSession } from '@/features/auth'
 import { assignedCentreProtocolsQuery, WorkerCentreProtocol } from '@/features/centre-protocols'
@@ -39,11 +39,26 @@ import {
   visitReportDraftKey,
 } from '../application/visit-report-local-draft'
 import { prepareWorkerDay, type PreparedWorkerDay } from '../application/worker-offline-day'
+import {
+  listenForWorkerPackChange,
+  preparedDayFromPack,
+  readWorkerOfflinePack,
+  removeWorkerOfflinePack,
+  requestWorkerNotificationPermission,
+  saveWorkerOfflinePack,
+  updateWorkerOfflinePackOptions,
+} from '../application/worker-offline-pack'
 import type { CalendarVisitLink } from '../domain/calendar-visit-link'
 import { nextAssignedVisit } from '../domain/next-assigned-visit'
 import { visitCanPrepareDelay } from '../domain/visit-delay-notice'
+import {
+  visitReportReviewAnchor,
+  type VisitReportReviewSection,
+} from '../domain/visit-report-close-review'
 import { MyVisitsCalendar } from './my-visits-calendar'
+import { useWorkerOfflineOutbox } from './use-worker-offline-outbox'
 import { groupVisitsByContractDay } from './visit-calendar-groups'
+import { VisitReportCloseReview } from './visit-report-close-review'
 import { VisitReportEditor } from './visit-report-editor'
 import { VisitSwapsPanel } from './visit-swaps-panel'
 import { WorkerAgendaChangeNotices } from './worker-agenda-change-notices'
@@ -95,10 +110,35 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   const queryClient = useQueryClient()
   const online = useBrowserOnline()
   const preparationLock = useActionLock()
+  function loadStored() {
+    const saved = readWorkerOfflinePack()
+    return saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null
+  }
+  const [stored, setStored] = useState(loadStored)
+  const [retainCopy, setRetainCopy] = useState(Boolean(stored))
+  const [autoSend, setAutoSend] = useState(stored?.autoSend ?? false)
+  const [notifyOnReceipt, setNotifyOnReceipt] = useState(stored?.notifyOnReceipt ?? false)
+  const [notificationMessage, setNotificationMessage] = useState('')
   const [prepared, setPrepared] = useState<PreparedWorkerDay | null>(null)
+  useEffect(
+    () =>
+      listenForWorkerPackChange(() => {
+        const saved = readWorkerOfflinePack()
+        setStored(saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null)
+      }),
+    [tenantId, userId],
+  )
   const [preparing, setPreparing] = useState(false)
   const [prepareError, setPrepareError] = useState('')
-  const scopedPrepared = prepared?.scope === `${tenantId}:${userId}` ? prepared : null
+  const scopedPrepared = useMemo(
+    () =>
+      prepared?.scope === `${tenantId}:${userId}`
+        ? prepared
+        : stored
+          ? preparedDayFromPack(stored)
+          : null,
+    [prepared, stored, tenantId, userId],
+  )
   const [date, setDate] = useState(() => calendarVisit?.fecha ?? todayInMadrid())
   const [busyId, setBusyId] = useState<string | null>(null)
   const [visitError, setVisitError] = useState<{ id: string; message: string } | null>(null)
@@ -106,6 +146,7 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   const statusLock = useActionLock()
   const reportGuard = useRef<'saving' | 'unpersisted' | null>(null)
   const [openReportId, setOpenReportId] = useState<string | null>(null)
+  const offlineDelivery = useWorkerOfflineOutbox(userId, tenantId, openReportId, online)
   const [view, setView] = useState<DayView>('day')
   const dayOpen = view === 'day'
   const calendarOpen = view === 'calendar'
@@ -216,6 +257,12 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     try {
       const copy = await prepareWorkerDay(tenantId, userId, date)
       setPrepared(copy)
+      if (retainCopy)
+        await saveWorkerOfflinePack(
+          copy,
+          { tenantId, userId, onlyCompany: session?.companies.length === 1 },
+          { autoSend, notifyOnReceipt: autoSend && notifyOnReceipt },
+        )
     } catch (error) {
       setPrepareError(error instanceof Error ? error.message : 'No se pudo preparar esta jornada.')
     } finally {
@@ -264,9 +311,14 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     }
   }
 
-  function openReport(id: string, section?: EvidenceKind) {
+  function openReport(id: string, section?: EvidenceKind | VisitReportReviewSection) {
     if (openReportId !== id && !allowLeaveReport()) return
-    const anchor = section ? visitEvidenceAnchor(id, section) : reportAnchor(id)
+    const anchor =
+      section === 'checklist' || section === 'notes'
+        ? visitReportReviewAnchor(id, section)
+        : section
+          ? visitEvidenceAnchor(id, section)
+          : reportAnchor(id)
     setOpenReportId(id)
     setFocusTarget(anchor)
     if (openReportId === id) focusSection(anchor)
@@ -550,10 +602,101 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
         >
           <h2 className="font-semibold">Jornada sin conexión</h2>
           <p className="text-muted-foreground text-sm">
-            Prepara hasta 20 visitas abiertas de este día y sus partes. Mantén Mi jornada abierta:
-            la copia no se conserva al recargar, cerrar, cambiar de empresa o salir. Los borradores
-            sí se guardan en este dispositivo.
+            Prepara hasta 20 visitas abiertas y sus partes. Sin marcar «Guardar en este
+            dispositivo», mantén Mi jornada abierta: la copia no se conserva al recargar ni al
+            cerrar. Los borradores se guardan aparte.
           </p>
+          <div className="space-y-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={retainCopy}
+                disabled={preparing}
+                onChange={(event) => {
+                  setRetainCopy(event.target.checked)
+                  if (!event.target.checked) removeWorkerOfflinePack()
+                }}
+              />
+              Guardar en este dispositivo de confianza
+            </label>
+            {retainCopy ? (
+              <div className="space-y-2 pl-5">
+                <p className="text-muted-foreground">
+                  No lo actives en dispositivos compartidos. Guarda la última jornada durante un
+                  máximo de 24 horas y requiere una sesión local vigente para reabrirla.
+                </p>
+                <label className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={autoSend}
+                    disabled={preparing}
+                    onChange={(event) => {
+                      const value = event.target.checked
+                      setAutoSend(value)
+                      if (tenantId && userId)
+                        updateWorkerOfflinePackOptions(userId, tenantId, {
+                          autoSend: value,
+                          notifyOnReceipt: value && notifyOnReceipt,
+                        })
+                    }}
+                  />
+                  Enviar los partes pendientes al volver, con Mi jornada abierta
+                </label>
+                {autoSend ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11"
+                    onPress={() => {
+                      if (notifyOnReceipt) {
+                        setNotifyOnReceipt(false)
+                        setNotificationMessage('Avisos desactivados en la aplicación.')
+                        if (tenantId && userId)
+                          updateWorkerOfflinePackOptions(userId, tenantId, {
+                            notifyOnReceipt: false,
+                          })
+                        return
+                      }
+                      void requestWorkerNotificationPermission().then((granted) => {
+                        setNotifyOnReceipt(granted)
+                        setNotificationMessage(
+                          granted
+                            ? 'Avisos activados para partes recibidos con la app abierta.'
+                            : 'No se permiten avisos del dispositivo. Verás el resultado aquí.',
+                        )
+                        if (tenantId && userId)
+                          updateWorkerOfflinePackOptions(userId, tenantId, {
+                            notifyOnReceipt: granted,
+                          })
+                      })
+                    }}
+                  >
+                    {notifyOnReceipt
+                      ? 'Desactivar aviso de entrega'
+                      : 'Activar aviso de entrega en el dispositivo'}
+                  </Button>
+                ) : null}
+                {notificationMessage ? (
+                  <output className="block">{notificationMessage}</output>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          {stored ? (
+            <p className="text-muted-foreground text-sm">
+              Última copia: {new Date(stored.preparedAt).toLocaleString('es-ES')}
+            </p>
+          ) : null}
+          {offlineDelivery ? (
+            <output className="block text-sm">
+              {offlineDelivery.received > 0
+                ? `${offlineDelivery.received} ${offlineDelivery.received === 1 ? 'parte recibido' : 'partes recibidos'} por la empresa. `
+                : ''}
+              {offlineDelivery.needsReview > 0
+                ? 'Quedan partes pendientes. Ábrelos para revisar o volver a intentar el envío.'
+                : ''}
+            </output>
+          ) : null}
           {readyDay ? (
             <output className="text-sm">
               Copia preparada · {readyDay.visits.length}{' '}
@@ -562,8 +705,8 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           ) : null}
           {!online ? (
             <p className="text-muted-foreground text-sm">
-              Sin conexión. No se inician ni completan visitas. Los partes pendientes se envían
-              manualmente cuando vuelva la conexión.
+              Sin conexión. No se inician ni completan visitas. Puedes dejar partes pendientes para
+              cuando vuelva la conexión.
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -588,6 +731,7 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                 isDisabled={preparing}
                 onPress={() => {
                   setPrepared(null)
+                  removeWorkerOfflinePack()
                   setPrepareError('')
                 }}
               >
@@ -869,14 +1013,16 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         )}
                       />
                     ) : null}
-                    {visit.status === 'in_progress' ? (
-                      <Button
-                        className="min-h-11"
-                        isDisabled={!online || Boolean(busyId)}
-                        onPress={() => void changeStatus(visit, 'completed')}
-                      >
-                        {busyId === visit.id ? 'Completando…' : 'Completar visita'}
-                      </Button>
+                    {visit.status === 'in_progress' && tenantId && userId ? (
+                      <VisitReportCloseReview
+                        visitId={visit.id}
+                        tenantId={tenantId}
+                        userId={userId}
+                        disabled={!online || Boolean(busyId)}
+                        completing={busyId === visit.id}
+                        onReview={(section) => openReport(visit.id, section)}
+                        onConfirm={() => void changeStatus(visit, 'completed')}
+                      />
                     ) : null}
                     <Button
                       variant="outline"
@@ -918,6 +1064,11 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         userId={session.userId}
                         guardRef={reportGuard}
                         offlineBase={readyDay?.reports.get(visit.id)}
+                        allowAutomaticQueue={Boolean(
+                          stored?.autoSend &&
+                          stored.date === date &&
+                          stored.visits.some(({ id }) => id === visit.id),
+                        )}
                       />
                     </section>
                   ) : null}

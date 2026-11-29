@@ -1,12 +1,17 @@
-# Documentación de Ábaco
+# Documentación de Menos Líos
 
 Esta carpeta reúne documentación de producto, decisiones y preparación de demos.
 La guía operativa de la aplicación está en [`GUIA_DE_USO.md`](../GUIA_DE_USO.md).
 Comprueba los entornos y las migraciones antes de reutilizar cualquier instrucción de despliegue.
 
+## Desarrollo y operación
+
+- [Desarrollo local](DESARROLLO.md): comandos, rutas generadas, pruebas sin credenciales y configuración por entorno.
+- [Guía de Cloudflare](../cloudflare/README.md): Worker, integraciones y diagnóstico de enlaces públicos.
+
 ## Producto
 
-- [Marca y experiencia de Ábaco](producto/BRANDING.md): posicionamiento, identidad, lenguaje y criterios para adaptar el producto a profesionales de distintos sectores.
+- [Marca y experiencia original de Ábaco](producto/BRANDING.md): posicionamiento, identidad, lenguaje y criterios para adaptar el producto a profesionales de distintos sectores.
 - [Flujo operativo](FLUJO_OPERATIVO.md): estado y pasos para completar el recorrido de presupuesto a parte cerrado.
 - [Plan comercial](producto/PLAN_COMERCIAL.md): cliente inicial, oferta, hipótesis y piloto.
 - [Catálogo público de precios](producto/CATALOGO_PUBLICO.md): publicación desde Superadmin e integración con la futura landing.

@@ -31,10 +31,11 @@ jobs:
       - run: pnpm changelog:sync
       - run: pnpm changelog:check
       - run: pnpm quality
-      - run: pnpm build
+      # Quality already type-checks and the previous steps generated the changelog.
+      - run: pnpm build:assets
 
   version:
-    name: Version Ábaco
+    name: Version Menos Líos
     needs: [quality]
     if: github.event_name == 'push' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-24.04

@@ -1,11 +1,12 @@
-# Ábaco
+# Menos Líos
 
-Ábaco es una aplicación multiempresa de Doscientos para autónomos y empresas de
+Menos Líos es una aplicación multiempresa de Doscientos para autónomos y empresas de
 servicios e instalaciones. Reúne la gestión comercial, la planificación de visitas,
 el trabajo de campo y el seguimiento de facturas y cobros.
 
-La aplicación usa React y TypeScript en el frontend, Supabase para datos y servicios,
-y funciones TypeScript en Vercel para los PDF de partes de visita.
+El frontend es React y TypeScript. Cloudflare Workers sirve la aplicación y su API;
+Supabase aporta Auth, base de datos, Storage y funciones Edge. Para empezar a trabajar
+en el repositorio, consulta la [guía de desarrollo](docs/DESARROLLO.md).
 
 ## Qué permite hacer
 
@@ -45,9 +46,8 @@ equivale a una firma digital del cliente.
 
 **Estado:** el repositorio contiene funcionalidad en evolución. La existencia de
 código o migraciones no garantiza su despliegue ni su validación en un entorno.
-Quedan pendientes, entre otros, la firma digital del cliente, la asignación de
-visitas a equipos y partes del circuito operativo. Consulta el
-[flujo operativo](docs/FLUJO_OPERATIVO.md) y comprueba su fecha y sus referencias
+Quedan pendientes, entre otros, la firma digital del cliente y partes del circuito
+operativo. Consulta el [flujo operativo](docs/FLUJO_OPERATIVO.md) y comprueba su fecha y sus referencias
 a ramas antes de usarlo como estado actual.
 
 ### Materiales de una visita
@@ -85,24 +85,12 @@ el segundo accede a sus visitas asignadas, vacaciones y ajustes personales. La
 pertenencia y los datos están asociados a una empresa. Los controles de interfaz
 no sustituyen las políticas RLS de Supabase ni las comprobaciones del servidor.
 
-## Oferta vigente
+## Catálogo de planes
 
-Todos los planes incluyen las mismas funciones; solo cambia el tamaño del equipo,
-incluido el propietario. Precios sin IVA:
-
-| Plan     | Personas | Mensual | Anual |
-| -------- | -------: | ------: | ----: |
-| Autónomo |        1 |    20 € | 200 € |
-| Equipo   |  Hasta 5 |    34 € | 340 € |
-| Empresa  | Hasta 15 |    54 € | 540 € |
-
-Prueba de 14 días, hasta 15 personas, sin tarjeta ni cobro automático al terminar.
-El pago anual se cobra de una vez. El catálogo se define en
-`src/features/billing/domain/plans.ts`; precios y límites deben mantenerse alineados
-con la base de datos. Redsys tramita el cobro de la suscripción de Ábaco. Existe
-además una oferta informativa Escala, que no es un plan de pago de Redsys.
-El [plan comercial](docs/producto/PLAN_COMERCIAL.md) recoge la oferta, el piloto y
-sus hipótesis; las cifras previstas no son resultados medidos.
+Los precios, módulos y asientos se gestionan en **Superadmin → Planes y precios**.
+El alta y la landing leen el catálogo activo; las cifras y los planes escritos en
+documentos comerciales anteriores no son una oferta vigente. Consulta el
+[catálogo público y sus reglas](docs/producto/CATALOGO_PUBLICO.md).
 
 ## Recorrido principal
 
@@ -126,13 +114,27 @@ sus hipótesis; las cifras previstas no son resultados medidos.
    sesión. Guarda el parte para enviarlo a la empresa.
 
    Usa **Preparar jornada sin conexión** antes de salir: carga hasta 20 visitas
-   abiertas asignadas de un solo día y las versiones de sus partes en memoria.
-   Mantén Mi jornada abierta. Al perder conexión no se inician ni cierran visitas
-   ni se envían partes, fotos o avisos automáticamente. **Guardar para enviar**
-   distingue el borrador pendiente; de vuelta en línea, el envío manual verifica
-   asignación y versión. El estado **Recibido** exige la respuesta o el acuse de
-   esa operación exacta. Quitar la copia no borra los borradores; cerrar sesión sí.
-   No se ofrece arranque en frío sin red y falta probar en Android físico.
+   abiertas asignadas de un día. Si no marcas **Guardar en este dispositivo de
+   confianza**, la copia solo vive en la pestaña. Si lo marcas, tras una primera
+   carga con conexión, podrás reabrir **Mi jornada** sin red y consultar la fecha
+   de actualización o editar notas. Se guarda una sola jornada, hasta 24 horas,
+   y únicamente se muestra con la misma sesión local vigente. No se descargan
+   direcciones, contactos ni notas de centro. No usar en dispositivos compartidos.
+
+   **Guardar para enviar** conserva un parte local. Si activas **Enviar los partes
+   pendientes al volver**, los partes que hayas puesto expresamente en esa cola
+   se intentan con Mi jornada abierta en primer plano. Cada envío revalida la sesión,
+   empresa, asignación y versión. Si hay conflicto se conserva el parte para
+   revisar. **Recibido** exige una respuesta o acuse exacto del servidor. Con
+   permiso se puede mostrar un aviso genérico del dispositivo, no push con la app
+   cerrada. No envía fotos ni inicia o cierra visitas. Borrar la copia conserva los
+   borradores de parte; cerrar sesión los borra.
+
+   Prueba manual Android pendiente: usar una visita ficticia, preparar la copia,
+   forzar modo avión y reabrir desde el icono, confirmar fecha y notas, dejar
+   pendiente, volver a conectar con la app abierta y verificar **Recibido**. Si
+   se concede permiso, verificar también el aviso del dispositivo. Chromium
+   cubre el reinicio offline; no sustituye esta prueba física.
 
    **Envíos** reúne las fotos, incidencias y registros de actividad locales de las
    visitas asignadas en el periodo consultado. Cada acceso abre la sección exacta
@@ -152,9 +154,9 @@ sus hipótesis; las cifras previstas no son resultados medidos.
    de revisión de facturación. La oficina revisa los borradores antes de emitir facturas
    y registra los cobros por separado.
 
-Los equipos se pueden asignar a trabajos, pero no sustituyen la asignación individual
-de visitas ni cambian los permisos. Las aceptaciones manuales y la conformidad en papel
-no deben confundirse con una firma digital del cliente.
+Una asignación individual prevalece al resolver el acceso de un técnico; sin ella,
+el acceso a una visita de equipo depende de la pertenencia vigente. Las aceptaciones
+manuales y la conformidad en papel no deben confundirse con una firma digital del cliente.
 
 ## Documentación
 
@@ -167,29 +169,23 @@ no deben confundirse con una firma digital del cliente.
 
 ## Desarrollo local
 
-Requisitos: Node.js 22.18 o posterior y pnpm 9.15.2. Las pruebas locales de
-base de datos también requieren Docker y Supabase CLI 2.116.0.
+Requisitos: Node.js 22.18 o posterior y pnpm 9.15.2.
 
 ```bash
 pnpm install --frozen-lockfile
-cp .env.example .env.local
 pnpm dev
 ```
 
-Completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `.env.local`
-con los valores de un proyecto autorizado. Son públicos: la protección de los
-datos depende de RLS y de las comprobaciones del backend. No hay modo ficticio
-que sustituya a Supabase. `pnpm dev` ejecuta Vite; no levanta las funciones de
-Vercel ni las funciones Edge de Supabase.
-
-Nunca pongas la clave `service_role`, secretos de Redsys o Resend ni otras
-credenciales en variables `VITE_*` o en archivos versionados. Configura los
-secretos exclusivamente en el entorno de servidor correspondiente.
+Antes del primer arranque, copia `.env.example` a `.env.local` y completa únicamente
+las variables públicas de un entorno autorizado. `pnpm dev` levanta Vite, no las
+funciones de Cloudflare ni de Supabase. La [guía de desarrollo](docs/DESARROLLO.md)
+detalla qué comando usar, cómo ejecutar pruebas sin credenciales y dónde va cada
+variable. Los secretos nunca llevan el prefijo `VITE_`.
 
 ### Proveedor de IA
 
 La función de servidor usa AI SDK directamente, sin Vercel AI Gateway. Configura en el
-entorno de Vercel `AI_PROVIDER` (`google` u `openai`), `AI_MODEL` y la clave de servidor
+entorno de servidor del Worker `AI_PROVIDER` (`google` u `openai`), `AI_MODEL` y la clave de servidor
 correspondiente (`GEMINI_API_KEY` u `OPENAI_API_KEY`). Sin `AI_PROVIDER` ni `AI_MODEL`
 se mantiene Gemini `gemini-3.1-flash-lite`; para OpenAI el modelo es obligatorio.
 Actualiza las variables del entorno de destino y redespliega para aplicar el cambio.
@@ -199,7 +195,7 @@ El modelo elegido debe admitir salida JSON estructurada y, para adjuntos, imáge
 PDF. Comprueba calidad, compatibilidad, condiciones de tratamiento de datos y precio
 antes de activarlo. Se cuentan los tokens de entrada antes de generar y se limita la
 salida, pero esto no garantiza un precio máximo. Configura también presupuestos y
-alertas en el proveedor. Las reservas de créditos de Ábaco se mantienen incluso si
+alertas en el proveedor. Las reservas de créditos de Menos Líos se mantienen incluso si
 el proveedor falla después de la reserva.
 
 ### Integraciones de informes e invitaciones
@@ -209,16 +205,16 @@ el proveedor falla después de la reserva.
   permite localhost solo en entornos autorizados. CORS no sustituye la autenticación.
 - **Acceso con Google:** habilita Google en Supabase Auth y configura allí el ID y
   secreto del cliente OAuth, sin exponer el secreto al navegador. En Google Cloud,
-  añade `https://vqyicgarlksirpzrngut.supabase.co/auth/v1/callback` a los URI de
+  añade `https://<referencia-de-supabase>.supabase.co/auth/v1/callback` a los URI de
   redirección del cliente; conserva también el URI de Calendar si se utiliza. En
   Supabase Auth → URL Configuration, permite `https://<dominio-de-la-app>/acceso-google`
   y, para desarrollo autorizado, `http://localhost:5173/acceso-google` (ajusta el
   puerto al de Vite). El registro conserva empresa y referido, pero no crea una
   empresa adicional si la cuenta ya pertenece a una. Google Calendar requiere un
   consentimiento y una conexión independientes; iniciar sesión no lo activa.
-- **PDF de partes:** las funciones Node.js de Vercel necesitan `SUPABASE_URL` y
+- **PDF de partes:** los handlers de la API necesitan `SUPABASE_URL` y
   `SUPABASE_SERVICE_ROLE_KEY` en el servidor. Para la cola, configura también
-  `CRON_SECRET` en Vercel con el mismo valor de `cron_secret` en Supabase Vault,
+  `CRON_SECRET` en el Worker con el mismo valor de `cron_secret` en Supabase Vault,
   y `visit_report_pdf_worker_url` en Vault con la URL HTTPS de
   `/api/visit_report_pdf_worker`. El trabajador procesa la cola con reintentos;
   la descarga pública también puede generar el PDF si aún no está disponible.
@@ -259,7 +255,8 @@ pertenece al router y la caché remota a TanStack Query.
 | `src/shared/domain`       | Tipos y cálculos sin dependencia del proveedor de datos.                                               |
 | `src/shared/store`        | Estado heredado y adaptador de Supabase. Se sustituirá gradualmente por comandos y consultas acotadas. |
 | `src/shared/ui`           | Componentes compartidos, incluidos estados de carga, error y contenido vacío.                          |
-| `api`                     | Endpoints Node.js de Vercel para descarga y procesamiento de PDF de partes.                            |
+| `cloudflare`              | Entrada del Worker, rutas API propias, assets y adaptadores de runtime.                                |
+| `api`                     | Handlers compatibles con Node, utilizados por el Worker; también hay configuración de Vercel.          |
 | `server/visit-report-pdf` | Proyección, renderizado y acceso a datos para esos PDF. Usa `@react-pdf/renderer` y `sharp`.           |
 | `supabase/migrations`     | Esquema, restricciones, funciones transaccionales y RLS.                                               |
 | `supabase/functions`      | Funciones Edge para enlaces públicos, correos, invitaciones y facturación SaaS.                        |
@@ -270,27 +267,10 @@ TypeScript; no se necesita Python para la generación de PDF.
 
 ## Base de datos y pruebas
 
-El contrato completo para la aplicación es `pnpm quality`, también para agentes y CI:
-
-- `pnpm format:check`: formato compartido.
-- `pnpm lint`: reglas de React/Vite y capas de features.
-- `pnpm structure:check`: estructura y nombres.
-- `pnpm typecheck`: contrato TypeScript estricto.
-- `pnpm test`: pruebas de dominio, aplicación y presentación.
-- `pnpm changelog:check`: comprueba los archivos de novedades generados.
-- `pnpm quality`: todos los checks anteriores salvo el changelog.
-- `pnpm build`: sincronización de changelog, TypeScript y compilación de Vite.
-
-Revisa `.githooks/` y ejecuta `pnpm hooks:install` una vez por clon: el pre-commit
-aplica correcciones de lint y formato solo a los archivos preparados; el pre-push
-ejecuta `pnpm typecheck` una vez por push, sin ejecutar la batería de pruebas. CI
-ejecuta `pnpm quality` completo en `main` y en pull requests; también puedes
-ejecutarlo manualmente. Para proteger cambios
-parciales, el pre-commit se detiene si un archivo preparado también tiene cambios
-sin preparar. Los nombres con caracteres de glob tampoco admiten corrección
-automática. La instalación rehúsa reemplazar hooks existentes.
-El changelog depende del historial de commits y no bloquea el push: CI lo genera
-y comprueba, y `dev` y `build` lo sincronizan con el historial disponible.
+Para reproducir la validación de CI, ejecuta `pnpm quality`. CI sincroniza y
+comprueba el changelog antes del gate y compila Vite una sola vez después del gate.
+`pnpm build` conserva TypeScript y changelog para usos independientes, incluido el
+build de Cloudflare. Consulta [comandos, hooks y pruebas](docs/DESARROLLO.md#comandos-y-pruebas).
 
 ### Base de datos
 
@@ -312,23 +292,21 @@ ejecutes `db reset` en producción.
 
 1. Aplica migraciones compatibles y valida RLS, numeración, saldos y datos históricos en staging.
 2. Despliega las funciones Edge con sus secretos de servidor y la configuración de JWT indicada en `supabase/config.toml`.
-3. Despliega en Vercel el frontend y las funciones de PDF con su configuración; valida los endpoints y las colas en el entorno de destino.
+3. Compila el frontend y comprueba el runtime, endpoints y colas según la [guía del Worker](cloudflare/README.md).
 4. Comprueba aceptación, envío, factura y cobro con cuentas de prueba separadas.
 5. Observa errores de guardado, operaciones pendientes, correo, renovaciones y webhooks. Un error de guardado no equivale a confirmación del servidor.
 
-Las integraciones externas pendientes requieren proveedor elegido, credenciales, pruebas de contrato y validación productiva antes de activarse. El catálogo de planes se rige por el [plan comercial](docs/producto/PLAN_COMERCIAL.md), no por etiquetas de interfaz.
+Las integraciones externas pendientes requieren proveedor elegido, credenciales, pruebas de contrato y validación productiva antes de activarse. La fuente de precios es el catálogo activo, no las etiquetas de interfaz ni el plan comercial histórico.
 
 ## Versiones
 
-El workflow de CI está configurado para validar los cambios y, tras un push a
-`main` con las comprobaciones superadas, generar changelog y una versión
-etiquetada. Sin embargo, la decisión de versión referencia
-`scripts/release-decision.mjs`, ausente del árbol de trabajo: la publicación
-automática también necesita recuperarlo o reemplazarlo. Usa `pnpm changelog:sync`
-para actualizar `CHANGELOG.md` y `src/shared/lib/changelog.json`; no los edites
-manualmente.
+El workflow valida PR y `main`. Tras validar un push a `main`, el job de
+versionado usa `scripts/release-decision.mjs` para conservar una versión elegida
+manualmente o incrementar el patch, y publica el tag con el changelog generado.
+No publica paquetes npm. Actualiza `CHANGELOG.md` y `src/shared/lib/changelog.json`
+con `pnpm changelog:sync`; no los edites manualmente.
 
-### Catálogo de Menoslios
+### Edición del catálogo de Menos Líos
 
 **Superadmin → Planes y precios** es el editor de la cuota base, asientos
 adicionales y precios de módulos. El catálogo de Supabase alimenta tanto el

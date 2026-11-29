@@ -22,7 +22,7 @@ export function warnBeforeLeavingWithPendingSaves(target: Window) {
   return () => target.removeEventListener('beforeunload', onBeforeUnload)
 }
 
-export function PwaRuntime() {
+export function PwaRuntime({ suppressOfflineNotice = false } = {}) {
   const offline = useSyncExternalStore(
     subscribeConnection,
     () => typeof navigator !== 'undefined' && navigator.onLine === false,
@@ -36,7 +36,7 @@ export function PwaRuntime() {
     return warnBeforeLeavingWithPendingSaves(window)
   }, [])
 
-  if (!offline) return null
+  if (!offline || suppressOfflineNotice) return null
   return (
     <output className="bg-foreground text-background fixed inset-x-3 top-3 z-50 mx-auto block max-w-lg rounded-lg px-4 py-3 text-sm shadow-lg">
       <strong>Sin conexión.</strong> Puedes consultar lo que ya has cargado. Algunas acciones

@@ -41,6 +41,8 @@ vi.mock('@tanstack/react-query', () => ({
           title: 'Limpieza de oficinas',
           client_id: 'client-1',
           status: 'active',
+          ends_on: '2027-01-30',
+          renewal_mode: 'manual',
           signed_at: null,
           price_cents: 12000,
           billing_frequency: 'monthly',
@@ -79,6 +81,9 @@ describe('contratos en móvil', () => {
     expect(card).toContain('Pendiente de firma')
     expect(card).toContain('01/12/2026')
     expect(card).toContain('120,00')
+    expect(card).toMatch(/<time datetime="2027-01-30">/i)
+    expect(card).toContain('Renovación manual')
+    expect(html).toContain('Vencimiento')
     expect(card).toContain('Acciones del contrato')
     expect(html).toContain('max-md:hidden')
   })
