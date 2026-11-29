@@ -1,3 +1,4 @@
+import type * as ReactQuery from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,7 +34,7 @@ vi.mock('@/shared/store/store', () => ({
   updateTenantData: vi.fn(),
 }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  ...(await importOriginal<typeof ReactQuery>()),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
     mocks.queryKeys.push(queryKey)
     return mocks.queue
