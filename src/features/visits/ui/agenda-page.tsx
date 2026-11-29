@@ -622,7 +622,7 @@ export function AgendaPage() {
       value={localStart}
       onChange={setLocalStart}
       placeholder="Fecha y hora"
-      min={repeatMinimumStart}
+      {...(repeatMinimumStart ? { min: repeatMinimumStart } : {})}
       helper={repeatStartPassed ? 'Elige una fecha y hora futuras.' : `Zona horaria: ${timezone}`}
     />
   )
@@ -650,11 +650,12 @@ export function AgendaPage() {
           if (!open) resetCreateForm()
         }}
         title={repeating ? 'Repetir visita' : 'Nueva visita'}
-        description={
-          repeating
-            ? 'Elige otra fecha y, si quieres, un técnico. Será una visita independiente, sin el parte ni las indicaciones anteriores.'
-            : undefined
-        }
+        {...(repeating
+          ? {
+              description:
+                'Elige otra fecha y, si quieres, un técnico. Será una visita independiente, sin el parte ni las indicaciones anteriores.',
+            }
+          : {})}
         submitLabel={busy ? 'Guardando…' : 'Planificar visita'}
         submitDisabled={related.pending || !validForm || !session?.tenantId}
         isSubmitting={busy}

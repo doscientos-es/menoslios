@@ -43,7 +43,8 @@ describe('repeat a standalone visit as an editable draft', () => {
       expect(repeatVisitTarget({ ...details, [key]: 'source' })).toBeNull()
       expect(repeatVisitTarget({ ...details, [key]: undefined })).toBeNull()
     }
-    expect(repeatVisitTarget({ ...details, location_id: undefined })).toBeNull()
+    const { location_id: _location, ...missingLocation } = details
+    expect(repeatVisitTarget(missingLocation)).toBeNull()
     expect(repeatVisitTarget()).toBeNull()
   })
 
@@ -63,7 +64,8 @@ describe('repeat a standalone visit as an editable draft', () => {
     expect(repeatVisitDraft({ ...visit, timezone: 'Invalid' }, now)).toBeNull()
     expect(repeatVisitDraft({ ...visit, status: 'skipped' }, now)).toBeNull()
     expect(repeatVisitDraft({ ...visit, status: 'canceled' }, now)).toBeNull()
-    expect(repeatVisitDraft({ ...visit, repeatTarget: undefined }, now)).toBeNull()
+    const { repeatTarget: _target, ...missingTarget } = visit
+    expect(repeatVisitDraft(missingTarget, now)).toBeNull()
     expect(
       repeatVisitDraft({ ...visit, scheduled_end_at: visit.scheduled_start_at }, now),
     ).toBeNull()
