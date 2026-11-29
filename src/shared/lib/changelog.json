@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.41",
+      "date": "2026-11-29",
+      "title": "v0.0.41",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Reabrir Mi jornada sin red y sincronizar partes al volver (#74)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "4ee14d654855c0d78c009936294caf288d525c0a",
+          "type": "feat",
+          "scope": "DEV-92",
+          "breaking": false,
+          "description": "Reabrir Mi jornada sin red y sincronizar partes al volver (#74)"
+        }
+      ]
+    },
+    {
       "version": "0.0.40",
       "date": "2026-11-29",
       "title": "v0.0.40",

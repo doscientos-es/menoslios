@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.41
+
+### Nuevas funciones
+
+- Reabrir Mi jornada sin red y sincronizar partes al volver (#74)
+
 ## 2026-11-29 — v0.0.40
 
 ### Nuevas funciones
