@@ -3,10 +3,10 @@ import { useSyncExternalStore } from 'react'
 import type { TenantData } from '../domain/types'
 import { isInvoicedRemovalFailure, recoverInvoicedRemovals } from './store-recovery'
 
-/** Repository operations are serialized; an adapter may return server-assigned values. */
+/** Repository operations are serialized; numbered inserts require a later server reload. */
 export type TenantRepository = {
   load(): Promise<AppState>
-  save(previous: AppState, next: AppState): Promise<AppState | undefined>
+  save(previous: AppState, next: AppState): Promise<{ requiresReload: true } | undefined>
 }
 
 export type AppState = {
@@ -136,10 +136,10 @@ async function drainQueue(): Promise<void> {
       const change = queue[0]
       if (!change || change.epoch !== epoch) break
       try {
-        const fresh = await repository.save(change.previous, change.next)
+        const result = await repository.save(change.previous, change.next)
         if (startedIn !== epoch) return
         queue.shift()
-        needsReload ||= Boolean(fresh)
+        needsReload ||= result?.requiresReload === true
       } catch (error) {
         if (startedIn !== epoch) return
         setSaveStatus({

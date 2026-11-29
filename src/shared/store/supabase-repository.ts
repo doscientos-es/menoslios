@@ -222,8 +222,8 @@ export function createSupabaseRepository(supabase: SupabaseClient): TenantReposi
         if (!before || before === after) continue
         numbered = (await saveTenant(before, after)) || numbered
       }
-      // New estimates and invoices get their number from the database; reload to show it.
-      return numbered ? load() : undefined
+      // The store reloads after the queue drains, preserving later edits in the meantime.
+      return numbered ? { requiresReload: true } : undefined
     },
   }
 }

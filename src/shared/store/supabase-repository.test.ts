@@ -147,6 +147,21 @@ describe('Supabase repository', () => {
     expect(update.mock.calls[0]?.[0]).not.toHaveProperty('number')
   })
 
+  it('requests a reload after a numbered insert without loading the whole store itself', async () => {
+    const insert = vi.fn(async () => ({ error: null }))
+    const from = vi.fn(() => ({ insert }))
+    const repository = createSupabaseRepository({ from } as unknown as SupabaseClient)
+    const previous: AppState = {
+      activeTenantId: 'tenant-1',
+      tenants: { 'tenant-1': { ...data, estimates: [] } },
+    }
+    const next: AppState = { ...previous, tenants: { 'tenant-1': data } }
+
+    await expect(repository.save(previous, next)).resolves.toEqual({ requiresReload: true })
+    expect(from).toHaveBeenCalledExactlyOnceWith('estimates')
+    expect(insert).toHaveBeenCalledOnce()
+  })
+
   it('rejects physical client removal before writing other changes', async () => {
     const client = {
       id: 'client-1',

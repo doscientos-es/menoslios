@@ -97,24 +97,55 @@ describe('store persistence', () => {
   beforeEach(() => setRepository({ load: async () => initial(), save: async () => undefined }))
 
   it('does not apply an older server response over a newer edit', async () => {
-    const first = deferred<AppState | undefined>()
-    const second = deferred<AppState | undefined>()
+    const first = deferred<{ requiresReload: true } | undefined>()
+    const second = deferred<{ requiresReload: true } | undefined>()
+    const server = { ...initial(), tenants: { ...initial().tenants, a: tenant('a', 'Segundo') } }
+    const load = vi.fn().mockResolvedValueOnce(initial()).mockResolvedValue(server)
     const save = vi
       .fn()
       .mockImplementationOnce(() => first.promise)
       .mockImplementationOnce(() => second.promise)
-    const repository: TenantRepository = { load: async () => initial(), save }
+    const repository: TenantRepository = { load, save }
     setRepository(repository)
     await hydrateStore()
 
     updateTenantData((data) => ({ ...data, tenant: { ...data.tenant, name: 'Primero' } }))
     updateTenantData((data) => ({ ...data, tenant: { ...data.tenant, name: 'Segundo' } }))
-    first.resolve({ ...initial(), tenants: { ...initial().tenants, a: tenant('a', 'Primero') } })
+    first.resolve({ requiresReload: true })
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2))
     expect(currentTenantData()?.tenant.name).toBe('Segundo')
     expect(getSaveStatus()).toEqual({ state: 'saving' })
     second.resolve(undefined)
     await vi.waitFor(() => expect(getSaveStatus()).toEqual({ state: 'saved', confirmed: true }))
+    expect(currentTenantData()?.tenant.name).toBe('Segundo')
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries the reload after an edit arrives while the previous reload is in flight', async () => {
+    const reloading = deferred<AppState>()
+    let server = initial()
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(server)
+      .mockImplementationOnce(() => reloading.promise)
+      .mockImplementation(async () => server)
+    const save = vi.fn(async (_previous: AppState, next: AppState) => {
+      server = next
+      return { requiresReload: true as const }
+    })
+    setRepository({ load, save })
+    await hydrateStore()
+
+    updateTenantData((data) => ({ ...data, tenant: { ...data.tenant, name: 'Primero' } }))
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+    const stale = server
+    updateTenantData((data) => ({ ...data, tenant: { ...data.tenant, name: 'Segundo' } }))
+    reloading.resolve(stale)
+
+    await vi.waitFor(() => expect(getSaveStatus()).toEqual({ state: 'saved', confirmed: true }))
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(load).toHaveBeenCalledTimes(3)
+    expect(currentTenantData()?.tenant.name).toBe('Segundo')
   })
 
   it('keeps the current company and rejects a stale refresh', async () => {
@@ -239,7 +270,7 @@ describe('store persistence', () => {
   })
 
   it('does not resolve synchronization until an in-flight save completes', async () => {
-    const saving = deferred<AppState | undefined>()
+    const saving = deferred<{ requiresReload: true } | undefined>()
     setRepository({ load: async () => initial(), save: () => saving.promise })
     await hydrateStore()
     updateTenantData((data) => ({ ...data, tenant: { ...data.tenant, name: 'Editado' } }))
