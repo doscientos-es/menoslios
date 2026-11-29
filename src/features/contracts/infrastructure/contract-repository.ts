@@ -3,6 +3,7 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import type { ContractNextCollection } from '../domain/contract-collection'
 import type { ContractDocumentSections } from '../domain/contract-document-template'
+import type { ContractExpiryWindow } from '../domain/contract-expiry'
 import type { ContractStatus, ContractStatusFilter } from '../domain/contract-status'
 
 export type { ContractStatus } from '../domain/contract-status'
@@ -191,6 +192,7 @@ export async function listServiceContracts(
   tenantId: string,
   page: number,
   status: ContractStatusFilter = 'all',
+  expiry?: ContractExpiryWindow,
 ) {
   const pageSize = 20
   const db = createBrowserSupabaseClient()
@@ -200,8 +202,19 @@ export async function listServiceContracts(
     .eq('tenant_id', tenantId)
   if (status === 'active') query = query.eq('status', 'active')
   if (status === 'inactive') query = query.neq('status', 'active')
+  if (expiry?.kind === 'upcoming') {
+    query = query
+      .gte('ends_on', expiry.from)
+      .lte('ends_on', expiry.until)
+      .order('ends_on', { ascending: true })
+  }
+  if (expiry?.kind === 'expired') {
+    query = query.lt('ends_on', expiry.before).order('ends_on', { ascending: false })
+  }
+  if (expiry?.kind === 'indefinite') query = query.is('ends_on', null)
   const { data, count, error } = await query
     .order('created_at', { ascending: false })
+    .order('id', { ascending: true })
     .range(page * pageSize, (page + 1) * pageSize - 1)
   if (error) throw new Error(error.message)
   const contracts = (data ?? []) as ServiceContract[]

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listMyVisits, listTechnicians } from './visit-repository'
+import { listMyVisits, listOfficeVisits, listTechnicians } from './visit-repository'
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -33,6 +33,44 @@ describe('assigned visit acceptance', () => {
     expect(await listTechnicians('tenant')).toEqual([{ id: 'admin', label: 'Ana' }])
     expect(mocks.in).toHaveBeenCalledWith('role', ['admin', 'user', 'technician'])
     expect(mocks.eq).toHaveBeenCalledWith('tenant_id', 'tenant')
+  })
+
+  it('only exposes a minimal repeat target for independently verified standalone office visits', async () => {
+    mocks.rpc.mockImplementation((name: string) =>
+      Promise.resolve({
+        data:
+          name === 'list_office_visits'
+            ? ['standalone', 'contract', 'linked-work', 'missing-detail'].map((id) => ({ id }))
+            : [],
+        error: null,
+      }),
+    )
+    const detail = {
+      client_id: 'client',
+      location_id: 'centre',
+      contract_id: null,
+      contract_rule_id: null,
+      contract_occurrence_on: null,
+      work_order_id: null,
+      asset_id: null,
+      notes: 'Never include in the repeat source',
+    }
+    mocks.in.mockResolvedValue({
+      data: [
+        { ...detail, id: 'standalone' },
+        { ...detail, id: 'contract', contract_id: 'contract' },
+        { ...detail, id: 'linked-work', work_order_id: 'work' },
+      ],
+      error: null,
+    })
+    const visits = await listOfficeVisits('tenant', '2026-11-14', '2026-11-15', null, 0)
+    expect(mocks.eq).toHaveBeenCalledWith('tenant_id', 'tenant')
+    expect(visits.map(({ repeatTarget }) => repeatTarget)).toEqual([
+      { clientId: 'client', locationId: 'centre' },
+      undefined,
+      undefined,
+      undefined,
+    ])
   })
 
   it('uses the captured acceptance setting for each authorized visit', async () => {

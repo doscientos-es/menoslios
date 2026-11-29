@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   select: vi.fn(),
   eq: vi.fn(),
   neq: vi.fn(),
+  gte: vi.fn(),
+  lte: vi.fn(),
+  lt: vi.fn(),
+  is: vi.fn(),
   order: vi.fn(),
   range: vi.fn(),
   rpc: vi.fn(),
@@ -22,10 +26,24 @@ describe('contract activity persistence', () => {
       select: mocks.select,
       eq: mocks.eq,
       neq: mocks.neq,
+      gte: mocks.gte,
+      lte: mocks.lte,
+      lt: mocks.lt,
+      is: mocks.is,
       order: mocks.order,
       range: mocks.range,
     }
-    for (const method of [mocks.from, mocks.select, mocks.eq, mocks.neq, mocks.order]) {
+    for (const method of [
+      mocks.from,
+      mocks.select,
+      mocks.eq,
+      mocks.neq,
+      mocks.gte,
+      mocks.lte,
+      mocks.lt,
+      mocks.is,
+      mocks.order,
+    ]) {
       method.mockReturnValue(query)
     }
     mocks.range.mockResolvedValue({ data: [{ id: 'contract-1' }], count: 21, error: null })
@@ -60,6 +78,39 @@ describe('contract activity persistence', () => {
     expect(mocks.neq.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.range.mock.invocationCallOrder[0] ?? 0,
     )
+  })
+
+  it('applies both inclusive expiry bounds with status and tenant before server pagination', async () => {
+    await listServiceContracts('tenant-1', 1, 'active', {
+      kind: 'upcoming',
+      from: '2026-12-01',
+      until: '2026-12-31',
+    })
+    expect(mocks.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant-1'],
+      ['status', 'active'],
+    ])
+    expect(mocks.gte).toHaveBeenCalledExactlyOnceWith('ends_on', '2026-12-01')
+    expect(mocks.lte).toHaveBeenCalledExactlyOnceWith('ends_on', '2026-12-31')
+    expect(mocks.order.mock.calls).toEqual([
+      ['ends_on', { ascending: true }],
+      ['created_at', { ascending: false }],
+      ['id', { ascending: true }],
+    ])
+    expect(mocks.lte.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.range.mock.invocationCallOrder[0] ?? 0,
+    )
+    expect(mocks.range).toHaveBeenCalledExactlyOnceWith(20, 39)
+  })
+
+  it('keeps ended contracts and contracts without an end date distinct', async () => {
+    await listServiceContracts('tenant-1', 0, 'all', { kind: 'expired', before: '2026-12-01' })
+    expect(mocks.lt).toHaveBeenCalledExactlyOnceWith('ends_on', '2026-12-01')
+    expect(mocks.order).toHaveBeenNthCalledWith(1, 'ends_on', { ascending: false })
+    expect(mocks.is).not.toHaveBeenCalled()
+    await listServiceContracts('tenant-1', 0, 'all', { kind: 'indefinite' })
+    expect(mocks.is).toHaveBeenCalledExactlyOnceWith('ends_on', null)
+    expect(mocks.lt).toHaveBeenCalledTimes(1)
   })
 
   it('propagates list errors instead of presenting an empty result', async () => {
