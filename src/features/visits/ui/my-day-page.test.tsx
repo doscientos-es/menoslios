@@ -104,6 +104,11 @@ vi.mock('./worker-visit-delay-notice', () => ({
     </button>
   ),
 }))
+vi.mock('./visit-report-close-review', () => ({
+  VisitReportCloseReview: ({ disabled }: { disabled: boolean }) => (
+    <button disabled={disabled}>Completar visita</button>
+  ),
+}))
 vi.mock('./visit-report-editor', () => ({ VisitReportEditor: () => null }))
 vi.mock('./worker-agenda-change-notices', () => ({ WorkerAgendaChangeNotices: () => null }))
 

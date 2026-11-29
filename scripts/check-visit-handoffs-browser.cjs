@@ -17,7 +17,9 @@ const user = {
   app_metadata: { provider: 'email' },
   aud: 'authenticated',
 }
-const expires = Math.floor(Date.now() / 1000) + 3600
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date())
+const fixtureNow = new Date(`${today}T08:30:00Z`)
+const expires = Math.floor(Math.max(Date.now(), fixtureNow.getTime()) / 1000) + 3600
 const session = {
   access_token: `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ sub: user.id, exp: expires })).toString('base64url')}.fixture`,
   refresh_token: 'fixture',
@@ -25,7 +27,6 @@ const session = {
   expires_in: 3600,
   user,
 }
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date())
 const source = {
   id: sourceId,
   title: 'Primera visita',
@@ -117,6 +118,8 @@ async function run() {
         })
       }
       if (name === 'service_visit_report_versions') return json(null)
+      if (name === 'visit_measurement_context')
+        return json({ supported: false, parameters: [], readings: [] })
       if (name === 'list_service_visit_handoffs') {
         const args = request.postDataJSON()
         assert.equal(args.p_tenant_id, tenant)
@@ -173,7 +176,7 @@ async function run() {
     })
 
     const page = await context.newPage()
-    await page.clock.setFixedTime(new Date(`${today}T08:30:00Z`))
+    await page.clock.setFixedTime(fixtureNow)
     await page.goto(`${origin}/mi-jornada`)
     const first = page.getByRole('article').filter({ hasText: source.title })
     await first.getByRole('button', { name: 'Abrir parte' }).press('Enter')
@@ -275,13 +278,15 @@ async function run() {
     const start = second.getByRole('button', { name: 'Iniciar visita' })
     await start.and(page.locator(':enabled')).waitFor()
     await start.press('Enter')
-    await incoming.getByText(task, { exact: true }).waitFor()
+    await second.getByText('En curso', { exact: true }).waitFor()
+    const action = incoming.getByRole('button', { name: `Marcar como resuelto: ${task}` })
+    // The scheduled visit can show an incoming item before the start RPC settles.
+    await action.waitFor()
     const targetInput = incoming.getByRole('textbox', { name: /Dejar un pendiente/ })
     await targetInput.fill(task.toUpperCase())
     await targetInput.press('Enter')
     await incoming.getByRole('alert').filter({ hasText: 'Ese pendiente ya está aquí.' }).waitFor()
     assert.equal(createOps.length, 2)
-    const action = incoming.getByRole('button', { name: `Marcar como resuelto: ${task}` })
     assert.ok((await action.boundingBox()).height >= 44)
     await action.press('Enter')
     await incoming.getByText('Resuelto', { exact: true }).waitFor()
