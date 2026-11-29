@@ -84,10 +84,11 @@ const schema: ImportSchema<string> = {
   columns: [{ label: 'Nombre', required: true, hint: '', example: 'Ana' }],
   parse: (row) => ({ ok: true, value: row.Nombre ?? '' }),
   duplicateKeys: (name) => [name],
+  advisoryKeys: (name) => [{ key: name.toLowerCase(), label: 'mismo teléfono' }],
 }
 const onImport = vi.fn()
 const onClose = vi.fn()
-function render() {
+function render(advisoryKeys?: ReadonlySet<string>) {
   mocks.cursor = 0
   mocks.buttons = []
   return renderToStaticMarkup(
@@ -96,6 +97,7 @@ function render() {
       onClose={onClose}
       schema={schema}
       existingKeys={new Set()}
+      {...(advisoryKeys ? { advisoryKeys } : {})}
       onImport={onImport}
     />,
   )
@@ -122,6 +124,23 @@ beforeEach(() => {
 })
 
 describe('import feedback', () => {
+  it('shows why rows coincide without changing which rows can be imported', async () => {
+    const advisory = new Set(['prueba'])
+    mocks.read.mockResolvedValue([['Nombre'], ['Prueba'], ['Prueba']])
+    render(advisory)
+    choose('archivo.csv')
+    await vi.waitFor(() => {
+      const markup = render(advisory)
+      expect(markup).toContain('2 filas con coincidencias')
+      expect(markup).toContain('Fila 2 (lista)')
+      expect(markup).toContain('Fila 3 (se omite)')
+      expect(markup).toContain('Un teléfono o email puede ser compartido')
+    })
+    expect(mocks.buttons.at(-1)?.isDisabled).toBe(false)
+    mocks.buttons.at(-1)?.onPress?.()
+    expect(onImport).toHaveBeenCalledWith(['Prueba'])
+  })
+
   it('clears the old preview, disables import and ignores an older read finishing late', async () => {
     const first = deferred()
     const second = deferred()

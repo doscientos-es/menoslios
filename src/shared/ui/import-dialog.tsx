@@ -17,6 +17,7 @@ import {
   buildAiPrompt,
   buildTemplateCsv,
   planImport,
+  type ImportAdvisory,
   type ImportPlan,
   type ImportSchema,
 } from '@/shared/domain/table-import'
@@ -27,11 +28,19 @@ type Props<T> = {
   onClose: () => void
   schema: ImportSchema<T>
   existingKeys: Set<string>
+  advisoryKeys?: ReadonlySet<string>
   onImport: (values: T[]) => void
 }
 
 /** Import dialog shared by Clientes, Catálogo and Contabilidad. Nothing is saved until the user confirms. */
-export function ImportDialog<T>({ open, onClose, schema, existingKeys, onImport }: Props<T>) {
+export function ImportDialog<T>({
+  open,
+  onClose,
+  schema,
+  existingKeys,
+  advisoryKeys,
+  onImport,
+}: Props<T>) {
   const [plan, setPlan] = useState<ImportPlan<T> | null>(null)
   const [fileName, setFileName] = useState('')
   const [reading, setReading] = useState(false)
@@ -56,7 +65,8 @@ export function ImportDialog<T>({ open, onClose, schema, existingKeys, onImport 
     setReading(true)
     try {
       const rows = await readSpreadsheet(file)
-      if (version === readVersion.current) setPlan(planImport(rows, schema, existingKeys))
+      if (version === readVersion.current)
+        setPlan(planImport(rows, schema, existingKeys, advisoryKeys))
     } catch (error) {
       if (version === readVersion.current)
         setPlan({ fatal: error instanceof Error ? error.message : 'No se pudo leer el archivo.' })
@@ -157,6 +167,7 @@ export function ImportDialog<T>({ open, onClose, schema, existingKeys, onImport 
                   ))}
                 </ul>
               ) : null}
+              {plan.advisories ? <ImportAdvisories rows={plan.advisories} /> : null}
             </div>
           ) : null}
           {importError ? (
@@ -192,5 +203,38 @@ export function ImportDialog<T>({ open, onClose, schema, existingKeys, onImport 
         </DialogFooter>
       </DialogContent>
     </DialogRoot>
+  )
+}
+
+function ImportAdvisories({ rows }: { rows: readonly ImportAdvisory[] }) {
+  const [shown, setShown] = useState(20)
+  return (
+    <details className="border-warning/40 bg-warning/5 space-y-2 rounded-md border p-2">
+      <summary className="min-h-8 cursor-pointer py-1 font-medium">
+        {rows.length} {rows.length === 1 ? 'fila con coincidencias' : 'filas con coincidencias'}
+      </summary>
+      <p className="text-muted-foreground">
+        Un teléfono o email puede ser compartido. Los avisos no cambian qué filas se importan.
+      </p>
+      <ul className="max-h-40 list-disc space-y-1 overflow-auto pl-5 text-xs">
+        {rows.slice(0, shown).map(({ line, skipped, existing, inFile }) => (
+          <li key={line}>
+            Fila {line} ({skipped ? 'se omite' : 'lista'}):{' '}
+            {[
+              existing.length ? `en el directorio: ${existing.join(', ')}` : '',
+              inFile.length ? `en el archivo: ${inFile.join(', ')}` : '',
+            ]
+              .filter(Boolean)
+              .join('; ')}
+            .
+          </li>
+        ))}
+      </ul>
+      {shown < rows.length ? (
+        <Button size="sm" variant="outline" onPress={() => setShown((count) => count + 20)}>
+          Ver más coincidencias
+        </Button>
+      ) : null}
+    </details>
   )
 }
