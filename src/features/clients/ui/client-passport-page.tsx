@@ -21,12 +21,13 @@ import { IncidentPanel } from '@/features/incidents/ui/incident-panel'
 import { ClientVisitHistory } from '@/features/visits/ui/client-visit-history'
 import { contactWhatsappNumber } from '@/shared/lib/contact-links'
 import { useTenantData } from '@/shared/store/store'
-import { ClientWhatsappAction, VisitMapsAction } from '@/shared/ui/contact-actions'
+import { ClientWhatsappAction } from '@/shared/ui/contact-actions'
 import { PageNotFound } from '@/shared/ui/page-states'
 
 import { loadHandoffIncidents, loadHandoffTiming } from '../application/client-handoff-actions'
 import { loadClientPassport } from '../application/client-passport-actions'
 import { InterventionIntakePanel } from './add-intervention-request'
+import { ClientCentreAddress } from './client-centre-address'
 import { ClientCommercialOverview } from './client-commercial-overview'
 import { ClientHandoffPanel } from './client-handoff-panel'
 import { CreatePassportItem, contactRoles, type NewItem } from './client-passport-dialog'
@@ -235,28 +236,11 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
             {data.locations.map((location) => (
               <Card key={location.id}>
                 <CardHeader className="flex flex-row items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <CardTitle>
                       {location.name}
                       {!location.active ? ' · Inactivo' : ''}
                     </CardTitle>
-                    <p className="text-muted-foreground text-sm">
-                      {location.address}
-                      {location.city ? ` · ${location.city}` : ''}
-                    </p>
-                    <VisitMapsAction
-                      showAddress={false}
-                      coordinates={{ latitude: location.latitude, longitude: location.longitude }}
-                      address={
-                        location.address?.trim()
-                          ? [location.address, location.postal_code, location.city]
-                              .filter((part) => part?.trim())
-                              .map((part) => part.trim())
-                              .join(', ')
-                          : ''
-                      }
-                      label={`Cómo llegar al centro ${location.name} en Google Maps`}
-                    />
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canWrite ? (
@@ -271,6 +255,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  <ClientCentreAddress location={location} />
                   {location.opening_hours ? (
                     <p className="text-sm whitespace-pre-wrap">Horario: {location.opening_hours}</p>
                   ) : null}
