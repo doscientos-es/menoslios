@@ -26,6 +26,12 @@ importers:
       '@dnd-kit/react':
         specifier: ^0.5.3
         version: 0.5.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@doscientos/files-core':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@doscientos/files-supabase':
+        specifier: 0.1.0
+        version: 0.1.0(@supabase/supabase-js@2.115.0)
       '@doscientos/ui':
         specifier: ^0.1.43
         version: 0.1.43(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -434,6 +440,14 @@ packages:
         optional: true
       vitest:
         optional: true
+
+  '@doscientos/files-core@0.1.0':
+    resolution: {integrity: sha512-OcaRylMOGF5PYLnHmAF2WpnRalk3SSvSTVfDSt7ojQoWrJ93OS23KqEtEKN7nJg9IsxSaH+urDFJEJf0ldNGow==}
+
+  '@doscientos/files-supabase@0.1.0':
+    resolution: {integrity: sha512-GSTlvlxzgI8z9c8GVfngQh1W+l/HDpTN4yPTa/ro/mJuo8FfK7nvD5Fezm9X5jcBQOUMzupWLVT5likNcML5aA==}
+    peerDependencies:
+      '@supabase/supabase-js': ^2.48.0
 
   '@doscientos/ui@0.1.43':
     resolution: {integrity: sha512-aK/jlt8QD6Hd5NdV4IuBx7d8eA+2r+2lXznSY+0D2ZfUvsYIPqrPrpU2Jiv2HAAri08M5ddVS9oKI6jGOrIJpg==}
@@ -4266,6 +4280,13 @@ snapshots:
       oxlint: 1.81.0(oxlint-tsgolint@7.0.2001)
       oxlint-tsgolint: 7.0.2001
       vitest: 4.1.11(@types/node@22.20.1)(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0))
+
+  '@doscientos/files-core@0.1.0': {}
+
+  '@doscientos/files-supabase@0.1.0(@supabase/supabase-js@2.115.0)':
+    dependencies:
+      '@doscientos/files-core': 0.1.0
+      '@supabase/supabase-js': 2.115.0
 
   '@doscientos/ui@0.1.43(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:

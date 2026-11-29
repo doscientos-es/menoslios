@@ -1,5 +1,10 @@
 import type { LedgerEntry } from '@/shared/domain/types'
 import { receiptUpload, uploadExtension } from '@/shared/domain/upload-file'
+import {
+  browserFileStorage,
+  downloadStorageBlob,
+  uploadStorageFile,
+} from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 type AttachmentOwner = Pick<LedgerEntry, 'tenantId' | 'id'>
@@ -43,22 +48,28 @@ export async function uploadLedgerAttachment(
   pending: PendingLedgerAttachment,
 ) {
   const key = ledgerAttachmentKey(pending)
-  const bucket = storage()
   const path = `${folder(entry)}/${key}`
-  const { error } = await bucket.upload(path, pending.file, {
-    contentType: pending.file.type,
-    upsert: false,
-  })
-  if (!error) return
-  // A retry may find the same immutable file if the first response was lost.
-  const { data } = await bucket.exists(path)
-  if (!data) throw new Error('No se pudo subir el justificante. Vuelve a intentarlo.')
+  try {
+    await uploadStorageFile(browserFileStorage('ledger-attachments'), {
+      path,
+      body: pending.file,
+      contentType: pending.file.type,
+    })
+  } catch {
+    // Keep the existing provider-specific check for an ambiguous upload outcome.
+    const { data } = await storage().exists(path)
+    if (!data) throw new Error('No se pudo subir el justificante. Vuelve a intentarlo.')
+  }
 }
 
 export async function downloadLedgerAttachment(entry: AttachmentOwner, file: LedgerAttachment) {
-  const { data, error } = await storage().download(`${folder(entry)}/${file.key}`)
-  if (error || !data) throw new Error('No se pudo descargar el justificante.')
-  const url = URL.createObjectURL(data)
+  const blob = await downloadStorageBlob(
+    browserFileStorage('ledger-attachments'),
+    `${folder(entry)}/${file.key}`,
+  ).catch(() => {
+    throw new Error('No se pudo descargar el justificante.')
+  })
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = file.name

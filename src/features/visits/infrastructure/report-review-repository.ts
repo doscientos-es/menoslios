@@ -1,3 +1,4 @@
+import { browserFileStorage, downloadStorageBlob } from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 export type PendingReportReview = {
@@ -33,9 +34,12 @@ export async function reviewClosedReport(tenantId: string, reportVersionId: stri
 }
 
 export async function downloadClosedReportPdf(tenantId: string, reportVersionId: string) {
-  const { data, error } = await createBrowserSupabaseClient()
-    .storage.from('visit-report-pdfs')
-    .download(`${tenantId}/${reportVersionId}.pdf`)
-  if (error || !data) throw new Error('El PDF aún no está disponible o no se pudo descargar.')
-  return data
+  try {
+    return await downloadStorageBlob(
+      browserFileStorage('visit-report-pdfs'),
+      `${tenantId}/${reportVersionId}.pdf`,
+    )
+  } catch {
+    throw new Error('El PDF aún no está disponible o no se pudo descargar.')
+  }
 }

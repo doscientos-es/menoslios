@@ -1,4 +1,8 @@
+import { validateFile } from '@doscientos/files-core'
+
+import { browserFileStorage, signedStorageUrl } from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import { uploadImmutableFile } from '@/shared/lib/supabase/immutable-file'
 
 const bucket = 'visit-photos'
 const mimeExtensions: Record<string, string> = {
@@ -19,7 +23,11 @@ export type VisitPhoto = {
 
 export function photoExtension(file: File) {
   const extension = mimeExtensions[file.type]
-  if (!extension || file.size === 0 || file.size > 10 * 1024 * 1024) {
+  const valid = validateFile(file, {
+    maxSize: 10 * 1024 * 1024,
+    allowedTypes: Object.keys(mimeExtensions),
+  }).valid
+  if (!extension || file.size === 0 || !valid) {
     throw new Error('Elige una imagen JPEG, PNG o WebP de hasta 10 MB.')
   }
   return extension
@@ -34,13 +42,11 @@ export async function listVisitPhotos(tenantId: string, visitId: string): Promis
     .eq('visit_id', visitId)
     .order('created_at')
   if (error) throw new Error(error.message)
+  const storage = browserFileStorage(bucket)
   return Promise.all(
     (data ?? []).map(async (photo) => {
-      const signed = await db.storage.from(bucket).createSignedUrl(photo.storage_path, 600)
-      if (signed.error || !signed.data?.signedUrl) {
-        throw new Error(signed.error?.message ?? 'No se pudo abrir la fotografía privada.')
-      }
-      return { ...photo, url: signed.data.signedUrl } as VisitPhoto
+      const url = await signedStorageUrl(storage, photo.storage_path, 600)
+      return { ...photo, url } as VisitPhoto
     }),
   )
 }
@@ -57,14 +63,11 @@ export async function uploadVisitPhoto(input: {
   const extension = photoExtension(input.file)
   const db = createBrowserSupabaseClient()
   const path = `${input.tenantId}/${input.visitId}/${input.photoId}.${extension}`
-  const upload = await db.storage.from(bucket).upload(path, input.file, {
+  await uploadImmutableFile(browserFileStorage(bucket), {
+    path,
+    body: input.file,
     contentType: input.file.type,
-    upsert: false,
   })
-  // A prior upload may have committed before its registration response was lost.
-  if (upload.error && String(upload.error.statusCode) !== '409') {
-    throw new Error(upload.error.message)
-  }
   const { data, error } = await db.rpc('register_service_visit_photo', {
     p_tenant_id: input.tenantId,
     p_visit_id: input.visitId,

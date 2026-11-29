@@ -1,4 +1,6 @@
+import { browserFileStorage, downloadStorageBlob } from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import { uploadImmutableFile } from '@/shared/lib/supabase/immutable-file'
 
 import { validateWorkerDocumentFile } from '../domain/worker-document-file'
 
@@ -34,13 +36,11 @@ export async function uploadWorkerDocument(input: {
   const name = file.name.trim().slice(0, 240)
   const db = createBrowserSupabaseClient()
   const path = `${tenantId}/${workerId}/${id}`
-  const upload = await db.storage.from(bucket).upload(path, file, {
+  await uploadImmutableFile(browserFileStorage(bucket), {
+    path,
+    body: file,
     contentType: file.type,
-    upsert: false,
   })
-  // Reuse the same immutable object if registration or its response failed.
-  if (upload.error && String(upload.error.statusCode) !== '409')
-    throw new Error(upload.error.message)
   const { error } = await db.rpc('register_worker_document', {
     p_tenant_id: tenantId,
     p_worker_id: workerId,
@@ -51,7 +51,5 @@ export async function uploadWorkerDocument(input: {
 }
 
 export async function downloadWorkerDocument(path: string) {
-  const { data, error } = await createBrowserSupabaseClient().storage.from(bucket).download(path)
-  if (error || !data) throw new Error(error?.message ?? 'No se pudo descargar el documento.')
-  return data
+  return downloadStorageBlob(browserFileStorage(bucket), path)
 }

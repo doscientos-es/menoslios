@@ -1,4 +1,6 @@
+import { browserFileStorage, signedStorageUrl } from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import { uploadImmutableFile } from '@/shared/lib/supabase/immutable-file'
 
 import type { VisitSummary } from './visit-repository'
 
@@ -180,11 +182,11 @@ export async function uploadSignedDocument(
     throw new Error('Usa PDF, JPEG, PNG o WebP de hasta 15 MB.')
   const db = createBrowserSupabaseClient()
   const path = `${tenantId}/${visitId}/${id}`
-  const upload = await db.storage
-    .from('signed-work-sheets')
-    .upload(path, file, { upsert: false, contentType: file.type })
-  // An existing immutable path is safe on retry; registration still runs.
-  if (upload.error && upload.error.statusCode !== '409') throw new Error(upload.error.message)
+  await uploadImmutableFile(browserFileStorage('signed-work-sheets'), {
+    path,
+    body: file,
+    contentType: file.type,
+  })
   const { error } = await db.from('visit_signed_documents').upsert(
     {
       id,
@@ -199,9 +201,5 @@ export async function uploadSignedDocument(
 }
 
 export async function openSignedDocument(path: string) {
-  const { data, error } = await createBrowserSupabaseClient()
-    .storage.from('signed-work-sheets')
-    .createSignedUrl(path, 60)
-  if (error || !data) throw new Error(error?.message ?? 'No se pudo abrir el documento')
-  return data.signedUrl
+  return signedStorageUrl(browserFileStorage('signed-work-sheets'), path, 60)
 }

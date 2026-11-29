@@ -88,6 +88,8 @@ async function run() {
     const commands = []
     const uploads = []
     const registrations = []
+    let offline = false
+    let refuseRegistration = true
     await context.route('**/*', async (route) => {
       const req = route.request()
       const url = new URL(req.url())
@@ -102,6 +104,8 @@ async function run() {
       if (req.method() === 'OPTIONS') return send(null)
       if (url.pathname.startsWith('/storage/v1/object/sign/visit-photos/')) {
         if (req.method() === 'POST') {
+          assert.equal(req.postDataJSON().expiresIn, 600)
+          assert.ok((await req.headerValue('authorization'))?.startsWith('Bearer '))
           return send({
             signedURL: url.pathname.slice('/storage/v1'.length) + '?token=signed-fixture',
           })
@@ -116,7 +120,12 @@ async function run() {
         assert.equal(url.search, '')
         const payloadBuffer = req.postDataBuffer()
         assert.ok(payloadBuffer?.includes(fixtureImage))
+        assert.ok(payloadBuffer?.includes(Buffer.from('name="cacheControl"\r\n\r\n3600\r\n')))
+        assert.equal(req.headers()['x-upsert'], 'false')
+        if (offline) return route.abort('internetdisconnected')
+        const duplicate = uploads.includes(expected)
         uploads.push(expected)
+        if (duplicate) return send({ statusCode: '409', message: 'Already exists' }, 409)
         return send({ Key: `visit-photos/${expected}` })
       }
       const name = url.pathname.split('/').at(-1)
@@ -153,6 +162,17 @@ async function run() {
             : [],
         )
       }
+      if (name === 'visit_measurement_context')
+        return send({ supported: false, parameters: [], readings: [] })
+      if (name === 'list_service_visit_handoffs')
+        return send({
+          can_create: false,
+          can_resolve: false,
+          has_scope: false,
+          incoming: [],
+          incoming_has_more: false,
+          outgoing: [],
+        })
       if (name === 'service_visit_photos') {
         assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
         assert.equal(url.searchParams.get('visit_id'), `eq.${visit}`)
@@ -188,6 +208,10 @@ async function run() {
         assert.equal(data.p_visit_id, visit)
         assert.equal(data.p_phase, 'other')
         assert.equal(data.p_caption, 'Etiqueta adicional de prueba')
+        if (refuseRegistration) {
+          refuseRegistration = false
+          return send({ message: 'Registration unavailable (fixture)' }, 503)
+        }
         rows.push({
           id: data.p_photo_id,
           phase: data.p_phase,
@@ -259,10 +283,28 @@ async function run() {
     const manual = detail.getByRole('button', { name: 'Enviar fixture.png' })
     await manual.waitFor()
     assert.equal(uploads.length, 0)
+    offline = true
+    await context.setOffline(true)
     await manual.click()
-    await gallery.getByText('Etiqueta adicional de prueba', { exact: true }).waitFor()
+    const retryFeedback = detail.getByText(/La foto sigue en este dispositivo/)
+    await retryFeedback.waitFor()
+    assert.equal(uploads.length, 0)
+    assert.equal(registrations.length, 0)
+    offline = false
+    await context.setOffline(false)
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/register_service_visit_photo')),
+      manual.click(),
+    ])
+    await retryFeedback.waitFor()
     assert.equal(uploads.length, 1)
     assert.equal(registrations.length, 1)
+    await manual.click()
+    await gallery.getByText('Etiqueta adicional de prueba', { exact: true }).waitFor()
+    await manual.waitFor({ state: 'hidden' })
+    assert.equal(uploads.length, 2)
+    assert.equal(uploads[0], uploads[1])
+    assert.deepEqual(registrations[0], registrations[1])
 
     pairReadsFail = true
     await page.reload()
@@ -286,7 +328,7 @@ async function run() {
     assert.equal(await camera.count(), 0)
     await noOverflow()
     process.stdout.write(
-      'Visit photo gallery smoke: capture choice, manual upload, phases, keyboard pairing, retry, persistence, sorting and read-only closure.\n',
+      'Visit photo gallery smoke: capture choice, private signed previews, offline and idempotent manual retry, phases, keyboard pairing, retry, persistence, sorting and read-only closure.\n',
     )
   } finally {
     await browser.close()

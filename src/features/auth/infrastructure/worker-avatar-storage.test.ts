@@ -30,7 +30,7 @@ describe('worker avatar storage', () => {
     mocks.select.mockReturnValue(query)
     mocks.eq.mockReturnValue(query)
     mocks.remove.mockResolvedValue({ error: null })
-    mocks.upload.mockResolvedValue({ error: null })
+    mocks.upload.mockImplementation(async (path: string) => ({ data: { path }, error: null }))
   })
 
   it('loads a short-lived signed URL only when a photo exists', async () => {
@@ -40,7 +40,7 @@ describe('worker avatar storage', () => {
     mocks.maybeSingle.mockResolvedValueOnce({ data: { object_path: 'private-path' }, error: null })
     mocks.signed.mockResolvedValueOnce({ data: { signedUrl: 'signed-url' }, error: null })
     expect(await loadWorkerAvatar('company', 'worker')).toBe('signed-url')
-    expect(mocks.signed).toHaveBeenCalledWith('private-path', 1800)
+    expect(mocks.signed).toHaveBeenCalledWith('private-path', 1800, undefined)
   })
 
   it('replaces the reference before cleaning up the old file', async () => {
