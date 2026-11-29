@@ -2,7 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
-## 2026-11-29 — v0.0.39
+## 2026-11-29 — v0.0.40
+
+### Nuevas funciones
+
+- Bandeja de incidencias abiertas en Superadmin (#73)
+
+## 2026-11-28 — v0.0.39
 
 ### Correcciones
 

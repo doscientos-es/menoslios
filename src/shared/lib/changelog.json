@@ -1,8 +1,30 @@
 {
   "releases": [
     {
-      "version": "0.0.39",
+      "version": "0.0.40",
       "date": "2026-11-29",
+      "title": "v0.0.40",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Bandeja de incidencias abiertas en Superadmin (#73)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "5a840e75c29673a0c288bdd742110095c6709e39",
+          "type": "feat",
+          "scope": "DEV-91",
+          "breaking": false,
+          "description": "Bandeja de incidencias abiertas en Superadmin (#73)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.39",
+      "date": "2026-11-28",
       "title": "v0.0.39",
       "sections": [
         {
