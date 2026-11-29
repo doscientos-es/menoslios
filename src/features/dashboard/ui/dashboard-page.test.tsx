@@ -32,8 +32,8 @@ vi.mock('@/shared/store/store', () => ({
   useSaveStatus: () => ({ state: 'saved' }),
   updateTenantData: vi.fn(),
 }))
-vi.mock('@tanstack/react-query', () => ({
-  queryOptions: (options: unknown) => options,
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
     mocks.queryKeys.push(queryKey)
     return mocks.queue
