@@ -6,7 +6,7 @@ import {
   PageHeaderTitle,
   PageStack,
 } from '@doscientos/ui'
-import { Receipt } from '@phosphor-icons/react'
+import { Receipt, WarningCircle } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
@@ -19,6 +19,7 @@ import {
   companyBackSearch,
   companySectionSearch,
   invoiceSearch,
+  incidentSearch,
   withoutEditor,
   type PlatformSearch,
 } from '../domain/platform-navigation'
@@ -82,6 +83,13 @@ export function CompanyDetail({
               className={platformActionClass}
             >
               <Receipt aria-hidden="true" /> Ver facturas
+            </Link>
+            <Link
+              to="/superadmin"
+              search={incidentSearch(company.id)}
+              className={platformActionClass}
+            >
+              <WarningCircle aria-hidden="true" /> Ver incidencias
             </Link>
             {company.is_complimentary ? (
               <Badge variant="outline">Cortesía</Badge>

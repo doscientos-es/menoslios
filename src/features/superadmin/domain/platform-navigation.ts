@@ -37,7 +37,8 @@ export type ActivityKind = keyof typeof activityKinds
 export const maxActivityPage = 100
 
 export type PlatformSearch = {
-  vista?: 'resumen' | 'facturas' | 'planes' | 'actividad'
+  vista?: 'resumen' | 'facturas' | 'planes' | 'actividad' | 'incidencias'
+  ambitoIncidencias?: 'plataforma'
   accion?: ActivityKind
   estado?: CompanyFilter
   periodo?: CompanyPeriod
@@ -87,6 +88,8 @@ export function parsePlatformSearch(raw: Record<string, unknown>): PlatformSearc
         : undefined
     return activitySearch(empresa, action, page)
   }
+  if (raw.vista === 'incidencias')
+    return incidentSearch(empresa, raw.ambitoIncidencias === 'plataforma', page)
   if (raw.vista === 'resumen') return { vista: 'resumen' }
   if (raw.vista === 'planes') {
     const plan = paidPlans.find((item) => item === raw.plan)
@@ -250,5 +253,13 @@ export function activitySearch(empresa?: string, accion?: ActivityKind, page = 1
     ...(empresa && { empresa }),
     ...(accion && { accion }),
     ...(Number.isInteger(page) && page > 1 && page <= maxActivityPage && { page }),
+  }
+}
+
+export function incidentSearch(empresa?: string, platformOnly = false, page = 1): PlatformSearch {
+  return {
+    vista: 'incidencias',
+    ...(empresa ? { empresa } : platformOnly ? { ambitoIncidencias: 'plataforma' as const } : {}),
+    ...(Number.isInteger(page) && page > 1 && page <= 100 && { page }),
   }
 }

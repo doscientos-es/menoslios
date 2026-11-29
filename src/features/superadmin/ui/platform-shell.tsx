@@ -12,6 +12,7 @@ import {
 } from '@doscientos/ui'
 import {
   ArrowLeft,
+  WarningCircle,
   Buildings,
   ChartBar,
   CreditCard,
@@ -163,6 +164,7 @@ const platformSections = [
   { id: undefined, label: 'Empresas', icon: Buildings },
   { id: 'facturas', label: 'Facturas', icon: Receipt },
   { id: 'planes', label: 'Planes y precios', icon: Wallet },
+  { id: 'incidencias', label: 'Incidencias', icon: WarningCircle },
   { id: 'actividad', label: 'Actividad', icon: ListChecks },
 ] as const
 
@@ -171,7 +173,7 @@ function PlatformNavigation({ search, mobile }: { search: PlatformSearch; mobile
     <ul
       className={
         mobile
-          ? 'grid grid-cols-2 gap-1 min-[440px]:grid-cols-3 min-[600px]:grid-cols-5'
+          ? 'grid grid-cols-2 gap-1 min-[440px]:grid-cols-3 min-[680px]:grid-cols-6'
           : 'space-y-1'
       }
     >

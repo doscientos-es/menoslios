@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { z } from 'zod'
 
+import { incidentReferenceHeader, newIncidentReference } from '../incident-reference.js'
 import { readJson, reply } from '../visit-report-pdf/http.js'
 import { parseAiRequest, type AiRequest } from './request.js'
 import { AiProviderHttpError } from './token-budget.js'
@@ -59,11 +60,14 @@ export function createAiHandler(dependencies: Dependencies) {
     } catch (error) {
       if (error instanceof Error && error.message === 'ai_input_too_large')
         return reply(response, 413, { error: 'input_too_large' })
-      if (error instanceof AiProviderHttpError) {
-        if (error.status === 402 || error.status === 429)
-          return reply(response, 503, { error: 'provider_limit' })
-      }
-      return reply(response, 503, { error: 'unavailable' })
+      const providerLimit =
+        error instanceof AiProviderHttpError && [402, 429].includes(error.status)
+      const reason = providerLimit ? 'provider_limit' : 'ai_unavailable'
+      response.setHeader(
+        incidentReferenceHeader,
+        newIncidentReference({ area: 'ai_suggestion', reason, tenant: tenantId }),
+      )
+      return reply(response, 503, { error: providerLimit ? 'provider_limit' : 'unavailable' })
     }
   }
 }

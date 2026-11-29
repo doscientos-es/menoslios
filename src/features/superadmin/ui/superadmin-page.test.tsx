@@ -108,6 +108,28 @@ vi.mock('@tanstack/react-query', () => ({
           hasMore: false,
         },
       }
+    if (queryKey[0] === 'platform-open-incidents')
+      return {
+        data: {
+          rows: [
+            {
+              id: 'fake-row',
+              tenant_id: tenantId,
+              company_name: company.name,
+              area: 'ai_suggestion',
+              http_status: 503,
+              reason: 'upstream_timeout',
+              upstream_status: null,
+              occurrences: 3,
+              first_seen_at: '2026-11-27T12:00:00Z',
+              last_seen_at: '2026-11-27T18:00:00Z',
+              last_reference: '9c000000-0000-4000-8000-000000000001',
+            },
+          ],
+          hasMore: false,
+          atCapacity: false,
+        },
+      }
     if (queryKey[0] === 'platform-companies')
       return { data: { rows: [company], hasMore: false, counts: { active: 1 }, total: 1 } }
     if (queryKey[0] === 'platform-overview')
@@ -463,4 +485,27 @@ describe('platform administration navigation', () => {
     expect(html).toContain(`Volver a ${label}</span>`)
     expect(html).toContain('Condiciones de facturación')
   })
+})
+
+it('shows only the pending inbox for an authorized superadmin with a company filter', () => {
+  state.allowed = false
+  state.queries.length = 0
+  renderToStaticMarkup(<SuperadminPage search={{ vista: 'incidencias' }} />)
+  expect(state.queries.flat()).not.toContain('platform-open-incidents')
+  state.allowed = true
+  const html = renderToStaticMarkup(
+    <SuperadminPage search={{ vista: 'incidencias', empresa: tenantId }} />,
+  )
+  expect(html).toContain('Incidencias abiertas')
+  expect(html).toContain('HTTP 503')
+  expect(html).toContain('3 fallos')
+  expect(html).toContain('Marcar como resuelta')
+  expect(html).toContain('9c000000-0000-4000-8000-000000000001')
+  expect(state.queries).toContainEqual([
+    'platform-open-incidents',
+    'platform-user',
+    tenantId,
+    false,
+    1,
+  ])
 })

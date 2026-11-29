@@ -12,6 +12,7 @@ import { CompanyBackLink, CompanyDetail } from './company-detail'
 import { CompanyDirectory } from './company-directory'
 import { PlatformActivity } from './platform-activity'
 import { PlatformCatalog } from './platform-catalog'
+import { PlatformIncidents } from './platform-incidents'
 import { PlatformInvoices } from './platform-invoices'
 import { PlatformOverviewPage } from './platform-overview'
 import { PlatformShell } from './platform-shell'
@@ -44,6 +45,8 @@ export function SuperadminPage({ search }: { search: PlatformSearch }) {
         <PlatformOverviewPage userId={session.userId} />
       ) : search.vista === 'actividad' && session ? (
         <PlatformActivity userId={session.userId} search={search} />
+      ) : search.vista === 'incidencias' && session ? (
+        <PlatformIncidents userId={session.userId} search={search} />
       ) : search.vista === 'planes' ? (
         <PlatformCatalog search={search} />
       ) : search.vista === 'facturas' && session ? (
