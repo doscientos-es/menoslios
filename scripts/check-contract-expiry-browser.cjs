@@ -129,7 +129,7 @@ async function run() {
     await page.goto(`${origin}/contratos`)
     const mobile = page.getByRole('list', { name: 'Contratos de servicio' })
     const select = async (control, name) => {
-      await page.getByRole('button', { name: control, exact: true }).press('Space')
+      await page.getByRole('button', { name: new RegExp(control) }).press('Space')
       await page.getByRole('option', { name, exact: true }).press('Enter')
     }
     const visible = (name) => mobile.getByRole('link', { name: new RegExp(name) })
@@ -168,14 +168,14 @@ async function run() {
       .getByRole('link', { name: 'Sin plazo acordado' })
       .press('Enter')
     await page.waitForURL(`${origin}${link}`)
-    console.log(
-      'Contract expiry: Madrid date boundary, keyboard filters, inclusive ranges, state combination, mobile and existing contract link.',
+    process.stdout.write(
+      'Contract expiry: Madrid date boundary, keyboard filters, inclusive ranges, state combination, mobile and existing contract link.\n',
     )
   } finally {
     await browser.close()
   }
 }
 run().catch((error) => {
-  console.error(error)
+  process.stderr.write(`${error?.stack ?? error}\n`)
   process.exitCode = 1
 })

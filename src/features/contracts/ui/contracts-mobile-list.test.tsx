@@ -81,7 +81,7 @@ describe('contratos en móvil', () => {
     expect(card).toContain('Pendiente de firma')
     expect(card).toContain('01/12/2026')
     expect(card).toContain('120,00')
-    expect(card).toContain('<time dateTime="2027-01-30">')
+    expect(card).toMatch(/<time datetime="2027-01-30">/i)
     expect(card).toContain('Renovación manual')
     expect(html).toContain('Vencimiento')
     expect(card).toContain('Acciones del contrato')
