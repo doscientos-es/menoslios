@@ -47,7 +47,13 @@ import {
   isCollectionPending,
   matchesInvoiceCollection,
 } from '../domain/invoice-collection'
+import {
+  isReversedIssuePeriod,
+  matchesInvoiceIssuePeriod,
+  type IssuePeriod,
+} from '../domain/invoice-issue-period'
 import { InvoiceDrafts } from './invoice-drafts'
+import { InvoiceIssuePeriodFields } from './invoice-issue-period-fields'
 import { invoiceTabs, type InvoiceTab } from './invoices-tabs'
 import { VisitBillingReviews } from './visit-billing-reviews'
 
@@ -65,6 +71,7 @@ const invoiceColumns = [
   { id: 'concept', label: 'Concepto' },
   { id: 'client', label: 'Cliente' },
   { id: 'origin', label: 'Origen' },
+  { id: 'issued', label: 'Emitida' },
   { id: 'due', label: 'Vence' },
   { id: 'status', label: 'Estado' },
   { id: 'total', label: 'Total', headClassName: 'text-right' },
@@ -89,9 +96,17 @@ export function InvoicesPage() {
   const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? 'Sin cliente'
   const estimateOf = (id: string | null) => (id ? estimates.find((e) => e.id === id) : undefined)
   const q = query.trim()
+  const { desde, hasta } = search
+  const issuePeriod: IssuePeriod = {
+    ...(desde ? { desde } : {}),
+    ...(hasta ? { hasta } : {}),
+  }
+  const hasIssuePeriod = Boolean(desde || hasta)
+  const reversedIssuePeriod = isReversedIssuePeriod(issuePeriod)
   const visible = invoices.filter(
     (i) =>
       matchesInvoiceCollection(i, collection, today) &&
+      matchesInvoiceIssuePeriod(i.issuedAt, issuePeriod) &&
       (collection !== 'todas' || status === 'all' || i.status === status) &&
       (clientId === 'all' || i.clientId === clientId) &&
       fuzzySearch(
@@ -105,33 +120,59 @@ export function InvoicesPage() {
       ),
   )
   if (collection !== 'todas') visible.sort(compareInvoiceDueDate)
-  const pager = usePagination(visible, `${collection}|${status}|${clientId}|${q}`)
+  const pager = usePagination(visible, `${collection}|${status}|${clientId}|${q}|${desde}|${hasta}`)
+  const visibleTotal = visible.reduce((sum, invoice) => sum + rowAmount(invoice), 0)
   const pendingCents = invoices
     .filter(isCollectionPending)
     .reduce((sum, i) => sum + invoiceOutstandingCents(i), 0)
   const overdueCents = invoices
     .filter((i) => isCollectionOverdue(i, today))
     .reduce((sum, i) => sum + invoiceOutstandingCents(i), 0)
-  const filtered = status !== 'all' || clientId !== 'all' || q !== ''
+  const filtered = status !== 'all' || clientId !== 'all' || q !== '' || hasIssuePeriod
+
+  function rowAmount(invoice: Invoice) {
+    return collection === 'todas' ? invoice.totalCents : invoiceOutstandingCents(invoice)
+  }
+
+  function setIssuePeriod(next: IssuePeriod) {
+    void navigate({
+      to: '/facturas',
+      search: {
+        ...(query ? { q: query } : {}),
+        ...(search.cobro ? { cobro: search.cobro } : {}),
+        ...next,
+      },
+      replace: true,
+    })
+  }
 
   function selectCollection(next: InvoiceCollection) {
     setStatus('all')
     void navigate({
       to: '/facturas',
-      search: { ...(query ? { q: query } : {}), ...(next === 'todas' ? {} : { cobro: next }) },
+      search: {
+        ...issuePeriod,
+        ...(query ? { q: query } : {}),
+        ...(next === 'todas' ? {} : { cobro: next }),
+      },
     })
   }
 
   function clearFilters() {
     setStatus('all')
     setClientId('all')
-    setQuery('')
+    void navigate({
+      to: '/facturas',
+      search: search.cobro ? { cobro: search.cobro } : {},
+      replace: true,
+    })
   }
 
   function setQuery(value: string) {
     void navigate({
       to: '/facturas',
       search: {
+        ...issuePeriod,
         ...(tab === 'emitidas' ? {} : { tab }),
         ...(value ? { q: value } : {}),
         ...(search.cobro ? { cobro: search.cobro } : {}),
@@ -144,6 +185,7 @@ export function InvoicesPage() {
     void navigate({
       to: '/facturas',
       search: {
+        ...issuePeriod,
         ...(nextTab === 'emitidas' ? {} : { tab: nextTab }),
         ...(query ? { q: query } : {}),
         ...(search.cobro ? { cobro: search.cobro } : {}),
@@ -292,7 +334,10 @@ export function InvoicesPage() {
                 onChange={(v) => setStatus(v as 'all' | InvoiceStatus)}
               />
             ) : null}
-            <FilterDisclosure activeCount={Number(clientId !== 'all')}>
+            <FilterDisclosure
+              context="facturas"
+              activeCount={Number(clientId !== 'all') + Number(hasIssuePeriod)}
+            >
               <SelectField
                 label="Filtrar por cliente"
                 className="w-48 max-w-full"
@@ -303,6 +348,12 @@ export function InvoicesPage() {
                 ]}
                 onChange={setClientId}
               />
+              <InvoiceIssuePeriodFields
+                period={issuePeriod}
+                dates={invoices.map((invoice) => invoice.issuedAt)}
+                today={today}
+                onChange={setIssuePeriod}
+              />
             </FilterDisclosure>
             {filtered ? (
               <Button variant="ghost" size="sm" onPress={clearFilters}>
@@ -311,7 +362,8 @@ export function InvoicesPage() {
             ) : null}
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:ml-auto sm:flex-none">
               <output className="text-muted-foreground text-sm tabular-nums">
-                {visible.length} {visible.length === 1 ? 'factura' : 'facturas'}
+                {visible.length} {visible.length === 1 ? 'factura' : 'facturas'} ·{' '}
+                {collection === 'todas' ? 'Total' : 'Saldo pendiente'}: {formatEuros(visibleTotal)}
               </output>
               {can(session?.role, 'invoices:read') ? (
                 <Button
@@ -329,7 +381,21 @@ export function InvoicesPage() {
             </div>
           </div>
 
-          {visible.length === 0 ? (
+          {hasIssuePeriod && !reversedIssuePeriod ? (
+            <p className="text-muted-foreground text-sm">
+              {'Emisión: '}
+              {desde && hasta
+                ? `del ${desde} al ${hasta}`
+                : desde
+                  ? `desde ${desde}`
+                  : `hasta ${hasta}`}
+            </p>
+          ) : null}
+          {reversedIssuePeriod ? (
+            <p role="alert" className="text-destructive text-sm">
+              La fecha de emisión desde no puede ser posterior a la fecha hasta.
+            </p>
+          ) : visible.length === 0 ? (
             <EmptyPanel
               icon={invoices.length === 0 ? fieldIcons.file : fieldIcons.search}
               title={
@@ -379,6 +445,11 @@ export function InvoicesPage() {
                       <div className="flex items-start justify-between gap-3 md:min-w-0 md:flex-1">
                         <div className="min-w-0">
                           <p className="text-muted-foreground text-xs">{invoice.number}</p>
+                          {invoice.issuedAt ? (
+                            <p className="text-muted-foreground text-xs">
+                              Emitida: <time dateTime={invoice.issuedAt}>{invoice.issuedAt}</time>
+                            </p>
+                          ) : null}
                           <Link
                             to="/facturas/$invoiceId"
                             params={{ invoiceId: invoice.id }}
@@ -391,11 +462,7 @@ export function InvoicesPage() {
                       </div>
                       <div className="md:shrink-0">
                         <p className="text-sm font-medium whitespace-nowrap tabular-nums">
-                          {formatEuros(
-                            collection === 'todas'
-                              ? invoice.totalCents
-                              : invoiceOutstandingCents(invoice),
-                          )}
+                          {formatEuros(rowAmount(invoice))}
                         </p>
                         {collection !== 'todas' ? (
                           <p className="text-muted-foreground text-xs">Pendiente</p>
@@ -497,6 +564,11 @@ export function InvoicesPage() {
                                 )}
                               </TableCell>
                             ),
+                            issued: (
+                              <TableCell className="whitespace-nowrap">
+                                <time dateTime={invoice.issuedAt}>{invoice.issuedAt}</time>
+                              </TableCell>
+                            ),
                             due: (
                               <TableCell className="whitespace-nowrap">
                                 {dueLabel(invoice)}
@@ -509,11 +581,7 @@ export function InvoicesPage() {
                             ),
                             total: (
                               <TableCell className="text-right font-medium tabular-nums">
-                                {formatEuros(
-                                  collection === 'todas'
-                                    ? invoice.totalCents
-                                    : invoiceOutstandingCents(invoice),
-                                )}
+                                {formatEuros(rowAmount(invoice))}
                                 {collection !== 'todas' ? (
                                   <span className="text-muted-foreground block text-xs font-normal">
                                     Pendiente
