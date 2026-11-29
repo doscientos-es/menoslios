@@ -6,6 +6,8 @@ import { test } from 'node:test'
 
 const token = 'b'.repeat(64)
 const digest = createHash('sha256').update(token).digest('hex')
+const missingToken = 'a'.repeat(64)
+const missingDigest = createHash('sha256').update(missingToken).digest('hex')
 const rejectDigest = createHash('sha256').update('c'.repeat(64)).digest('hex')
 
 async function listen(server) {
@@ -66,6 +68,8 @@ void test(
         '127.0.0.1',
         '--port',
         String(port),
+        '--inspector-port',
+        '0',
         '--show-interactive-dev-session=false',
         '--var',
         `SUPABASE_URL:http://127.0.0.1:${dbPort}`,
@@ -108,7 +112,11 @@ void test(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: key }),
         })
-      const denied = await lookup('a'.repeat(64))
+      const malformed = await lookup('malformed')
+      assert.equal(malformed.status, 404)
+      assert.deepEqual(await malformed.json(), { error: 'not_found' })
+      assert.deepEqual(calls, [])
+      const denied = await lookup(missingToken)
       assert.equal(denied.status, 404)
       assert.deepEqual(await denied.json(), { error: 'not_found' })
       const allowed = await lookup(token)
@@ -117,12 +125,15 @@ void test(
       const received = await allowed.json()
       assert.deepEqual(received.documents, [document])
       assert.equal(Object.hasOwn(received, 'sourceNote'), false)
-      assert.deepEqual(calls[1], { p_token_hash: digest })
       assert.equal(denied.headers.get('x-menoslios-reference'), null)
       const failed = await lookup('c'.repeat(64))
       assert.equal(failed.status, 502)
       assert.match(failed.headers.get('x-menoslios-reference'), /^[a-f0-9-]{36}$/)
       assert.deepEqual(await failed.json(), { error: 'unavailable' })
+      assert.deepEqual(
+        calls,
+        [missingDigest, digest, rejectDigest].map((hash) => ({ p_token_hash: hash })),
+      )
     } finally {
       worker.kill()
       await new Promise((resolve) => db.close(resolve))
