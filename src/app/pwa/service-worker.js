@@ -2,10 +2,11 @@
 const CACHE_PREFIX = 'menoslios-shell-'
 const LEGACY_CACHE_PREFIX = 'abaco-shell-'
 const CACHE_NAME = `${CACHE_PREFIX}__PWA_VERSION__`
-const ASSETS = __PWA_ASSETS__
+const ASSETS = new Set(__PWA_ASSETS__)
+const PRECACHE = __PWA_PRECACHE__
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)))
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)))
 })
 
 self.addEventListener('activate', (event) => {
@@ -57,11 +58,23 @@ self.addEventListener('fetch', (event) => {
         return cached
       }),
     )
-  } else if (ASSETS.includes(url.pathname)) {
+  } else if (!url.search && ASSETS.has(url.pathname)) {
     event.respondWith(
-      caches
-        .open(CACHE_NAME)
-        .then(async (cache) => (await cache.match(url.pathname)) ?? fetch(request)),
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(url.pathname)
+        if (cached) return cached
+        const response = await fetch(request)
+        // Store only successful, same-version build assets, never an HTML
+        // fallback from a deployment that no longer serves this chunk.
+        if (
+          response.ok &&
+          !response.redirected &&
+          !response.headers.get('Content-Type')?.includes('text/html')
+        ) {
+          await cache.put(url.pathname, response.clone()).catch(() => {})
+        }
+        return response
+      }),
     )
   }
 })

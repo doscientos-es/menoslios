@@ -2,7 +2,8 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { requirePermission, sessionQuery } from '@/features/auth'
 import { staffModuleQuery } from '@/features/product-modules'
-import { WorkersPage, validateWorkersSearch } from '@/features/workers'
+import { WorkersPage } from '@/features/workers'
+import { validateWorkersSearch } from '@/features/workers/domain/worker-navigation'
 
 export const Route = createFileRoute('/trabajadores')({
   beforeLoad: async ({ context }) => {
