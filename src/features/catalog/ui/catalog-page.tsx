@@ -18,7 +18,6 @@ import { useState } from 'react'
 
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
-import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { centsToInput, formatEuros, parseEuros } from '@/shared/domain/money'
 import type { CatalogItem, CatalogKind } from '@/shared/domain/types'
 import { newId, updateTenantData, useTenantData } from '@/shared/store/store'
@@ -35,6 +34,7 @@ import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { catalogImportSchema, catalogKeys } from '../application/catalog-import'
 import { listInventory } from '../application/inventory-actions'
+import { findCatalogItems } from '../domain/catalog-filter'
 import { InventoryDialog } from './inventory-dialog'
 import { MaterialShortages } from './material-shortages'
 
@@ -71,8 +71,25 @@ export function CatalogPage() {
     enabled: procurement,
   })
   const navigate = useNavigate({ from: '/catalogo' })
-  const query = useSearch({ from: '/catalogo' }).q ?? ''
-  const setQuery = (q: string) => void navigate({ search: q ? { q } : {}, replace: true })
+  const search = useSearch({ from: '/catalogo' })
+  const query = search.q ?? ''
+  const zeroPriceOnly = search.precio === 'cero'
+  const setQuery = (q: string) =>
+    void navigate({
+      search: (current) => ({
+        ...(q ? { q } : {}),
+        ...(current.precio ? { precio: current.precio } : {}),
+      }),
+      replace: true,
+    })
+  const setZeroPriceOnly = (checked: boolean) =>
+    void navigate({
+      search: (current) => ({
+        ...(current.q ? { q: current.q } : {}),
+        ...(checked ? { precio: 'cero' as const } : {}),
+      }),
+      replace: true,
+    })
   const [kindFilter, setKindFilter] = useState<'all' | CatalogKind>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -84,13 +101,20 @@ export function CatalogPage() {
   const [categoryFilter, setCategoryFilter] = useState('all')
   const categories = [...new Set(catalog.map((item) => item.category).filter(Boolean))].sort()
 
-  const visible = catalog.filter(
-    (item) =>
-      (kindFilter === 'all' || item.kind === kindFilter) &&
-      (categoryFilter === 'all' || item.category === categoryFilter) &&
-      fuzzySearch(query, item.sku, item.name, item.category, item.kind, item.unit),
-  )
-  const pager = usePagination(visible, `${query}|${kindFilter}|${categoryFilter}`)
+  const { items: visible, zeroPriceCount } = findCatalogItems(catalog, {
+    query,
+    kind: kindFilter,
+    category: categoryFilter,
+    zeroPriceOnly,
+  })
+  const pager = usePagination(visible, `${query}|${kindFilter}|${categoryFilter}|${zeroPriceOnly}`)
+  const filtered = query || kindFilter !== 'all' || categoryFilter !== 'all' || zeroPriceOnly
+
+  function clearFilters() {
+    void navigate({ search: {}, replace: true })
+    setKindFilter('all')
+    setCategoryFilter('all')
+  }
 
   function set<K extends keyof typeof empty>(key: K, value: (typeof empty)[K]) {
     setForm((previous) => ({ ...previous, [key]: value }))
@@ -270,48 +294,60 @@ export function CatalogPage() {
         />
       </FormDialog>
 
-      <FilterBar>
-        <Input
-          aria-label="Buscar en el catálogo"
-          maxLength={formLimits.searchQuery}
-          placeholder="Buscar por referencia, nombre, categoría o unidad"
-          className="sm:max-w-sm sm:flex-1"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <SelectField
-          label="Filtrar por tipo"
-          hideLabel
-          className="sm:w-44"
-          value={kindFilter}
-          options={[{ value: 'all', label: 'Todos los tipos' }, ...kindOptions]}
-          onChange={(v) => setKindFilter(v as 'all' | CatalogKind)}
-        />
-        <FilterDisclosure activeCount={Number(categoryFilter !== 'all')}>
-          <SelectField
-            label="Filtrar por categoría"
-            className="w-48 max-w-full"
-            value={categoryFilter}
-            options={[
-              { value: 'all', label: 'Todas las categorías' },
-              ...categories.map((c) => ({ value: c, label: c })),
-            ]}
-            onChange={setCategoryFilter}
+      <div className="space-y-2">
+        <FilterBar>
+          <Input
+            aria-label="Buscar en el catálogo"
+            maxLength={formLimits.searchQuery}
+            placeholder="Buscar por referencia, nombre, categoría o unidad"
+            className="sm:max-w-sm sm:flex-1"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
           />
-        </FilterDisclosure>
-        {query || kindFilter !== 'all' || categoryFilter !== 'all' ? (
-          <Button
-            variant="ghost"
-            onPress={() => {
-              setQuery('')
-              setKindFilter('all')
-              setCategoryFilter('all')
-            }}
-          >
-            Limpiar filtros
-          </Button>
+          <SelectField
+            label="Filtrar por tipo"
+            hideLabel
+            className="sm:w-44"
+            value={kindFilter}
+            options={[{ value: 'all', label: 'Todos los tipos' }, ...kindOptions]}
+            onChange={(v) => setKindFilter(v as 'all' | CatalogKind)}
+          />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="accent-primary size-4"
+              checked={zeroPriceOnly}
+              onChange={(event) => setZeroPriceOnly(event.target.checked)}
+            />
+            Solo precio cero
+          </label>
+          <FilterDisclosure activeCount={Number(categoryFilter !== 'all')}>
+            <SelectField
+              label="Filtrar por categoría"
+              className="w-48 max-w-full"
+              value={categoryFilter}
+              options={[
+                { value: 'all', label: 'Todas las categorías' },
+                ...categories.map((c) => ({ value: c, label: c })),
+              ]}
+              onChange={setCategoryFilter}
+            />
+          </FilterDisclosure>
+          {filtered ? (
+            <Button variant="ghost" onPress={clearFilters}>
+              Limpiar filtros
+            </Button>
+          ) : null}
+        </FilterBar>
+
+        {catalog.length ? (
+          <output className="text-muted-foreground block text-sm">
+            {zeroPriceCount}{' '}
+            {zeroPriceCount === 1 ? 'artículo con precio cero' : 'artículos con precio cero'}
+            {query || kindFilter !== 'all' || categoryFilter !== 'all' ? ' con estos filtros' : ''}
+          </output>
         ) : null}
-      </FilterBar>
+      </div>
 
       {visible.length === 0 ? (
         catalog.length === 0 ? (
@@ -326,16 +362,13 @@ export function CatalogPage() {
           <EmptyPanel
             icon={fieldIcons.search}
             title="Sin resultados"
-            description="Ningún artículo coincide con lo que has buscado."
+            description={
+              zeroPriceOnly
+                ? 'No hay artículos con precio cero que cumplan los filtros.'
+                : 'Ningún artículo coincide con lo que has buscado.'
+            }
           >
-            <Button
-              variant="outline"
-              onPress={() => {
-                setQuery('')
-                setKindFilter('all')
-                setCategoryFilter('all')
-              }}
-            >
+            <Button variant="outline" onPress={clearFilters}>
               Limpiar filtros
             </Button>
           </EmptyPanel>
