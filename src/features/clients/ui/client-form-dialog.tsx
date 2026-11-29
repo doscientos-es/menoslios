@@ -98,6 +98,7 @@ export function ClientForm({
   )
   const saved = useRef(false)
   const savedClientId = useRef(client?.id)
+  const [persistedClientId, setPersistedClientId] = useState(client?.id)
   const saving = useRef(false)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -150,11 +151,11 @@ export function ClientForm({
       )
     }
   }, [assistantValues, client, locationDrafts, setLocations])
-  const duplicates = findPotentialClientDuplicates(form, clients, client?.id)
+  const duplicates = findPotentialClientDuplicates(form, clients, tenant.id, persistedClientId)
   const isDirty =
     JSON.stringify(form) !== initialForm ||
     locations.isDirty ||
-    Boolean(!client && savedClientId.current)
+    Boolean(!client && persistedClientId)
   const selectedKind = form.kind || types.data?.[0]?.value || ''
   const validKind = types.isSuccess && types.data.some((item) => item.value === selectedKind)
 
@@ -170,7 +171,10 @@ export function ClientForm({
     setSaveError('')
     try {
       if (savedClientId.current) updateClient(savedClientId.current, clean)
-      else savedClientId.current = createClient(clean)
+      else {
+        savedClientId.current = createClient(clean)
+        setPersistedClientId(savedClientId.current)
+      }
       // A centre cannot be inserted until its client really exists in Postgres.
       await synchronizeStoreSaves()
       await locations.save(savedClientId.current)
@@ -222,31 +226,6 @@ export function ClientForm({
             value={form.name}
             onChange={set('name')}
           />
-          {duplicates.length ? (
-            <div
-              aria-live="polite"
-              className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm sm:col-span-2"
-            >
-              <p className="font-medium">Posibles clientes duplicados</p>
-              <ul className="mt-1 list-inside list-disc">
-                {duplicates.map(({ client: match, reasons }) => (
-                  <li key={match.id}>
-                    <Link
-                      to="/clientes/$clientId"
-                      params={{ clientId: match.id }}
-                      className="text-primary underline"
-                    >
-                      {match.name}
-                    </Link>{' '}
-                    ({reasons.join(', ')}){match.archivedAt ? ' · archivado' : ''}
-                  </li>
-                ))}
-              </ul>
-              <p className="text-muted-foreground mt-1">
-                Revísalos antes de crear otra ficha. Puedes continuar si son personas distintas.
-              </p>
-            </div>
-          ) : null}
           <SelectField
             label="Tipo de cliente"
             value={selectedKind}
@@ -307,6 +286,32 @@ export function ClientForm({
             onChange={set('email')}
           />
         </div>
+        {duplicates.length ? (
+          <div
+            aria-live="polite"
+            className="border-warning/40 bg-warning/5 mt-4 rounded-lg border p-3 text-sm"
+          >
+            <p className="font-medium">Coincidencias para revisar</p>
+            <ul className="mt-1 list-inside list-disc">
+              {duplicates.map(({ client: match, reasons }) => (
+                <li key={match.id}>
+                  <Link
+                    to="/clientes/$clientId"
+                    params={{ clientId: match.id }}
+                    className="text-primary break-words underline"
+                  >
+                    {match.name}
+                  </Link>{' '}
+                  ({reasons.join(', ')}){match.archivedAt ? ' · archivado' : ''}
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground mt-1">
+              Un teléfono o email puede pertenecer a varias fichas. Revisa los datos; puedes
+              continuar.
+            </p>
+          </div>
+        ) : null}
       </section>
       <section
         className="border-border bg-card rounded-xl border p-4 sm:p-6"

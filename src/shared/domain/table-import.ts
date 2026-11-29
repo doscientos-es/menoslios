@@ -25,11 +25,25 @@ export type ImportSchema<T> = {
   parse(row: Record<string, string>): RowResult<T>
   /** Rows sharing any key with an existing or earlier row are skipped as duplicates. */
   duplicateKeys(value: T): string[]
+  /** Compare these separately for an informative warning, never as an import guard. */
+  advisoryKeys?(value: T): { key: string; label: string }[]
+}
+
+export type ImportAdvisory = {
+  line: number
+  skipped: boolean
+  existing: string[]
+  inFile: string[]
 }
 
 export type ImportPlan<T> =
   | { fatal: string }
-  | { valid: T[]; duplicates: number; errors: { line: number; message: string }[] }
+  | {
+      valid: T[]
+      duplicates: number
+      errors: { line: number; message: string }[]
+      advisories?: ImportAdvisory[]
+    }
 
 export const MAX_IMPORT_ROWS = 5000
 
@@ -45,6 +59,7 @@ export function planImport<T>(
   table: string[][],
   schema: ImportSchema<T>,
   existingKeys: Set<string>,
+  existingAdvisoryKeys?: ReadonlySet<string>,
 ): ImportPlan<T> {
   const lines = table.map((cells, index) => ({
     cells: cells.map((c) => c.trim()),
@@ -76,6 +91,9 @@ export function planImport<T>(
   const seen = new Set(existingKeys)
   const valid: T[] = []
   const errors: { line: number; message: string }[] = []
+  const advisoryRows: { line: number; skipped: boolean; keys: { key: string; label: string }[] }[] =
+    []
+  const occurrences = new Map<string, number>()
   let duplicates = 0
   for (const { cells, line } of body) {
     const row: Record<string, string> = {}
@@ -89,14 +107,29 @@ export function planImport<T>(
       continue
     }
     const keys = schema.duplicateKeys(result.value)
-    if (keys.some((key) => seen.has(key))) {
+    const skipped = keys.some((key) => seen.has(key))
+    const advisory = schema.advisoryKeys?.(result.value)
+    if (advisory?.length) {
+      advisoryRows.push({ line, skipped, keys: advisory })
+      for (const { key } of advisory) occurrences.set(key, (occurrences.get(key) ?? 0) + 1)
+    }
+    if (skipped) {
       duplicates++
       continue
     }
     for (const key of keys) seen.add(key)
     valid.push(result.value)
   }
-  return { valid, duplicates, errors }
+  const advisories = advisoryRows.flatMap(({ line, skipped, keys }) => {
+    const existing = keys
+      .filter(({ key }) => existingAdvisoryKeys?.has(key))
+      .map(({ label }) => label)
+    const inFile = keys
+      .filter(({ key }) => (occurrences.get(key) ?? 0) > 1)
+      .map(({ label }) => label)
+    return existing.length || inFile.length ? [{ line, skipped, existing, inFile }] : []
+  })
+  return { valid, duplicates, errors, ...(advisories.length ? { advisories } : {}) }
 }
 
 /** Header plus one example row, ready to open in Excel. */

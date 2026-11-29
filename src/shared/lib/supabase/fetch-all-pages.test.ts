@@ -28,4 +28,15 @@ describe('fetchAllPages', () => {
     )
     await expect(fetchAllPages(fetchPage)).rejects.toThrow('denied')
   })
+
+  it('can continue past a server row cap below the requested page size', async () => {
+    const fetchPage = vi.fn(async (from: number, to: number) => ({
+      data: Array.from({ length: 620 }, (_, id) => id).slice(from, Math.min(to + 1, from + 200)),
+      error: null,
+    }))
+    const rows = await fetchAllPages<number>(fetchPage, undefined, { continueUntilEmpty: true })
+    expect(rows).toHaveLength(620)
+    expect(rows.at(-1)).toBe(619)
+    expect(fetchPage.mock.calls.map(([from]) => from)).toEqual([0, 200, 400, 600, 620])
+  })
 })

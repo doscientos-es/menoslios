@@ -1,4 +1,9 @@
 import { logoUpload, uploadExtension } from '@/shared/domain/upload-file'
+import {
+  browserFileStorage,
+  signedStorageUrl,
+  uploadStorageFile,
+} from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 const bucket = 'worker-avatars'
@@ -13,20 +18,25 @@ export async function loadWorkerAvatar(tenantId: string, userId: string) {
     .maybeSingle()
   if (error) throw new Error('No se pudo cargar la foto.')
   if (!data) return null
-  const signed = await client.storage.from(bucket).createSignedUrl(data.object_path, 1800)
-  if (signed.error) throw new Error('No se pudo cargar la foto.')
-  return signed.data.signedUrl
+  try {
+    return await signedStorageUrl(browserFileStorage(bucket), data.object_path, 1800)
+  } catch {
+    throw new Error('No se pudo cargar la foto.')
+  }
 }
 
 export async function saveWorkerAvatar(tenantId: string, userId: string, file: File | null) {
   const client = createBrowserSupabaseClient()
-  const storage = client.storage.from(bucket)
+  const storage = browserFileStorage(bucket)
   let path: string | null = null
   if (file) {
     const extension = uploadExtension(file, logoUpload)
     path = `${tenantId}/${userId}/${crypto.randomUUID()}.${extension}`
-    const uploaded = await storage.upload(path, file, { contentType: file.type, upsert: false })
-    if (uploaded.error) throw new Error('No se pudo subir la foto. Inténtalo de nuevo.')
+    try {
+      await uploadStorageFile(storage, { path, body: file, contentType: file.type })
+    } catch {
+      throw new Error('No se pudo subir la foto. Inténtalo de nuevo.')
+    }
   }
   let previousPath: unknown
   try {
@@ -39,9 +49,9 @@ export async function saveWorkerAvatar(tenantId: string, userId: string, file: F
     previousPath = result.data
   } catch {
     // The delete policy protects the current reference if the RPC actually committed.
-    if (path) await storage.remove([path]).catch(() => undefined)
+    if (path) await storage.remove(path).catch(() => undefined)
     throw new Error('No se pudo guardar la foto. Comprueba tus permisos e inténtalo de nuevo.')
   }
   if (typeof previousPath === 'string' && previousPath !== path)
-    await storage.remove([previousPath]).catch(() => undefined)
+    await storage.remove(previousPath).catch(() => undefined)
 }

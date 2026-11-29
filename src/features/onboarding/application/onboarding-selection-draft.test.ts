@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { onboardingOffer } from '../domain/offer'
-import {
-  clearConfirmedOnboardingDraft,
-  loadOnboardingDraft,
-  onboardingDraftKey,
-  saveOnboardingDraft,
-} from './onboarding-selection-draft'
+import { clearConfirmedOnboardingDraft, onboardingDraftKey } from './onboarding-draft-storage'
+import { loadOnboardingDraft, saveOnboardingDraft } from './onboarding-selection-draft'
 
 const key = onboardingDraftKey('company-a', 'owner-a')
 const otherCompany = onboardingDraftKey('company-b', 'owner-a')

@@ -1,15 +1,12 @@
 import { MAX_SCALE_PLAN_MEMBERS, type Interval } from '@/features/billing'
 
 import { offerModules, type OfferModule } from '../domain/offer'
+import { clearOnboardingDraft } from './onboarding-draft-storage'
 
 type SelectionDraft = {
   modules: OfferModule[]
   seats: number
   period: Interval
-}
-
-export function onboardingDraftKey(tenantId: string, userId: string) {
-  return `menoslios:onboarding-selection:v1:${encodeURIComponent(tenantId)}:${encodeURIComponent(userId)}`
 }
 
 function normalize(value: Record<string, unknown>): SelectionDraft {
@@ -63,16 +60,4 @@ export function saveOnboardingDraft(
   } catch {
     // The onboarding remains usable if device storage is unavailable.
   }
-}
-
-export function clearOnboardingDraft(key: string): void {
-  try {
-    globalThis.localStorage?.removeItem(key)
-  } catch {
-    // Storage may be disabled.
-  }
-}
-
-export function clearConfirmedOnboardingDraft(key: string, stage: string | undefined): void {
-  if (stage === 'booking' || stage === 'complete') clearOnboardingDraft(key)
 }

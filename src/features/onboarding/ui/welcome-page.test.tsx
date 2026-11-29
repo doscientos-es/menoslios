@@ -2,7 +2,7 @@ import type * as ReactQuery from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { onboardingDraftKey } from '../application/onboarding-selection-draft'
+import { onboardingDraftKey } from '../application/onboarding-draft-storage'
 import { WelcomePage } from './welcome-page'
 
 const { query, navigate, refetch } = vi.hoisted(() => ({

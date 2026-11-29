@@ -25,10 +25,9 @@ import { FlowBrand, FlowIllustration, FlowProgress } from '@/shared/ui/public-fl
 import { companyOnboardingQuery } from '../application/company-onboarding'
 import {
   clearConfirmedOnboardingDraft,
-  loadOnboardingDraft,
   onboardingDraftKey,
-  saveOnboardingDraft,
-} from '../application/onboarding-selection-draft'
+} from '../application/onboarding-draft-storage'
+import { loadOnboardingDraft, saveOnboardingDraft } from '../application/onboarding-selection-draft'
 import { offerModules, onboardingOffer, publicBookingUrl, type OfferModule } from '../domain/offer'
 import { ModuleCards } from './module-cards'
 

@@ -1,3 +1,5 @@
+import { validateFile } from '@doscientos/files-core'
+
 const imageTypes = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -26,7 +28,7 @@ export function uploadExtension(file: File, rules: UploadRules): string {
   if (!Object.hasOwn(rules.types, file.type) || extension === undefined) {
     throw new Error(`Selecciona un archivo en formato ${rules.formats}.`)
   }
-  if (file.size === 0 || file.size > rules.maxMiB * 1024 * 1024) {
+  if (file.size === 0 || !validateFile(file, { maxSize: rules.maxMiB * 1024 * 1024 }).valid) {
     throw new Error(`El archivo está vacío o supera los ${rules.maxMiB} MB.`)
   }
   return extension

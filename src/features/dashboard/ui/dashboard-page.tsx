@@ -1,14 +1,15 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
-import { WarningCircle } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { saveDashboardConfig } from '@/features/dashboard/application/dashboard-actions'
+import { isCollectionOverdue } from '@/features/invoices'
 import { estimateTotalCents, paidForEstimate } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import { monthlySeries } from '@/shared/domain/stats'
 import type { TenantData } from '@/shared/domain/types'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import { useSaveStatus, useTenantData } from '@/shared/store/store'
 import { EmptyHint } from '@/shared/ui/chart-card'
 import { DashboardLayoutEditor, DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
@@ -30,6 +31,7 @@ import {
   DashboardIncomeChart,
   DashboardStatusChart,
 } from './dashboard-charts'
+import { OfficeTodayPanel } from './office-today-panel'
 
 export function DashboardPage() {
   const data = useTenantData()
@@ -51,12 +53,12 @@ function DashboardContent({
     enabled: can(session?.role, 'settings:write'),
   })
 
-  const todayIso = new Date().toISOString().slice(0, 10)
+  const today = todayInMadrid()
   const owed = invoices
     .filter((invoice) => invoice.status !== 'paid' && invoice.totalCents > invoice.paidCents)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   const owedTotal = owed.reduce((sum, invoice) => sum + invoice.totalCents - invoice.paidCents, 0)
-  const overdue = owed.filter((invoice) => invoice.dueDate < todayIso)
+  const overdue = owed.filter((invoice) => isCollectionOverdue(invoice, today))
   const overdueTotal = overdue.reduce(
     (sum, invoice) => sum + invoice.totalCents - invoice.paidCents,
     0,
@@ -80,7 +82,6 @@ function DashboardContent({
     owed,
     owedTotal,
     overdueTotal,
-    overdueCount: overdue.length,
     sentTotal,
     open,
     pendingCollection,
@@ -102,6 +103,15 @@ function DashboardContent({
           </Link>
         }
       />
+
+      {session?.role === 'admin' && session.tenantId === tenant.id ? (
+        <OfficeTodayPanel
+          key={session.userId}
+          tenantId={tenant.id}
+          today={today}
+          overdueTotal={overdueTotal}
+        />
+      ) : null}
 
       {!clients.length || !estimates.length ? (
         <section className="border-primary/20 bg-primary/5 space-y-2 rounded-xl border p-4">
@@ -126,30 +136,6 @@ function DashboardContent({
             ) : null}
           </ol>
         </section>
-      ) : null}
-
-      {data.overdueCount > 0 ? (
-        <Link
-          to="/facturas"
-          aria-label={`${data.overdueCount} ${
-            data.overdueCount === 1 ? 'factura vencida' : 'facturas vencidas'
-          }, ${formatEuros(data.overdueTotal)} pendientes. Revisar facturas`}
-          className="border-destructive/30 bg-destructive/5 hover:bg-destructive/10 focus-visible:ring-ring flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 transition-colors outline-none focus-visible:ring-2"
-        >
-          <WarningCircle aria-hidden="true" className="text-destructive size-5 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">
-              {data.overdueCount}{' '}
-              {data.overdueCount === 1 ? 'factura vencida' : 'facturas vencidas'}
-            </span>
-            <span className="text-muted-foreground block text-xs max-md:text-[0.8125rem]">
-              Revisa los cobros pendientes
-            </span>
-          </span>
-          <span className="shrink-0 text-right text-sm font-semibold tabular-nums">
-            {formatEuros(data.overdueTotal)}
-          </span>
-        </Link>
       ) : null}
 
       <DashboardLayoutEditor
@@ -192,7 +178,6 @@ type DashboardData = {
   owed: TenantData['invoices']
   owedTotal: number
   overdueTotal: number
-  overdueCount: number
   sentTotal: number
   open: TenantData['estimates']
   pendingCollection: number

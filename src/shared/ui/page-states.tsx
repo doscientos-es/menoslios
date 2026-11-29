@@ -18,12 +18,18 @@ import { useRef, useState, type ReactNode } from 'react'
 import { describePageFailure } from '@/shared/lib/app-error-feedback'
 
 /** Shown while a page is loading: mimics the layout (title, 4 cards, 2 panels) so nothing jumps. */
-export function PageLoading() {
+export function PageLoading({ layout = 'content' }: { layout?: 'content' | 'workspace' } = {}) {
   return (
-    <div className="min-w-0 space-y-5 sm:space-y-6">
+    <div
+      className={
+        layout === 'workspace'
+          ? 'mx-auto max-w-6xl min-w-0 space-y-5 px-4 py-6 sm:space-y-6 sm:px-8'
+          : 'min-w-0 space-y-5 sm:space-y-6'
+      }
+    >
       <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        <Spinner label="Preparando tu espacio…" size="sm" />
-        <span aria-hidden="true">Preparando tu espacio…</span>
+        <Spinner aria-hidden="true" size="sm" />
+        <output>Preparando tu espacio…</output>
       </div>
       <div className="space-y-2" aria-hidden="true">
         <Skeleton className="h-7 w-40 max-w-full" />
@@ -51,6 +57,10 @@ export function PageError({ error }: { error: unknown }) {
   const feedback = describePageFailure(error, offline)
 
   async function retry() {
+    if ('reload' in feedback) {
+      window.location.reload()
+      return
+    }
     if (retrying.current) return
     retrying.current = true
     setPending(true)
@@ -69,7 +79,7 @@ export function PageError({ error }: { error: unknown }) {
       <ErrorStateDescription>{feedback.description}</ErrorStateDescription>
       <ErrorStateActions>
         <Button isDisabled={pending} onPress={() => void retry().catch(() => undefined)}>
-          {pending ? 'Reintentando…' : 'Reintentar'}
+          {pending ? 'Reintentando…' : 'reload' in feedback ? 'Recargar página' : 'Reintentar'}
         </Button>
         <Button variant="outline" onPress={() => window.location.assign('/')}>
           Ir al inicio

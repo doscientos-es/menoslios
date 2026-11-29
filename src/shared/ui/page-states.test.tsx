@@ -6,10 +6,9 @@ import { EmptyPanel, PageLoading } from './page-states'
 describe('page feedback', () => {
   it('announces loading while keeping decorative placeholders hidden', () => {
     const html = renderToStaticMarkup(<PageLoading />)
-    expect(html).toContain('Preparando tu espacio…')
-    expect(html).toContain('aria-label="Preparando tu espacio…"')
-    expect(html).toContain('data-slot="spinner"')
-    expect(html).toContain('aria-hidden="true"')
+    expect(html).toContain('<output>Preparando tu espacio…</output>')
+    expect(html).toMatch(/<output[^>]+data-slot="spinner"[^>]+aria-hidden="true"/)
+    expect(html).toMatch(/aria-hidden="true" data-slot="skeleton"/)
     expect(html).toContain('grid-cols-2')
   })
 

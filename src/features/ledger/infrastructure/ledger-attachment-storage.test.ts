@@ -38,6 +38,7 @@ describe('ledger attachment storage', () => {
     expect(mocks.upload).toHaveBeenCalledWith(`tenant-1/entry-1/${key}`, receipt.file, {
       contentType: 'application/pdf',
       upsert: false,
+      cacheControl: '3600',
     })
     expect(mocks.exists).toHaveBeenCalledWith(`tenant-1/entry-1/${key}`)
 

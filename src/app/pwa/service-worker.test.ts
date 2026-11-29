@@ -5,15 +5,17 @@ import { describe, expect, it, vi } from 'vitest'
 
 function worker() {
   const handlers = new Map<string, (event: unknown) => void>()
+  const entries = new Map<string, Response | string>([
+    ['/index.html', 'shell'],
+    ['/assets/app.js', 'script'],
+    ['/manifest.webmanifest', 'manifest'],
+  ])
   const cache = {
     addAll: vi.fn(async () => {}),
-    match: vi.fn(async (path: string) =>
-      new Map([
-        ['/index.html', 'shell'],
-        ['/assets/app.js', 'script'],
-        ['/manifest.webmanifest', 'manifest'],
-      ]).get(path),
-    ),
+    match: vi.fn(async (path: string) => entries.get(path)),
+    put: vi.fn(async (path: string, response: Response) => {
+      entries.set(path, response)
+    }),
   }
   const caches = {
     open: vi.fn(async () => cache),
@@ -25,7 +27,7 @@ function worker() {
     ]),
     delete: vi.fn(async () => true),
   }
-  const fetch = vi.fn(async () => 'network')
+  const fetch = vi.fn<() => Promise<Response | string>>(async () => 'network')
   const claim = vi.fn(async () => {})
   const self = {
     location: { origin: 'https://abaco.test' },
@@ -35,7 +37,11 @@ function worker() {
   }
   const source = readFileSync(new URL('./service-worker.js', import.meta.url), 'utf8')
     .replace('__PWA_VERSION__', 'test')
-    .replace('__PWA_ASSETS__', JSON.stringify(['/index.html', '/assets/app.js']))
+    .replace(
+      '__PWA_ASSETS__',
+      JSON.stringify(['/index.html', '/assets/app.js', '/assets/chat.js', '/assets/chart.js']),
+    )
+    .replace('__PWA_PRECACHE__', JSON.stringify(['/index.html', '/assets/app.js']))
   runInNewContext(source, { self, caches, fetch, URL })
   return { handlers, cache, caches, fetch, claim }
 }
@@ -75,6 +81,32 @@ describe('PWA service worker', () => {
       respondWith,
     })
     await expect(respondWith.mock.calls[0]?.[0]).resolves.toBe('script')
+  })
+
+  it('caches a requested build chunk but never a deployment’s HTML fallback', async () => {
+    const { handlers, cache, fetch } = worker()
+    const requestAsset = (asset: string) => {
+      const respondWith = vi.fn()
+      handlers.get('fetch')?.({
+        request: { method: 'GET', mode: 'cors', url: `https://abaco.test/assets/${asset}` },
+        respondWith,
+      })
+      return respondWith.mock.calls[0]?.[0] as Promise<Response>
+    }
+    fetch.mockResolvedValueOnce(
+      new Response('console.log(1)', { headers: { 'Content-Type': 'application/javascript' } }),
+    )
+    expect(await (await requestAsset('chat.js')).text()).toBe('console.log(1)')
+    expect(cache.put).toHaveBeenCalledWith('/assets/chat.js', expect.any(Response))
+    fetch.mockRejectedValueOnce(new Error('offline'))
+    expect(await (await requestAsset('chat.js')).text()).toBe('console.log(1)')
+    await expect(requestAsset('chart.js')).rejects.toThrow('offline')
+
+    fetch.mockResolvedValueOnce(
+      new Response('<html></html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+    )
+    expect(await (await requestAsset('chart.js')).text()).toBe('<html></html>')
+    expect(cache.put).toHaveBeenCalledTimes(1)
   })
 
   it('revalidates the install manifest online and falls back to the built manifest offline', async () => {

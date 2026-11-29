@@ -1,4 +1,3 @@
-import { Toaster } from '@doscientos/ui'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   Outlet,
@@ -6,22 +5,39 @@ import {
   redirect,
   useRouterState,
 } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 
-import { AppFrame } from '@/app/app-frame'
-import { UserFrame } from '@/app/technician-frame'
-import { NoCompanyPage, rememberReferral, sessionQuery } from '@/features/auth'
-import { SubscriptionAccessPage, tenantAccessQuery } from '@/features/billing'
+import { sessionQuery } from '@/features/auth/application/auth-actions'
+import { rememberReferral } from '@/features/auth/application/referral-actions'
+import { tenantAccessQuery } from '@/features/billing/application/billing-actions'
 import { equipmentScanPath, tagFromFragment } from '@/features/equipment-labels'
-import { companyOnboardingQuery, onboardingDestination } from '@/features/onboarding'
+import {
+  companyOnboardingQuery,
+  onboardingDestination,
+} from '@/features/onboarding/application/company-onboarding'
 import {
   clearConfirmedOnboardingDraft,
   onboardingDraftKey,
-} from '@/features/onboarding/application/onboarding-selection-draft'
+} from '@/features/onboarding/application/onboarding-draft-storage'
 import { purgeWorkerOfflinePackForVerifiedScope } from '@/features/visits/application/worker-offline-pack'
 import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { hydrateStore, refreshStore, setActiveTenantId } from '@/shared/store/store'
-import { PageError, PageNotFound } from '@/shared/ui/page-states'
+import { PageError, PageLoading, PageNotFound } from '@/shared/ui/page-states'
+
+const OfficeWorkspace = lazy(() => import('@/app/office-workspace'))
+const UserFrame = lazy(() =>
+  import('@/app/technician-frame').then((module) => ({ default: module.UserFrame })),
+)
+const NoCompanyPage = lazy(() =>
+  import('@/features/auth/ui/no-company-page').then((module) => ({
+    default: module.NoCompanyPage,
+  })),
+)
+const SubscriptionAccessPage = lazy(() =>
+  import('@/features/billing/ui/subscription-access-page').then((module) => ({
+    default: module.SubscriptionAccessPage,
+  })),
+)
 
 /** Screens reachable without being signed in. */
 const publicPaths = [
@@ -169,21 +185,21 @@ function RootLayout() {
   if (isPublic || !session) return <Outlet />
   // Platform access is independent of the user's current company membership.
   if (pathname === '/superadmin') return <Outlet />
-  if (!session.role) return <NoCompanyPage />
-  if (pathname === '/bienvenida') return <Outlet />
-  if (!hasTenantAccess) return <SubscriptionAccessPage />
+  if (session.role && pathname === '/bienvenida') return <Outlet />
   const workspaceKey = `${session.userId}:${session.tenantId}`
-  if (session.role === 'user') {
-    return (
-      <UserFrame key={workspaceKey}>
-        <Outlet />
-      </UserFrame>
-    )
-  }
   return (
-    <AppFrame key={workspaceKey}>
-      <Outlet />
-      <Toaster />
-    </AppFrame>
+    <Suspense fallback={<PageLoading layout="workspace" />}>
+      {!session.role ? (
+        <NoCompanyPage key={workspaceKey} />
+      ) : !hasTenantAccess ? (
+        <SubscriptionAccessPage key={workspaceKey} />
+      ) : session.role === 'user' ? (
+        <UserFrame key={workspaceKey}>
+          <Outlet />
+        </UserFrame>
+      ) : (
+        <OfficeWorkspace key={workspaceKey} />
+      )}
+    </Suspense>
   )
 }

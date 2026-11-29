@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { sessionQuery } from '@/features/auth/application/auth-actions'
+import type * as CompanyOnboarding from '@/features/onboarding/application/company-onboarding'
 
 import { Route } from './__root'
 
@@ -13,22 +14,14 @@ const { loadSession, hydrateStore, tenantAccess, onboardingStatus } = vi.hoisted
 }))
 
 vi.mock('@/features/auth/infrastructure/load-session', () => ({ loadSession }))
-vi.mock('@/features/auth', async () => ({
-  sessionQuery: (await import('@/features/auth/application/auth-actions')).sessionQuery,
-  NoCompanyPage: () => null,
-}))
-vi.mock('@/features/onboarding', async () => ({
-  onboardingDestination: (await import('@/features/onboarding/application/company-onboarding'))
-    .onboardingDestination,
+vi.mock('@/features/onboarding/application/company-onboarding', async (importOriginal) => ({
+  ...(await importOriginal<typeof CompanyOnboarding>()),
   companyOnboardingQuery: (id: string) => ({
     queryKey: ['company-onboarding', id],
     queryFn: onboardingStatus,
   }),
 }))
-vi.mock('@/app/app-frame', () => ({ AppFrame: () => null }))
-vi.mock('@/app/technician-frame', () => ({ UserFrame: () => null }))
-vi.mock('@/features/billing', () => ({
-  SubscriptionAccessPage: () => null,
+vi.mock('@/features/billing/application/billing-actions', () => ({
   tenantAccessQuery: (id: string) => ({ queryKey: ['tenant-access', id], queryFn: tenantAccess }),
 }))
 vi.mock('@/shared/store/store', () => ({

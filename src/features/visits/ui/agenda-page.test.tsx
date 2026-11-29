@@ -255,7 +255,9 @@ describe('AgendaPage: nueva visita', () => {
   })
 
   it('only mounts the upcoming resolution queue for a company admin', () => {
-    expect(render()).toContain('aria-label="Por resolver"')
+    const office = render()
+    expect(office).toContain('aria-label="Por resolver"')
+    expect(office).toContain('id="agenda-por-resolver"')
     expect(mocks.buttons.has('Reprogramar varias visitas')).toBe(true)
     expect(
       mocks.queryKeys.some((key) => key[0] === 'office-visits' && key[2] === 'resolution'),

@@ -1,6 +1,6 @@
 {
   "name": "@doscientos-es/menoslios-app",
-  "version": "0.0.42",
+  "version": "0.0.45",
   "private": false,
   "type": "module",
   "scripts": {
@@ -30,6 +30,8 @@
     "@assistant-ui/ai-sdk": "^0.0.20",
     "@assistant-ui/react": "^0.15.38",
     "@dnd-kit/react": "^0.5.3",
+    "@doscientos/files-core": "0.1.0",
+    "@doscientos/files-supabase": "0.1.0",
     "@doscientos/ui": "^0.1.43",
     "@phosphor-icons/react": "^2.1.10",
     "@react-pdf/pdfkit": "5.1.1",

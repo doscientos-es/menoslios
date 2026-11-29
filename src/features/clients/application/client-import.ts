@@ -2,10 +2,17 @@ import { formLimits } from '@/shared/domain/form-limits'
 import type { ImportSchema } from '@/shared/domain/table-import'
 import type { Client } from '@/shared/domain/types'
 
+import { clientIdentifierKeys } from '../domain/client-identifiers'
 import type { ClientInput } from './client-actions'
 
-export function clientKeys(clients: Client[]): Set<string> {
-  return new Set(clients.flatMap((client) => clientImportSchema.duplicateKeys(client)))
+export function clientKeys(clients: readonly Client[], tenantId: string) {
+  const visible = clients.filter((client) => client.tenantId === tenantId)
+  return {
+    blocking: new Set(visible.flatMap((client) => clientImportSchema.duplicateKeys(client))),
+    advisory: new Set(
+      visible.flatMap((client) => clientIdentifierKeys(client).map(({ key }) => key)),
+    ),
+  }
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -85,6 +92,7 @@ export const clientImportSchema: ImportSchema<ClientInput> = {
       },
     }
   },
+  advisoryKeys: clientIdentifierKeys,
   duplicateKeys: (client) =>
     [
       client.taxId && `nif:${client.taxId}`,
