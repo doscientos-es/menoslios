@@ -10,13 +10,16 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  toast,
 } from '@doscientos/ui'
+import { DownloadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { contractBillingLabels } from '@/shared/domain/contract-billing'
+import { downloadTextFile } from '@/shared/domain/csv'
 import { formatEuros } from '@/shared/domain/money'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { useTenantData } from '@/shared/store/store'
@@ -34,6 +37,7 @@ import {
   isContractExpiryFilter,
   type ContractExpiryFilter,
 } from '../domain/contract-expiry'
+import { buildContractRenewalsCsv } from '../domain/contract-renewals-csv'
 import type { ContractStatusFilter } from '../domain/contract-status'
 import { ContractActions } from './contract-actions'
 import { ContractExpiry } from './contract-expiry'
@@ -111,6 +115,8 @@ function ContractTemplates() {
 
 function ContractsList() {
   const { tenant, clients } = useTenantData()
+  const session = useSession()
+  const canExport = can(session?.role, 'contracts:read')
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState<ContractStatusFilter>('all')
@@ -137,6 +143,22 @@ function ContractsList() {
     queryFn: () => listServiceContracts(tenant.id, page, status, expiryWindow),
   })
   const columns = useTableColumns('contratos', contractColumns)
+  const upcoming = expiry === '30' || expiry === '60'
+  const exportRows = query.isSuccess && !query.isPlaceholderData ? query.data.items : []
+
+  function exportRenewals() {
+    if (!canExport || !upcoming || exportRows.length === 0) return
+    const clientNames = new Map(clients.map((client) => [client.id, client.name]))
+    try {
+      downloadTextFile(
+        `menoslios-contratos-vencimientos-${expiry}d-${today}-p${page + 1}.csv`,
+        buildContractRenewalsCsv(exportRows, (id) => clientNames.get(id) ?? 'Cliente'),
+      )
+    } catch {
+      toast.error('No se pudo preparar el CSV', { description: 'Vuelve a intentarlo.' })
+    }
+  }
+
   return (
     <div className="min-w-0 space-y-4 md:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,12 +191,27 @@ function ContractsList() {
             controlClassName="max-md:min-h-11"
           />
         </div>
-        <Link
-          to="/presupuestos"
-          className="text-primary inline-flex items-center text-sm underline max-md:min-h-11"
-        >
-          Ver presupuestos
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {canExport && upcoming ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="max-md:min-h-11"
+              isDisabled={exportRows.length === 0}
+              onPress={exportRenewals}
+              aria-label="Descargar CSV de vencimientos de esta página"
+            >
+              <DownloadSimple aria-hidden="true" className="size-4" />
+              CSV de esta página
+            </Button>
+          ) : null}
+          <Link
+            to="/presupuestos"
+            className="text-primary inline-flex items-center text-sm underline max-md:min-h-11"
+          >
+            Ver presupuestos
+          </Link>
+        </div>
       </div>
       {expiry !== 'all' ? (
         <p className="text-muted-foreground text-sm">
