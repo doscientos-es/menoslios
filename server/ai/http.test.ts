@@ -3,6 +3,7 @@ import { Readable } from 'node:stream'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import { incidentDiagnostic, incidentReferenceHeader } from '../incident-reference'
 import { createAiHandler } from './http'
 import { AiProviderHttpError } from './token-budget'
 
@@ -107,7 +108,9 @@ describe('AI HTTP boundary', () => {
       .mockRejectedValueOnce(new Error('sensitive'))
     expect((await invoke(handler)).status).toBe(403)
     expect((await invoke(handler)).status).toBe(429)
-    expect(await invoke(handler)).toMatchObject({ status: 503, body: { error: 'unavailable' } })
+    const failure = await invoke(handler)
+    expect(failure).toMatchObject({ status: 503, body: { error: 'unavailable' } })
+    expect(failure.headers[incidentReferenceHeader]).toBeUndefined()
     expect(generate).not.toHaveBeenCalled()
   })
 
@@ -135,6 +138,14 @@ describe('AI HTTP boundary', () => {
   it('never exposes unknown error details in the response', async () => {
     const { handler, generate } = setup()
     generate.mockRejectedValueOnce(new Error('private provider details'))
-    expect(await invoke(handler)).toMatchObject({ status: 503, body: { error: 'unavailable' } })
+    const result = await invoke(handler)
+    expect(result).toMatchObject({ status: 503, body: { error: 'unavailable' } })
+    const reference = result.headers[incidentReferenceHeader] ?? null
+    expect(incidentDiagnostic(reference, 'ai_suggestion')).toEqual({
+      area: 'ai_suggestion',
+      reason: 'ai_unavailable',
+      tenant: tenantId,
+    })
+    expect(JSON.stringify(result)).not.toContain(tenantId)
   })
 })

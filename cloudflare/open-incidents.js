@@ -44,7 +44,7 @@ async function persistIncident(env, data, fetcher) {
     method: 'POST',
     headers,
     body: JSON.stringify(data),
-    redirect: 'error',
+    redirect: 'manual',
     cache: 'no-store',
     signal: AbortSignal.timeout(2500),
   })

@@ -185,7 +185,7 @@ before(
       '--var',
       'APP_ORIGIN:https://app.example.test',
       '--var',
-      'GEMINI_API_KEY:test-only',
+      'OPENAI_API_KEY:test-only',
     ])
     probe = startWorker(probePort, ['--config', 'cloudflare/wrangler.probe.jsonc'])
     await Promise.all([waitUntilReady(workerUrl, worker), waitUntilReady(probeUrl, probe)])
