@@ -1,5 +1,7 @@
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
+import { repeatVisitTarget, type RepeatVisitTarget } from '../domain/repeat-visit'
+
 export type VisitStatus = 'scheduled' | 'in_progress' | 'completed' | 'skipped' | 'canceled'
 export type VisitPriority = 'low' | 'normal' | 'high' | 'urgent'
 
@@ -26,6 +28,7 @@ export type VisitSummary = {
   contract_id?: string
   contract_title?: string
   contract_occurrence_on?: string | null
+  repeatTarget?: RepeatVisitTarget
 }
 
 export type TechnicianOption = { id: string; label: string }
@@ -119,7 +122,9 @@ export async function listOfficeVisits(
   const [extra, labels] = await Promise.all([
     createBrowserSupabaseClient()
       .from('service_visits')
-      .select('id,work_team_id,route_order,contract_occurrence_on,work_teams(name)')
+      .select(
+        'id,work_team_id,route_order,contract_occurrence_on,work_teams(name),client_id,location_id,contract_id,contract_rule_id,work_order_id,asset_id',
+      )
       .eq('tenant_id', tenantId)
       .in(
         'id',
@@ -128,10 +133,12 @@ export async function listOfficeVisits(
     contractLabels(tenantId, rows),
   ])
   if (extra.error) throw new Error(extra.error.message)
+  const details = new Map((extra.data ?? []).map((item) => [item.id, item]))
   return rows.map((row) => {
-    const detail = extra.data?.find((item) => item.id === row.id)
+    const detail = details.get(row.id)
     const team = Array.isArray(detail?.work_teams) ? detail.work_teams[0] : detail?.work_teams
     const label = labels.get(row.id)
+    const target = label ? null : repeatVisitTarget(detail)
     return {
       ...row,
       ...(label ? { contract_id: label.contract_id, contract_title: label.contract_title } : {}),
@@ -139,6 +146,7 @@ export async function listOfficeVisits(
       route_order: detail?.route_order,
       ...(detail ? { contract_occurrence_on: detail.contract_occurrence_on } : {}),
       work_team_name: team?.name ?? '',
+      ...(target ? { repeatTarget: target } : {}),
     }
   })
 }

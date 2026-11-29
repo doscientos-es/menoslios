@@ -46,6 +46,7 @@ import {
   type VisitStatus,
 } from '../application/visit-actions'
 import { dailyTravelRoutes } from '../domain/agenda-travel-review'
+import { repeatVisitDraft, type RepeatVisitDraft } from '../domain/repeat-visit'
 import { toCalendarWallTime } from './agenda-calendar'
 import { AgendaResolutionPanel } from './agenda-resolution-panel'
 import type { AgendaPeriod, AgendaView } from './agenda-search'
@@ -122,6 +123,11 @@ export function AgendaPage() {
   const skipTrigger = useRef<HTMLElement | null>(null)
   const moving = useRef(new Set<string>())
   const [appointmentVisitId, setAppointmentVisitId] = useState<string | null>(null)
+  const [repeating, setRepeating] = useState<{
+    tenantId: string
+    userId: string
+    draft: RepeatVisitDraft
+  } | null>(null)
   const related = useRelatedRecordCreation({
     tenantId: tenant.id,
     clientId,
@@ -197,6 +203,10 @@ export function AgendaPage() {
   const calendarGroupById = new Map(calendarGroups.map((group) => [group.id, group]))
   const canReplan = session?.role === 'admin'
   const canReviewTravel = canReplan && session?.tenantId === tenant.id
+  const canRepeat = canReviewTravel && Boolean(session?.userId)
+  const validRepeatSession =
+    !repeating ||
+    (canRepeat && repeating.tenantId === tenant.id && repeating.userId === session?.userId)
   const travelRoutes = useMemo(
     () => (canReviewTravel && visits.isSuccess ? dailyTravelRoutes(visits.data, date) : []),
     [canReviewTravel, date, visits.data, visits.isSuccess],
@@ -227,7 +237,17 @@ export function AgendaPage() {
     : undefined
   const timezone = selectedLocation?.timezone ?? 'Europe/Madrid'
   const durationMinutes = Number(duration)
+  const repeatLocationUnavailable = Boolean(repeating && locationId && !selectedLocation)
+  const repeatMinimumStart = repeating
+    ? calendarLocalInput(toCalendarWallTime(new Date().toISOString(), timezone))
+    : undefined
+  const repeatStartPassed = Boolean(
+    localStart && repeatMinimumStart && localStart <= repeatMinimumStart,
+  )
   const validForm =
+    validRepeatSession &&
+    !repeatLocationUnavailable &&
+    !repeatStartPassed &&
     Boolean(clientId) &&
     title.trim().length > 0 &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localStart) &&
@@ -235,18 +255,19 @@ export function AgendaPage() {
     durationMinutes >= 15 &&
     durationMinutes <= 720
   const isDirty = Boolean(
-    clientId ||
-    locationId ||
-    title ||
+    clientId !== (repeating?.draft.clientId ?? '') ||
+    locationId !== (repeating?.draft.locationId ?? '') ||
+    title !== (repeating?.draft.title ?? '') ||
     assignedUserId ||
     localStart !== initialLocalStart ||
-    duration !== '60' ||
+    duration !== String(repeating?.draft.durationMinutes ?? 60) ||
     priority !== 'normal' ||
     notes,
   )
 
   function resetCreateForm() {
     const nextLocalStart = `${todayInMadrid()}T09:00`
+    setRepeating(null)
     setInitialLocalStart(nextLocalStart)
     setClientId('')
     setLocationId('')
@@ -258,8 +279,35 @@ export function AgendaPage() {
     setNotes('')
   }
 
+  function openRepeat(draft: RepeatVisitDraft) {
+    if (!canRepeat || !session?.userId || busy) return
+    setSelectedCalendarVisitId(null)
+    setReplanning(null)
+    setOpenReportId(null)
+    setSkipVisitId(null)
+    setAppointmentVisitId(null)
+    setRepeating({ tenantId: tenant.id, userId: session.userId, draft })
+    setClientId(draft.clientId)
+    setLocationId(draft.locationId ?? '')
+    setTitle(draft.title)
+    setDuration(String(draft.durationMinutes))
+    setInitialLocalStart('')
+    setLocalStart('')
+    setAssignedUserId('')
+    setPriority('normal')
+    setNotes('')
+    setCreateOpen(true)
+  }
+
   async function createVisit() {
     if (busy || related.pending || !validForm) return
+    if (
+      repeating &&
+      localStart <= calendarLocalInput(toCalendarWallTime(new Date().toISOString(), timezone))
+    ) {
+      toast.error('Elige una fecha y hora futuras para la nueva visita.')
+      return
+    }
     const payload = {
       tenantId: tenant.id,
       clientId,
@@ -284,6 +332,7 @@ export function AgendaPage() {
       await createServiceVisit({ ...payload, operationId })
       operations.current.delete(key)
       await queryClient.invalidateQueries({ queryKey: ['office-visits', tenant.id] })
+      if (repeating) updateSearch({ date: localStart.slice(0, 10) })
       resetCreateForm()
       setCreateOpen(false)
       toast.success('Visita planificada')
@@ -442,8 +491,22 @@ export function AgendaPage() {
   }
 
   function renderVisitActions(visit: VisitSummary) {
+    const draft =
+      canRepeat && clients.some((client) => client.id === visit.repeatTarget?.clientId)
+        ? repeatVisitDraft(visit)
+        : null
     return (
       <div className="flex flex-wrap gap-2">
+        {draft ? (
+          <Button
+            variant="outline"
+            className="min-h-11"
+            isDisabled={busy || !visits.isSuccess || visits.isFetching || savingOccurrence}
+            onPress={() => openRepeat(draft)}
+          >
+            Repetir visita
+          </Button>
+        ) : null}
         {visit.status === 'scheduled' && canReplan ? (
           <>
             <Button
@@ -552,15 +615,46 @@ export function AgendaPage() {
     )
   }
 
+  const dateField = (
+    <TextField
+      label={repeating ? 'Nueva fecha y hora' : 'Inicio local'}
+      type="datetime-local"
+      value={localStart}
+      onChange={setLocalStart}
+      placeholder="Fecha y hora"
+      min={repeatMinimumStart}
+      helper={repeatStartPassed ? 'Elige una fecha y hora futuras.' : `Zona horaria: ${timezone}`}
+    />
+  )
+  const technicianField = (
+    <SelectField
+      label="Técnico"
+      value={assignedUserId}
+      options={[
+        { value: '', label: 'Pendiente de asignar' },
+        ...(technicians.data ?? []).map((person) => ({
+          value: person.id,
+          label: person.label,
+        })),
+      ]}
+      onChange={setAssignedUserId}
+    />
+  )
+
   return (
     <div className="space-y-4">
       <FormDialog
-        open={createOpen && !related.creating}
+        open={createOpen && !related.creating && validRepeatSession}
         onOpenChange={(open) => {
           setCreateOpen(open)
           if (!open) resetCreateForm()
         }}
-        title="Nueva visita"
+        title={repeating ? 'Repetir visita' : 'Nueva visita'}
+        description={
+          repeating
+            ? 'Elige otra fecha y, si quieres, un técnico. Será una visita independiente, sin el parte ni las indicaciones anteriores.'
+            : undefined
+        }
         submitLabel={busy ? 'Guardando…' : 'Planificar visita'}
         submitDisabled={related.pending || !validForm || !session?.tenantId}
         isSubmitting={busy}
@@ -568,6 +662,21 @@ export function AgendaPage() {
         onSubmit={() => void createVisit()}
       >
         {related.status}
+        {repeating ? (
+          <>
+            {dateField}
+            {technicianField}
+            {repeatLocationUnavailable ? (
+              targets.isPending ? (
+                <output className="sm:col-span-2">Comprobando el centro…</output>
+              ) : (
+                <p role="alert" className="text-destructive text-sm sm:col-span-2">
+                  El centro original no está disponible. Selecciona otro centro o «Sin ubicación».
+                </p>
+              )
+            ) : null}
+          </>
+        ) : null}
         <div className="flex flex-col gap-1.5">
           <SelectField
             label="Cliente"
@@ -606,18 +715,7 @@ export function AgendaPage() {
             />
           ) : null}
         </div>
-        <SelectField
-          label="Técnico"
-          value={assignedUserId}
-          options={[
-            { value: '', label: 'Pendiente de asignar' },
-            ...(technicians.data ?? []).map((person) => ({
-              value: person.id,
-              label: person.label,
-            })),
-          ]}
-          onChange={setAssignedUserId}
-        />
+        {!repeating ? technicianField : null}
         <TextField
           label="Asunto"
           value={title}
@@ -626,14 +724,7 @@ export function AgendaPage() {
           maxLength={200}
           className="sm:col-span-2"
         />
-        <TextField
-          label="Inicio local"
-          type="datetime-local"
-          value={localStart}
-          onChange={setLocalStart}
-          placeholder="Fecha y hora"
-          helper={`Zona horaria: ${timezone}`}
-        />
+        {!repeating ? dateField : null}
         <TextField
           label="Duración estimada (minutos)"
           type="number"
@@ -703,7 +794,10 @@ export function AgendaPage() {
         statusLabels={statusLabels}
         count={visits.isSuccess ? visibleVisits.length : undefined}
         onChange={updateSearch}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={() => {
+          if (repeating) resetCreateForm()
+          setCreateOpen(true)
+        }}
       />
       <div className="space-y-4">
         {canReplan ? (
