@@ -12,6 +12,17 @@ Configurar en el Worker las variables de servidor existentes en Vercel: `APP_ORI
 privadas deben ser secretos del Worker, no variables `VITE_` ni archivos en Git.
 `APP_ORIGIN` debe coincidir con el dominio HTTPS público de la aplicación.
 
+En el panel del Worker que sirve el dominio de producción, abre **Settings → Runtime
+variables and secrets → Production**. Para `SUPABASE_SERVICE_ROLE_KEY` elige **Secret**;
+al guardar, verifica que el valor queda cifrado. No copies al repositorio el bloque
+`vars` que propone el panel ni uses variables de compilación para la clave privada.
+Si la clave se ha compartido o publicado en texto plano, revócala y guarda otra como
+secreto; editar el archivo o el chat no invalida la clave anterior.
+
+`pnpm config:public:check` se ejecuta en CI y antes del build de Vite. Verifica `vars`
+de Wrangler y las variables públicas de Vite sin mostrar valores. No valida la
+configuración efectiva del panel ni sustituye la comprobación posterior al despliegue.
+
 Antes de mover el dominio, verificar login, datos, chat en streaming, conexión y
 webhooks Stripe, generación y descarga de PDF con fotografías, y el procesamiento
 programado. El proceso de Supabase usa `visit_report_pdf_worker_url` y `CRON_SECRET`;
