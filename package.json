@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "pnpm changelog:sync --soft && vite",
     "build": "pnpm changelog:sync --soft && pnpm typecheck && pnpm build:assets",
-    "build:assets": "vite build",
+    "build:assets": "pnpm config:public:check && vite build",
+    "config:public:check": "node scripts/check-public-configuration.mjs",
     "preview": "vite preview",
     "format": "oxfmt -c node_modules/@doscientos/configs/oxfmt.json --write .",
     "format:check": "oxfmt -c node_modules/@doscientos/configs/oxfmt.json --check .",
@@ -17,7 +18,7 @@
     "test": "vitest run",
     "test:worker:unit": "node --test cloudflare/public-pricing.test.mjs",
     "test:worker:smoke": "node --test --test-concurrency=1 cloudflare/worker-smoke.test.mjs cloudflare/customer-portal-smoke.test.mjs",
-    "quality": "pnpm format:check && pnpm lint && pnpm structure:check && pnpm typecheck && pnpm test && pnpm test:worker:unit",
+    "quality": "pnpm config:public:check && pnpm format:check && pnpm lint && pnpm structure:check && pnpm typecheck && pnpm test && pnpm test:worker:unit",
     "quality:quick": "pnpm format:check && pnpm lint",
     "hooks:install": "node .githooks/install.mjs",
     "changelog:sync": "changelog generate src/shared/lib/changelog.json --md CHANGELOG.md",
