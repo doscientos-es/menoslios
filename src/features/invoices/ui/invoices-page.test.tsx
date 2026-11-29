@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { InvoicesPage } from './invoices-page'
 
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(), rows: [] as Array<() => void> }))
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  rows: [] as Array<() => void>,
+  search: { q: 'F-2026-003' } as Record<string, string>,
+}))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, className }: { children: ReactNode; className?: string }) => (
     <a href="/facturas" className={className}>
@@ -12,7 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => mocks.navigate,
-  useSearch: () => ({ q: 'F-2026-003' }),
+  useSearch: () => mocks.search,
 }))
 vi.mock('@/shared/ui/navigable-table-row', () => ({
   NavigableTableRow: ({ children, onOpen }: { children: ReactNode; onOpen: () => void }) => {
@@ -35,7 +39,8 @@ vi.mock('@/shared/store/store', () => ({
         clientId: 'client-1',
         estimateId: null,
         contractPeriodId: null,
-        dueDate: '2026-01-01',
+        issuedAt: '2026-01-01',
+        dueDate: '2027-02-01',
         status: 'issued',
         totalCents: 23141,
         paidCents: 0,
@@ -47,7 +52,8 @@ vi.mock('@/shared/store/store', () => ({
         clientId: 'client-1',
         estimateId: null,
         contractPeriodId: null,
-        dueDate: '2026-01-01',
+        issuedAt: '2026-04-01',
+        dueDate: '2027-02-01',
         status: 'issued',
         totalCents: 10000,
         paidCents: 0,
@@ -79,6 +85,19 @@ describe('lista de facturas emitidas', () => {
     expect(html).toContain('xl:hidden')
     expect(html).toMatch(/data-slot="table-container" class="[^"]*max-xl:hidden/)
     expect(html).not.toMatch(/data-slot="table-container" class="[^"]*\shidden(?:\s|")/)
+  })
+
+  it('filtra por emisión, no por vencimiento, y calcula el total de las coincidencias', () => {
+    mocks.search = { desde: '2026-01-01', hasta: '2026-03-31', cobro: 'pendientes' }
+    try {
+      const html = renderToStaticMarkup(<InvoicesPage />)
+      expect(html).toContain('F-2026-003')
+      expect(html).not.toContain('F-2026-002')
+      expect(html).toContain('Saldo pendiente: 231,41')
+      expect(html).toContain('Emisión: del 2026-01-01 al 2026-03-31')
+    } finally {
+      mocks.search = { q: 'F-2026-003' }
+    }
   })
 
   it('mantiene el concepto y el importe compactos en las tarjetas a cualquier ancho', () => {

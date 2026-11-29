@@ -11,6 +11,17 @@ describe('facturas tabs', () => {
     expect(validateInvoicesSearch({ q: 'cliente', tab: 'desconocido' })).toEqual({ q: 'cliente' })
   })
 
+  it('conserva los límites de emisión válidos junto a los filtros de cobro', () => {
+    expect(
+      validateInvoicesSearch({ desde: '2026-01-01', hasta: '2026-12-31', cobro: 'vencidas' }),
+    ).toEqual({
+      desde: '2026-01-01',
+      hasta: '2026-12-31',
+      cobro: 'vencidas',
+    })
+    expect(validateInvoicesSearch({ desde: 42, hasta: '2026-02-30' })).toEqual({})
+  })
+
   it('limits the search query length', () => {
     expect(validateInvoicesSearch({ q: 'x'.repeat(500) }).q).toHaveLength(120)
   })
