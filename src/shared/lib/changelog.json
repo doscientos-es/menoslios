@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.44",
+      "date": "2026-11-29",
+      "title": "v0.0.44",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Reducir la carga inicial de Menos Líos (#94)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "3830258ea4f5371047a207a09103f0adab6211c3",
+          "type": "feat",
+          "scope": "DEV-113",
+          "breaking": false,
+          "description": "Reducir la carga inicial de Menos Líos (#94)"
+        }
+      ]
+    },
+    {
       "version": "0.0.43",
       "date": "2026-11-29",
       "title": "v0.0.43",

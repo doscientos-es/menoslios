@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-29 — v0.0.44
+
+### Nuevas funciones
+
+- Reducir la carga inicial de Menos Líos (#94)
+
 ## 2026-11-29 — v0.0.43
 
 ### Nuevas funciones
