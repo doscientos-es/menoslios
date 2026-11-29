@@ -4,19 +4,15 @@ import { useState } from 'react'
 
 import { VisitMaterialsForReview } from '@/features/field-entries'
 
-import {
-  downloadClosedReportPdf,
-  listPendingReportReviews,
-  reviewClosedReport,
-} from '../application/report-review-actions'
+import { downloadClosedReportPdf, reviewClosedReport } from '../application/report-review-actions'
+import { pendingReportReviewsQuery } from '../application/report-review-queries'
 import { loadClosedVisitReportVersion } from '../application/visit-report-actions'
 import { ClosedVisitReport } from './closed-visit-report'
 import { VisitQualityPanel } from './visit-quality-panel'
 
 function usePendingReviews(tenantId: string, page: number) {
   return useQuery({
-    queryKey: ['pending-report-reviews', tenantId, page],
-    queryFn: () => listPendingReportReviews(tenantId, page),
+    ...pendingReportReviewsQuery(tenantId, page),
     refetchInterval: 60_000,
   })
 }
