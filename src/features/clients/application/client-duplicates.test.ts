@@ -4,47 +4,54 @@ import type { Client } from '@/shared/domain/types'
 
 import { findPotentialClientDuplicates } from './client-duplicates'
 
-const existing: Client[] = [
-  {
-    id: 'a',
-    tenantId: 'tenant',
-    name: 'Comunidad Álamo',
-    taxId: 'H-12345678',
-    email: 'admin@example.es',
-    phone: '+34 600 123 456',
-    address: '',
-    notes: '',
-  },
-]
+const original: Client = {
+  id: 'a',
+  tenantId: 'tenant',
+  name: 'Comunidad Álamo',
+  taxId: 'H-12345678',
+  email: 'admin@example.es',
+  phone: '+34 600 123 456',
+  address: '',
+  notes: '',
+}
+const blank = { taxId: '', email: '', phone: '' }
 
 describe('client duplicate suggestions', () => {
-  it('matches normalized fiscal ID, email, phone and accented name without merging records', () => {
-    const matches = findPotentialClientDuplicates(
-      {
-        name: 'Comunidad Alamo',
-        kind: 'community',
-        taxId: 'h12345678',
-        email: 'ADMIN@EXAMPLE.ES',
-        phone: '+34 600-123-456',
-        address: '',
-        billingAddress: '',
-        notes: '',
-      },
-      existing,
-    )
-    expect(matches).toHaveLength(1)
-    expect(matches[0]?.reasons).toEqual([
-      'mismo NIF/CIF',
-      'mismo email',
-      'mismo teléfono',
-      'mismo nombre',
-    ])
+  it('matches only normalized fiscal ID, phone and email, including Spanish dialing formats', () => {
+    for (const phone of ['600 123 456', '+34 600-123-456', '0034 (600) 123 456']) {
+      expect(
+        findPotentialClientDuplicates(
+          { taxId: 'h.12345678', email: ' ADMIN@EXAMPLE.ES ', phone },
+          [original],
+          'tenant',
+        ),
+      ).toEqual([{ client: original, reasons: ['mismo NIF/CIF', 'mismo email', 'mismo teléfono'] }])
+    }
   })
 
-  it('excludes the record currently being edited', () => {
-    const original = existing[0]
-    if (!original) throw new Error('Falta el cliente de prueba')
-    const input = { ...original, billingAddress: '' }
-    expect(findPotentialClientDuplicates(input, existing, 'a')).toEqual([])
+  it('excludes the record being edited and other tenants even if accidentally supplied', () => {
+    expect(
+      findPotentialClientDuplicates(
+        original,
+        [original, { ...original, id: 'b', tenantId: 'other' }],
+        'tenant',
+        'a',
+      ),
+    ).toEqual([])
+  })
+
+  it('does not suggest name-only, punctuation-only, assumed email aliases or partial phones', () => {
+    const accented = { ...original, email: 'área@example.es' }
+    const onlyName = { ...blank, name: original.name }
+    expect(findPotentialClientDuplicates(onlyName, [original], 'tenant')).toEqual([])
+    for (const input of [
+      { ...blank, email: 'area@example.es' },
+      { ...blank, email: 'área+office@example.es' },
+      { ...blank, phone: '123456' },
+      { ...blank, phone: '+33 600 123 456' },
+      { ...blank, phone: '600 123 456 ext 1' },
+    ]) {
+      expect(findPotentialClientDuplicates(input, [accented], 'tenant')).toEqual([])
+    }
   })
 })
