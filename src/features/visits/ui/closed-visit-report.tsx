@@ -5,6 +5,7 @@ import {
   loadClosedVisitReport,
   loadClosedVisitReportVersion,
 } from '../application/visit-report-actions'
+import { closedVisitDurations, formatVisitDuration } from '../domain/closed-visit-timing'
 
 const activityLabels: Record<string, string> = {
   labor: 'Tiempo',
@@ -19,10 +20,12 @@ export function ClosedVisitReport({
   tenantId,
   visitId,
   versionId,
+  showOfficeTiming = false,
 }: {
   tenantId: string
   visitId: string
   versionId?: string
+  showOfficeTiming?: boolean
 }) {
   const closed = useQuery({
     queryKey: versionId
@@ -48,6 +51,7 @@ export function ClosedVisitReport({
   }
   if (!closed.data) return <p>No hay una versión cerrada disponible para esta visita.</p>
   const { snapshot, version, closed_at: closedAt } = closed.data
+  const durations = showOfficeTiming ? closedVisitDurations(snapshot.visit, closedAt) : null
   return (
     <section className="border-primary/30 bg-primary/5 space-y-3 rounded-lg border p-4 text-sm">
       <div>
@@ -61,6 +65,36 @@ export function ClosedVisitReport({
           </p>
         ) : null}
       </div>
+      {showOfficeTiming ? (
+        <div className="border-border bg-card space-y-2 rounded-md border p-3">
+          <h4 className="font-medium">Duración de la visita</h4>
+          {durations ? (
+            <>
+              <dl className="flex flex-wrap gap-x-6 gap-y-2">
+                <div>
+                  <dt className="text-muted-foreground">Prevista</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {formatVisitDuration(durations.planned)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Real registrada</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {formatVisitDuration(durations.actual)}
+                  </dd>
+                </div>
+              </dl>
+              <p className="text-muted-foreground text-xs">
+                Tiempo entre inicio y cierre, no horas trabajadas. Duraciones redondeadas al minuto.
+              </p>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              No hay horarios completos y válidos para comparar.
+            </p>
+          )}
+        </div>
+      ) : null}
       <p className="whitespace-pre-line">
         {snapshot.report.data.notes || 'Sin notas de intervención'}
       </p>

@@ -61,8 +61,9 @@ export function AgendaResolutionPanel({
 
   return (
     <section
+      id="agenda-por-resolver"
       aria-label="Por resolver"
-      className="border-border bg-card space-y-3 rounded-xl border p-3 sm:p-4"
+      className="border-border bg-card scroll-mt-24 space-y-3 rounded-xl border p-3 sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Por resolver</h2>

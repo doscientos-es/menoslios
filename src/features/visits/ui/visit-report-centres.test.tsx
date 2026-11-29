@@ -41,7 +41,7 @@ describe('centre-based visit reports', () => {
     expect(html).toContain('Office centre')
     expect(html).toContain('Floor cleaned')
     expect(html).toContain('Descargar PDF')
-    expect(html).not.toMatch(/Instalación|Mediciones|Legacy pool|Legacy pH/)
+    expect(html).not.toMatch(/Instalación|Mediciones|Legacy pool|Legacy pH|Duración de la visita/)
   })
 
   it('preserves closed report tasks and notes without a pool measurements section', () => {
@@ -65,5 +65,57 @@ describe('centre-based visit reports', () => {
     expect(html).toContain('Cleaning completed')
     expect(html).toContain('Floor cleaned')
     expect(html).not.toMatch(/Mediciones|Legacy pH/)
+  })
+
+  it('shows elapsed durations only in the opted-in internal review', () => {
+    state.data = {
+      version: 1,
+      closed_at: '2026-11-10T10:00:00Z',
+      snapshot: {
+        client: { name: 'Client TEST' },
+        location: null,
+        visit: {
+          scheduled_start_at: '2026-11-10T08:00:00Z',
+          scheduled_end_at: '2026-11-10T09:30:00Z',
+          actual_start_at: '2026-11-10T09:15:00Z',
+          actual_end_at: '2026-11-10T10:00:00Z',
+        },
+        report: { data: { notes: '', checklist: [] } },
+        tasks: [],
+        activities: [],
+        incidents: [],
+      },
+    }
+    const shared = renderToStaticMarkup(<ClosedVisitReport tenantId="tenant" visitId="visit" />)
+    expect(shared).not.toMatch(/Duración de la visita|Real registrada/)
+    const office = renderToStaticMarkup(
+      <ClosedVisitReport tenantId="tenant" visitId="visit" versionId="version" showOfficeTiming />,
+    )
+    expect(office).toContain('Duración de la visita')
+    expect(office).toContain('1 h 30 min')
+    expect(office).toContain('45 min')
+    expect(office).toContain('no horas trabajadas')
+    expect(office).not.toContain('2026-11-10T09:15:00Z')
+  })
+
+  it('does not treat legacy reports without complete evidence as zero time', () => {
+    state.data = {
+      version: 1,
+      closed_at: '2026-11-10T10:00:00Z',
+      snapshot: {
+        client: { name: 'Client TEST' },
+        location: null,
+        visit: {},
+        report: { data: { notes: '', checklist: [] } },
+        tasks: [],
+        activities: [],
+        incidents: [],
+      },
+    }
+    const office = renderToStaticMarkup(
+      <ClosedVisitReport tenantId="tenant" visitId="visit" showOfficeTiming />,
+    )
+    expect(office).toContain('No hay horarios completos y válidos para comparar.')
+    expect(office).not.toMatch(/>0 min<|Real registrada/)
   })
 })

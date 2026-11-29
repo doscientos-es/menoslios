@@ -10,6 +10,10 @@
 
 La navegación principal se agrupa en **Resumen**, **Presupuestos**, **Clientes**, **Inventario**, **Proveedores**, **Trabajos**, **Contratos**, **Agenda**, **Facturas**, **Contabilidad** y **Ajustes**. En móvil, las secciones adicionales aparecen en **Más**.
 
+### Qué toca hoy en oficina
+
+En **Resumen → Qué toca hoy**, administración puede abrir tres listas de la empresa activa: las **visitas de hoy por cubrir** (Planificación → Por resolver), los **partes por revisar** y las **facturas emitidas vencidas**. El recuento de partes distingue una cola comprobada de una que aún no se ha podido consultar. Si aparece un saldo de facturas, corresponde solo a los datos ya cargados en el resumen.
+
 ### Instalar Ábaco y trabajar sin conexión
 
 - Desde el navegador, usa **Instalar aplicación** o **Añadir a pantalla de inicio**. En iPhone y iPad, abre el menú Compartir de Safari y selecciona **Añadir a pantalla de inicio**. La instalación requiere una primera visita con conexión.
