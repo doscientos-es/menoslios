@@ -1,6 +1,49 @@
 {
   "releases": [
     {
+      "version": "0.0.51",
+      "date": "2026-11-30",
+      "title": "v0.0.51",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Crear un borrador editable desde el chat (#100)",
+            "Confirmar el email de un presupuesto antes de enviarlo (#103)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Usar el origen configurado del Worker para IA (#104)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "b9d4b21779ea4620d59bfa0a3b46058c422c4ef5",
+          "type": "feat",
+          "scope": "DEV-118",
+          "breaking": false,
+          "description": "Crear un borrador editable desde el chat (#100)"
+        },
+        {
+          "sha": "a2647160caebaeaf0f29d246bfed9eff73cbea39",
+          "type": "feat",
+          "scope": "DEV-118",
+          "breaking": false,
+          "description": "Confirmar el email de un presupuesto antes de enviarlo (#103)"
+        },
+        {
+          "sha": "630ce1faf3797ce840dcf2c9a686c2f0f2c440bd",
+          "type": "fix",
+          "scope": "DEV-119",
+          "breaking": false,
+          "description": "Usar el origen configurado del Worker para IA (#104)"
+        }
+      ]
+    },
+    {
       "version": "0.0.50",
       "date": "2026-11-30",
       "title": "v0.0.50",

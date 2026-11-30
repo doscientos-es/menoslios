@@ -2,6 +2,17 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.51
+
+### Nuevas funciones
+
+- Crear un borrador editable desde el chat (#100)
+- Confirmar el email de un presupuesto antes de enviarlo (#103)
+
+### Correcciones
+
+- Usar el origen configurado del Worker para IA (#104)
+
 ## 2026-11-30 — v0.0.50
 
 ### Nuevas funciones
