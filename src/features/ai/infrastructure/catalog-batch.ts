@@ -1,6 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { z } from 'zod'
 
+import {
+  allocateCatalogReference,
+  catalogReferenceKey,
+  catalogReferenceTaken,
+} from '@/features/catalog'
 import { formLimits } from '@/shared/domain/form-limits'
 import { parseEuros } from '@/shared/domain/money'
 import { catalogFromRow } from '@/shared/store/supabase-mappers'
@@ -72,13 +77,11 @@ export function planPriceChanges(items: CatalogRow[], proposal: PriceProposal): 
 
 export function duplicateMaterials(items: Material[], existing: CatalogRow[]): string[] {
   const names = new Set(existing.map((item) => item.name.trim().toLocaleLowerCase('es')))
-  const skus = new Set(
-    existing.map((item) => item.sku.trim().toLocaleLowerCase('es')).filter(Boolean),
-  )
+  const skus = new Set(existing.map((item) => catalogReferenceKey(item.sku)).filter(Boolean))
   const duplicates: string[] = []
   for (const item of items) {
     const name = item.name.trim().toLocaleLowerCase('es')
-    const sku = (item.sku ?? '').trim().toLocaleLowerCase('es')
+    const sku = catalogReferenceKey(item.sku ?? '')
     if (names.has(name) || (sku && skus.has(sku))) duplicates.push(item.name)
     names.add(name)
     if (sku) skus.add(sku)
@@ -86,24 +89,31 @@ export function duplicateMaterials(items: Material[], existing: CatalogRow[]): s
   return duplicates
 }
 
-/** A single insert request is atomic. Caller checks duplicates against a fresh catalogue. */
-export async function createMaterials(db: SupabaseClient, tenantId: string, items: Material[]) {
+/** A single insert is atomic. Allocate references locally, then let the DB guard concurrent duplicates. */
+export async function createMaterials(
+  db: SupabaseClient,
+  tenantId: string,
+  items: Material[],
+  existing: CatalogRow[],
+) {
   if (items.some((item) => item.unitPriceCents === null)) throw new Error('Faltan precios.')
-  const { error } = await db.from('catalog_items').insert(
-    items.map((item) => ({
-      tenant_id: tenantId,
-      name: item.name,
-      sku: item.sku ?? '',
-      kind: 'material',
-      category: item.category ?? '',
-      unit: item.unit ?? 'ud',
-      unit_price_cents: item.unitPriceCents,
-    })),
-  )
+  const used = new Set([...existing, ...items].map(({ sku }) => catalogReferenceKey(sku ?? '')))
+  const rows = items.map((item) => ({
+    tenant_id: tenantId,
+    name: item.name,
+    sku: item.sku?.trim() || allocateCatalogReference(used),
+    kind: 'material',
+    category: item.category ?? '',
+    unit: item.unit ?? 'ud',
+    unit_price_cents: item.unitPriceCents,
+  }))
+  const { error } = await db.from('catalog_items').insert(rows)
+  if (error?.code === '23505') throw new Error(catalogReferenceTaken)
   if (error)
     throw new Error(
       'No se pudo confirmar la creación. Comprueba el catálogo antes de volver a intentarlo.',
     )
+  return rows.map(({ name, sku }) => ({ name, sku }))
 }
 
 /** Each update is conditional on the reviewed version; errors can leave a partial batch. */

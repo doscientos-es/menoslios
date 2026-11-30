@@ -158,6 +158,7 @@ export function createChatHandler(dependencies: Dependencies) {
                       'tool-proponer_edicion_cliente',
                       'tool-proponer_stock',
                       'tool-proponer_materiales',
+                      'tool-proponer_referencia_catalogo',
                       'tool-proponer_precios_catalogo',
                       'tool-proponer_edicion_partida',
                       'tool-proponer_partidas',

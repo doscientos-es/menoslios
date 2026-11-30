@@ -29,7 +29,7 @@ type Props<T> = {
   schema: ImportSchema<T>
   existingKeys: Set<string>
   advisoryKeys?: ReadonlySet<string>
-  onImport: (values: T[]) => void
+  onImport: (values: T[]) => void | Promise<void>
 }
 
 /** Import dialog shared by Clientes, Catálogo and Contabilidad. Nothing is saved until the user confirms. */
@@ -45,6 +45,8 @@ export function ImportDialog<T>({
   const [fileName, setFileName] = useState('')
   const [reading, setReading] = useState(false)
   const [importError, setImportError] = useState('')
+  const [importing, setImporting] = useState(false)
+  const importRunning = useRef(false)
   const readVersion = useRef(0)
 
   function close() {
@@ -88,9 +90,41 @@ export function ImportDialog<T>({
 
   const valid = plan && 'valid' in plan ? plan.valid : []
 
+  async function runImport() {
+    if (reading || importRunning.current || valid.length === 0) return
+    importRunning.current = true
+    setImporting(true)
+    setImportError('')
+    try {
+      const result = onImport(valid)
+      await result
+      if (result) {
+        toast.success(
+          `${valid.length} ${valid.length === 1 ? 'registro importado' : 'registros importados'}`,
+        )
+      } else {
+        toast.info(
+          `${valid.length} ${valid.length === 1 ? 'registro añadido' : 'registros añadidos'} a la lista`,
+          { description: 'Comprueba el estado de guardado antes de salir.' },
+        )
+      }
+      close()
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : 'No se pudo completar la importación.',
+      )
+    } finally {
+      importRunning.current = false
+      setImporting(false)
+    }
+  }
+
   return (
-    <DialogRoot open={open} onOpenChange={(next) => (next ? undefined : close())}>
-      <DialogContent className="app-dialog w-full">
+    <DialogRoot
+      open={open}
+      onOpenChange={(next) => (next || importRunning.current ? undefined : close())}
+    >
+      <DialogContent className="app-dialog w-full" showCloseButton={!importing}>
         <DialogHeader className="pr-8">
           <DialogTitle>Importar {schema.plural}</DialogTitle>
           <DialogDescription>
@@ -103,6 +137,7 @@ export function ImportDialog<T>({
             type="file"
             accept=".xlsx,.csv,.txt"
             aria-label="Archivo a importar"
+            disabled={importing}
             onChange={(event) => {
               void pick(event.target.files?.[0])
               event.target.value = ''
@@ -177,28 +212,14 @@ export function ImportDialog<T>({
           ) : null}
         </div>
         <DialogFooter>
-          <DialogClose variant="outline">Cancelar</DialogClose>
+          <DialogClose variant="outline" isDisabled={importing}>
+            Cancelar
+          </DialogClose>
           <Button
-            isDisabled={reading || valid.length === 0}
-            onPress={() => {
-              if (reading || valid.length === 0) return
-              try {
-                onImport(valid)
-                toast.info(
-                  `${valid.length} ${valid.length === 1 ? 'registro añadido' : 'registros añadidos'} a la lista`,
-                  {
-                    description: 'Comprueba el estado de guardado antes de salir.',
-                  },
-                )
-                close()
-              } catch (error) {
-                setImportError(
-                  error instanceof Error ? error.message : 'No se pudo iniciar la importación.',
-                )
-              }
-            }}
+            isDisabled={reading || importing || valid.length === 0}
+            onPress={() => void runImport()}
           >
-            Importar {valid.length > 0 ? valid.length : ''}
+            {importing ? 'Importando…' : `Importar ${valid.length > 0 ? valid.length : ''}`}
           </Button>
         </DialogFooter>
       </DialogContent>
