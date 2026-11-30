@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.50
+
+### Nuevas funciones
+
+- Grabar y revisar fotos y voz en el chat (#101)
+- Preparar el parte de visita desde una nota (#102)
+
 ## 2026-11-30 — v0.0.49
 
 ### Nuevas funciones

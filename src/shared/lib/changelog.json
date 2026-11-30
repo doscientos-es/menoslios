@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.50",
+      "date": "2026-11-30",
+      "title": "v0.0.50",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Grabar y revisar fotos y voz en el chat (#101)",
+            "Preparar el parte de visita desde una nota (#102)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "bf4801967e86abd5f7bd88affadaef745c748924",
+          "type": "feat",
+          "scope": "DEV-117",
+          "breaking": false,
+          "description": "Grabar y revisar fotos y voz en el chat (#101)"
+        },
+        {
+          "sha": "37e505bd847896afb5959a76b0f5100a3e4e93fe",
+          "type": "feat",
+          "scope": "DEV-119",
+          "breaking": false,
+          "description": "Preparar el parte de visita desde una nota (#102)"
+        }
+      ]
+    },
+    {
       "version": "0.0.49",
       "date": "2026-11-30",
       "title": "v0.0.49",
