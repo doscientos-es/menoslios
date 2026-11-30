@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.57",
+      "date": "2026-11-30",
+      "title": "v0.0.57",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Importar clientes seleccionados desde Google Contacts (#118)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mantiene visibles las barras del gráfico al interactuar (#119)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "1d5e157e42067ff4e3aad1ed9554d00affe7c8dd",
+          "type": "feat",
+          "scope": "DEV-135",
+          "breaking": false,
+          "description": "Importar clientes seleccionados desde Google Contacts (#118)"
+        },
+        {
+          "sha": "a2e3be76bd591e34236e5be7904e9364dd6930d4",
+          "type": "fix",
+          "scope": "DEV-137",
+          "breaking": false,
+          "description": "Mantiene visibles las barras del gráfico al interactuar (#119)"
+        }
+      ]
+    },
+    {
       "version": "0.0.56",
       "date": "2026-11-30",
       "title": "v0.0.56",

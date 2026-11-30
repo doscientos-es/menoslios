@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.57
+
+### Nuevas funciones
+
+- Importar clientes seleccionados desde Google Contacts (#118)
+
+### Correcciones
+
+- Mantiene visibles las barras del gráfico al interactuar (#119)
+
 ## 2026-11-30 — v0.0.56
 
 ### Correcciones
