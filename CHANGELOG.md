@@ -2,6 +2,19 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.72
+
+### Nuevas funciones
+
+- Mejora las fichas de clientes en Lía (#137)
+- Consolidate client import options
+
+### Correcciones
+
+- Conserva el traspaso de presupuesto de Lía
+- Ensancha el menú de adjuntos de Lía
+- Recupera la apertura de Lía sin recargar
+
 ## 2026-11-30 — v0.0.71
 
 ### Nuevas funciones

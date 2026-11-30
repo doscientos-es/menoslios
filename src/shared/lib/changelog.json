@@ -1,6 +1,65 @@
 {
   "releases": [
     {
+      "version": "0.0.72",
+      "date": "2026-11-30",
+      "title": "v0.0.72",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mejora las fichas de clientes en Lía (#137)",
+            "Consolidate client import options"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Conserva el traspaso de presupuesto de Lía",
+            "Ensancha el menú de adjuntos de Lía",
+            "Recupera la apertura de Lía sin recargar"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "14faa5c8fa760119870f47536e1ac8d530121379",
+          "type": "fix",
+          "scope": "DEV-157",
+          "breaking": false,
+          "description": "Conserva el traspaso de presupuesto de Lía"
+        },
+        {
+          "sha": "6980d962f2e1a8231f2fded936815c8697f52bdb",
+          "type": "feat",
+          "scope": "DEV-156",
+          "breaking": false,
+          "description": "Mejora las fichas de clientes en Lía (#137)"
+        },
+        {
+          "sha": "0b1ed1916e005d70615ef9bd2f6ff041ce38ad0e",
+          "type": "fix",
+          "scope": "DEV-155",
+          "breaking": false,
+          "description": "Ensancha el menú de adjuntos de Lía"
+        },
+        {
+          "sha": "3aea1fe1d290d2ba6d563bd5fb21180c4cbb9c98",
+          "type": "fix",
+          "scope": "DEV-154",
+          "breaking": false,
+          "description": "Recupera la apertura de Lía sin recargar"
+        },
+        {
+          "sha": "dc6af272dde9a8c162a8154410059eb58463fb50",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Consolidate client import options"
+        }
+      ]
+    },
+    {
       "version": "0.0.71",
       "date": "2026-11-30",
       "title": "v0.0.71",

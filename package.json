@@ -1,6 +1,6 @@
 {
   "name": "@doscientos-es/menoslios-app",
-  "version": "0.0.71",
+  "version": "0.0.72",
   "private": false,
   "type": "module",
   "scripts": {
