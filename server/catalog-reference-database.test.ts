@@ -48,7 +48,7 @@ describe('catalogue reference guards', () => {
         ('${tenantA}','Historical blank','','material'),('${tenantA}','First historical',' RF-OLD ','material'),
         ('${tenantA}','Second historical','rf-old','material'),('${tenantB}','Other company','KEEP','material');
     `)
-    await migrate('20261130163720_catalog_reference_guards')
+    await migrate('20261130165836_catalog_reference_guards')
   }, 30_000)
 
   afterAll(() => db.close())
