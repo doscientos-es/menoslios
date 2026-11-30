@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.71",
+      "date": "2026-11-30",
+      "title": "v0.0.71",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Import Google contacts in a dialog"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "10efd1bef9dc817f9b24a8813c56f6d3680efb08",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Import Google contacts in a dialog"
+        }
+      ]
+    },
+    {
       "version": "0.0.70",
       "date": "2026-11-30",
       "title": "v0.0.70",

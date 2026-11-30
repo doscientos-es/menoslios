@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.71
+
+### Nuevas funciones
+
+- Import Google contacts in a dialog
+
 ## 2026-11-30 — v0.0.70
 
 ### Nuevas funciones
