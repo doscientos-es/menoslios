@@ -30,6 +30,7 @@ import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 import { clientImportSchema, clientKeys } from '../application/client-import'
 import { clientTypesQuery } from '../application/client-types'
 import { contactsStatusQuery } from '../application/google-contacts-status'
+import { ClientImportOptionsDialog, type ClientImportOption } from './client-import-options-dialog'
 import { DirectoryWorkbookDialog } from './directory-workbook-dialog'
 import { GoogleContactsDialog } from './google-contacts-dialog'
 
@@ -79,6 +80,7 @@ export function ClientsPage() {
   const [toArchive, setToArchive] = useState<Client | null>(null)
   const [workbookOpen, setWorkbookOpen] = useState(false)
   const [contactsOpen, setContactsOpen] = useState(false)
+  const [importOptionsOpen, setImportOptionsOpen] = useState(false)
   const contactsCallback = useSearch({ from: '/clientes/' }).contacts
   const keysForImport = importOpen ? clientKeys(clients, tenant.id) : undefined
 
@@ -93,6 +95,13 @@ export function ClientsPage() {
 
   function create() {
     void navigate({ to: '/clientes/nuevo' })
+  }
+
+  function chooseImport(option: ClientImportOption) {
+    setImportOptionsOpen(false)
+    if (option === 'clients') setImportOpen(true)
+    if (option === 'workbook') setWorkbookOpen(true)
+    if (option === 'google') setContactsOpen(true)
   }
 
   function edit(client: Client) {
@@ -114,22 +123,13 @@ export function ClientsPage() {
         title="Clientes"
         actions={
           <>
-            <IconButton
-              label="Importar de Excel"
+            <Button
+              aria-label="Importar"
               variant="outline"
-              isDisabled={!types.data?.length}
-              onPress={() => setImportOpen(true)}
+              onPress={() => setImportOptionsOpen(true)}
             >
-              <UploadSimple aria-hidden="true" className="size-4" />
-            </IconButton>
-            <Button variant="outline" onPress={() => setWorkbookOpen(true)}>
-              Importar clientes y centros
+              <UploadSimple aria-hidden="true" className="size-4" /> Importar
             </Button>
-            {contacts.data?.enabled ? (
-              <Button variant="outline" onPress={() => setContactsOpen(true)}>
-                Importar desde Google
-              </Button>
-            ) : null}
             <Button onPress={create}>Nuevo cliente</Button>
           </>
         }
@@ -159,6 +159,16 @@ export function ClientsPage() {
         </p>
       ) : null}
 
+      {importOptionsOpen ? (
+        <ClientImportOptionsDialog
+          open
+          onClose={() => setImportOptionsOpen(false)}
+          onSelect={chooseImport}
+          canImportClients={Boolean(types.data?.length) && !types.isError}
+          googleAvailable={contacts.data?.enabled === true && !contacts.isError}
+          googleLoading={contacts.isPending}
+        />
+      ) : null}
       {contactsOpen || contactsCallback ? (
         <GoogleContactsDialog
           open
