@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.61
+
+### Nuevas funciones
+
+- DEV-142: referencias únicas y editables en el catálogo (#124)
+
+### Correcciones
+
+- Muestra Contactos de Google en Integraciones (#125)
+
 ## 2026-11-30 — v0.0.60
 
 ### Correcciones

@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.61",
+      "date": "2026-11-30",
+      "title": "v0.0.61",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-142: referencias únicas y editables en el catálogo (#124)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Muestra Contactos de Google en Integraciones (#125)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "310fcf5f6c125e08053de1d51e4552b539d8562c",
+          "type": "fix",
+          "scope": "DEV-135",
+          "breaking": false,
+          "description": "Muestra Contactos de Google en Integraciones (#125)"
+        },
+        {
+          "sha": "ccb90624b5e1c5d7b6912bc400627c49bea596dc",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-142: referencias únicas y editables en el catálogo (#124)"
+        }
+      ]
+    },
+    {
       "version": "0.0.60",
       "date": "2026-11-30",
       "title": "v0.0.60",
