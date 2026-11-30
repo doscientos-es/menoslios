@@ -114,7 +114,9 @@ vi.mock('./estimate-suggestion-preview', () => ({
     return <div>Vista previa</div>
   },
 }))
-vi.mock('./chat-attachments', () => ({ ChatAttachments: () => <div>Adjuntos</div> }))
+vi.mock('./chat-attachments', () => ({
+  ChatAttachments: ({ action }: { action?: React.ReactNode }) => <div>Adjuntos{action}</div>,
+}))
 
 import type { DraftTarget } from './chat-context'
 import { AiChatPanel } from './chat-panel'
@@ -219,7 +221,7 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   ]
   const { html } = render()
   expect(html).toContain('Preparando los datos del cliente…')
-  expect(html).toContain('Detener')
+  expect(html).toContain('Detener respuesta')
   expect(html).not.toContain('¿En qué puedo ayudarte?')
   mocks.buttons.get('Detener respuesta')?.()
   expect(mocks.stop).toHaveBeenCalledOnce()

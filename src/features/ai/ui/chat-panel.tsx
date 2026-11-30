@@ -760,28 +760,31 @@ export function AiChatPanel({
                 addAttachmentOnPaste={false}
                 className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none"
               />
-              <ChatAttachments busy={busy} onProcessingChange={setPreparingAttachments} />
-              <div className="flex items-center justify-between gap-2 pl-2">
-                <span className="text-muted-foreground text-xs">Revisa siempre las propuestas</span>
-                {busy ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label="Detener respuesta"
-                    onPress={() => void chat.stop()}
-                  >
-                    <Stop aria-hidden="true" weight="fill" /> Detener
-                  </Button>
-                ) : (
-                  <ComposerPrimitive.Send
-                    aria-label="Enviar mensaje"
-                    className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
-                  >
-                    <ArrowUp aria-hidden="true" className="size-4" />
-                  </ComposerPrimitive.Send>
-                )}
-              </div>
+              <ChatAttachments
+                busy={busy}
+                onProcessingChange={setPreparingAttachments}
+                action={
+                  busy ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-11 min-w-11"
+                      aria-label="Detener respuesta"
+                      onPress={() => void chat.stop()}
+                    >
+                      <Stop aria-hidden="true" weight="fill" />
+                    </Button>
+                  ) : (
+                    <ComposerPrimitive.Send
+                      aria-label="Enviar mensaje"
+                      className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
+                    >
+                      <ArrowUp aria-hidden="true" className="size-4" />
+                    </ComposerPrimitive.Send>
+                  )
+                }
+              />
             </ComposerPrimitive.Root>
           </div>
         </aside>

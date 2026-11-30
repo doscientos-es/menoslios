@@ -1,7 +1,7 @@
 import { AttachmentPrimitive, ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
 import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@doscientos/ui'
 import { Camera, Image, Microphone, Paperclip, Stop, X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
@@ -82,9 +82,11 @@ function AttachmentPreview() {
 export function ChatAttachments({
   busy,
   onProcessingChange,
+  action,
 }: {
   busy: boolean
   onProcessingChange: (processing: boolean) => void
+  action?: ReactNode
 }) {
   const aui = useAui()
   const count = useAuiState((state) => state.composer.attachments.length)
@@ -362,6 +364,7 @@ export function ChatAttachments({
             </Button>
           </>
         )}
+        {action ? <div className="ml-auto shrink-0">{action}</div> : null}
       </div>
       {error ? (
         <p role="alert" className="text-destructive px-1 text-xs">
