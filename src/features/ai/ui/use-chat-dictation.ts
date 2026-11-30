@@ -13,14 +13,23 @@ type Speech = ReturnType<typeof splitDictation>
 type Attempt = {
   recognition: DictationRecognition
   speech: Speech
+  heardSound: boolean
+  emptyTimer?: ReturnType<typeof setTimeout>
   timer?: ReturnType<typeof setTimeout>
 }
 const emptySpeech: Speech = { confirmed: '', provisional: '' }
+const noInput =
+  'No se detecta voz. Comprueba el micrófono seleccionado o usa el dictado del teclado.'
+const noWords =
+  'El dictado local no ha escrito nada. Puedes reintentar o usar el dictado del teclado.'
 
 function release(attempt: Attempt) {
   clearTimeout(attempt.timer)
+  clearTimeout(attempt.emptyTimer)
   const recognition = attempt.recognition
   recognition.onstart = null
+  recognition.onsoundstart = null
+  recognition.onsoundend = null
   recognition.onresult = null
   recognition.onend = null
   recognition.onerror = null
@@ -41,6 +50,8 @@ export function useChatDictation({
   const [phase, setPhase] = useState<Phase>('idle')
   const [speech, setSpeech] = useState<Speech>(emptySpeech)
   const [notice, setNotice] = useState('')
+  const [hint, setHint] = useState('')
+  const [hearing, setHearing] = useState(false)
   const live = useRef<Attempt | null>(null)
   const generation = useRef(0)
 
@@ -58,6 +69,8 @@ export function useChatDictation({
     if (live.current) release(live.current)
     live.current = null
     setSpeech(emptySpeech)
+    setHint('')
+    setHearing(false)
     setPhase('idle')
     onActiveChange(false)
   }
@@ -66,7 +79,7 @@ export function useChatDictation({
     if (live.current !== attempt) return
     const text = [attempt.speech.confirmed, attempt.speech.provisional].filter(Boolean).join(' ')
     reset()
-    setNotice(problem || (text ? '' : 'No se ha oído nada. Prueba otra vez o escribe el mensaje.'))
+    setNotice(problem || (text ? '' : attempt.heardSound ? noWords : noInput))
     if (text) onTranscript(text)
   }
 
@@ -74,6 +87,9 @@ export function useChatDictation({
     const attempt = live.current
     if (!attempt) return
     setPhase('finishing')
+    setHearing(false)
+    clearTimeout(attempt.emptyTimer)
+    setHint('')
     clearTimeout(attempt.timer)
     attempt.timer = setTimeout(() => finish(attempt), 1800)
     try {
@@ -87,6 +103,7 @@ export function useChatDictation({
     const Recognition = browserDictation()
     const token = ++generation.current
     setNotice('')
+    setHint('')
     setSpeech(emptySpeech)
     setPhase('opening')
     onActiveChange(true)
@@ -101,7 +118,7 @@ export function useChatDictation({
         return
       }
       if (available !== 'available') throw new Error('unavailable')
-      const attempt: Attempt = { recognition, speech: emptySpeech }
+      const attempt: Attempt = { recognition, speech: emptySpeech, heardSound: false }
       live.current = attempt
       attempt.timer = setTimeout(
         () => finish(attempt, 'El micrófono no se ha abierto. Revisa el permiso del navegador.'),
@@ -112,10 +129,26 @@ export function useChatDictation({
         setPhase('listening')
         clearTimeout(attempt.timer)
         attempt.timer = setTimeout(stop, 120_000)
+        attempt.emptyTimer = setTimeout(() => {
+          if (live.current === attempt) setHint(attempt.heardSound ? noWords : noInput)
+        }, 10_000)
+      }
+      recognition.onsoundstart = () => {
+        if (live.current !== attempt) return
+        attempt.heardSound = true
+        setHearing(true)
+        setHint((previous) => (previous === noInput ? noWords : previous))
+      }
+      recognition.onsoundend = () => {
+        if (live.current === attempt) setHearing(false)
       }
       recognition.onresult = ({ results }) => {
         if (live.current !== attempt) return
         attempt.speech = splitDictation(results)
+        if (attempt.speech.confirmed || attempt.speech.provisional) {
+          clearTimeout(attempt.emptyTimer)
+          setHint('')
+        }
         setSpeech(attempt.speech)
       }
       recognition.onend = () => finish(attempt)
@@ -123,9 +156,13 @@ export function useChatDictation({
         const problem =
           error === 'not-allowed' || error === 'service-not-allowed'
             ? 'Permite el micrófono en el navegador para dictar.'
-            : error === 'no-speech'
-              ? 'No se ha oído nada. Prueba otra vez o escribe el mensaje.'
-              : 'El dictado se ha interrumpido. Puedes seguir escribiendo.'
+            : error === 'audio-capture'
+              ? 'No se pudo capturar el micrófono. Comprueba que esté conectado y vuelve a probar.'
+              : error === 'no-speech'
+                ? attempt.heardSound
+                  ? noWords
+                  : noInput
+                : 'El dictado se ha interrumpido. Puedes seguir escribiendo.'
         finish(attempt, problem)
       }
       recognition.start()
@@ -135,7 +172,11 @@ export function useChatDictation({
       setNotice(
         error instanceof Error && error.message === 'unavailable'
           ? 'Este navegador no ofrece dictado local en español. Puedes escribir o usar el dictado del teclado.'
-          : 'No se pudo abrir el dictado. Revisa el permiso del micrófono.',
+          : error instanceof DOMException && error.name === 'NotAllowedError'
+            ? 'Permite el micrófono en el navegador para dictar.'
+            : error instanceof DOMException && error.name === 'NotFoundError'
+              ? 'No se ha encontrado ningún micrófono. Comprueba la entrada de sonido del dispositivo.'
+              : 'No se pudo abrir el dictado. Comprueba el micrófono o usa el dictado del teclado.',
       )
     }
   }
@@ -159,6 +200,8 @@ export function useChatDictation({
     phase,
     speech,
     notice,
+    hint,
+    hearing,
     start,
     stop,
     download,
