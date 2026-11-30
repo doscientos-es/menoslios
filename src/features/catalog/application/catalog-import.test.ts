@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { catalogImportSchema, prepareCatalogImports } from './catalog-import'
+import { catalogImportSchema, catalogKeys, prepareCatalogImports } from './catalog-import'
 
 const row = (Nombre: string, Precio = '12,50') => ({ Nombre, Precio })
 
@@ -29,4 +29,6 @@ it('does not require an import column and assigns only missing references', () =
   const items = prepareCatalogImports(valid, [], 'tenant', () => 'test')
   expect(items[0]).toMatchObject({ sku: expect.stringMatching(/^ML-[0-9A-F]{16}$/) })
   expect(items[1]).toMatchObject({ sku: 'PROVEEDOR-123', tenantId: 'tenant' })
+  expect(catalogKeys(items)).toContain('name:sin referencia')
+  expect(catalogKeys(items)).toContain('sku:proveedor-123')
 })

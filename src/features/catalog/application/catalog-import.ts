@@ -110,7 +110,13 @@ export const catalogImportSchema: ImportSchema<CatalogInput> = {
 
 /** Keys of the catalog already stored, in the same form as `duplicateKeys`. */
 export function catalogKeys(items: CatalogItem[]): Set<string> {
-  return new Set(items.flatMap((item) => catalogImportSchema.duplicateKeys(item)))
+  return new Set(
+    items.flatMap((item) => [
+      ...catalogImportSchema.duplicateKeys(item),
+      // A subsequent reference-less import must still recognize rows previously assigned a code.
+      `name:${item.name.trim().toLowerCase()}`,
+    ]),
+  )
 }
 
 export function prepareCatalogImports(

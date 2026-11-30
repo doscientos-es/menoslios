@@ -10,8 +10,17 @@ function checkError(error: { code?: string } | null) {
   if (error) throw new Error('No se pudo guardar. Comprueba el catálogo antes de reintentar.')
 }
 
-export async function insertCatalogItems(db: SupabaseClient, items: CatalogItem[]): Promise<void> {
-  const { error } = await db.from('catalog_items').insert(items.map(catalogToRow))
+export async function insertCatalogItems(
+  db: SupabaseClient,
+  items: CatalogItem[],
+  retryById = false,
+): Promise<void> {
+  const table = db.from('catalog_items')
+  const rows = items.map(catalogToRow)
+  // A retried import uses the same IDs. Do not skip or overwrite on a reference conflict.
+  const { error } = retryById
+    ? await table.upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
+    : await table.insert(rows)
   checkError(error)
 }
 

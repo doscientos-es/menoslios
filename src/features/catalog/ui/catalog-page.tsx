@@ -37,6 +37,7 @@ import {
   catalogImportSchema,
   catalogKeys,
   prepareCatalogImports,
+  type CatalogInput,
 } from '../application/catalog-import'
 import { listInventory } from '../application/inventory-actions'
 import { findCatalogItems } from '../domain/catalog-filter'
@@ -104,6 +105,11 @@ export function CatalogPage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const saveRunning = useRef(false)
+  const pendingImport = useRef<{
+    tenantId: string
+    values: CatalogInput[]
+    items: CatalogItem[]
+  } | null>(null)
   const editing = catalog.find((item) => item.id === editingId)
   const referenceError = catalogReferenceError(form.sku, catalog, editing)
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
@@ -188,6 +194,18 @@ export function CatalogPage() {
     }
   }
 
+  async function importCatalog(values: CatalogInput[]) {
+    if (pendingImport.current?.values !== values || pendingImport.current.tenantId !== tenant.id) {
+      pendingImport.current = {
+        tenantId: tenant.id,
+        values,
+        items: prepareCatalogImports(values, catalog, tenant.id, newId),
+      }
+    }
+    await saveCatalogItems(tenant.id, pendingImport.current.items, true)
+    pendingImport.current = null
+  }
+
   function edit(item: CatalogItem) {
     setSaveError('')
     setDialogOpen(true)
@@ -235,12 +253,13 @@ export function CatalogPage() {
 
       <ImportDialog
         open={importOpen}
-        onClose={() => setImportOpen(false)}
+        onClose={() => {
+          pendingImport.current = null
+          setImportOpen(false)
+        }}
         schema={catalogImportSchema}
         existingKeys={catalogKeys(catalog)}
-        onImport={(values) =>
-          saveCatalogItems(tenant.id, prepareCatalogImports(values, catalog, tenant.id, newId))
-        }
+        onImport={importCatalog}
       />
 
       <FormDialog

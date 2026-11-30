@@ -95,6 +95,23 @@ describe('catalogue reference guards', () => {
     })
   })
 
+  it('allows a retry on the same row IDs without suppressing a reference collision', async () => {
+    await as(admin)
+    const row = (await create(tenantA, 'Imported once', 'IMPORT-01')).rows[0]
+    if (!row) throw new Error('Expected imported row')
+    const retry = await db.query(
+      "insert into public.catalog_items (id,tenant_id,name,sku,kind) values ($1,$2,'Imported once',$3,'material') on conflict (id) do nothing returning id",
+      [row.id, tenantA, row.sku],
+    )
+    expect(retry.rows).toEqual([])
+    await expect(
+      db.query(
+        "insert into public.catalog_items (tenant_id,name,sku,kind) values ($1,'Not the same row',$2,'material') on conflict (id) do nothing",
+        [tenantA, row.sku],
+      ),
+    ).rejects.toMatchObject({ code: '23505' })
+  })
+
   it('fills missing references from older clients, and allows correcting a reference without changing its ID', async () => {
     await as(admin)
     const generated = (await create(tenantA, 'Old import', ' \t\n ')).rows[0]
