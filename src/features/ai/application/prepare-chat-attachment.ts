@@ -5,10 +5,16 @@ import {
   maxChatImageDimension,
 } from '../domain/chat-attachment-limits'
 
-export async function prepareChatImage(file: File): Promise<File> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000)
+export async function prepareChatImage(file: Blob): Promise<File> {
+  if (
+    !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+    !file.size ||
+    file.size > 10_000_000
+  )
     throw new Error('Usa imágenes JPG, PNG o WebP de hasta 10 MB.')
-  const image = await createImageBitmap(file)
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error('No se pudo abrir la imagen. Elige una foto JPG, PNG o WebP.')
+  })
   try {
     const scale = Math.min(1, maxChatImageDimension / Math.max(image.width, image.height))
     const canvas = document.createElement('canvas')
@@ -33,10 +39,13 @@ export async function prepareChatImage(file: File): Promise<File> {
 }
 
 export async function prepareChatAudio(file: Blob): Promise<File> {
-  if (!file.size || file.size > 2_000_000) throw new Error('El audio supera el tamaño permitido.')
+  if (!file.size) throw new Error('No se ha grabado audio. Vuelve a intentarlo.')
+  if (file.size > 2_000_000) throw new Error('El audio supera el tamaño permitido.')
   const context = new AudioContext()
   try {
-    const input = await context.decodeAudioData(await file.arrayBuffer())
+    const input = await context.decodeAudioData(await file.arrayBuffer()).catch(() => {
+      throw new Error('No se pudo leer el audio. Prueba con una nota de voz, MP3 o WAV.')
+    })
     if (!input.duration || input.duration > maxChatAudioSeconds)
       throw new Error(`El audio debe durar como máximo ${maxChatAudioSeconds} segundos.`)
     const length = Math.ceil(input.duration * chatAudioSampleRate)

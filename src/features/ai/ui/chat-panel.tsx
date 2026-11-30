@@ -31,6 +31,7 @@ import {
   searchRecordsSchema,
   type ClientProposal,
 } from '../domain/chat-tools'
+import { applyChatTranscripts, chatTranscriptSchema } from '../domain/chat-transcript'
 import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
 import { CatalogBatchProposal } from './catalog-batch-proposal'
 import { ChatAttachments } from './chat-attachments'
@@ -90,6 +91,7 @@ export function AiChatPanel({
   const latest = useRef(data)
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
+  const transcripts = useRef(new Map<string, string>())
   const clientProgress = useRef(
     new Map<string, { fingerprint: string; values: ClientProgress['values'] }>(),
   )
@@ -105,7 +107,10 @@ export function AiChatPanel({
         prepareSendMessagesRequest: async ({ messages }) => {
           const { data: session } = await createBrowserSupabaseClient().auth.getSession()
           if (!session.session) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.')
-          const bounded = chatContextWindow(messages, completedProposals.current)
+          const bounded = chatContextWindow(
+            applyChatTranscripts(messages, transcripts.current),
+            completedProposals.current,
+          )
           const estimate = targetRef.current?.estimate
           const context = estimate
             ? {
@@ -140,6 +145,15 @@ export function AiChatPanel({
   )
   const chat = useChat({
     transport,
+    onData: (part) => {
+      if (part.type !== 'data-transcription') return
+      const transcript = chatTranscriptSchema.safeParse(part.data)
+      if (!transcript.success) return
+      const cache = transcripts.current
+      cache.set(transcript.data.messageId, transcript.data.text)
+      const oldest = cache.keys().next().value
+      if (cache.size > 20 && oldest) cache.delete(oldest)
+    },
     onFinish: () => {
       void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
     },
@@ -415,6 +429,7 @@ export function AiChatPanel({
                     setApplied(new Set())
                     clientProgress.current.clear()
                     completedProposals.current.clear()
+                    transcripts.current.clear()
                     setApplyError('')
                     stickToLatest.current = true
                     setShowLatest(false)
@@ -862,27 +877,31 @@ export function AiChatPanel({
                 addAttachmentOnPaste={false}
                 className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none"
               />
-              <ChatAttachments busy={busy} onProcessingChange={setPreparingAttachments} />
-              <div className="flex items-center justify-end gap-2">
-                {busy ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label="Detener respuesta"
-                    onPress={() => void chat.stop()}
-                  >
-                    <Stop aria-hidden="true" weight="fill" /> Detener
-                  </Button>
-                ) : (
-                  <ComposerPrimitive.Send
-                    aria-label="Enviar mensaje"
-                    className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
-                  >
-                    <ArrowUp aria-hidden="true" className="size-4" />
-                  </ComposerPrimitive.Send>
-                )}
-              </div>
+              <ChatAttachments
+                busy={busy}
+                onProcessingChange={setPreparingAttachments}
+                action={
+                  busy ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-11 min-w-11"
+                      aria-label="Detener respuesta"
+                      onPress={() => void chat.stop()}
+                    >
+                      <Stop aria-hidden="true" weight="fill" />
+                    </Button>
+                  ) : (
+                    <ComposerPrimitive.Send
+                      aria-label="Enviar mensaje"
+                      className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
+                    >
+                      <ArrowUp aria-hidden="true" className="size-4" />
+                    </ComposerPrimitive.Send>
+                  )
+                }
+              />
             </ComposerPrimitive.Root>
           </div>
         </aside>
