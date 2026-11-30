@@ -23,8 +23,8 @@ function catalogClient() {
     {
       plan: 'standard',
       seats: 1,
-      monthly_cents: 3900,
-      yearly_cents: 39000,
+      monthly_cents: 3480,
+      yearly_cents: 34800,
       seat_monthly_cents: 800,
       vat_percent: 21,
       plan_info: {
@@ -50,9 +50,9 @@ it('shows the annual base and additional-person prices for the requested capacit
     </QueryClientProvider>,
   )
   expect(html).toContain('Menos Líos, 3 personas')
-  expect(html).toMatch(/48,50\s*€/)
-  expect(html).toMatch(/704,22\s*€ con IVA/)
-  expect(html).toMatch(/390,00\s*€ de cuota base/)
+  expect(html).toMatch(/45,00\s*€/)
+  expect(html).toMatch(/653,40\s*€ con IVA/)
+  expect(html).toMatch(/348,00\s*€ de cuota base/)
   expect(html).toMatch(/96,00\s*€ por cada plaza adicional/)
   expect(html).not.toContain('tramos')
 })
@@ -74,7 +74,7 @@ it('lists the pilot surcharge separately from the amount sent to plan checkout',
   expect(html).toMatch(/\+150,00\s*€ al año/)
   expect(html).toContain('los ajustes de suscripción')
   expect(action).toHaveBeenCalledWith(
-    expect.objectContaining({ net_cents: 39000, amount_cents: 47190 }),
+    expect.objectContaining({ net_cents: 34800, amount_cents: 42108 }),
     expect.objectContaining({ id: 'standard', name: 'Menos Líos', benefit: 'Coordina el equipo' }),
   )
 })

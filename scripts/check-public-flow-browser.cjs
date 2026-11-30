@@ -11,8 +11,8 @@ const catalog = [
   {
     plan: 'standard',
     seats: 1,
-    monthly_cents: 3900,
-    yearly_cents: 39000,
+    monthly_cents: 3480,
+    yearly_cents: 34800,
     seat_monthly_cents: 800,
     vat_percent: 21,
     plan_info: { name: 'Ábaco', audience: 'Fixture', benefit: 'Fixture', revision: 1 },
@@ -75,17 +75,17 @@ async function run() {
         brokenCatalog = false
         await retry.click()
       }
-      await page.getByText(/390(?:,00)?\s*€/).waitFor()
+      await page.getByText(/348(?:,00)?\s*€/).waitFor()
       assert.ok(
         await page.getByText('Dos meses de ahorro en la cuota base.', { exact: false }).isVisible(),
       )
       assert.equal(await page.getByText('Ábaco', { exact: true }).count(), 0)
       await page.getByRole('radio', { name: 'Mensual' }).check()
-      await page.getByText(/^39(?:,00)?\s*€$/).waitFor()
+      await page.getByText(/^34,80\s*€$/).waitFor()
       await page.getByRole('button', { name: 'Añadir una plaza' }).click()
-      await page.getByText(/^47(?:,00)?\s*€$/).waitFor()
+      await page.getByText(/^42,80\s*€$/).waitFor()
       await page.getByRole('radio', { name: 'Anual' }).check()
-      await page.getByText(/^486(?:,00)?\s*€$/).waitFor()
+      await page.getByText(/^444(?:,00)?\s*€$/).waitFor()
       await noOverflow()
       if (width !== 1280) {
         const cdp = await context.newCDPSession(page)

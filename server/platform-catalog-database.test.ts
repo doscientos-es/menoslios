@@ -50,6 +50,7 @@ describe('platform overview and shared public prices', () => {
       '20261127164315_platform_overview',
       '20261127164726_platform_pricing_catalog',
       '20261130120000_standard_monthly_price_39',
+      '20261130161709_standard_base_annual_348',
     ])
       await db.exec(
         await readFile(new URL(`../supabase/migrations/${migration}.sql`, import.meta.url), 'utf8'),
@@ -105,8 +106,8 @@ describe('platform overview and shared public prices', () => {
         next,
       ])
     expect((await pricing()).rows[0]?.rates).toMatchObject({
-      base_monthly_cents: 3900,
-      base_yearly_cents: 39000,
+      base_monthly_cents: 3480,
+      base_yearly_cents: 34800,
       seat_monthly_cents: 800,
       seat_yearly_cents: 9600,
       modules: [
