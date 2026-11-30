@@ -6,6 +6,22 @@ const tokenPattern = /^(\d{13})\.([\da-f-]{36})\.([\da-f]{64})$/
 const reviewDurationMs = 10 * 60_000
 const encoder = new TextEncoder()
 
+const defaultEstimateEmailAppOrigin = 'https://app.menoslios.com'
+
+/** Resolve this flow's trusted deployment origin; never infer it from the request or legacy settings. */
+export function estimateEmailAppOrigin(configured: string | undefined): string | null {
+  const candidate = configured?.trim() || defaultEstimateEmailAppOrigin
+  if (candidate.length > 2048 || !/^https:\/\/[^/?#\\\s]+\/?$/i.test(candidate)) return null
+  try {
+    const url = new URL(candidate)
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/')
+      return null
+    return url.origin
+  } catch {
+    return null
+  }
+}
+
 export function readConfirmedEmailAction(input: unknown): ConfirmedEmailAction | null {
   if (!input || typeof input !== 'object' || !('mode' in input)) return null
   if (input.mode === 'preview' && Object.keys(input).length === 1) return { mode: 'preview' }

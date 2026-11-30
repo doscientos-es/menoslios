@@ -24,7 +24,11 @@ no genera facturas de prueba.
 ### Confirmación de email de un presupuesto desde el asistente
 
 `review-estimate-email` requiere la migración `20261130083405_confirmed_estimate_email_publication.sql`.
-Usa la misma autenticación, origen y configuración de Resend del correo de documentos.
+Usa la misma autenticación y configuración de Resend del correo de documentos. Por defecto,
+el único origen permitido por CORS y el origen de los enlaces enviados es
+`https://app.menoslios.com`. Para otro entorno, configura `MENOSLIOS_ESTIMATE_EMAIL_APP_URL`
+con un origen HTTPS sin ruta, credenciales, parámetros ni fragmento. No hereda
+`APP_URL` ni `INVITE_ALLOWED_ORIGINS`.
 `preview` solo lee y devuelve un resumen con una revisión firmada válida diez minutos; no publica,
 envía ni devuelve el enlace público. Solo `confirm` con esa revisión exacta puede publicar y
 pasar al proveedor. Si cambió el documento o destinatario, exige revisar de nuevo. Los reintentos

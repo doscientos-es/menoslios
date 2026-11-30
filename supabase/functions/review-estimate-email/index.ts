@@ -2,6 +2,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 import {
+  estimateEmailAppOrigin,
   EstimateEmailReviewError,
   executeConfirmedEstimateEmail,
   prepareEstimateEmail,
@@ -29,13 +30,14 @@ function toHtml(text: string, brand: { color: string; logoUrl: string; company: 
 }
 
 Deno.serve(async (request) => {
-  const appUrl = (Deno.env.get('APP_URL') ?? '').replace(/\/+$/, '')
-  const corsHeaders = inviteCorsHeaders(request, appUrl, Deno.env.get('INVITE_ALLOWED_ORIGINS'))
+  const appOrigin = estimateEmailAppOrigin(Deno.env.get('MENOSLIOS_ESTIMATE_EMAIL_APP_URL'))
+  const corsHeaders = inviteCorsHeaders(request, appOrigin ?? undefined, undefined)
   const reply = (status: number, body: Record<string, unknown>) =>
     Response.json(body, { status, headers: { ...corsHeaders, 'Cache-Control': 'no-store' } })
 
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders })
   if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' })
+  if (!appOrigin) return reply(500, { error: 'not_configured' })
   if (request.headers.has('Origin') && !corsHeaders['Access-Control-Allow-Origin'])
     return reply(403, { error: 'forbidden' })
 
@@ -43,8 +45,7 @@ Deno.serve(async (request) => {
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const authorization = request.headers.get('Authorization')
-  if (!url || !anonKey || !serviceKey || !appUrl.startsWith('https://'))
-    return reply(500, { error: 'not_configured' })
+  if (!url || !anonKey || !serviceKey) return reply(500, { error: 'not_configured' })
   if (!authorization || !/^Bearer [^\s]+$/.test(authorization) || authorization.length > 8192)
     return reply(401, { error: 'unauthorized' })
 
@@ -127,7 +128,7 @@ Deno.serve(async (request) => {
           snapshot,
           to,
           tenant: settings.data,
-          link: `${appUrl}/p/${row.public_token}`,
+          link: `${appOrigin}/p/${row.public_token}`,
           draft,
           updatedAt: row.updated_at,
         })

@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  estimateEmailAppOrigin,
   executeConfirmedEstimateEmail,
   prepareEstimateEmail,
   readConfirmedEmailAction,
   type PreparedEstimateEmail,
 } from '../supabase/functions/_shared/confirmed-estimate-email'
+import { inviteCorsHeaders } from '../supabase/functions/_shared/invite-cors'
 
 const status = 'draft'
 const preview = { mode: 'preview' } as const
@@ -168,5 +170,40 @@ describe('confirmed estimate email', () => {
     })
     expect(dependencies.publish).not.toHaveBeenCalled()
     expect(dependencies.deliver).not.toHaveBeenCalled()
+  })
+})
+
+describe('estimate email app origin', () => {
+  const canonical = 'https://app.menoslios.com'
+  const legacy = 'https://legacy.example.test'
+  const preview = 'https://preview.example.test'
+  const allowed = (requestOrigin: string, configured?: string) =>
+    inviteCorsHeaders(
+      new Request('https://api.example.test', { headers: { Origin: requestOrigin } }),
+      estimateEmailAppOrigin(configured) ?? undefined,
+      undefined,
+    )['Access-Control-Allow-Origin']
+
+  it('permits the canonical production app, not a legacy or reflected origin', () => {
+    expect(estimateEmailAppOrigin(undefined)).toBe(canonical)
+    expect(allowed(canonical)).toBe(canonical)
+    expect(allowed(legacy)).toBeUndefined()
+  })
+
+  it('uses exclusively the configured HTTPS origin and fails closed for invalid configuration', () => {
+    expect(estimateEmailAppOrigin(preview + '/')).toBe(preview)
+    expect(allowed(preview, preview)).toBe(preview)
+    expect(allowed(canonical, preview)).toBeUndefined()
+    for (const invalid of [
+      'http://preview.example.test',
+      preview + '/path',
+      preview + '?query',
+      preview + '#fragment',
+      'https://credentials@preview.example.test',
+      'not-an-origin',
+    ]) {
+      expect(estimateEmailAppOrigin(invalid)).toBeNull()
+      expect(allowed(canonical, invalid)).toBeUndefined()
+    }
   })
 })
