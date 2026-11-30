@@ -35,16 +35,16 @@ import {
 } from '../application/visit-report-local-draft'
 import type { OfflineReportBase } from '../application/worker-offline-day'
 import { localVisitDay } from '../domain/next-assigned-visit'
+import { visitReportFollowupLimit, visitReportNotesLimit } from '../domain/visit-report-ai-draft'
 import { visitReportReviewAnchor } from '../domain/visit-report-close-review'
 import { ClosedVisitReport } from './closed-visit-report'
 import { VisitHandoffsPanel } from './visit-handoffs-panel'
 import { VisitMeasurementsPanel } from './visit-measurements-panel'
 import { VisitPhotosPanel } from './visit-photos-panel'
+import { VisitReportAiDraft } from './visit-report-ai-draft'
 import { VisitReportDictation } from './visit-report-dictation'
 import { VisitReportShares } from './visit-report-shares'
 import { VisitReportTemplatePicker } from './visit-report-template-picker'
-
-const noteLimit = 4000
 
 const emptyData = (): VisitReportData => ({
   notes: '',
@@ -557,28 +557,38 @@ export function VisitReportEditor({
                 <TextareaField
                   label="Notas del técnico"
                   value={data.notes}
-                  maxLength={noteLimit}
+                  maxLength={visitReportNotesLimit}
                   onChange={(notes) => change({ ...data, notes })}
                   placeholder="Qué se hizo y qué se encontró"
                 />
                 <VisitReportDictation
                   key={key}
                   notes={data.notes}
-                  maxLength={noteLimit}
+                  maxLength={visitReportNotesLimit}
                   disabled={!canEdit}
                   onAppend={(notes) => change({ ...data, notes })}
+                />
+                <VisitReportAiDraft
+                  key={`ai:${key}`}
+                  tenantId={tenantId}
+                  visitId={visit.id}
+                  userId={userId}
+                  online={online}
+                  editable={canEdit && !conflict && !queued && serverReportConfirmed}
+                  data={data}
+                  onApply={change}
                 />
                 <TextareaField
                   label="Recomendaciones al cliente"
                   value={data.recommendations ?? ''}
-                  maxLength={2000}
+                  maxLength={visitReportFollowupLimit}
                   onChange={(recommendations) => change({ ...data, recommendations })}
                   placeholder="Cuidados, seguimiento y recomendaciones"
                 />
                 <TextareaField
                   label="Próximas actuaciones"
                   value={data.next_actions ?? ''}
-                  maxLength={2000}
+                  maxLength={visitReportFollowupLimit}
                   onChange={(nextActions) => change({ ...data, next_actions: nextActions })}
                   placeholder="Trabajo pendiente o próxima revisión"
                 />

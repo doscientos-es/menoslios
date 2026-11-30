@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { createClient } from '@supabase/supabase-js'
 
-import { createAiHandler } from '../server/ai/http.js'
+import { createAiHandler, visitReportReservation } from '../server/ai/http.js'
 import { aiConfig } from '../server/ai/provider-config.js'
 import { generateSuggestion } from '../server/ai/provider.js'
 import { reply } from '../server/visit-report-pdf/http.js'
@@ -40,6 +40,19 @@ export default async function handler(request: IncomingMessage, response: Server
         throw new Error('reservation_unavailable')
       return data
     },
-    generate: (input) => generateSuggestion(input, config),
+    reserveVisitReport: async (tenantId, userId, visitId) => {
+      const { data, error } = await admin.rpc('reserve_ai_visit_report', {
+        p_tenant: tenantId,
+        p_user: userId,
+        p_visit: visitId,
+      })
+      const parsed = visitReportReservation.safeParse(data)
+      if (error || !parsed.success) throw new Error('reservation_unavailable')
+      return parsed.data
+    },
+    generate: (input, visitTitle) =>
+      visitTitle
+        ? generateSuggestion(input, config, fetch, visitTitle)
+        : generateSuggestion(input, config),
   })(request, response)
 }

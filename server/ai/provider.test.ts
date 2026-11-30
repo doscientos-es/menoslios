@@ -110,6 +110,33 @@ describe('direct SDK providers', () => {
   )
 
   it.each([google, openai])(
+    'generates a structured review with $provider using only the scoped visit title and note',
+    async (config) => {
+      const suggestion = { workDone: 'Filtro limpio.', incidents: '', nextActions: '' }
+      const visitId = '00000000-0000-4000-8000-000000000510'
+      const note = 'limpié el filtro'
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          response(config.provider === 'google' ? { totalTokens: 100 } : { input_tokens: 100 }),
+        )
+        .mockResolvedValueOnce(
+          response(
+            config.provider === 'google' ? googleOutput(suggestion) : openaiOutput(suggestion),
+          ),
+        )
+      await expect(
+        generateSuggestion({ task: 'visit-report', visitId, note }, config, fetcher, 'Revisión'),
+      ).resolves.toEqual(suggestion)
+      const providerBody = fetcher.mock.calls[1]?.[1]?.body
+      expect(providerBody).toContain('Revisión')
+      expect(providerBody).toContain(note)
+      expect(providerBody).not.toContain(visitId)
+      expect(providerBody).toContain('no inventes horas')
+    },
+  )
+
+  it.each([google, openai])(
     'includes an image in $provider token counting and generation',
     async (config) => {
       const image = {

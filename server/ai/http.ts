@@ -8,11 +8,25 @@ import { parseAiRequest, type AiRequest } from './request.js'
 import { AiProviderHttpError } from './token-budget.js'
 
 type Reservation = 'allowed' | 'forbidden' | 'limit'
+export const visitReportReservation = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('allowed'), title: z.string().min(1).max(200) }).strict(),
+  z.object({ status: z.literal('forbidden') }).strict(),
+  z.object({ status: z.literal('limit') }).strict(),
+])
 type Dependencies = {
   origin: string
   authenticate: (token: string) => Promise<string | null>
-  reserve: (tenantId: string, userId: string, task: AiRequest['task']) => Promise<Reservation>
-  generate: (input: AiRequest) => Promise<unknown>
+  reserve: (
+    tenantId: string,
+    userId: string,
+    task: Exclude<AiRequest['task'], 'visit-report'>,
+  ) => Promise<Reservation>
+  reserveVisitReport?: (
+    tenantId: string,
+    userId: string,
+    visitId: string,
+  ) => Promise<z.infer<typeof visitReportReservation>>
+  generate: (input: AiRequest, visitTitle?: string) => Promise<unknown>
 }
 
 const envelope = z.object({ tenantId: z.string().uuid(), request: z.unknown() }).strict()
@@ -44,8 +58,16 @@ export function createAiHandler(dependencies: Dependencies) {
       return reply(response, 400, { error: 'invalid_input' })
     }
     let reservation: Reservation
+    let visitTitle: string | undefined
     try {
-      reservation = await dependencies.reserve(tenantId, userId, input.task)
+      if (input.task === 'visit-report') {
+        if (!dependencies.reserveVisitReport) throw new Error('reservation_unavailable')
+        const result = await dependencies.reserveVisitReport(tenantId, userId, input.visitId)
+        reservation = result.status
+        if (result.status === 'allowed') visitTitle = result.title
+      } else {
+        reservation = await dependencies.reserve(tenantId, userId, input.task)
+      }
     } catch {
       return reply(response, 503, { error: 'unavailable' })
     }
@@ -56,7 +78,10 @@ export function createAiHandler(dependencies: Dependencies) {
       return reply(response, 503, { error: 'unavailable' })
     }
     try {
-      return reply(response, 200, { suggestion: await dependencies.generate(input) })
+      const suggestion = visitTitle
+        ? await dependencies.generate(input, visitTitle)
+        : await dependencies.generate(input)
+      return reply(response, 200, { suggestion })
     } catch (error) {
       if (error instanceof Error && error.message === 'ai_input_too_large')
         return reply(response, 413, { error: 'input_too_large' })
