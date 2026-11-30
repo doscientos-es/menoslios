@@ -1,5 +1,6 @@
 import {
   Button,
+  buttonVariants,
   ConfirmDialog,
   IconButton,
   Input,
@@ -14,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
+import { useSession } from '@/features/auth'
 import { formLimits } from '@/shared/domain/form-limits'
 import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import type { Client } from '@/shared/domain/types'
@@ -28,6 +30,7 @@ import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { clientImportSchema, clientKeys } from '../application/client-import'
 import { clientTypesQuery } from '../application/client-types'
+import { contactsStatusQuery } from '../application/google-contacts-status'
 import { DirectoryWorkbookDialog } from './directory-workbook-dialog'
 
 const clientColumns = [
@@ -68,6 +71,7 @@ function ClientActions({
 export function ClientsPage() {
   const { clients, tenant } = useTenantData()
   const types = useQuery(clientTypesQuery(tenant.id))
+  const contacts = useQuery(contactsStatusQuery(tenant.id, useSession()?.userId))
   const navigate = useNavigate()
   const [importOpen, setImportOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -119,6 +123,15 @@ export function ClientsPage() {
             <Button variant="outline" onPress={() => setWorkbookOpen(true)}>
               Importar clientes y centros
             </Button>
+            {contacts.data?.enabled ? (
+              <Link
+                className={buttonVariants({ variant: 'outline' })}
+                to="/ajustes"
+                search={{ tab: 'integraciones', contacts: 'importar' }}
+              >
+                Importar desde Google
+              </Link>
+            ) : null}
             <Button onPress={create}>Nuevo cliente</Button>
           </>
         }
