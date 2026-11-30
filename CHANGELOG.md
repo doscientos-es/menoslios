@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.66
+
+### Nuevas funciones
+
+- Agenda diaria móvil y avisos verificados (#131)
+- La visita y el parte primero en Mi jornada (#133)
+- Prioriza el siguiente paso en oficina (#134)
+- Permitir contratar hasta 1.000 plazas (DEV-148) (#130)
+- Presenta presupuestos claros y revisables en Lía (#132)
+
 ## 2026-11-30 — v0.0.65
 
 ### Correcciones

@@ -1,6 +1,60 @@
 {
   "releases": [
     {
+      "version": "0.0.66",
+      "date": "2026-11-30",
+      "title": "v0.0.66",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Agenda diaria móvil y avisos verificados (#131)",
+            "La visita y el parte primero en Mi jornada (#133)",
+            "Prioriza el siguiente paso en oficina (#134)",
+            "Permitir contratar hasta 1.000 plazas (DEV-148) (#130)",
+            "Presenta presupuestos claros y revisables en Lía (#132)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6c2d3d515b988fb741e17dd33ab80934f3aba644",
+          "type": "feat",
+          "scope": "DEV-151",
+          "breaking": false,
+          "description": "Agenda diaria móvil y avisos verificados (#131)"
+        },
+        {
+          "sha": "fdece03b0842d10b66fa8497d65be635c1aca43e",
+          "type": "feat",
+          "scope": "DEV-149",
+          "breaking": false,
+          "description": "La visita y el parte primero en Mi jornada (#133)"
+        },
+        {
+          "sha": "caed400d9106f6bf087be94483fad195cb358d8d",
+          "type": "feat",
+          "scope": "DEV-152",
+          "breaking": false,
+          "description": "Prioriza el siguiente paso en oficina (#134)"
+        },
+        {
+          "sha": "9ffb7e8e66fd0815db421a95ecf0601234311c71",
+          "type": "feat",
+          "scope": "billing",
+          "breaking": false,
+          "description": "Permitir contratar hasta 1.000 plazas (DEV-148) (#130)"
+        },
+        {
+          "sha": "d9dfc565606041adc91aee6f0a2aff5694a617df",
+          "type": "feat",
+          "scope": "DEV-150",
+          "breaking": false,
+          "description": "Presenta presupuestos claros y revisables en Lía (#132)"
+        }
+      ]
+    },
+    {
       "version": "0.0.65",
       "date": "2026-11-30",
       "title": "v0.0.65",
