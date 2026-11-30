@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({
     extra_remaining: number
   } | null,
   inventory: true,
+  access: true,
+  error: null as Error | null,
+  regenerate: vi.fn(),
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
   prepareRequest: null as
@@ -46,6 +49,8 @@ vi.mock('@ai-sdk/react', () => ({
     mocks.prepareRequest = options.transport.prepareSendMessagesRequest
     return {
       messages: mocks.messages,
+      error: mocks.error,
+      regenerate: mocks.regenerate,
       status: mocks.status,
       addToolOutput: mocks.output,
       setMessages: vi.fn(),
@@ -105,7 +110,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
   }),
 }))
 vi.mock('../application/ai-access', () => ({
-  useAiAccess: () => ({ data: true }),
+  useAiAccess: () => ({ data: mocks.access }),
   useAiCredits: () => ({ data: mocks.credits }),
 }))
 vi.mock('./estimate-suggestion-preview', () => ({
@@ -125,6 +130,8 @@ beforeEach(() => {
   mocks.status = 'ready'
   mocks.credits = { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 }
   mocks.inventory = true
+  mocks.access = true
+  mocks.error = null
   mocks.prepareRequest = null
   mocks.buttons.clear()
   vi.clearAllMocks()
@@ -183,7 +190,7 @@ it('refreshes the credit balance after successful and failed model calls', () =>
 
 it('offers starter prompts without sending them and reflects the remaining allowance', () => {
   const { html } = render()
-  expect(html).toContain('¿En qué puedo ayudarte?')
+  expect(html).toContain('¿Qué necesitas hacer?')
   expect(html).toContain('Solicitudes disponibles')
   expect(html).toContain('value="476"')
   expect(html).toContain('max="500"')
@@ -220,7 +227,7 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   const { html } = render()
   expect(html).toContain('Preparando los datos del cliente…')
   expect(html).toContain('Detener')
-  expect(html).not.toContain('¿En qué puedo ayudarte?')
+  expect(html).not.toContain('¿Qué necesitas hacer?')
   mocks.buttons.get('Detener respuesta')?.()
   expect(mocks.stop).toHaveBeenCalledOnce()
 })
@@ -244,7 +251,7 @@ it('shows when a real search is running', () => {
   expect(render().html).toContain('Buscando en Menos Líos…')
 })
 
-it('renders assistant markdown and keeps returned reasoning behind a disclosure', () => {
+it('renders assistant markdown without exposing reasoning', () => {
   mocks.messages = [
     {
       id: 'a',
@@ -257,7 +264,8 @@ it('renders assistant markdown and keeps returned reasoning behind a disclosure'
   ]
   const { html } = render()
   expect(html).toContain('<details')
-  expect(html).toContain('Ver razonamiento')
+  expect(html).not.toContain('Ver razonamiento')
+  expect(html).not.toContain('Comprobando datos')
   expect(html).toContain('<strong>este dato</strong>')
 })
 
@@ -419,4 +427,25 @@ it('only enables a new estimate proposal for an open new draft', () => {
   render(vi.fn(), { ...target, isNew: true })
   expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: false }))
   expect(mocks.buttons.has('Abrir como obra')).toBe(false)
+})
+
+it('does not expose the chat without AI access', () => {
+  mocks.access = false
+  expect(render().html).toBe('')
+})
+
+it('explains exhausted requests without offering a duplicate attempt', () => {
+  mocks.error = new Error('{"error":"limit_reached"}')
+  mocks.messages = [{ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Hola' }] }]
+  const { html } = render()
+  expect(html).toContain('Has agotado las solicitudes')
+  expect(html).not.toContain('Reintentar')
+})
+
+it('offers a manual retry for a failed turn without creating another entry', () => {
+  mocks.error = new Error('Network error')
+  mocks.messages = [{ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Hola' }] }]
+  expect(render().html).toContain('Reintentar')
+  mocks.buttons.get('Reintentar')?.()
+  expect(mocks.regenerate).toHaveBeenCalledOnce()
 })
