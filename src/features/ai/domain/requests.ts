@@ -5,6 +5,7 @@ export type AiDocument = {
 
 export type AiRequest =
   | { task: 'receipt'; document: AiDocument }
+  | { task: 'visit-report'; visitId: string; note: string }
   | {
       task: 'estimate'
       messages: { role: 'user' | 'model'; text: string }[]

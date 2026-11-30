@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { AiDocument, AiRequest } from '../../src/features/ai/domain/requests'
+import { visitReportSourceLimit } from '../../src/features/ai/domain/visit-report-suggestion.js'
 
 export type { AiRequest } from '../../src/features/ai/domain/requests'
 
@@ -12,6 +13,13 @@ const documentInput = z
   .strict()
 const requestInput = z.discriminatedUnion('task', [
   z.object({ task: z.literal('receipt'), document: documentInput }).strict(),
+  z
+    .object({
+      task: z.literal('visit-report'),
+      visitId: z.string().uuid(),
+      note: z.string().max(visitReportSourceLimit).trim().min(1),
+    })
+    .strict(),
   z
     .object({
       task: z.literal('estimate'),
@@ -26,6 +34,7 @@ export function parseAiRequest(input: unknown): AiRequest {
   const parsed = requestInput.safeParse(input)
   if (!parsed.success) throw new Error('ai_invalid_input')
   const request = parsed.data
+  if (request.task === 'visit-report') return request
   if (
     request.task === 'estimate' &&
     (request.messages.length !== 1 ||

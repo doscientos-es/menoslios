@@ -16,11 +16,14 @@ vi.mock('./provider', async (importOriginal) => ({
 }))
 
 const tenant = '00000000-0000-4000-8000-000000000001'
-async function invoke() {
-  const body = JSON.stringify({
-    tenantId: tenant,
-    request: { task: 'estimate', messages: [{ role: 'user', text: 'Pintar una habitación' }] },
-  })
+const visitId = '00000000-0000-4000-8000-000000000510'
+async function invoke(
+  input: unknown = {
+    task: 'estimate',
+    messages: [{ role: 'user', text: 'Pintar una habitación' }],
+  },
+) {
+  const body = JSON.stringify({ tenantId: tenant, request: input })
   const request = Object.assign(Readable.from([body]), {
     method: 'POST',
     headers: { origin: 'https://app.example', authorization: 'Bearer session' },
@@ -67,6 +70,33 @@ describe('AI endpoint integration', () => {
       p_task: 'estimate',
     })
     expect(provider.generateSuggestion).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses only the reserved visit context, never a client-supplied title', async () => {
+    const input = { task: 'visit-report', visitId, note: 'He limpiado el filtro.' }
+    expect((await invoke({ ...input, title: 'Título que no pertenece a la visita' })).status).toBe(
+      400,
+    )
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    mocks.rpc.mockResolvedValueOnce({ data: { status: 'forbidden' }, error: null })
+    expect((await invoke(input)).status).toBe(403)
+    expect(provider.generateSuggestion).not.toHaveBeenCalled()
+    mocks.rpc.mockResolvedValueOnce({
+      data: { status: 'allowed', title: 'Revisión de bomba' },
+      error: null,
+    })
+    expect((await invoke(input)).status).toBe(200)
+    expect(mocks.rpc).toHaveBeenLastCalledWith('reserve_ai_visit_report', {
+      p_tenant: tenant,
+      p_user: 'verified-user',
+      p_visit: visitId,
+    })
+    expect(provider.generateSuggestion).toHaveBeenCalledWith(
+      input,
+      expect.anything(),
+      expect.any(Function),
+      'Revisión de bomba',
+    )
   })
 
   it('does not call the model when the reservation function is unavailable', async () => {

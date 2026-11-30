@@ -27,6 +27,7 @@ it('loads the transpiled AI endpoint in Node without a bundler or application cr
       'server/incident-reference.ts',
       'server/visit-report-pdf/http.ts',
       'src/features/ai/domain/suggestions.ts',
+      'src/features/ai/domain/visit-report-suggestion.ts',
       'src/features/ai/domain/chat-tools.ts',
       'src/features/ai/domain/chat-attachment-limits.ts',
       'src/shared/domain/form-limits.ts',
