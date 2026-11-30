@@ -71,3 +71,7 @@ verify_jwt = false
 
 [functions.menoslios-crm]
 verify_jwt = false
+
+# Validates the current bearer with Auth and checks tenant membership in the handler.
+[functions.review-estimate-email]
+verify_jwt = false
