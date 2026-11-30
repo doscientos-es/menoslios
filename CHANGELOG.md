@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.68
+
+### Nuevas funciones
+
+- Simplify Google Contacts selection
+
 ## 2026-11-30 — v0.0.67
 
 ### Correcciones

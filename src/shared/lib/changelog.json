@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.68",
+      "date": "2026-11-30",
+      "title": "v0.0.68",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Simplify Google Contacts selection"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2a603dcf2ea838108dbf0e47e02a924b0fded2d9",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplify Google Contacts selection"
+        }
+      ]
+    },
+    {
       "version": "0.0.67",
       "date": "2026-11-30",
       "title": "v0.0.67",
