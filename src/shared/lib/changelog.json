@@ -1,6 +1,65 @@
 {
   "releases": [
     {
+      "version": "0.0.54",
+      "date": "2026-11-30",
+      "title": "v0.0.54",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Presenta a Lía en la app (#114)",
+            "Dictado en directo con subtítulos en el chat (#111)",
+            "Abre el asistente al instante en un panel lateral (#113)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Simplifica la cabecera y la personalización en Inicio (#115)",
+            "Abre la cámara del escritorio desde el chat (#112)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0bb4ea44839e952912a243ab7d6d1ed46eba2972",
+          "type": "fix",
+          "scope": "DEV-129",
+          "breaking": false,
+          "description": "Simplifica la cabecera y la personalización en Inicio (#115)"
+        },
+        {
+          "sha": "dad38b185f96631a792abf3e657be2554ed69313",
+          "type": "feat",
+          "scope": "DEV-127",
+          "breaking": false,
+          "description": "Presenta a Lía en la app (#114)"
+        },
+        {
+          "sha": "5feb4b1f3c6d44547f492755344567287b211e35",
+          "type": "feat",
+          "scope": "DEV-124",
+          "breaking": false,
+          "description": "Dictado en directo con subtítulos en el chat (#111)"
+        },
+        {
+          "sha": "176bf89678e84f369eaf336e6a182fa481f8e3f7",
+          "type": "feat",
+          "scope": "DEV-126",
+          "breaking": false,
+          "description": "Abre el asistente al instante en un panel lateral (#113)"
+        },
+        {
+          "sha": "f90ada04080777ca0857dcb2b5e7e791bd687be3",
+          "type": "fix",
+          "scope": "DEV-125",
+          "breaking": false,
+          "description": "Abre la cámara del escritorio desde el chat (#112)"
+        }
+      ]
+    },
+    {
       "version": "0.0.53",
       "date": "2026-11-30",
       "title": "v0.0.53",

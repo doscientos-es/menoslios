@@ -2,6 +2,19 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.54
+
+### Nuevas funciones
+
+- Presenta a Lía en la app (#114)
+- Dictado en directo con subtítulos en el chat (#111)
+- Abre el asistente al instante en un panel lateral (#113)
+
+### Correcciones
+
+- Simplifica la cabecera y la personalización en Inicio (#115)
+- Abre la cámara del escritorio desde el chat (#112)
+
 ## 2026-11-30 — v0.0.53
 
 ### Nuevas funciones
