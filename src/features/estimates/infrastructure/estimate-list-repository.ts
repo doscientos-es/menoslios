@@ -77,7 +77,7 @@ export async function listEstimates(tenantId: string, filters: EstimateListFilte
   )
   if (error) throw new Error(error.message)
   return {
-    items: (data ?? []).map((row) => estimateFromRow(row as EstimateRow)) as Estimate[],
+    items: ((data ?? []) as unknown as EstimateRow[]).map(estimateFromRow) as Estimate[],
     count: count ?? 0,
     pageSize: filters.pageSize,
   }

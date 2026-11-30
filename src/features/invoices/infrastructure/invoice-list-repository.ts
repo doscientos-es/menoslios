@@ -88,7 +88,7 @@ export async function listInvoices(
   )
   if (error) throw new Error(error.message)
   return {
-    items: ((data ?? []) as Record<string, unknown>[]).map(mapInvoice),
+    items: ((data ?? []) as unknown as Record<string, unknown>[]).map(mapInvoice),
     count: count ?? 0,
     pageSize: filters.pageSize,
   }

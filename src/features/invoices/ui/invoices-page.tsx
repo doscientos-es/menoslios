@@ -43,6 +43,7 @@ import {
   listInvoices,
   listInvoicesForExport,
   loadFilteredInvoiceTotal,
+  type InvoiceSelectionFilters,
   loadInvoiceCollectionTotals,
 } from '../application/invoice-list-actions'
 import { buildCollectionsWorklistCsv } from '../domain/collections-worklist-csv'
@@ -105,7 +106,14 @@ export function InvoicesPage() {
   }
   const hasIssuePeriod = Boolean(desde || hasta)
   const reversedIssuePeriod = isReversedIssuePeriod(issuePeriod)
-  const filters = { collection, status, clientId, query: q, today, issuePeriod }
+  const filters: InvoiceSelectionFilters = {
+    collection,
+    status,
+    clientId,
+    query: q,
+    today,
+    issuePeriod,
+  }
   const filterKey = JSON.stringify(filters)
   const pager = useServerPagination(filterKey)
   const invoiceQuery = useQuery({
