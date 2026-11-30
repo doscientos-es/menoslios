@@ -53,7 +53,7 @@ describe('Lía client search migration', () => {
     await db.exec(
       await readFile(
         new URL(
-          '../../../../supabase/migrations/20261130175500_lia_client_search.sql',
+          '../../../../supabase/migrations/20261130172123_lia_client_search.sql',
           import.meta.url,
         ),
         'utf8',
