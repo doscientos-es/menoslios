@@ -17,6 +17,7 @@ import { patchTenant } from '../application/settings-actions'
 import { ChangelogSection } from './changelog-section'
 import { CompanyTab, OperatingDefaultsTab } from './company-tab'
 import { GoogleCalendarSettings } from './google-calendar-settings'
+import { GoogleContactsSettings } from './google-contacts-settings'
 import {
   companyFields,
   companySettingsPatch,
@@ -57,7 +58,7 @@ export function SettingsPage() {
 function SettingsContent({ tenant }: { tenant: Tenant }) {
   const session = useSession()
   const navigate = useNavigate()
-  const { tab: requested, seccion } = useSearch({ from: '/ajustes' })
+  const { tab: requested, seccion, contacts } = useSearch({ from: '/ajustes' })
   const [form, setForm] = useState<Form>(() => toForm(tenant))
   const [saved, setSaved] = useState(false)
 
@@ -125,9 +126,14 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
             Integraciones
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <StripeConnectSettings tenantId={tenant.id} />
-            <GoogleCalendarSettings />
-            <AiTestSettings tenantId={tenant.id} userId={session?.userId} />
+            {contacts ? null : (
+              <>
+                <StripeConnectSettings tenantId={tenant.id} />
+                <GoogleCalendarSettings />
+                <AiTestSettings tenantId={tenant.id} userId={session?.userId} />
+              </>
+            )}
+            <GoogleContactsSettings key={tenant.id} tenantId={tenant.id} />
           </div>
         </section>
       ) : null}

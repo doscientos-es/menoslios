@@ -8,6 +8,7 @@ import { ClientsPage } from './clients-page'
 const mocks = vi.hoisted(() => ({
   archived: false,
   hasClientTypes: true,
+  contactsEnabled: false,
   typeError: false,
   refetch: vi.fn(),
   clients: [] as { id: string; name: string; archivedAt?: string }[],
@@ -47,6 +48,7 @@ vi.mock('@doscientos/ui', () => {
         mocks.actions.set(children, [...(mocks.actions.get(children) ?? []), onPress])
       return <button>{children}</button>
     },
+    buttonVariants: () => '',
     Checkbox: Container,
     Popover: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
     ConfirmDialog: ({ onConfirm }: { onConfirm: () => void }) => {
@@ -80,8 +82,12 @@ vi.mock('@doscientos/ui', () => {
   }
 })
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({
-    data: mocks.hasClientTypes ? [{ value: 'type' }] : [],
+  useQuery: ({ google }: { google?: boolean }) => ({
+    data: google
+      ? { enabled: mocks.contactsEnabled }
+      : mocks.hasClientTypes
+        ? [{ value: 'type' }]
+        : [],
     isError: mocks.typeError,
     refetch: mocks.refetch,
   }),
@@ -89,6 +95,10 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/clientes">{children}</a>,
   useNavigate: () => mocks.navigate,
+}))
+vi.mock('@/features/auth', () => ({ useSession: () => ({ userId: 'user' }) }))
+vi.mock('../application/google-contacts-status', () => ({
+  contactsStatusQuery: () => ({ google: true }),
 }))
 vi.mock('@/shared/store/store', () => ({
   newId: vi.fn(),
@@ -133,6 +143,7 @@ beforeEach(() => {
   mocks.stateIndex = 0
   mocks.archived = false
   mocks.hasClientTypes = true
+  mocks.contactsEnabled = false
   mocks.typeError = false
   mocks.clients = [
     { id: 'active', name: 'Ana' },
@@ -241,4 +252,11 @@ describe('client row actions', () => {
     expect(clients[0]?.archivedAt).toEqual(expect.any(String))
     expect(clients[1]?.archivedAt).toBeUndefined()
   })
+})
+
+it('offers the Google Contacts entry only when the server reports availability', () => {
+  expect(renderToStaticMarkup(<ClientsPage />)).not.toContain('Importar desde Google')
+  mocks.stateIndex = 0
+  mocks.contactsEnabled = true
+  expect(renderToStaticMarkup(<ClientsPage />)).toContain('Importar desde Google')
 })
