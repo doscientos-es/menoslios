@@ -93,6 +93,7 @@ export function AiChatPanel({
   const panelRef = useRef<HTMLElement>(null)
   const optionsRef = useRef<HTMLDetailsElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const stickToLatest = useRef(true)
   const scrollPosition = useRef(0)
   const lastSent = useRef<string | null>(null)
@@ -269,6 +270,18 @@ export function AiChatPanel({
   const searching = chat.messages
     .at(-1)
     ?.parts.some((part) => part.type === 'tool-buscar' && part.state !== 'output-available')
+  const lastUser = [...chat.messages].reverse().find((message) => message.role === 'user')
+  const pendingImages =
+    lastUser?.parts.filter((part) => part.type === 'file' && part.mediaType === 'image/jpeg')
+      .length ?? 0
+  const pendingAudio = lastUser?.parts.some(
+    (part) => part.type === 'file' && part.mediaType === 'audio/wav',
+  )
+  const hasStreamingText =
+    latestMessage?.role === 'assistant' &&
+    latestMessage.parts.some(
+      (part) => part.type === 'text' && part.state === 'streaming' && part.text.length > 0,
+    )
   const activity = searching
     ? 'Buscando en Menos Líos…'
     : currentTool?.type === 'tool-proponer_cliente'
@@ -279,7 +292,13 @@ export function AiChatPanel({
         : currentTool?.type === 'tool-proponer_partidas' ||
             currentTool?.type === 'tool-proponer_presupuesto'
           ? 'Preparando las partidas…'
-          : 'Preparando respuesta…'
+          : pendingAudio && !hasStreamingText
+            ? 'Procesando el audio…'
+            : pendingImages && !hasStreamingText
+              ? pendingImages === 1
+                ? 'Analizando la foto…'
+                : `Analizando ${pendingImages} fotos…`
+              : 'Preparando respuesta…'
   useEffect(() => {
     if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
   }, [completedClientProposalId])
@@ -382,15 +401,31 @@ export function AiChatPanel({
     }
   }, [chat.messages, busy, onClientProgress, session?.role, stop, access.data, open])
 
-  const failure = chat.error
-    ? chatFailure(chat.error, typeof navigator !== 'undefined' && navigator.onLine === false)
-    : null
+  const failure =
+    !busy && chat.error
+      ? chatFailure(chat.error, typeof navigator !== 'undefined' && navigator.onLine === false)
+      : null
   const canRetry =
     failure?.retry &&
     !busy &&
     (latestMessage?.role === 'user' ||
       (latestMessage?.role === 'assistant' &&
         !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
+  const failedText =
+    failure && latestMessage?.role === 'user'
+      ? latestMessage.parts
+          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+          .join('\n')
+          .trim()
+      : ''
+  function recoverText() {
+    const composer = runtime.thread.composer
+    if (!failedText || composer.getState().text) return
+    chat.clearError()
+    chat.setMessages((messages) => messages.filter((message) => message.id !== latestMessage?.id))
+    composer.setText(failedText)
+    inputRef.current?.focus()
+  }
   function jumpToLatest() {
     stickToLatest.current = true
     const element = messagesRef.current
@@ -456,7 +491,9 @@ export function AiChatPanel({
       }
       composer.setText('')
       // The estimate detail route owns recipient resolution and final external-send approval.
-      void navigate({ href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true` })
+      void navigate({
+        href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true`,
+      })
       onOpenChange(false, false)
       return
     }
@@ -543,6 +580,7 @@ export function AiChatPanel({
                   aria-label="Limpiar chat"
                   isDisabled={busy || savingEstimate || !chat.messages.length}
                   onPress={() => {
+                    chat.clearError()
                     chat.setMessages([])
                     setApplied(new Set())
                     clientProgress.current.clear()
@@ -596,7 +634,14 @@ export function AiChatPanel({
                 {message.parts.map((part, index) => {
                   if (part.type === 'text')
                     return (
-                      <ChatMessage key={index} text={part.text} user={message.role === 'user'} />
+                      <ChatMessage
+                        key={index}
+                        text={part.text}
+                        user={message.role === 'user'}
+                        streaming={
+                          busy && message.id === latestMessage?.id && part.state === 'streaming'
+                        }
+                      />
                     )
                   if (part.type === 'file' && message.role === 'user')
                     return part.mediaType === 'image/jpeg' ? (
@@ -930,22 +975,42 @@ export function AiChatPanel({
                 })}
               </div>
             ))}
-            {busy ? <ChatActivity>{activity}</ChatActivity> : null}
+            {busy && (!hasStreamingText || searching || currentTool) ? (
+              <ChatActivity>{activity}</ChatActivity>
+            ) : null}
             {failure ? (
-              <div className="border-destructive/25 space-y-1 border-l-2 pl-3">
-                <p role="alert" className="text-destructive text-sm">
-                  {failure.message}
-                </p>
-                {canRetry ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => void chat.regenerate()}
-                  >
-                    Reintentar
-                  </Button>
-                ) : null}
+              <div className="border-destructive/25 bg-destructive/5 flex items-start gap-2 rounded-xl border p-3">
+                <div className="min-w-0 flex-1">
+                  <p role="alert" className="text-destructive text-sm">
+                    {failure.message}
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {canRetry ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onPress={() => void chat.regenerate()}
+                      >
+                        Reintentar
+                      </Button>
+                    ) : null}
+                    {failedText ? (
+                      <Button type="button" variant="ghost" size="sm" onPress={recoverText}>
+                        Recuperar texto
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Cerrar aviso de error"
+                  onPress={() => chat.clearError()}
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </Button>
               </div>
             ) : null}
             {applyError ? (
@@ -987,6 +1052,10 @@ export function AiChatPanel({
               className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
             >
               <ComposerPrimitive.Input
+                ref={inputRef}
+                onChange={() => {
+                  if (chat.error) chat.clearError()
+                }}
                 aria-label="Mensaje al asistente"
                 placeholder="Escribe un mensaje…"
                 maxLength={4000}

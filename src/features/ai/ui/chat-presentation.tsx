@@ -134,7 +134,15 @@ export function ChatActivity({ children }: { children: ReactNode }) {
   )
 }
 
-export function ChatMessage({ text, user }: { text: string; user: boolean }) {
+export function ChatMessage({
+  text,
+  user,
+  streaming = false,
+}: {
+  text: string
+  user: boolean
+  streaming?: boolean
+}) {
   if (user)
     return (
       <div className="bg-primary text-primary-foreground ml-auto max-w-[90%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap">
@@ -146,6 +154,13 @@ export function ChatMessage({ text, user }: { text: string; user: boolean }) {
       <ReactMarkdown skipHtml disallowedElements={['img']} unwrapDisallowed>
         {text}
       </ReactMarkdown>
+      {streaming && text ? (
+        <span
+          aria-hidden="true"
+          data-streaming-cursor=""
+          className="bg-primary/70 ml-0.5 inline-block h-3 w-1 rounded-full align-middle motion-safe:animate-pulse"
+        />
+      ) : null}
     </div>
   )
 }

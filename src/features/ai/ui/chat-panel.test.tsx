@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   access: true,
   error: null as Error | null,
   regenerate: vi.fn(),
+  clearError: vi.fn(),
+  setMessages: vi.fn(),
   role: 'admin',
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
@@ -59,7 +61,8 @@ vi.mock('@ai-sdk/react', () => ({
       regenerate: mocks.regenerate,
       status: mocks.status,
       addToolOutput: mocks.output,
-      setMessages: vi.fn(),
+      clearError: mocks.clearError,
+      setMessages: mocks.setMessages,
       stop: mocks.stop,
     }
   },
@@ -510,6 +513,32 @@ it('offers a manual retry for a failed turn without creating another entry', () 
   expect(render().html).toContain('Reintentar')
   mocks.buttons.get('Reintentar')?.()
   expect(mocks.regenerate).toHaveBeenCalledOnce()
+})
+
+it('lets users recover the text from a rejected photo and dismiss the error', () => {
+  mocks.error = new Error('{"error":"invalid_attachment"}')
+  mocks.messages = [{ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Mira esta foto' }] }]
+  expect(render().html).toContain('No se pudo procesar un adjunto')
+  mocks.buttons.get('Cerrar aviso de error')?.()
+  expect(mocks.clearError).toHaveBeenCalledOnce()
+  mocks.buttons.get('Recuperar texto')?.()
+  expect(mocks.setText).toHaveBeenCalledWith('Mira esta foto')
+  expect(mocks.setMessages).toHaveBeenCalledOnce()
+})
+
+it('shows partial answer text while streaming without the generic loading message', () => {
+  mocks.status = 'streaming'
+  mocks.messages = [
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [{ type: 'text', state: 'streaming', text: 'Texto parcial' }],
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Texto parcial')
+  expect(html).toContain('data-streaming-cursor')
+  expect(html).not.toContain('Preparando respuesta')
 })
 
 it('only handles a plain user submit and never sends from the chat', async () => {

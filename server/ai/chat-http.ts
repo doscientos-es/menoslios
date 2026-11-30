@@ -97,7 +97,14 @@ export function createChatHandler(dependencies: Dependencies) {
       const parsed = envelope.parse(await readJson(request, maxChatRequestBytes))
       tenantId = parsed.tenantId
       context = parsed.context
-      messages = await validateUIMessages({ messages: parsed.messages, tools: chatTools })
+      const validated = await validateUIMessages({ messages: parsed.messages, tools: chatTools })
+      // Older clients can resend reasoning emitted by a previous version of the stream.
+      // Keep the answers and tool calls, but never pass reasoning back as part of the prompt.
+      messages = validated.flatMap((message) => {
+        if (message.role !== 'assistant') return [message]
+        const parts = message.parts.filter((part) => part.type !== 'reasoning')
+        return parts.length ? [{ ...message, parts }] : []
+      })
       if (
         messages[0]?.role !== 'user' ||
         messages.some(
@@ -128,9 +135,13 @@ export function createChatHandler(dependencies: Dependencies) {
         )
       )
         throw new Error('invalid message')
-      audio = await validateChatAttachments(messages, dependencies.audioAllowed === true)
     } catch {
       return reply(response, 400, { error: 'invalid_input' })
+    }
+    try {
+      audio = await validateChatAttachments(messages, dependencies.audioAllowed === true)
+    } catch {
+      return reply(response, 400, { error: 'invalid_attachment' })
     }
 
     let reservation: 'allowed' | 'forbidden' | 'limit'
@@ -165,11 +176,13 @@ export function createChatHandler(dependencies: Dependencies) {
       const result = await dependencies.stream(input, context, abort.signal)
       const output = toUIMessageStream({
         stream: result.stream,
+        sendReasoning: false,
         onError: () => 'No se pudo completar la respuesta.',
       })
       await pipeUIMessageStreamToResponse({
         response,
-        headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+        headers: { 'Cache-Control': 'no-store, no-transform', 'X-Content-Type-Options': 'nosniff' },
+        keepAliveMs: 8000,
         stream: transcript
           ? createUIMessageStream({
               execute: ({ writer }) => {

@@ -16,9 +16,14 @@ export function chatFailure(error: Error, offline: boolean) {
       message: 'No se pudo entender el audio. Prueba con otra grabación o escribe el mensaje.',
       retry: false,
     }
+  if (message.includes('invalid_attachment'))
+    return {
+      message: 'No se pudo procesar un adjunto. Sustitúyelo o envía el texto sin él.',
+      retry: false,
+    }
   if (message.includes('invalid_input'))
     return {
-      message: 'No se pudo leer el mensaje. Prueba con menos texto o sin adjuntos.',
+      message: 'No se pudo leer el mensaje. Puedes recuperar el texto y editarlo.',
       retry: false,
     }
   return { message: 'El asistente no ha podido responder. Puedes reintentar.', retry: true }

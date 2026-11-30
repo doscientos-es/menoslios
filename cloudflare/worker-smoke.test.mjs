@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 
+import sharp from 'sharp'
 import Stripe from 'stripe'
 
 const secret = 'whsec_test_only'
@@ -118,6 +119,10 @@ before(
       const body = Buffer.concat(chunks)
       const json = (data) =>
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data))
+      // Permit validation of chat photos through the real Worker alias without calling a provider.
+      if (path === '/auth/v1/user' && request.headers.authorization === 'Bearer chat-fixture')
+        return json({ id: tenant })
+      if (path === '/rest/v1/rpc/reserve_ai_request') return json('forbidden')
       if (path === '/rest/v1/rpc/platform_record_open_incident') {
         openIncidents.push(JSON.parse(body.toString()))
         return json(true)
@@ -280,6 +285,44 @@ void test('Worker routes protect endpoints and do not serve the SPA for unknown 
     body: '{"token":"bad"}',
   })
   assert.equal(pdf.status, 404)
+})
+
+void test('the Worker validates an actual chat JPEG without calling the AI provider', async () => {
+  const jpeg = await sharp({ create: { width: 32, height: 32, channels: 3, background: 'green' } })
+    .jpeg()
+    .toBuffer()
+  const send = (data) =>
+    fetch(`${workerUrl}/api/ai_chat`, {
+      method: 'POST',
+      headers: {
+        origin: appOrigin,
+        authorization: 'Bearer chat-fixture',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        tenantId: tenant,
+        context: null,
+        messages: [
+          {
+            id: 'u1',
+            role: 'user',
+            parts: [
+              {
+                type: 'file',
+                mediaType: 'image/jpeg',
+                url: `data:image/jpeg;base64,${data.toString('base64')}`,
+              },
+            ],
+          },
+        ],
+      }),
+    })
+  const valid = await send(jpeg)
+  assert.equal(valid.status, 403, JSON.stringify(await valid.json()))
+  assert.ok(requests.includes('POST /rest/v1/rpc/reserve_ai_request'))
+  const invalid = await send(photo)
+  assert.equal(invalid.status, 400)
+  assert.deepEqual(await invalid.json(), { error: 'invalid_attachment' })
 })
 
 void test('Stripe webhook verifies raw bytes and persists before acknowledging', async () => {

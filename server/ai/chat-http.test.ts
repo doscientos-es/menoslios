@@ -163,13 +163,111 @@ describe('chat HTTP boundary', () => {
     const response = await invoke()
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/event-stream')
-    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform')
     expect(await response.text()).toContain('"delta":"Hola"')
     expect(authenticate).toHaveBeenCalledWith('test')
     expect(reserve).toHaveBeenCalledWith(tenantId, 'user')
     expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(
       stream.mock.invocationCallOrder[0] ?? 0,
     )
+  })
+
+  it('sends text before model completion without forwarding reasoning', async () => {
+    let finish!: () => void
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const selectedHandler = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream: async () =>
+        ({
+          stream: new ReadableStream({
+            async start(controller) {
+              controller.enqueue({ type: 'start' })
+              controller.enqueue({ type: 'reasoning-start', id: 'r' })
+              controller.enqueue({ type: 'reasoning-delta', id: 'r', text: 'private reasoning' })
+              controller.enqueue({ type: 'reasoning-end', id: 'r' })
+              controller.enqueue({ type: 'text-start', id: 't' })
+              controller.enqueue({ type: 'text-delta', id: 't', text: 'Primera parte' })
+              await gate
+              controller.enqueue({ type: 'text-delta', id: 't', text: ' y final' })
+              controller.enqueue({ type: 'text-end', id: 't' })
+              controller.close()
+            },
+          }),
+        }) as unknown as Awaited<ReturnType<typeof streamChat>>,
+    })
+    try {
+      const response = await invoke(body, {}, selectedHandler)
+      if (!response.body) throw new Error('Missing response body')
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let first = ''
+      while (!first.includes('Primera parte')) {
+        const { value, done } = await reader.read()
+        if (done) throw new Error('Stream ended without its first text')
+        first += value
+      }
+      expect(first).not.toContain('private reasoning')
+      expect(first).not.toContain(' y final')
+      finish()
+      let rest = ''
+      for (let part = await reader.read(); !part.done; part = await reader.read())
+        rest += part.value
+      expect(rest).toContain(' y final')
+    } finally {
+      finish()
+    }
+  })
+
+  it('accepts a photo following a reply containing legacy reasoning', async () => {
+    const jpeg = await sharp({
+      create: { width: 16, height: 16, channels: 3, background: 'green' },
+    })
+      .jpeg()
+      .toBuffer()
+    const response = await invoke({
+      ...body,
+      messages: [
+        ...body.messages,
+        {
+          id: 'old-reply',
+          role: 'assistant',
+          parts: [
+            { type: 'reasoning', text: 'old private reasoning' },
+            { type: 'text', text: '¿En qué puedo ayudar?' },
+          ],
+        },
+        {
+          id: 'photo',
+          role: 'user',
+          parts: [
+            {
+              type: 'file',
+              mediaType: 'image/jpeg',
+              url: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+            },
+          ],
+        },
+      ],
+    })
+    expect(response.status).toBe(200)
+    await response.text()
+    expect(JSON.stringify(stream.mock.calls)).toContain('¿En qué puedo ayudar?')
+    expect(JSON.stringify(stream.mock.calls)).not.toContain('old private reasoning')
+    const invalid = await invoke({
+      ...body,
+      messages: [
+        {
+          id: 'photo',
+          role: 'user',
+          parts: [{ type: 'file', mediaType: 'image/jpeg', url: 'data:image/jpeg;base64,YWJj' }],
+        },
+      ],
+    })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toEqual({ error: 'invalid_attachment' })
   })
 
   it('denies invalid origin, identity and quota without calling the model', async () => {
