@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
 import { useActionLock } from '@/shared/lib/use-action-lock'
+import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
 
 import {
   listVisitPhotos,
@@ -32,6 +33,7 @@ export function VisitPhotosPanel({
   closed: boolean
 }) {
   const queryClient = useQueryClient()
+  const online = useBrowserOnline()
   const queryKey = ['visit-photos', tenantId, visitId, userId]
   const photos = useQuery({
     queryKey,
@@ -76,7 +78,7 @@ export function VisitPhotosPanel({
   }, [userId, tenantId, visitId, scope])
 
   async function send(item: PendingVisitPhoto) {
-    if (uploading || closed || !uploadLock.acquire()) return
+    if (uploading || closed || !browserOnline() || !uploadLock.acquire()) return
     setSendError(null)
     setUploading(true)
     try {
@@ -191,8 +193,11 @@ export function VisitPhotosPanel({
       {pending.length ? (
         <div className="space-y-2">
           <p className="text-warning text-sm">
-            {pending.length} fotografía(s) pendiente(s) en este dispositivo. Envíalas o descártalas
-            antes de completar la visita.
+            {pending.length === 1 ? '1 foto pendiente' : `${pending.length} fotos pendientes`} en
+            este dispositivo.{' '}
+            {online
+              ? 'Envíalas o descártalas antes de completar la visita.'
+              : 'No se han enviado; vuelve a conectarte para enviarlas.'}
           </p>
           <ul className="space-y-2">
             {pending.map((item) => (
@@ -208,7 +213,7 @@ export function VisitPhotosPanel({
                     size="sm"
                     className="min-h-11"
                     aria-label={`Enviar ${item.name}`}
-                    isDisabled={uploading}
+                    isDisabled={uploading || !online}
                     onPress={() => void send(item)}
                   >
                     Enviar
@@ -235,10 +240,17 @@ export function VisitPhotosPanel({
           </ul>
         </div>
       ) : null}
-      {photos.isPending ? (
+      {!online ? (
+        <p className="text-muted-foreground text-sm">
+          {photos.data?.length
+            ? 'Sin conexión. Mostrando las últimas fotos cargadas en esta pestaña.'
+            : 'Sin conexión. No se pueden comprobar las fotos enviadas.'}
+        </p>
+      ) : null}
+      {photos.isPending && online ? (
         <p className="text-muted-foreground text-sm">Cargando fotografías…</p>
       ) : null}
-      {photos.isError ? (
+      {photos.isError && online ? (
         <div className="border-border flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
           <p role="alert" className="text-destructive">
             No se pudieron cargar las fotografías. Reintenta antes de añadir otra.
@@ -261,7 +273,7 @@ export function VisitPhotosPanel({
           userId={userId}
           closed={closed}
         />
-      ) : photos.isSuccess ? (
+      ) : photos.isSuccess && online ? (
         <p className="text-muted-foreground text-sm">Todavía no hay fotografías enviadas.</p>
       ) : null}
       {!closed ? (
