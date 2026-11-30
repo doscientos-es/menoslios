@@ -1,6 +1,5 @@
 import {
   Button,
-  buttonVariants,
   ConfirmDialog,
   IconButton,
   Input,
@@ -12,7 +11,7 @@ import {
 } from '@doscientos/ui'
 import { Archive, ArrowCounterClockwise, PencilSimple, UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { useSession } from '@/features/auth'
@@ -32,6 +31,7 @@ import { clientImportSchema, clientKeys } from '../application/client-import'
 import { clientTypesQuery } from '../application/client-types'
 import { contactsStatusQuery } from '../application/google-contacts-status'
 import { DirectoryWorkbookDialog } from './directory-workbook-dialog'
+import { GoogleContactsDialog } from './google-contacts-dialog'
 
 const clientColumns = [
   { id: 'name', label: 'Cliente', required: true },
@@ -78,6 +78,8 @@ export function ClientsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [toArchive, setToArchive] = useState<Client | null>(null)
   const [workbookOpen, setWorkbookOpen] = useState(false)
+  const [contactsOpen, setContactsOpen] = useState(false)
+  const contactsCallback = useSearch({ from: '/clientes/' }).contacts
   const keysForImport = importOpen ? clientKeys(clients, tenant.id) : undefined
 
   const visible = clients.filter(
@@ -124,13 +126,9 @@ export function ClientsPage() {
               Importar clientes y centros
             </Button>
             {contacts.data?.enabled ? (
-              <Link
-                className={buttonVariants({ variant: 'outline' })}
-                to="/ajustes"
-                search={{ tab: 'integraciones', contacts: 'importar' }}
-              >
+              <Button variant="outline" onPress={() => setContactsOpen(true)}>
                 Importar desde Google
-              </Link>
+              </Button>
             ) : null}
             <Button onPress={create}>Nuevo cliente</Button>
           </>
@@ -161,6 +159,18 @@ export function ClientsPage() {
         </p>
       ) : null}
 
+      {contactsOpen || contactsCallback ? (
+        <GoogleContactsDialog
+          open
+          tenantId={tenant.id}
+          returnTo="clients"
+          callbackError={contactsCallback === 'error'}
+          onClose={() => {
+            setContactsOpen(false)
+            if (contactsCallback) void navigate({ to: '/clientes', search: {}, replace: true })
+          }}
+        />
+      ) : null}
       {workbookOpen ? (
         <DirectoryWorkbookDialog
           key={tenant.id}

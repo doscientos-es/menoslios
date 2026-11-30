@@ -24,7 +24,15 @@ const errorDescription = (error: unknown) =>
     : 'No se pudo completar la operación. Inténtalo de nuevo.'
 const pageSize = 50
 
-export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; onEnd: () => void }) {
+export function GoogleContactsPicker({
+  tenantId,
+  onEnd,
+  onBusyChange,
+}: {
+  tenantId: string
+  onEnd: () => void
+  onBusyChange?: (busy: boolean) => void
+}) {
   const [contacts, setContacts] = useState<GoogleContact[]>([])
   const [nextPage, setNextPage] = useState<string | undefined>()
   const [loaded, setLoaded] = useState(false)
@@ -101,6 +109,7 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
     if (lock.current) return
     lock.current = true
     setBusy(true)
+    onBusyChange?.(true)
     setError(null)
     try {
       await operation()
@@ -109,6 +118,7 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
     } finally {
       lock.current = false
       setBusy(false)
+      onBusyChange?.(false)
     }
   }
 
@@ -231,7 +241,7 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="bg-background sticky bottom-0 flex flex-wrap justify-between gap-2 border-t py-4">
                 <Button
                   variant="outline"
                   isDisabled={busy}
@@ -400,7 +410,7 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
                   </p>
                 ) : null}
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="bg-background sticky bottom-0 flex flex-wrap justify-between gap-2 border-t py-4">
                 <Button variant="outline" isDisabled={busy} onPress={close}>
                   Cancelar
                 </Button>

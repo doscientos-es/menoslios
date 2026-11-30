@@ -17,6 +17,7 @@ const statePayload = actor.extend({
   state: z.string().length(43).regex(urlSafe),
   verifier: z.string().length(43).regex(urlSafe),
   expires: z.number().int(),
+  returnTo: z.enum(['clients', 'settings']).default('settings'),
 })
 const accessPayload = actor.extend({
   token: z
@@ -144,6 +145,7 @@ export async function startContactsSession(
   who: ContactsActor,
   config: Configuration,
   headers: Headers,
+  returnTo: 'clients' | 'settings' = 'settings',
 ) {
   const state = encode(crypto.getRandomValues(new Uint8Array(32)))
   const verifier = encode(crypto.getRandomValues(new Uint8Array(32)))
@@ -172,6 +174,7 @@ export async function startContactsSession(
         ...who,
         state,
         verifier,
+        returnTo,
         expires: Date.now() + stateLifetime * 1000,
       },
       config,
@@ -188,13 +191,16 @@ export async function finishContactsSession(
   fetcher: typeof fetch,
 ) {
   const params = new URL(request.url).searchParams
-  if (params.getAll('state').length !== 1) return false
+  if (params.getAll('state').length !== 1)
+    return { connected: false, returnTo: 'settings' as const }
   const pending = await unseal(request, stateName, statePayload, config)
-  if (!pending || pending.state !== params.get('state')) return false
+  if (!pending || pending.state !== params.get('state'))
+    return { connected: false, returnTo: 'settings' as const }
+  const failure = { connected: false, returnTo: pending.returnTo }
   clearContactsCookies(headers)
   const code = params.get('code')
   if (params.has('error') || params.getAll('code').length !== 1 || !code || code.length > 4096)
-    return false
+    return failure
   const response = await contactsFetch(fetcher, 'https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -208,8 +214,8 @@ export async function finishContactsSession(
     }),
     cache: 'no-store',
     signal: AbortSignal.timeout(8_000),
-  })
-  if (!response.ok) return false
+  }).catch(() => null)
+  if (!response?.ok) return failure
   const data = z
     .object({
       access_token: accessPayload.shape.token,
@@ -218,7 +224,7 @@ export async function finishContactsSession(
       scope: z.literal(contactsScope),
     })
     .safeParse(await response.json())
-  if (!data.success) return false
+  if (!data.success) return failure
   const lifetime = Math.min(accessLifetime, data.data.expires_in)
   const { userId, tenantId } = pending
   const session = {
@@ -228,7 +234,7 @@ export async function finishContactsSession(
     expires: Date.now() + lifetime * 1000,
   }
   headers.append('Set-Cookie', await seal(accessName, session, config, lifetime))
-  return true
+  return { connected: true, returnTo: pending.returnTo }
 }
 
 export async function readContactsSession(

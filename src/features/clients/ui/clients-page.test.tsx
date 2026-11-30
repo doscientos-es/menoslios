@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   stateIndex: 0,
   setImportOpen: vi.fn(),
   setWorkbookOpen: vi.fn(),
+  setContactsOpen: vi.fn(),
   setTarget: vi.fn(),
   navigate: vi.fn(),
   update: vi.fn(),
@@ -36,7 +37,9 @@ vi.mock('react', async (original) => ({
           ? mocks.setTarget
           : index === 4
             ? mocks.setWorkbookOpen
-            : vi.fn(),
+            : index === 5
+              ? mocks.setContactsOpen
+              : vi.fn(),
     ]
   },
 }))
@@ -95,7 +98,9 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/clientes">{children}</a>,
   useNavigate: () => mocks.navigate,
+  useSearch: () => ({}),
 }))
+vi.mock('./google-contacts-dialog', () => ({ GoogleContactsDialog: () => null }))
 vi.mock('@/features/auth', () => ({ useSession: () => ({ userId: 'user' }) }))
 vi.mock('../application/google-contacts-status', () => ({
   contactsStatusQuery: () => ({ google: true }),
@@ -259,4 +264,7 @@ it('offers the Google Contacts entry only when the server reports availability',
   mocks.stateIndex = 0
   mocks.contactsEnabled = true
   expect(renderToStaticMarkup(<ClientsPage />)).toContain('Importar desde Google')
+  mocks.actions.get('Importar desde Google')?.at(-1)?.()
+  expect(mocks.setContactsOpen).toHaveBeenCalledWith(true)
+  expect(mocks.navigate).not.toHaveBeenCalled()
 })

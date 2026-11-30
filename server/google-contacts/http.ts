@@ -22,7 +22,7 @@ const selection = z.array(googleContactId).min(1).max(contactsSelectionLimit)
 const input = z
   .discriminatedUnion('action', [
     z.object({ action: z.literal('status') }),
-    z.object({ action: z.literal('start') }),
+    z.object({ action: z.literal('start'), returnTo: z.enum(['clients', 'settings']).optional() }),
     z.object({ action: z.literal('close') }),
     z.object({ action: z.literal('browse'), page: z.string().min(1).max(2048).optional() }),
     z.object({ action: z.literal('search'), query: z.string().trim().min(1).max(120) }),
@@ -83,11 +83,15 @@ export async function googleContactsApi(request: Request, env: ContactsEnv, fetc
     if (request.method !== 'GET') return reply(405, { error: 'method_not_allowed' })
     if (!config) return reply(404, { error: 'not_configured' })
     if (url.origin !== config.origin) return reply(403, { error: 'forbidden' })
-    const connected = await finishContactsSession(request, config, headers, fetcher).catch(
-      () => false,
+    const result = await finishContactsSession(request, config, headers, fetcher).catch(() => ({
+      connected: false,
+      returnTo: 'settings' as const,
+    }))
+    const target = new URL(
+      result.returnTo === 'clients' ? '/clientes' : '/ajustes?tab=integraciones',
+      config.origin,
     )
-    const target = new URL('/ajustes?tab=integraciones', config.origin)
-    target.searchParams.set('contacts', connected ? 'importar' : 'error')
+    target.searchParams.set('contacts', result.connected ? 'importar' : 'error')
     headers.set('Location', target.href)
     return new Response(null, { status: 303, headers })
   }
@@ -113,7 +117,9 @@ export async function googleContactsApi(request: Request, env: ContactsEnv, fetc
     if (!(await db.canImport(tenantId))) return reply(403, { error: 'forbidden' })
     const who = { tenantId, userId }
     if (action === 'start')
-      return reply(200, { url: await startContactsSession(who, config, headers) })
+      return reply(200, {
+        url: await startContactsSession(who, config, headers, payload.data.returnTo),
+      })
     const token = await readContactsSession(request, config, who)
     if (action === 'status') return reply(200, { enabled: true, connected: Boolean(token) })
     if (action === 'close') {

@@ -156,8 +156,8 @@ function fixture() {
     )
   }
 
-  async function start() {
-    const response = await action({ action: 'start' })
+  async function start(returnTo?: 'clients' | 'settings') {
+    const response = await action({ action: 'start', ...(returnTo ? { returnTo } : {}) })
     expect(response.status).toBe(200)
     const url = new URL((await response.json()).url)
     const pending = cookieValue(response, '__Secure-ml-contacts-state')
@@ -192,6 +192,18 @@ function cookieValue(response: Response, name: string) {
 }
 
 describe('Google Contacts worker import', () => {
+  it('returns to Clients after Google authorization or a denied request', async () => {
+    const { start, callback } = fixture()
+    const denied = await start('clients')
+    const failed = await callback(
+      new URLSearchParams({ state: denied.params.get('state') ?? '', error: 'access_denied' }),
+      denied.pending,
+    )
+    expect(failed.headers.get('Location')).toBe(`${app}/clientes?contacts=error`)
+    const accepted = await start('clients')
+    const result = await callback(accepted.params, accepted.pending)
+    expect(result.headers.get('Location')).toBe(`${app}/clientes?contacts=importar`)
+  })
   it('does not report an expired session when the authentication service is unavailable', async () => {
     const { state, action } = fixture()
     state.authUnavailable = true

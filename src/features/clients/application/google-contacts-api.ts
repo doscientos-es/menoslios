@@ -71,8 +71,15 @@ export const contactsStatus = (tenantId: string, signal?: AbortSignal) =>
     signal,
   )
 
-export async function beginContacts(tenantId: string) {
-  const { url: value } = await request(tenantId, { action: 'start' }, z.object({ url: z.string() }))
+export async function beginContacts(
+  tenantId: string,
+  returnTo: 'clients' | 'settings' = 'settings',
+) {
+  const { url: value } = await request(
+    tenantId,
+    { action: 'start', returnTo },
+    z.object({ url: z.string() }),
+  )
   const url = new URL(value)
   if (
     url.origin !== 'https://accounts.google.com' ||

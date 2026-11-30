@@ -50,15 +50,12 @@ describe('Google Contacts settings', () => {
   it('offers the same import flow from the integration card and from the Clients link', () => {
     query.mockReturnValue({ data: { enabled: true, connected: false } })
     const card = render()
-    const cardFooter = card.slice(card.indexOf('data-slot="card-footer"'))
-    expect(cardFooter).toContain('Importar desde Google')
+    expect(card.slice(card.indexOf('data-slot="card-footer"'))).toContain('Importar desde Google')
     search.mockReturnValue({ tab: 'integraciones', contacts: 'importar' })
+    dialog.open = true
     const importView = render()
     expect(importView).toContain('Continuar con Google')
-    expect(importView).toContain('Nada se copia hasta que')
-    expect(importView.slice(importView.indexOf('data-slot="card-footer"'))).toContain(
-      'Continuar con Google',
-    )
+    expect(importView).toContain('No se copia nada hasta que confirmes')
   })
 
   it('offers a retry instead of connecting with a stale status', () => {
