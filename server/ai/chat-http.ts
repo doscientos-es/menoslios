@@ -219,7 +219,10 @@ export function createChatHandler(dependencies: Dependencies) {
       const output = toUIMessageStream({
         stream: result.stream,
         sendReasoning: false,
-        onError: () => 'No se pudo completar la respuesta.',
+        onError: (cause) =>
+          cause instanceof Error && cause.message === 'ai_input_too_large'
+            ? 'ai_input_too_large'
+            : 'No se pudo completar la respuesta.',
       })
       await pipeUIMessageStreamToResponse({
         response,

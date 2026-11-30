@@ -21,6 +21,12 @@ export function chatFailure(error: Error, offline: boolean) {
       message: 'No se pudo procesar un adjunto. Sustitúyelo o envía el texto sin él.',
       retry: false,
     }
+  if (message === 'ai_input_too_large')
+    return {
+      message:
+        'La conversación es demasiado larga para este mensaje. Recupera el texto y prueba en una conversación nueva.',
+      retry: false,
+    }
   if (message.includes('invalid_input'))
     return {
       message: 'No se pudo leer el mensaje. Puedes recuperar el texto y editarlo.',
