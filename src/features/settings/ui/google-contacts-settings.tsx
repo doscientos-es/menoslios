@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@doscientos/ui'
-import { AddressBook } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -64,10 +63,16 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <span className="bg-muted/60 flex size-11 items-center justify-center rounded-lg">
-            <AddressBook className="size-6" aria-hidden="true" />
+            <img
+              src="/integraciones/google-contacts-logo.png"
+              alt=""
+              width={28}
+              height={28}
+              className="rounded-full"
+            />
           </span>
           {status.data ? (
-            <Badge variant="neutral">{disabled ? 'En pruebas' : 'Solo lectura'}</Badge>
+            <Badge variant="neutral">{disabled ? 'Conexión pendiente' : 'Solo lectura'}</Badge>
           ) : null}
         </div>
         <CardTitle>
