@@ -184,6 +184,8 @@ const products = [
       }
       if (path.endsWith('/tenants')) {
         businessRequests++
+        // Match PostgREST: the one-row fixture must end on the next offset.
+        if (Number(url.searchParams.get('offset') ?? 0) > 0) return json([])
         const row = {
           id: tenant,
           name: courtesy ? 'Empresa de cortesía' : 'Empresa de pruebas',
@@ -337,6 +339,7 @@ const products = [
     assert.equal(await value('select public.tenant_can_write($1)', [tenant]), false)
     assert.equal(await confirm(confirmation.p_attendee_emails), true)
     assert.equal(await confirm(confirmation.p_attendee_emails), false)
+    assert.equal(await value('select public.tenant_can_write($1)', [tenant]), true)
     await page.getByRole('heading', { name: 'Tus primeros pasos' }).waitFor({ timeout: 20000 })
     assert.ok(businessRequests > 0)
     await page.setViewportSize({ width: 1100, height: 640 })
