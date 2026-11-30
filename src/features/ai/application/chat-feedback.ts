@@ -10,7 +10,7 @@ export function chatFailure(error: Error, offline: boolean) {
   if (message.includes('limit_reached'))
     return { message: 'Has agotado las solicitudes de IA disponibles.', retry: false }
   if (message.includes('forbidden'))
-    return { message: 'No tienes acceso al asistente en esta empresa.', retry: false }
+    return { message: 'No tienes acceso a Lía en esta empresa.', retry: false }
   if (message.includes('audio_transcription_failed'))
     return {
       message: 'No se pudo entender el audio. Prueba con otra grabación o escribe el mensaje.',
@@ -26,7 +26,7 @@ export function chatFailure(error: Error, offline: boolean) {
       message: 'No se pudo leer el mensaje. Puedes recuperar el texto y editarlo.',
       retry: false,
     }
-  return { message: 'El asistente no ha podido responder. Puedes reintentar.', retry: true }
+  return { message: 'Lía no ha podido responder. Puedes reintentar.', retry: true }
 }
 
 export function isNearChatEnd(

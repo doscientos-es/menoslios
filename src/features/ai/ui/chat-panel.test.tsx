@@ -233,11 +233,12 @@ it('refreshes the credit balance after successful and failed model calls', () =>
 
 it('offers starter prompts without sending them and reflects the remaining allowance', () => {
   const { html } = render()
-  expect(html).toContain('¿Qué necesitas hacer?')
+  expect(html).toMatch(/id="menoslios-chat-title"[^>]*>Lía<\/h2>/)
+  expect(html).toContain('¿En qué te echo una mano?')
   expect(html).toContain('Solicitudes disponibles')
   expect(html).toContain('value="476"')
   expect(html).toContain('max="500"')
-  expect(html).toContain('Información sobre el asistente y las solicitudes')
+  expect(html).toContain('Información sobre Lía y las solicitudes')
   mocks.buttons.get('Buscar un cliente')?.()
   expect(mocks.setText).toHaveBeenCalledWith('Ayúdame a buscar un cliente')
   expect(mocks.output).not.toHaveBeenCalled()
@@ -270,7 +271,7 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   const { html } = render()
   expect(html).toContain('Preparando los datos del cliente…')
   expect(mocks.buttons.has('Detener respuesta')).toBe(true)
-  expect(html).not.toContain('¿Qué necesitas hacer?')
+  expect(html).not.toContain('¿En qué te echo una mano?')
   mocks.buttons.get('Detener respuesta')?.()
   expect(mocks.stop).toHaveBeenCalledOnce()
 })

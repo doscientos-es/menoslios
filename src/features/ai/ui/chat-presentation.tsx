@@ -39,7 +39,7 @@ export function ChatCredits({
       )}
       <details className="contents">
         <summary
-          aria-label="Información sobre el asistente y las solicitudes"
+          aria-label="Información sobre Lía y las solicitudes"
           className="text-muted-foreground hover:bg-muted focus-visible:ring-ring flex size-8 cursor-pointer list-none items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
         >
           <Question aria-hidden="true" className="size-4" />
@@ -51,8 +51,8 @@ export function ChatCredits({
             Continuar tras una búsqueda puede consumir otra.
           </p>
           <p>
-            Las propuestas se revisan antes de aplicarse. Tras completar una acción, el asistente
-            puede iniciar un contexto nuevo; los mensajes siguen visibles.
+            Las propuestas se revisan antes de aplicarse. Tras completar una acción, Lía puede
+            iniciar un contexto nuevo; los mensajes siguen visibles.
           </p>
         </div>
       </details>
@@ -102,7 +102,7 @@ export function ChatWelcome({
   ]
   return (
     <div className="flex min-h-full flex-col justify-center py-6">
-      <h3 className="text-xl font-semibold tracking-tight">¿Qué necesitas hacer?</h3>
+      <h3 className="text-xl font-semibold tracking-tight">¿En qué te echo una mano?</h3>
       {suggestions.length ? (
         <div className="mt-6 grid gap-2">
           {suggestions.map(({ label, prompt, icon: Icon }) => (

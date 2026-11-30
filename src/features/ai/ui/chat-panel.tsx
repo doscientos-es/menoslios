@@ -588,11 +588,11 @@ export function AiChatPanel({
               tabIndex={-1}
               className="min-w-0 flex-1 truncate text-base font-semibold outline-none"
             >
-              Asistente de Menos Líos
+              Lía
             </h2>
             <details ref={optionsRef} className="relative">
               <summary
-                aria-label="Opciones del asistente"
+                aria-label="Opciones de Lía"
                 className="hover:bg-muted focus-visible:ring-ring grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
               >
                 <DotsThree aria-hidden="true" weight="bold" className="size-5" />
@@ -629,7 +629,7 @@ export function AiChatPanel({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Cerrar asistente"
+              aria-label="Cerrar Lía"
               className="size-11"
               onPress={close}
             >

@@ -129,7 +129,7 @@ export function VisitReportAiDraft({
           }}
         >
           <SparkleIcon size={18} aria-hidden="true" />
-          {open ? 'Cerrar ayuda con IA' : 'Preparar parte con IA'}
+          {open ? 'Cerrar ayuda de Lía' : 'Preparar parte con Lía'}
         </Button>
       ) : null}
       <output className={applied ? 'text-muted-foreground block text-sm' : 'sr-only'}>
