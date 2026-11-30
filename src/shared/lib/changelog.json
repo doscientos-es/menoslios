@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.60",
+      "date": "2026-11-30",
+      "title": "v0.0.60",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Conserva las propuestas al continuar el chat (#122)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6bd37611fb4dc5c66635bc1ad01b4fe6cd3f1a5b",
+          "type": "fix",
+          "scope": "DEV-141",
+          "breaking": false,
+          "description": "Conserva las propuestas al continuar el chat (#122)"
+        }
+      ]
+    },
+    {
       "version": "0.0.59",
       "date": "2026-11-30",
       "title": "v0.0.59",
