@@ -20,3 +20,12 @@ también `REDSYS_REFERENCE_KEY`, separada de la clave de firma, para cifrar las
 referencias (genera al menos 32 bytes aleatorios y usa su Base64). No rotarla sin un plan de migración para tarjetas ya vinculadas.
 En test, no utilizar el webhook de producción: bloquea avisos de sandbox y
 no genera facturas de prueba.
+
+### Confirmación de email de un presupuesto desde el asistente
+
+`review-estimate-email` requiere la migración `20261130083405_confirmed_estimate_email_publication.sql`.
+Usa la misma autenticación, origen y configuración de Resend del correo de documentos.
+`preview` solo lee y devuelve un resumen con una revisión firmada válida diez minutos; no publica,
+envía ni devuelve el enlace público. Solo `confirm` con esa revisión exacta puede publicar y
+pasar al proveedor. Si cambió el documento o destinatario, exige revisar de nuevo. Los reintentos
+de la misma revisión comparten clave de idempotencia. No se usa el envío legado como alternativa.
