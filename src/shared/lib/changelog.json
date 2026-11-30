@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.63",
+      "date": "2026-11-30",
+      "title": "v0.0.63",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Usa el logo oficial de Contactos de Google (#127)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "119dac96cc0f41a931b44f315947a1ba9b409bdd",
+          "type": "fix",
+          "scope": "DEV-135",
+          "breaking": false,
+          "description": "Usa el logo oficial de Contactos de Google (#127)"
+        }
+      ]
+    },
+    {
       "version": "0.0.62",
       "date": "2026-11-30",
       "title": "v0.0.62",

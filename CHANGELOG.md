@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.63
+
+### Correcciones
+
+- Usa el logo oficial de Contactos de Google (#127)
+
 ## 2026-11-30 — v0.0.62
 
 ### Nuevas funciones
