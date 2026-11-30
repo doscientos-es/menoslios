@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.49",
+      "date": "2026-11-30",
+      "title": "v0.0.49",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Simplificar el asistente en móvil y escritorio (#99)",
+            "Preparar recordatorios de cobro desde la factura (#98)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "97e49bdd079fa4b91e2f055576614c76cce6751a",
+          "type": "feat",
+          "scope": "DEV-115",
+          "breaking": false,
+          "description": "Simplificar el asistente en móvil y escritorio (#99)"
+        },
+        {
+          "sha": "477193aa6a18b2696fdf4714cd81cf4ff003c85f",
+          "type": "feat",
+          "scope": "DEV-116",
+          "breaking": false,
+          "description": "Preparar recordatorios de cobro desde la factura (#98)"
+        }
+      ]
+    },
+    {
       "version": "0.0.48",
       "date": "2026-11-30",
       "title": "v0.0.48",
