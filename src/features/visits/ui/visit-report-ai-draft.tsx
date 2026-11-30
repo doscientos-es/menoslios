@@ -147,6 +147,7 @@ export function VisitReportAiDraft({
                   key={field}
                   label={label}
                   value={proposal[field]}
+                  placeholder=""
                   maxLength={visitReportSuggestionLimit}
                   onChange={(value) => setProposal({ ...proposal, [field]: value })}
                 />
