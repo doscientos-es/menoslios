@@ -564,3 +564,112 @@ describe('OpenAI voice turn', () => {
     expect(stream).not.toHaveBeenCalled()
   })
 })
+
+describe('transcription-only dictation', () => {
+  const dictation = { mode: 'dictation', tenantId, audio: audio(15).url }
+
+  it('returns only the editable transcript after validation and an atomic reservation', async () => {
+    const transcribeDictation = vi.fn(async (wav: Buffer) => {
+      expect(reserve).toHaveBeenCalledExactlyOnceWith(tenantId, 'user')
+      expect(wav.toString('ascii', 8, 12)).toBe('WAVE')
+      expect(wav.readUInt32LE(24)).toBe(16_000)
+      expect(wav.length).toBe(44 + 15 * 32_000)
+      return ' Se ha revisado el cuadro. '
+    })
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation,
+    })
+    const response = await invoke(dictation, {}, selected)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual({ text: 'Se ha revisado el cuadro.' })
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('rejects cross-origin, unauthenticated, forged, oversized or mixed payloads before any reservation', async () => {
+    const transcribeDictation = vi.fn(async () => 'Texto')
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation,
+    })
+    expect((await invoke(dictation, { origin: 'https://other.example' }, selected)).status).toBe(
+      403,
+    )
+    expect((await invoke(dictation, { authorization: '' }, selected)).status).toBe(401)
+    expect(
+      (await invoke({ ...dictation, audio: 'data:audio/wav;base64,YWJj' }, {}, selected)).status,
+    ).toBe(400)
+    expect((await invoke({ ...dictation, audio: audio(16).url }, {}, selected)).status).toBe(400)
+    expect((await invoke({ ...dictation, messages: body.messages }, {}, selected)).status).toBe(400)
+    expect((await invoke(dictation)).status).toBe(503)
+    expect(reserve).not.toHaveBeenCalled()
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('does not transmit audio for denied/limited tenants, unavailable accounting, or no session', async () => {
+    const transcribeDictation = vi.fn(async () => 'Texto')
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation,
+    })
+    reserve
+      .mockResolvedValueOnce('forbidden')
+      .mockResolvedValueOnce('limit')
+      .mockRejectedValueOnce(new Error('private-db-error'))
+    expect((await invoke(dictation, {}, selected)).status).toBe(403)
+    expect((await invoke(dictation, {}, selected)).status).toBe(429)
+    expect((await invoke(dictation, {}, selected)).status).toBe(503)
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('aborts provider work on disconnect and does not resume or start chat generation', async () => {
+    let sendSignal: (signal: AbortSignal) => void = () => {}
+    let endHandler: () => void = () => {}
+    const started = new Promise<AbortSignal>((resolve) => {
+      sendSignal = resolve
+    })
+    const finished = new Promise<void>((resolve) => {
+      endHandler = resolve
+    })
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation: async (_wav, signal) => {
+        sendSignal(signal)
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason)),
+        )
+      },
+    })
+    const server = createServer((req, res) => void selected(req, res).finally(endHandler))
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const abort = new AbortController()
+    const request = fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, {
+      method: 'POST',
+      headers: { origin: 'https://app.example', authorization: 'Bearer test' },
+      body: JSON.stringify(dictation),
+      signal: abort.signal,
+    }).catch(() => undefined)
+    const provider = await started
+    abort.abort()
+    await finished
+    await request
+    expect(provider.aborted).toBe(true)
+    expect(stream).not.toHaveBeenCalled()
+  })
+})

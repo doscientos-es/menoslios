@@ -2,21 +2,46 @@ import { Button } from '@doscientos/ui'
 import { Check, Microphone, X } from '@phosphor-icons/react'
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 
+import { maxChatAudioSeconds } from '../domain/chat-attachment-limits'
 import type { useChatDictation } from './use-chat-dictation'
+import type { useCloudChatDictation } from './use-cloud-chat-dictation'
 
 import './chat-dictation.css'
 
-export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useChatDictation> }) {
-  const { phase, speech } = dictation
+type Props =
+  | {
+      dictation: ReturnType<typeof useChatDictation>
+      mode?: 'local'
+      onCloudFallback?: (() => void) | undefined
+    }
+  | { mode: 'cloud'; dictation: ReturnType<typeof useCloudChatDictation> }
+
+const cloudCopy = {
+  idle: '',
+  intro:
+    'El audio solo se enviará a la IA si pulsas Transcribir. Usa una solicitud de IA, aparte de enviar el mensaje.',
+  opening: 'Permite el micrófono si el navegador lo pide.',
+  listening: `Habla cuando quieras. Puedes grabar hasta ${maxChatAudioSeconds} segundos y después revisar el texto.`,
+  finishing: 'Preparando el audio…',
+  ready: 'Transcribe la grabación para revisar el texto. No se enviará ningún mensaje al chat.',
+  transcribing: 'Espera a que Lía convierta el audio en texto.',
+}
+
+export function ChatDictation(props: Props) {
+  const { dictation } = props
+  const local = props.mode === 'cloud' ? null : props.dictation
+  const cloud = props.mode === 'cloud' ? props.dictation : null
+  const { phase } = dictation
   const listening = phase === 'listening'
   const finishing = phase === 'finishing'
-  const hasSpeech = !!(speech.confirmed || speech.provisional)
+  const speech = local?.speech
+  const hasSpeech = !!(speech?.confirmed || speech?.provisional)
   const viewport = useRef<HTMLDivElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     cancel.current?.focus({ preventScroll: true })
-  }, [])
+  }, [props.mode])
 
   useEffect(() => {
     const element = viewport.current
@@ -25,13 +50,42 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
 
   const label = listening
     ? 'Escuchando'
-    : finishing
-      ? 'Terminando dictado'
-      : phase === 'installing'
-        ? 'Descargando el idioma'
-        : phase === 'ready' || phase === 'download'
-          ? 'Dictado en español'
-          : 'Abriendo micrófono'
+    : phase === 'transcribing'
+      ? 'Transcribiendo'
+      : finishing
+        ? 'Terminando dictado'
+        : phase === 'installing'
+          ? 'Descargando el idioma'
+          : phase === 'ready' || phase === 'download' || phase === 'intro'
+            ? cloud
+              ? 'Dictado con IA'
+              : 'Dictado en español'
+            : 'Abriendo micrófono'
+
+  const description = cloud
+    ? cloudCopy[cloud.phase]
+    : listening
+      ? local?.hint || 'Habla cuando quieras.'
+      : phase === 'download' || phase === 'installing'
+        ? 'Configura el dictado en español la primera vez. La voz se procesa en tu dispositivo.'
+        : phase === 'ready'
+          ? 'Ya puedes hablar y revisar el texto antes de enviarlo.'
+          : phase === 'opening'
+            ? 'Espera a que el micrófono esté listo.'
+            : null
+
+  const primary =
+    listening || finishing
+      ? { label: 'Terminar', run: dictation.stop }
+      : cloud?.phase === 'intro'
+        ? { label: 'Empezar a dictar', run: cloud.start }
+        : cloud?.phase === 'ready'
+          ? { label: 'Transcribir', run: cloud.transcribe }
+          : local?.phase === 'download'
+            ? { label: 'Descargar español', run: local.download }
+            : local?.phase === 'ready'
+              ? { label: 'Empezar a dictar', run: local.start }
+              : null
 
   function cancelWithEscape(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== 'Escape') return
@@ -42,9 +96,9 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
 
   return (
     <section
-      aria-label="Dictado"
+      aria-label={cloud ? 'Dictado con IA' : 'Dictado'}
       data-phase={phase}
-      data-hearing={(listening && dictation.hearing) || undefined}
+      data-hearing={(listening && (local?.hearing || !!cloud)) || undefined}
       data-listening={listening || undefined}
       className="ai-dictation relative isolate overflow-hidden rounded-xl px-3 pt-3 pb-1 sm:px-4"
     >
@@ -56,13 +110,18 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
           <i />
           <i />
         </span>
+        {cloud && listening ? (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            0:{String(cloud.seconds).padStart(2, '0')} / 0:{maxChatAudioSeconds}
+          </span>
+        ) : null}
       </div>
       <div
         ref={viewport}
         className="my-2 max-h-36 min-h-20 overflow-y-auto py-2 text-lg leading-snug font-medium wrap-break-word sm:text-xl"
         data-dictation-transcript=""
       >
-        {hasSpeech ? (
+        {hasSpeech && speech ? (
           <p aria-live="off">
             {speech.confirmed ? (
               <span className={speech.provisional ? 'text-muted-foreground' : 'text-foreground'}>
@@ -77,17 +136,7 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
             ) : null}
           </p>
         ) : (
-          <p className="text-muted-foreground text-base font-normal">
-            {listening
-              ? dictation.hint || 'Habla cuando quieras.'
-              : phase === 'download' || phase === 'installing'
-                ? 'Configura el dictado en español la primera vez. La voz se procesa en tu dispositivo.'
-                : phase === 'ready'
-                  ? 'Ya puedes hablar y revisar el texto antes de enviarlo.'
-                  : phase === 'opening'
-                    ? 'Espera a que el micrófono esté listo.'
-                    : null}
-          </p>
+          <p className="text-muted-foreground text-base font-normal">{description}</p>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -101,33 +150,31 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
         >
           <X aria-hidden="true" className="size-4" /> Cancelar
         </Button>
-        {listening || finishing ? (
+        {props.mode !== 'cloud' &&
+        (phase === 'download' || (listening && local?.hint)) &&
+        props.onCloudFallback ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onPress={props.onCloudFallback}
+            onKeyDown={cancelWithEscape}
+          >
+            Dictar con IA
+          </Button>
+        ) : null}
+        {primary ? (
           <Button
             type="button"
             className="min-h-11"
             isDisabled={finishing}
-            onPress={dictation.stop}
+            onPress={primary.run}
             onKeyDown={cancelWithEscape}
           >
-            <Check aria-hidden="true" className="size-4" /> Terminar
-          </Button>
-        ) : phase === 'download' ? (
-          <Button
-            type="button"
-            className="min-h-11"
-            onPress={() => void dictation.download()}
-            onKeyDown={cancelWithEscape}
-          >
-            Descargar español
-          </Button>
-        ) : phase === 'ready' ? (
-          <Button
-            type="button"
-            className="min-h-11"
-            onPress={() => void dictation.start()}
-            onKeyDown={cancelWithEscape}
-          >
-            Empezar a dictar
+            {listening || finishing || cloud?.phase === 'ready' ? (
+              <Check aria-hidden="true" className="size-4" />
+            ) : null}
+            {primary.label}
           </Button>
         ) : null}
       </div>

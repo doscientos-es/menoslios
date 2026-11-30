@@ -481,3 +481,42 @@ void test('PDF job retries when the photo cannot be transformed', async () => {
   assert.equal(completedJob.p_ready, false)
   assert.equal(completedJob.p_error_code, 'render_failed')
 })
+
+void test('the Worker advertises dictation to authenticated clients, but denied tenants never reach transcription', async () => {
+  const options = { origin: appOrigin, authorization: 'Bearer chat-fixture' }
+  const capability = await fetch(`${workerUrl}/api/ai_chat`, { headers: options })
+  assert.equal(capability.status, 200)
+  assert.deepEqual(await capability.json(), { audioAllowed: true, dictationAllowed: true })
+
+  const send = (data) =>
+    fetch(`${workerUrl}/api/ai_chat`, {
+      method: 'POST',
+      headers: { ...options, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'dictation',
+        tenantId: tenant,
+        audio: `data:audio/wav;base64,${data.toString('base64')}`,
+      }),
+    })
+  const wav = Buffer.from(
+    '524946462600000057415645666d74201000000001000100803e0000007d00000200100064617461020000000000',
+    'hex',
+  )
+  const totalBefore = requests.filter(
+    (entry) => entry === 'POST /rest/v1/rpc/reserve_ai_request',
+  ).length
+  const malformed = await send(Buffer.from('audio ficticio'))
+  assert.equal(malformed.status, 400)
+  assert.deepEqual(await malformed.json(), { error: 'invalid_attachment' })
+  assert.equal(
+    requests.filter((entry) => entry === 'POST /rest/v1/rpc/reserve_ai_request').length,
+    totalBefore,
+  )
+  const denied = await send(wav)
+  assert.equal(denied.status, 403)
+  assert.deepEqual(await denied.json(), { error: 'forbidden' })
+  assert.equal(
+    requests.filter((entry) => entry === 'POST /rest/v1/rpc/reserve_ai_request').length,
+    totalBefore + 1,
+  )
+})

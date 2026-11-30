@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
@@ -5,6 +6,7 @@ import { Readable } from 'node:stream'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createChatHandler } from './chat-http'
 import { createAiHandler } from './http'
 
 describe('AI HTTP authorization with database reservations', () => {
@@ -14,20 +16,41 @@ describe('AI HTTP authorization with database reservations', () => {
   const admin = '00000000-0000-4000-8000-000000000003'
   const worker = '00000000-0000-4000-8000-000000000004'
   const generate = vi.fn(async () => ({ message: 'Propuesta', lines: [] }))
-  const handler = createAiHandler({
-    origin: 'https://app.example',
-    authenticate: async (token) => ({ admin, worker })[token as 'admin' | 'worker'] ?? null,
-    reserve: async (tenantId, userId, task) => {
-      const result = await db.query<{ result: 'allowed' | 'forbidden' | 'limit' }>(
-        'select public.reserve_ai_request($1,$2,$3) as result',
-        [tenantId, userId, task],
-      )
-      const reservation = result.rows[0]?.result
-      if (!reservation) throw new Error('Reservation unavailable')
-      return reservation
+  const transcribeDictation = vi.fn(async () => 'Cambia el filtro.')
+  const origin = 'https://app.example'
+  const authenticate = async (token: string) =>
+    ({ admin, worker })[token as 'admin' | 'worker'] ?? null
+  const reserve = async (tenantId: string, userId: string, task: 'estimate' | 'receipt') => {
+    const result = await db.query<{ result: 'allowed' | 'forbidden' | 'limit' }>(
+      'select public.reserve_ai_request($1,$2,$3) as result',
+      [tenantId, userId, task],
+    )
+    const reservation = result.rows[0]?.result
+    if (!reservation) throw new Error('Reservation unavailable')
+    return reservation
+  }
+  const handler = createAiHandler({ origin, authenticate, reserve, generate })
+  const dictationHandler = createChatHandler({
+    origin,
+    authenticate,
+    reserve: (tenantId, userId) => reserve(tenantId, userId, 'estimate'),
+    transcribeDictation,
+    stream: async () => {
+      throw new Error('Dictation must never start the chat model')
     },
-    generate,
   })
+  function invokeDictation(token: string, tenantId = tenant) {
+    // One PCM sample in the shared mono, 16-bit, 16 kHz WAV format.
+    const wav = Buffer.from(
+      '524946462600000057415645666d74201000000001000100803e0000007d00000200100064617461020000000000',
+      'hex',
+    )
+    return requestHandler(dictationHandler, token, {
+      mode: 'dictation',
+      tenantId,
+      audio: `data:audio/wav;base64,${wav.toString('base64')}`,
+    })
+  }
   const invoke = async (
     token: string,
     tenantId = tenant,
@@ -37,20 +60,27 @@ describe('AI HTTP authorization with database reservations', () => {
       task === 'estimate'
         ? { task, messages: [{ role: 'user', text: 'Pintar una habitación' }] }
         : { task, document: { mimeType: 'application/pdf', data: 'JVBERi0=' } }
-    const body = JSON.stringify({ tenantId, request: input })
+    return requestHandler(handler, token, { tenantId, request: input })
+  }
+  async function requestHandler(
+    run: (request: IncomingMessage, response: ServerResponse) => Promise<unknown>,
+    token: string,
+    payload: unknown,
+  ) {
+    const body = JSON.stringify(payload)
     const request = Object.assign(Readable.from([body]), {
       method: 'POST',
       headers: { origin: 'https://app.example', authorization: `Bearer ${token}` },
     }) as IncomingMessage
     let text = ''
-    const response = {
+    const response = Object.assign(new EventEmitter(), {
       statusCode: 200,
       setHeader() {},
       end(value: string) {
         text = value
       },
-    }
-    await handler(request, response as unknown as ServerResponse)
+    })
+    await run(request, response as unknown as ServerResponse)
     return { status: response.statusCode, body: JSON.parse(text) as unknown }
   }
 
@@ -85,6 +115,7 @@ describe('AI HTTP authorization with database reservations', () => {
   }, 30000)
   beforeEach(async () => {
     generate.mockClear()
+    transcribeDictation.mockClear()
     await db.exec('truncate app_private.ai_assignments, app_private.ai_monthly_usage')
   })
   afterAll(async () => db.close())
@@ -128,5 +159,25 @@ describe('AI HTTP authorization with database reservations', () => {
     expect((await invoke('admin')).status).toBe(200)
     expect((await invoke('admin', tenant, 'receipt')).status).toBe(429)
     expect(generate).toHaveBeenCalledTimes(1)
+  })
+  it('uses the chat gate for transcription: correct tenant, role, paid assignment and quota', async () => {
+    expect((await invokeDictation('admin')).status).toBe(403)
+    await db.query(
+      "insert into app_private.ai_assignments values ($1,$2,true,now()+interval '1 day'),($1,$3,true,now()+interval '1 day')",
+      [tenant, admin, worker],
+    )
+    expect((await invokeDictation('worker')).status).toBe(403)
+    expect((await invokeDictation('admin', otherTenant)).status).toBe(403)
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    await db.query(
+      "insert into app_private.ai_monthly_usage values ($1,$2,date_trunc('month',now() at time zone 'Europe/Madrid')::date,199)",
+      [tenant, admin],
+    )
+    expect(await invokeDictation('admin')).toEqual({
+      status: 200,
+      body: { text: 'Cambia el filtro.' },
+    })
+    expect((await invokeDictation('admin')).status).toBe(429)
+    expect(transcribeDictation).toHaveBeenCalledOnce()
   })
 })

@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 
 import { createChatHandler } from '../server/ai/chat-http.js'
 import { streamChat } from '../server/ai/chat-provider.js'
-import { transcribeChatAudio } from '../server/ai/chat-transcription.js'
+import { transcribeChatAudio, transcribeChatDictation } from '../server/ai/chat-transcription.js'
 import { aiAppOrigin, aiConfig } from '../server/ai/provider-config.js'
 import { reply } from '../server/visit-report-pdf/http.js'
 
@@ -22,6 +22,7 @@ export default async function handler(request: IncomingMessage, response: Server
   return createChatHandler({
     origin,
     audioAllowed: true,
+    transcribeDictation: (data, signal) => transcribeChatDictation(data, ai, signal),
     ...(ai.provider === 'openai' && {
       transcribe: (data, signal) => transcribeChatAudio(data, ai.apiKey, signal),
     }),
