@@ -4,6 +4,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@doscientos/ui'
@@ -32,6 +33,8 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
   const opened = search.contacts === 'importar' || search.contacts === 'error'
   const disabled = status.data?.enabled === false
   const canImport = status.data?.enabled === true && !status.isError
+  const pickingContacts = opened && canImport && status.data?.connected === true
+  const showFooter = status.isError || (opened && !pickingContacts) || (!opened && canImport)
 
   async function start() {
     if (busy) return
@@ -59,10 +62,10 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
   }
 
   return (
-    <Card variant="flat" className={opened ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <span className="bg-muted/60 flex size-11 items-center justify-center rounded-lg">
+    <Card variant="flat" className={opened ? 'h-full min-w-0 sm:col-span-2' : 'h-full min-w-0'}>
+      <CardHeader className="gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="bg-muted/60 flex size-11 shrink-0 items-center justify-center rounded-lg">
             <img
               src="/integraciones/google-contacts-logo.png"
               alt=""
@@ -72,29 +75,28 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
             />
           </span>
           {status.data ? (
-            <Badge variant="neutral">{disabled ? 'Conexión pendiente' : 'Solo lectura'}</Badge>
+            <output className="flex flex-wrap gap-1.5">
+              <Badge variant="neutral">{disabled ? 'Conexión pendiente' : 'Solo lectura'}</Badge>
+            </output>
           ) : null}
         </div>
-        <CardTitle>
-          <h3>Contactos de Google</h3>
-        </CardTitle>
-        <CardDescription>
-          Elige qué contactos quieres convertir en clientes de esta empresa.
-        </CardDescription>
+        <div className="space-y-1">
+          <CardTitle>
+            <h3>Contactos de Google</h3>
+          </CardTitle>
+          <CardDescription>
+            Elige qué contactos quieres convertir en clientes de esta empresa.
+          </CardDescription>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {status.isPending ? <output>Comprobando disponibilidad…</output> : null}
         {status.isError ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-destructive">
-              {status.error instanceof GoogleContactsError
-                ? status.error.message
-                : 'No se pudo comprobar la importación.'}
-            </p>
-            <Button variant="outline" onPress={() => void status.refetch()}>
-              Reintentar
-            </Button>
-          </div>
+          <p role="alert" className="text-destructive">
+            {status.error instanceof GoogleContactsError
+              ? status.error.message
+              : 'No se pudo comprobar la importación.'}
+          </p>
         ) : null}
         {disabled && !status.isError ? (
           <p className="text-muted-foreground text-sm">
@@ -102,41 +104,57 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
             Clientes.
           </p>
         ) : null}
-        {opened && canImport && status.data?.connected ? (
+        {pickingContacts ? (
           <GoogleContactsPicker
             key={`${tenantId}:${userId ?? ''}`}
             tenantId={tenantId}
             onEnd={onEnd}
           />
-        ) : opened ? (
+        ) : opened && canImport ? (
           <>
-            {canImport ? (
-              <>
-                <p className="text-muted-foreground text-sm">
-                  Solo leemos el nombre, la empresa, el email y el teléfono. Nada se copia hasta que
-                  elijas los contactos y confirmes. No hay sincronización y no se cambia nada en
-                  Google.
-                </p>
-                {error || search.contacts === 'error' ? (
-                  <p role="alert" className="text-destructive">
-                    {error ?? 'No se completó el acceso a Google. Puedes intentarlo de nuevo.'}
-                  </p>
-                ) : null}
+            <p className="text-muted-foreground text-sm">
+              Solo leemos el nombre, la empresa, el email y el teléfono. Nada se copia hasta que
+              elijas los contactos y confirmes. No hay sincronización y no se cambia nada en Google.
+            </p>
+            {error || search.contacts === 'error' ? (
+              <p role="alert" className="text-destructive">
+                {error ?? 'No se completó el acceso a Google. Puedes intentarlo de nuevo.'}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </CardContent>
+      {showFooter ? (
+        <CardFooter className="mt-auto justify-end gap-2">
+          {status.isError ? (
+            <>
+              {opened ? (
+                <Button variant="ghost" isDisabled={busy} onPress={() => go(undefined)}>
+                  Volver a Integraciones
+                </Button>
+              ) : null}
+              <Button variant="outline" onPress={() => void status.refetch()}>
+                Reintentar
+              </Button>
+            </>
+          ) : opened ? (
+            <>
+              <Button variant="ghost" isDisabled={busy} onPress={() => go(undefined)}>
+                Volver a Integraciones
+              </Button>
+              {canImport ? (
                 <Button onPress={() => void start()} isPending={busy}>
                   Continuar con Google
                 </Button>
-              </>
-            ) : null}
-            <Button variant="ghost" isDisabled={busy} onPress={() => go(undefined)}>
-              Volver a Integraciones
+              ) : null}
+            </>
+          ) : (
+            <Button variant="outline" onPress={() => go('importar')}>
+              Importar desde Google
             </Button>
-          </>
-        ) : canImport ? (
-          <Button variant="outline" onPress={() => go('importar')}>
-            Importar desde Google
-          </Button>
-        ) : null}
-      </CardContent>
+          )}
+        </CardFooter>
+      ) : null}
     </Card>
   )
 }
