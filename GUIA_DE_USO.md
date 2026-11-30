@@ -172,6 +172,7 @@ Cuando haga falta otra actuación, la oficina puede convertir la incidencia a pr
 3. Emite después de la revisión. La factura recibe número y conserva una instantánea de emisor, cliente, origen, importe e IVA.
 4. Abre la factura para descargar el PDF, enviarla por email o compartirla manualmente. La aceptación del proveedor de correo y el saldo cobrado se muestran por separado.
 5. Para registrar un cobro, indica importe, fecha y método. Puede ser parcial; el servidor impide superar el saldo pendiente.
+6. Desde **Gestión del cobro → Preparar recordatorio**, revisa, edita y copia un mensaje con el saldo pendiente y el vencimiento, si consta. Si tienes acceso a IA, puedes pedir otro tono sin enviar a la IA los datos de la factura. Esta acción no envía ningún mensaje.
 
 **Reembolsos:** esta copia del código incluye el registro de devoluciones desde el historial de cobros de la factura. El reembolso reduce el importe cobrado y deja intacta la factura emitida. Su uso real requiere aplicar y validar la migración `20261026070000_invoice_payment_methods_refunds.sql` antes de habilitarlo. Una factura que deba corregirse legalmente necesita un documento rectificativo; el reembolso no lo sustituye.
 

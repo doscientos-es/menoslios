@@ -346,7 +346,10 @@ export function ChatAttachments({
                   size="icon"
                   className="min-h-11 min-w-11"
                   aria-label="Terminar grabación"
-                  onPress={() => capture.current?.recorder?.stop()}
+                  onPress={() => {
+                    const recorder = capture.current?.recorder
+                    if (recorder?.state === 'recording') recorder.stop()
+                  }}
                 >
                   <Stop aria-hidden="true" weight="fill" className="size-4" />
                 </Button>

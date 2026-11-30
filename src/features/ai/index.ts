@@ -9,3 +9,12 @@ export {
 export { AiTestSettings } from './ui/ai-test-settings'
 export { AiChatProvider, useAiChat } from './ui/chat-context'
 export { ReceiptAiReview } from './ui/receipt-ai-review'
+
+export async function suggestReminderTone(
+  tenantId: string,
+  instruction: string,
+  signal: AbortSignal,
+) {
+  const { requestReminderTone } = await import('./infrastructure/request-reminder-tone')
+  return requestReminderTone(tenantId, instruction, signal)
+}
