@@ -49,7 +49,7 @@ function html(res, title, body, status = 200) {
     'Cache-Control': 'no-store',
     'Content-Security-Policy':
       "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://sis-t.redsys.es:25443",
-    'Referrer-Policy': 'no-referrer',
+    'Referrer-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',
   })
   res.end(

@@ -52,6 +52,7 @@ await test('only matching signed notices settle the isolated checkout; a replay 
   const sandbox = createSandbox()
   const origin = await sandbox.start(0)
   t.after(() => sandbox.close())
+  assert.equal((await fetch(origin)).headers.get('referrer-policy'), 'same-origin')
   assert.equal((await fetch(origin + '/checkout', { method: 'POST' })).status, 403)
 
   const checkout = async () => {
