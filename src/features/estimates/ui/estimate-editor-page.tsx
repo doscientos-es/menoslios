@@ -9,7 +9,7 @@ import {
   PageHeaderHeading,
   PageHeaderTitle,
 } from '@doscientos/ui'
-import { CheckCircle, Eye, Sparkle } from '@phosphor-icons/react'
+import { Eye, Sparkle, WhatsappLogo } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -118,20 +118,9 @@ function EstimateEditor({
     patchEstimate,
   ])
 
-  const approvalButton = canApprove ? (
-    <Button
-      variant="outline"
-      aria-label={acceptingManually ? 'Aprobando presupuesto' : 'Marcar como aprobado'}
-      className="max-md:min-h-11 max-md:w-11 max-md:px-0"
-      isDisabled={acceptingManually}
-      onPress={() => void approve()}
-    >
-      <CheckCircle aria-hidden="true" className="size-4 shrink-0" />
-      <span className="max-md:sr-only">
-        {acceptingManually ? 'Aprobando…' : 'Marcar como aprobado'}
-      </span>
-    </Button>
-  ) : null
+  const approval = canApprove ? { pending: acceptingManually, run: approve } : undefined
+  const primaryEmail = !creation && canEdit && Boolean(client?.email?.trim())
+  const primaryWhatsapp = !creation && canEdit && !primaryEmail && Boolean(client?.phone?.trim())
 
   if (estimate.status !== 'draft') {
     return (
@@ -141,7 +130,7 @@ function EstimateEditor({
         tenantId={tenant.id}
         ledger={ledger}
         actions={actions}
-        approvalButton={approvalButton}
+        approval={approval}
       />
     )
   }
@@ -183,32 +172,35 @@ function EstimateEditor({
               <Sparkle aria-hidden="true" className="size-4" /> Generar con IA
             </Button>
           ) : null}
-          {approvalButton}
-          {!creation ? (
-            <Button
-              aria-label="Enviar por email"
-              className="max-md:min-h-11 max-md:w-11 max-md:px-0"
-              onPress={() => void sendByEmail()}
-            >
+          {primaryEmail ? (
+            <Button className="min-h-11" onPress={() => void sendByEmail()}>
               {fieldIcons.mail}
-              <span className="max-md:sr-only">Enviar por email</span>
+              Enviar por email
             </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            aria-label="Diseño y vista previa"
-            className="max-md:min-h-11 max-md:w-11 max-md:px-0"
-            onPress={() => setPreview(true)}
-          >
-            <Eye aria-hidden="true" className="size-4" />
-            <span className="max-md:sr-only">Diseño y vista previa</span>
-          </Button>
-          {!creation ? (
+          ) : primaryWhatsapp ? (
+            <Button className="min-h-11" onPress={() => void sendByWhatsapp()}>
+              <WhatsappLogo aria-hidden="true" className="size-4 shrink-0" />
+              Preparar por WhatsApp
+            </Button>
+          ) : (
+            <Button
+              variant={creation ? 'outline' : 'default'}
+              className="min-h-11"
+              onPress={() => setPreview(true)}
+            >
+              <Eye aria-hidden="true" className="size-4 shrink-0" />
+              Diseño y vista previa
+            </Button>
+          )}
+          {!creation && canEdit ? (
             <EstimateOptionsMenu
               estimateId={estimate.id}
               draft
+              canEdit
+              approval={approval}
+              {...(primaryEmail || primaryWhatsapp ? { onPreview: () => setPreview(true) } : {})}
               onCopyLink={copyPublicLink}
-              onSendWhatsapp={sendByWhatsapp}
+              {...(!primaryWhatsapp ? { onSendWhatsapp: sendByWhatsapp } : {})}
             />
           ) : null}
         </PageHeaderActions>

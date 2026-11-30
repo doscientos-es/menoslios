@@ -6,9 +6,11 @@ import {
   IconButton,
 } from '@doscientos/ui'
 import {
+  CheckCircle,
   Copy,
   DotsThree,
   EnvelopeSimple,
+  Eye,
   Files,
   Printer,
   Trash,
@@ -21,6 +23,9 @@ import { deleteEstimate, duplicateEstimate } from '../application/estimate-actio
 export function EstimateOptionsMenu({
   estimateId,
   draft,
+  canEdit,
+  approval,
+  onPreview,
   onCopyLink,
   onSendWhatsapp,
   onSendEmail,
@@ -28,8 +33,11 @@ export function EstimateOptionsMenu({
 }: {
   estimateId: string
   draft: boolean
-  onCopyLink: () => Promise<void>
-  onSendWhatsapp: () => Promise<void>
+  canEdit: boolean
+  approval?: { pending: boolean; run: () => Promise<void> } | undefined
+  onPreview?: () => void
+  onCopyLink?: () => Promise<void>
+  onSendWhatsapp?: () => Promise<void>
   onSendEmail?: () => Promise<void>
   onPrint?: () => void
 }) {
@@ -39,42 +47,66 @@ export function EstimateOptionsMenu({
       <IconButton
         variant="outline"
         {...(!draft ? { size: 'icon-lg' } : {})}
+        className="min-h-11 min-w-11"
         label="Más opciones del presupuesto"
       >
         <DotsThree aria-hidden="true" weight="bold" className="size-4" />
       </IconButton>
       <DropdownMenuContent placement="bottom end">
+        {onPreview ? (
+          <DropdownMenuItem onAction={onPreview}>
+            <Eye aria-hidden="true" className="size-4" />
+            Diseño y vista previa
+          </DropdownMenuItem>
+        ) : null}
         {onSendEmail ? (
           <DropdownMenuItem onAction={() => void onSendEmail()}>
             <EnvelopeSimple aria-hidden="true" className="size-4" />
             Enviar por email
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onAction={() => void onSendWhatsapp()}>
-          <WhatsappLogo aria-hidden="true" className="size-4" />
-          Enviar por WhatsApp
-        </DropdownMenuItem>
-        <DropdownMenuItem onAction={() => void onCopyLink()}>
-          <Copy aria-hidden="true" className="size-4" />
-          Copiar enlace del cliente
-        </DropdownMenuItem>
+        {onSendWhatsapp ? (
+          <DropdownMenuItem onAction={() => void onSendWhatsapp()}>
+            <WhatsappLogo aria-hidden="true" className="size-4" />
+            Enviar por WhatsApp
+          </DropdownMenuItem>
+        ) : null}
+        {onCopyLink ? (
+          <DropdownMenuItem onAction={() => void onCopyLink()}>
+            <Copy aria-hidden="true" className="size-4" />
+            Copiar enlace del cliente
+          </DropdownMenuItem>
+        ) : null}
         {onPrint ? (
           <DropdownMenuItem onAction={onPrint}>
             <Printer aria-hidden="true" className="size-4" />
             Imprimir o guardar PDF
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onAction={() => {
-            const id = duplicateEstimate(estimateId)
-            if (id) void navigate({ to: '/presupuestos/$estimateId', params: { estimateId: id } })
-          }}
-        >
-          <Files aria-hidden="true" className="size-4" />
-          {draft ? 'Duplicar presupuesto' : 'Crear revisión'}
-        </DropdownMenuItem>
-        {draft ? (
+        {canEdit ? (
+          <>
+            {onPreview || onSendEmail || onSendWhatsapp || onCopyLink || onPrint ? (
+              <DropdownMenuSeparator />
+            ) : null}
+            {approval ? (
+              <DropdownMenuItem isDisabled={approval.pending} onAction={() => void approval.run()}>
+                <CheckCircle aria-hidden="true" className="size-4" />
+                {approval.pending ? 'Aprobando presupuesto…' : 'Marcar como aprobado'}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem
+              onAction={() => {
+                const id = duplicateEstimate(estimateId)
+                if (id)
+                  void navigate({ to: '/presupuestos/$estimateId', params: { estimateId: id } })
+              }}
+            >
+              <Files aria-hidden="true" className="size-4" />
+              {draft ? 'Duplicar presupuesto' : 'Crear revisión'}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {draft && canEdit ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem

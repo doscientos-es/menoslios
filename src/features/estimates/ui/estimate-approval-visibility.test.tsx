@@ -24,12 +24,14 @@ const state = vi.hoisted(() => ({
   workId: '',
   workQueryError: false,
   workQueryPending: false,
+  clientEmail: 'cliente@example.test',
+  clientPhone: '',
 }))
 const approval = vi.hoisted(() => ({
   run: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
-  button: null as ComponentProps<typeof UI.Button> | null,
+  item: null as ComponentProps<typeof UI.DropdownMenuItem> | null,
 }))
 const planning = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -45,9 +47,18 @@ vi.mock('@doscientos/ui', async (original) => {
     ...ui,
     toast: Object.assign(vi.fn(), ui.toast, { success: approval.success, error: approval.error }),
     Button: (props: ComponentProps<typeof UI.Button>) => {
-      if (props['aria-label'] === 'Marcar como aprobado') approval.button = props
       if (props.children === 'Planear trabajo') planning.button = props
       return <ui.Button {...props} />
+    },
+    DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    DropdownMenuContent: ({ children }: { children: ReactNode }) => (
+      <div data-menu-content>{children}</div>
+    ),
+    DropdownMenuItem: (props: ComponentProps<typeof UI.DropdownMenuItem>) => {
+      const children = props.children
+      if (Array.isArray(children) && children.includes('Marcar como aprobado'))
+        approval.item = props
+      return typeof children === 'function' ? null : <span>{children}</span>
     },
   }
 })
@@ -123,7 +134,9 @@ vi.mock('@/features/auth', () => ({ can, useSession: () => ({ role: state.role }
 vi.mock('@/shared/store/store', () => ({
   useTenantData: () => ({
     tenant: { id: 'tenant', name: 'Empresa' },
-    clients: [{ id: 'client', name: 'Cliente' }],
+    clients: [
+      { id: 'client', name: 'Cliente', email: state.clientEmail, phone: state.clientPhone },
+    ],
     estimates: [
       {
         ...estimate,
@@ -166,7 +179,7 @@ import { EstimateEditorPage } from './estimate-editor-page'
 beforeEach(() => {
   vi.clearAllMocks()
   approval.run.mockResolvedValue(undefined)
-  approval.button = null
+  approval.item = null
   planning.rpc.mockReset().mockResolvedValue({ data: 'work-from-rpc', error: null, status: 200 })
   planning.navigate.mockReset().mockResolvedValue(undefined)
   planning.button = null
@@ -183,13 +196,36 @@ beforeEach(() => {
   state.workId = ''
   state.workQueryError = false
   state.workQueryPending = false
+  state.clientEmail = 'cliente@example.test'
+  state.clientPhone = ''
 })
 
 describe('acceso a la aprobación del presupuesto', () => {
   function pressApproval() {
-    if (!approval.button?.onPress) throw new Error('Missing approval action')
-    approval.button.onPress({} as never)
+    if (!approval.item?.onAction) throw new Error('Missing approval action')
+    approval.item.onAction()
   }
+
+  it('destaca el canal disponible en un borrador y deja la aprobación en más opciones', () => {
+    const main = () => renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const email = main()
+    expect(
+      email.match(/<button[^>]*>[^<]*(?:<svg[\s\S]*?<\/svg>)?Enviar por email<\/button>/),
+    ).not.toBeNull()
+    expect(email).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
+    state.clientEmail = ''
+    state.clientPhone = '612345678'
+    expect(main()).toContain('Preparar por WhatsApp')
+    state.clientPhone = ''
+    expect(main()).toMatch(/<button[^>]*>[\s\S]*?Diseño y vista previa<\/button>/)
+  })
+
+  it('prioriza el recordatorio, y no reenviar, en un presupuesto vigente ya enviado', () => {
+    state.status = 'sent'
+    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(html).toContain('Preparar recordatorio')
+    expect(html).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
+  })
 
   it('offers a work order instead of a contract for an accepted installation', () => {
     state.status = 'accepted'
@@ -469,7 +505,8 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(html).toContain('Trabajo')
     expect(html).toContain('Cliente')
     expect(html).toContain('2026-12-01')
-    expect(html).toContain('aria-label="Enviar por email"')
+    expect(html).not.toContain('aria-label="Enviar por email"')
+    expect(html).toMatch(/data-menu-content[\s\S]*Enviar por email/)
     expect(html).toContain('aria-label="Más opciones del presupuesto"')
     expect(html).not.toContain('aria-label="Imprimir o guardar PDF"')
     expect(html).toContain('aria-label="Páginas del presupuesto"')

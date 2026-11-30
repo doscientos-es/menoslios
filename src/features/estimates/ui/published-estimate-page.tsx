@@ -6,10 +6,9 @@ import {
   PageHeaderHeading,
   PageHeaderTitle,
 } from '@doscientos/ui'
-import { EnvelopeSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { MaterialShortages } from '@/features/catalog'
@@ -40,14 +39,14 @@ export function PublishedEstimatePage({
   tenantId,
   ledger,
   actions,
-  approvalButton,
+  approval,
 }: {
   estimate: Estimate
   client: Client | undefined
   tenantId: string
   ledger: TenantData['ledger']
   actions: Pick<EstimateDocumentActions, 'copyPublicLink' | 'sendByEmail' | 'sendByWhatsapp'>
-  approvalButton: ReactNode
+  approval?: { pending: boolean; run: () => Promise<void> } | undefined
 }) {
   const estimateId = estimate.id
   const accepted = estimate.status === 'accepted'
@@ -145,7 +144,8 @@ export function PublishedEstimatePage({
   const contractId = accepted ? existingContract.data : null
   const { automaticContract, conversionDestination } = snapshot.estimate
   const canPlanWork = accepted && conversionDestination !== 'contract' && can(role, 'work:write')
-  const emailIsPrimary = !workId && !contractId && !canPlanWork
+  const canEdit = can(role, 'estimates:write')
+  const canRemind = canEdit && estimateCanBeReminded(estimate)
 
   const manualApproval = accepted ? manualAcceptance.data : null
 
@@ -161,8 +161,7 @@ export function PublishedEstimatePage({
           </p>
         </PageHeaderHeading>
         <PageHeaderActions>
-          {approvalButton}
-          {can(role, 'estimates:write') && estimateCanBeReminded(estimate) ? (
+          {canRemind ? (
             <EstimateReminderDialog
               key={`${tenantId}:${estimateId}`}
               estimateId={estimateId}
@@ -190,22 +189,18 @@ export function PublishedEstimatePage({
               Abrir contrato
             </Link>
           ) : null}
-          {emailIsPrimary ? (
-            <Button
-              aria-label="Enviar por email"
-              className="max-sm:min-h-11"
-              onPress={() => void actions.sendByEmail()}
-            >
-              <EnvelopeSimple aria-hidden="true" className="size-4" />
-              Enviar por email
-            </Button>
-          ) : null}
           <EstimateOptionsMenu
             estimateId={estimateId}
             draft={false}
-            onCopyLink={actions.copyPublicLink}
-            onSendWhatsapp={actions.sendByWhatsapp}
-            {...(!emailIsPrimary ? { onSendEmail: actions.sendByEmail } : {})}
+            canEdit={canEdit}
+            approval={approval}
+            {...(canEdit
+              ? {
+                  onCopyLink: actions.copyPublicLink,
+                  onSendWhatsapp: actions.sendByWhatsapp,
+                  ...(client?.email?.trim() ? { onSendEmail: actions.sendByEmail } : {}),
+                }
+              : {})}
             onPrint={print}
           />
         </PageHeaderActions>
@@ -290,7 +285,12 @@ export function PublishedEstimatePage({
         tenant={snapshot.tenant}
         documentRef={documentRef}
       />
-      <EstimatePaymentMilestones estimate={snapshot.estimate} ledger={ledger} readOnly />
+      <EstimatePaymentMilestones
+        estimate={snapshot.estimate}
+        ledger={ledger}
+        readOnly
+        accepted={accepted}
+      />
     </div>
   )
 }
