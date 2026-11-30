@@ -197,7 +197,11 @@ describe('navegación por días', () => {
       { ...visit, id: 'done', status: 'completed' },
     ]
     const html = renderToStaticMarkup(<MyDayPage />)
-    expect(html).toContain('Ir a la visita en curso')
+    expect(html).toContain('aria-label="Visita en curso"')
+    expect(html).not.toContain('aria-label="Siguiente visita"')
+    expect(html.indexOf('aria-label="Visita en curso"')).toBeLessThan(
+      html.indexOf('Jornada sin conexión'),
+    )
     expect(html).toContain('Resumen de la jornada')
     expect(html).toContain('id="worker-visit-visit"')
     expect(html).toContain('Ver parte')

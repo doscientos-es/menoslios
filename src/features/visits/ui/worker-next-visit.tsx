@@ -1,5 +1,5 @@
 import { Button } from '@doscientos/ui'
-import { ArrowRightIcon, ClockIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, CameraIcon, ClockIcon, NotePencilIcon } from '@phosphor-icons/react'
 
 import { calendarDate } from '@/shared/lib/date-range'
 import { VisitMapsAction } from '@/shared/ui/contact-actions'
@@ -13,57 +13,116 @@ const weekday = new Intl.DateTimeFormat('es-ES', {
   month: 'long',
 })
 
-export function WorkerNextVisit({
+export function WorkerDayHighlight({
   visit,
   today,
   now,
+  busy,
+  error,
   onOpen,
+  onStart,
+  onReport,
+  recordsLocation = false,
 }: {
   visit: VisitSummary
   today: string
   now: number
-  onOpen: (date: string, contractId: string | null, visitId: string) => void
+  busy: boolean
+  error?: string | undefined
+  onOpen: () => void
+  onStart?: (() => void) | undefined
+  onReport?: ((section?: 'notes' | 'photos') => void) | undefined
+  recordsLocation?: boolean
 }) {
+  const active = visit.status === 'in_progress'
+  const title = active ? 'Visita en curso' : 'Siguiente visita'
   const day = localVisitDay(visit)
   const label =
     day === today
-      ? Date.parse(visit.scheduled_start_at) <= now
+      ? !active && Date.parse(visit.scheduled_start_at) <= now
         ? 'Pendiente de iniciar'
         : 'Hoy'
       : weekday.format(calendarDate(day))
-  const time = new Date(visit.scheduled_start_at).toLocaleTimeString('es-ES', {
+  const time = new Intl.DateTimeFormat('es-ES', {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: visit.timezone,
   })
   return (
     <section
-      aria-label="Siguiente visita"
-      className="border-primary/20 bg-primary/5 grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+      aria-label={title}
+      className="border-primary/20 bg-primary/5 grid min-w-0 gap-3 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5"
     >
       <div className="min-w-0 space-y-1">
-        <h2 className="text-primary flex items-center gap-1.5 text-xs font-semibold">
-          <ClockIcon aria-hidden="true" /> Siguiente visita
-        </h2>
-        <p className="text-base font-semibold wrap-break-word">{visit.title}</p>
-        <p className="text-muted-foreground text-sm wrap-break-word">
-          <span className="font-medium capitalize">{label}</span> ·{' '}
-          <time dateTime={visit.scheduled_start_at}>{time}</time>
-          {visit.location_name ? ` · ${visit.location_name}` : null}
+        <h2 className="text-primary text-sm font-semibold">{title}</h2>
+        <p className="text-xl leading-snug font-semibold wrap-break-word">{visit.title}</p>
+        <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
+          <ClockIcon aria-hidden="true" />
+          <span className="capitalize">{label}</span> ·{' '}
+          <span className="tabular-nums">
+            <time dateTime={visit.scheduled_start_at}>
+              {time.format(new Date(visit.scheduled_start_at))}
+            </time>
+            {' – '}
+            <time dateTime={visit.scheduled_end_at}>
+              {time.format(new Date(visit.scheduled_end_at))}
+            </time>
+          </span>
         </p>
-        <VisitMapsAction
-          address={visit.address}
-          addressMayBeIncomplete
-          label={`Cómo llegar a la siguiente visita, ${visit.title}, en Google Maps`}
-        />
+        {visit.location_name ? (
+          <p className="text-muted-foreground text-sm wrap-break-word">{visit.location_name}</p>
+        ) : null}
+        <div className="min-w-0 wrap-anywhere">
+          <VisitMapsAction
+            address={visit.address}
+            label={`Cómo llegar a la ${title.toLowerCase()}, ${visit.title}, en Google Maps`}
+          />
+        </div>
       </div>
-      <Button
-        variant="outline"
-        className="min-h-11 justify-center"
-        onPress={() => onOpen(day, visit.contract_id ?? null, visit.id)}
-      >
-        Ver visita <ArrowRightIcon aria-hidden="true" />
-      </Button>
+      <div className="grid min-w-0 gap-1">
+        <Button
+          className="min-h-11 justify-center"
+          isDisabled={Boolean(onStart && busy)}
+          onPress={onStart ?? (onReport ? () => onReport() : onOpen)}
+        >
+          {onStart
+            ? busy
+              ? 'Iniciando…'
+              : 'Iniciar visita'
+            : onReport
+              ? 'Abrir parte'
+              : 'Ver visita'}
+          {!busy ? <ArrowRightIcon aria-hidden="true" /> : null}
+        </Button>
+        {onStart && recordsLocation ? (
+          <p className="text-muted-foreground text-xs">
+            Se registran la hora y una ubicación puntual.
+          </p>
+        ) : null}
+        {onReport ? (
+          <div className="grid grid-cols-2 gap-1">
+            <Button
+              variant="ghost"
+              className="min-h-11 justify-center"
+              onPress={() => onReport('notes')}
+            >
+              <NotePencilIcon aria-hidden="true" /> Notas
+            </Button>
+            <Button
+              variant="ghost"
+              className="min-h-11 justify-center"
+              onPress={() => onReport('photos')}
+            >
+              <CameraIcon aria-hidden="true" /> Fotos
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-destructive text-sm sm:col-span-2">
+          {error}
+        </p>
+      ) : null}
     </section>
   )
 }
