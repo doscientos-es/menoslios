@@ -566,7 +566,7 @@ describe('manual company provisioning in PostgreSQL', () => {
     for (const [seats, net, total] of [
       [201, 1983300, 2399793],
       [1000, 9653700, 11680977],
-    ]) {
+    ] as const) {
       const tenant = crypto.randomUUID()
       const order = `seat-test-${seats}`
       await db.query("insert into tenants(id,name) values($1,'Alta de capacidad')", [tenant])
