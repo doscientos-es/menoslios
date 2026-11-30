@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.73",
+      "date": "2026-12-01",
+      "title": "v0.0.73",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mantiene el layout al abrir un presupuesto"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d2dff34a2e7673795814c256b36dadc466c44e5d",
+          "type": "fix",
+          "scope": "DEV-158",
+          "breaking": false,
+          "description": "Mantiene el layout al abrir un presupuesto"
+        }
+      ]
+    },
+    {
       "version": "0.0.72",
       "date": "2026-11-30",
       "title": "v0.0.72",

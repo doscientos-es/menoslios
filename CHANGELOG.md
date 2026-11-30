@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.73
+
+### Correcciones
+
+- Mantiene el layout al abrir un presupuesto
+
 ## 2026-11-30 — v0.0.72
 
 ### Nuevas funciones
