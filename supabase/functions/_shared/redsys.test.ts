@@ -73,6 +73,22 @@ describe('Redsys subscription provider', () => {
     expect(readRedsysConfig()).toBeNull()
   })
 
+  it('fails closed if the production flag is paired with the official public sandbox credentials', () => {
+    const env = new Map([
+      ['REDSYS_ENVIRONMENT', 'prod'],
+      ['REDSYS_MERCHANT_CODE', '999008881'],
+      ['REDSYS_TERMINAL', '001'],
+      ['REDSYS_SECRET_KEY', 'unrelated-local-key'],
+    ])
+    vi.stubGlobal('Deno', { env: { get: (name: string) => env.get(name) } })
+    expect(readRedsysConfig()).toBeNull()
+    env.set('REDSYS_MERCHANT_CODE', '999999999')
+    env.set('REDSYS_SECRET_KEY', 'sq7HjrUOBfKmC576different-suffix')
+    expect(readRedsysConfig()).toBeNull()
+    env.set('REDSYS_ENVIRONMENT', 'test')
+    expect(readRedsysConfig()?.environment).toBe('test')
+  })
+
   it('prepares an initial sandbox payment requesting a recurring Redsys token', () => {
     const form = firstPaymentForm({
       config,

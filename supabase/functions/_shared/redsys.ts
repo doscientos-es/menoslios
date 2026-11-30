@@ -23,6 +23,9 @@ export type RedsysConfig = {
 }
 
 const orderPattern = /^[A-Za-z0-9]{4,12}$/
+const publicSandboxMerchant = '999008881'
+// Redsys publishes this test key. SHA512_V2 uses the first 16 characters.
+const publicSandboxKeyPrefix = 'sq7HjrUOBfKmC576'
 
 export function readRedsysConfig(): RedsysConfig | null {
   const environment = Deno.env.get('REDSYS_ENVIRONMENT')?.trim()
@@ -36,6 +39,11 @@ export function readRedsysConfig(): RedsysConfig | null {
     !secretKey ||
     !terminal ||
     !/^\d{1,3}$/.test(terminal)
+  )
+    return null
+  if (
+    environment === 'prod' &&
+    (merchantCode === publicSandboxMerchant || secretKey.startsWith(publicSandboxKeyPrefix))
   )
     return null
   return {
