@@ -37,6 +37,7 @@ import {
   type PlatformSearch,
 } from '../domain/platform-navigation'
 import { CompanyDirectoryMenu } from './company-directory-menu'
+import { CreateManualCompanyDialog } from './manual-company-form'
 import { PlatformField, PlatformSelect } from './platform-form-field'
 import {
   billingPeriodLabel,
@@ -146,6 +147,7 @@ export function CompanyDirectory({
             Gestiona suscripciones, renovaciones y facturas de las empresas de Menoslios.
           </PageHeaderDescription>
         </PageHeaderHeading>
+        <CreateManualCompanyDialog />
       </PageHeader>
       <section
         className={`${platformPanelClass} space-y-3 p-3 sm:p-4`}
@@ -340,8 +342,12 @@ function parseCompanyUpdates(
 function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {company.is_complimentary ? (
-        <Badge variant="outline">Cortesía</Badge>
+      {company.platform_access_mode === 'external' ? (
+        <Badge variant="outline">Facturación externa</Badge>
+      ) : company.is_complimentary ? (
+        <Badge variant="outline">
+          {company.platform_access_mode === 'test' ? 'Prueba' : 'Cortesía'}
+        </Badge>
       ) : company.billing_bucket === 'attention' &&
         !company.archived_at &&
         company.subscription_status === 'active' ? (
@@ -351,7 +357,8 @@ function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
       )}
       {company.cancel_at_period_end &&
       ['active', 'past_due'].includes(company.subscription_status) &&
-      !company.is_complimentary ? (
+      !company.is_complimentary &&
+      company.platform_access_mode !== 'external' ? (
         <Badge variant="warning" icon={false}>
           No renueva
         </Badge>

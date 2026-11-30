@@ -131,6 +131,7 @@ export type PlatformCompany = {
   current_period_end: string | null
   is_complimentary: boolean
   member_count: number
+  platform_access_mode?: 'test' | 'courtesy' | 'external' | null
   billing_bucket?: CompanyFilter
   created_at?: string
   archived_at?: string | null

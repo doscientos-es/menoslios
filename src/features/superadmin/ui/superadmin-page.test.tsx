@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   missingCompany: false,
   pendingPayment: false,
   latestFailed: false,
+  external: false,
 }))
 vi.mock('@/features/auth', () => ({
   useSession: () => ({
@@ -140,6 +141,12 @@ vi.mock('@tanstack/react-query', () => ({
         },
       }
     if (queryKey[0] === 'platform-company') return { data: state.missingCompany ? null : company }
+    if (queryKey[0] === 'platform-manual-company')
+      return {
+        data: state.external
+          ? { mode: 'external', seats: 5, vat: 21, until: '2030-12-01', updated_at: '2030-10-01' }
+          : null,
+      }
     if (queryKey[0] === 'platform-company-referral')
       return { data: { referrer_id: null, referrer_name: null } }
     if (queryKey[0] === 'platform-company-profile') {
@@ -225,6 +232,7 @@ describe('platform administration navigation', () => {
     state.missingCompany = false
     state.pendingPayment = false
     state.latestFailed = false
+    state.external = false
   })
 
   it.each<PlatformSearch>([
@@ -278,6 +286,17 @@ describe('platform administration navigation', () => {
     expect(html).toContain('Ver historial de pagos')
   })
 
+  it('shows external access without offering an automatic renewal', () => {
+    state.allowed = true
+    state.external = true
+    const html = renderToStaticMarkup(<SuperadminPage search={{ empresa: tenantId }} />)
+    expect(html).toContain('Facturación externa')
+    expect(html).toContain('Acceso hasta')
+    expect(html).not.toContain('Condiciones de facturación')
+    expect(html).not.toContain('Falló el cobro automático')
+    expect(state.queries).not.toContainEqual(['billing-preview', tenantId])
+  })
+
   it('queries the chosen directory page and carries it into the company link', () => {
     state.allowed = true
     const html = renderToStaticMarkup(<SuperadminPage search={{ q: 'prueba', page: 3 }} />)
@@ -309,6 +328,7 @@ describe('platform administration navigation', () => {
       ['platform-access', 'platform-user'],
       ['platform-company', tenantId],
       ['billing-catalog'],
+      ['platform-manual-company', tenantId],
       ['platform-company-profile', tenantId],
       ['platform-company-referral', tenantId],
     ])
@@ -329,6 +349,7 @@ describe('platform administration navigation', () => {
       ['platform-access', 'platform-user'],
       ['platform-company', tenantId],
       ['billing-catalog'],
+      ['platform-manual-company', tenantId],
       ['platform-payments', tenantId, 0, ''],
       ['platform-payment-summary', tenantId],
     ])
@@ -347,6 +368,7 @@ describe('platform administration navigation', () => {
       ['platform-access', 'platform-user'],
       ['platform-company', tenantId],
       ['billing-catalog'],
+      ['platform-manual-company', tenantId],
       ['billing-preview', tenantId],
     ])
   })
