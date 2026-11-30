@@ -165,7 +165,7 @@ describe('manual company provisioning in PostgreSQL', () => {
       create trigger billing_payments_prevent_complimentary before insert on public.billing_payments
       for each row execute function public.prevent_complimentary_payment();
     `)
-    await db.exec(await getMigration('20261130163000_superadmin_manual_company'))
+    await db.exec(await getMigration('20261130170747_superadmin_manual_company'))
   }, 30_000)
 
   afterAll(() => db.close())
