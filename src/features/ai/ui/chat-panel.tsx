@@ -1092,7 +1092,11 @@ export function AiChatPanel({
                 />
               ) : null}
               <ChatAttachments
+                tenantId={tenantId}
                 busy={busy}
+                onCloudRequest={() => {
+                  void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
+                }}
                 onProcessingChange={setPreparingAttachments}
                 onDictationChange={(active) => {
                   setDictating(active)

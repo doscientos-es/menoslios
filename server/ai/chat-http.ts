@@ -13,11 +13,12 @@ import { maxChatRequestBytes } from '../../src/features/ai/domain/chat-attachmen
 import {
   applyChatTranscripts,
   chatTranscriptSchema,
+  chatTranscriptTextSchema,
   type ChatTranscript,
 } from '../../src/features/ai/domain/chat-transcript.js'
 import { incidentReferenceHeader, newIncidentReference } from '../incident-reference.js'
 import { readJson, reply } from '../visit-report-pdf/http.js'
-import { validateChatAttachments } from './chat-attachments.js'
+import { decodeChatAudio, validateChatAttachments } from './chat-attachments.js'
 import { chatTools, type streamChat } from './chat-provider.js'
 import { ChatTranscriptionError } from './chat-transcription.js'
 
@@ -25,6 +26,7 @@ type Dependencies = {
   origin: string
   audioAllowed?: boolean
   transcribe?: (recording: Buffer, signal: AbortSignal) => Promise<string>
+  transcribeDictation?: (recording: Buffer, signal: AbortSignal) => Promise<string>
   authenticate: (token: string) => Promise<string | null>
   reserve: (tenantId: string, userId: string) => Promise<'allowed' | 'forbidden' | 'limit'>
   stream: (
@@ -66,6 +68,14 @@ const envelope = z
   })
   .strict()
 
+const dictationEnvelope = z
+  .object({
+    mode: z.literal('dictation'),
+    tenantId: z.string().uuid(),
+    audio: z.string(),
+  })
+  .strict()
+
 export function createChatHandler(dependencies: Dependencies) {
   return async (request: IncomingMessage, response: ServerResponse) => {
     if (request.method !== 'POST' && request.method !== 'GET')
@@ -86,62 +96,85 @@ export function createChatHandler(dependencies: Dependencies) {
     if (!userId) return reply(response, 401, { error: 'unauthorized' })
     if (request.method === 'GET') {
       response.setHeader('Cache-Control', 'no-store')
-      return reply(response, 200, { audioAllowed: dependencies.audioAllowed === true })
+      return reply(response, 200, {
+        audioAllowed: dependencies.audioAllowed === true,
+        ...(dependencies.transcribeDictation && { dictationAllowed: true }),
+      })
     }
 
-    let tenantId: string
-    let messages: UIMessage[]
-    let context: ChatContext
-    let audio: Awaited<ReturnType<typeof validateChatAttachments>>
+    let body: unknown
     try {
-      const parsed = envelope.parse(await readJson(request, maxChatRequestBytes))
-      tenantId = parsed.tenantId
-      context = parsed.context
-      const validated = await validateUIMessages({ messages: parsed.messages, tools: chatTools })
-      // Older clients can resend reasoning emitted by a previous version of the stream.
-      // Keep the answers and tool calls, but never pass reasoning back as part of the prompt.
-      messages = validated.flatMap((message) => {
-        if (message.role !== 'assistant') return [message]
-        const parts = message.parts.filter((part) => part.type !== 'reasoning')
-        return parts.length ? [{ ...message, parts }] : []
-      })
-      if (
-        messages[0]?.role !== 'user' ||
-        messages.some(
-          (message) =>
-            message.role === 'system' ||
-            (message.role === 'user' &&
-              (!message.parts.some(
-                (part) => (part.type === 'text' && part.text.trim()) || part.type === 'file',
-              ) ||
-                message.parts.some((part) => part.type === 'text' && part.text.length > 4000))) ||
-            message.parts.some((part) =>
-              message.role === 'user'
-                ? part.type !== 'text' && part.type !== 'file'
-                : ![
-                    'text',
-                    'step-start',
-                    'tool-buscar',
-                    'tool-proponer_cliente',
-                    'tool-proponer_edicion_cliente',
-                    'tool-proponer_stock',
-                    'tool-proponer_materiales',
-                    'tool-proponer_precios_catalogo',
-                    'tool-proponer_edicion_partida',
-                    'tool-proponer_partidas',
-                    'tool-proponer_presupuesto',
-                  ].includes(part.type),
-            ),
-        )
-      )
-        throw new Error('invalid message')
+      body = await readJson(request, maxChatRequestBytes)
     } catch {
       return reply(response, 400, { error: 'invalid_input' })
     }
-    try {
-      audio = await validateChatAttachments(messages, dependencies.audioAllowed === true)
-    } catch {
-      return reply(response, 400, { error: 'invalid_attachment' })
+
+    let tenantId: string
+    let messages: UIMessage[] | undefined
+    let context: ChatContext = null
+    let audio: Awaited<ReturnType<typeof validateChatAttachments>>
+    let dictation: Buffer | undefined
+    const attempt = dictationEnvelope.safeParse(body)
+    if (attempt.success) {
+      if (!dependencies.transcribeDictation)
+        return reply(response, 503, { error: 'dictation_unavailable' })
+      tenantId = attempt.data.tenantId
+      try {
+        dictation = decodeChatAudio(attempt.data.audio)
+      } catch {
+        return reply(response, 400, { error: 'invalid_attachment' })
+      }
+    } else {
+      try {
+        const parsed = envelope.parse(body)
+        tenantId = parsed.tenantId
+        context = parsed.context
+        const validated = await validateUIMessages({ messages: parsed.messages, tools: chatTools })
+        // Older clients can resend reasoning emitted by a previous version of the stream.
+        // Keep the answers and tool calls, but never pass reasoning back as part of the prompt.
+        messages = validated.flatMap((message) => {
+          if (message.role !== 'assistant') return [message]
+          const parts = message.parts.filter((part) => part.type !== 'reasoning')
+          return parts.length ? [{ ...message, parts }] : []
+        })
+        if (
+          messages[0]?.role !== 'user' ||
+          messages.some(
+            (message) =>
+              message.role === 'system' ||
+              (message.role === 'user' &&
+                (!message.parts.some(
+                  (part) => (part.type === 'text' && part.text.trim()) || part.type === 'file',
+                ) ||
+                  message.parts.some((part) => part.type === 'text' && part.text.length > 4000))) ||
+              message.parts.some((part) =>
+                message.role === 'user'
+                  ? part.type !== 'text' && part.type !== 'file'
+                  : ![
+                      'text',
+                      'step-start',
+                      'tool-buscar',
+                      'tool-proponer_cliente',
+                      'tool-proponer_edicion_cliente',
+                      'tool-proponer_stock',
+                      'tool-proponer_materiales',
+                      'tool-proponer_precios_catalogo',
+                      'tool-proponer_edicion_partida',
+                      'tool-proponer_partidas',
+                      'tool-proponer_presupuesto',
+                    ].includes(part.type),
+              ),
+          )
+        )
+          throw new Error('invalid message')
+      } catch {
+        return reply(response, 400, { error: 'invalid_input' })
+      }
+      try {
+        audio = await validateChatAttachments(messages, dependencies.audioAllowed === true)
+      } catch {
+        return reply(response, 400, { error: 'invalid_attachment' })
+      }
     }
 
     let reservation: 'allowed' | 'forbidden' | 'limit'
@@ -161,6 +194,15 @@ export function createChatHandler(dependencies: Dependencies) {
     }
     response.on('close', onClose)
     try {
+      if (dictation && dependencies.transcribeDictation) {
+        const result = chatTranscriptTextSchema.safeParse(
+          await dependencies.transcribeDictation(dictation, abort.signal),
+        )
+        if (!result.success) throw new ChatTranscriptionError()
+        if (!response.destroyed) return reply(response, 200, { text: result.data })
+        return
+      }
+      if (!messages) return reply(response, 503, { error: 'unavailable' })
       let transcript: ChatTranscript | undefined
       if (audio && dependencies.transcribe) {
         const parsed = chatTranscriptSchema.safeParse({

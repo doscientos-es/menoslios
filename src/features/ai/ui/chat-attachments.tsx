@@ -10,6 +10,7 @@ import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-li
 import { ChatCamera } from './chat-camera'
 import { ChatDictation } from './chat-dictation'
 import { useChatDictation } from './use-chat-dictation'
+import { useCloudChatDictation } from './use-cloud-chat-dictation'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
 const recordingTime = maxChatAudioSeconds * 1000 - 400
@@ -83,22 +84,33 @@ function AttachmentPreview() {
 }
 
 export function ChatAttachments({
+  tenantId,
   busy,
   onProcessingChange,
   onDictationChange,
   onTranscript,
+  onCloudRequest,
   action,
 }: {
+  tenantId: string
   busy: boolean
   onProcessingChange: (processing: boolean) => void
   onDictationChange: (active: boolean) => void
   onTranscript: (text: string) => void
+  onCloudRequest: () => void
   action?: ReactNode
 }) {
   const aui = useAui()
   const dictation = useChatDictation({ onActiveChange: onDictationChange, onTranscript })
+  const cloud = useCloudChatDictation({
+    tenantId,
+    onActiveChange: onDictationChange,
+    onTranscript,
+    onRequest: onCloudRequest,
+  })
   const count = useAuiState((state) => state.composer.attachments.length)
-  const [audioAllowed, setAudioAllowed] = useState<boolean | null>(null)
+  const [audioAllowed, setAudioAllowed] = useState(false)
+  const [dictationAllowed, setDictationAllowed] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [recording, setRecording] = useState<'idle' | 'starting' | 'active'>('idle')
   const [seconds, setSeconds] = useState(0)
@@ -110,6 +122,7 @@ export function ChatAttachments({
   const capture = useRef<Recording | null>(null)
   const mounted = useRef(true)
   const canRecord = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+  const canDictateInCloud = canRecord && dictationAllowed
 
   useEffect(() => {
     mounted.current = true
@@ -126,8 +139,13 @@ export function ChatAttachments({
           headers: { Authorization: `Bearer ${data.session.access_token}` },
           signal: abort.signal,
         })
-        const result = response.ok ? ((await response.json()) as { audioAllowed?: boolean }) : null
-        if (!abort.signal.aborted) setAudioAllowed(result?.audioAllowed === true)
+        const result = response.ok
+          ? ((await response.json()) as { audioAllowed?: boolean; dictationAllowed?: boolean })
+          : null
+        if (!abort.signal.aborted) {
+          setAudioAllowed(result?.audioAllowed === true)
+          setDictationAllowed(result?.dictationAllowed === true)
+        }
       } catch {
         if (!abort.signal.aborted) setAudioAllowed(false)
       }
@@ -252,7 +270,21 @@ export function ChatAttachments({
     if (!busy) void addFiles(files, kind)
   }
 
-  if (dictation.phase !== 'idle') return <ChatDictation dictation={dictation} />
+  function openCloudDictation() {
+    if (busy || processing || !canDictateInCloud) return
+    if (dictation.phase !== 'idle') dictation.cancel()
+    dictation.dismissNotice()
+    cloud.open()
+  }
+
+  if (cloud.phase !== 'idle') return <ChatDictation mode="cloud" dictation={cloud} />
+  if (dictation.phase !== 'idle')
+    return (
+      <ChatDictation
+        dictation={dictation}
+        onCloudFallback={canDictateInCloud ? openCloudDictation : undefined}
+      />
+    )
 
   return (
     <div className="space-y-1">
@@ -333,7 +365,10 @@ export function ChatAttachments({
               className="min-h-11 min-w-11"
               aria-label="Dictar mensaje"
               isDisabled={busy || processing}
-              onPress={() => void dictation.start()}
+              onPress={() => {
+                cloud.dismissNotice()
+                void dictation.start()
+              }}
             >
               <Microphone aria-hidden="true" className="size-5" />
             </Button>
@@ -383,16 +418,30 @@ export function ChatAttachments({
         )}
         {action ? <div className="ml-auto shrink-0">{action}</div> : null}
       </div>
-      {dictation.notice ? (
-        <div className="text-muted-foreground flex items-center gap-2 pl-2 text-sm">
-          <output className="flex-1">{dictation.notice}</output>
+      {dictation.notice || cloud.notice ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 pl-2 text-sm">
+          <output className="min-w-40 flex-1">{dictation.notice || cloud.notice}</output>
+          {canDictateInCloud ? (
+            <Button
+              type="button"
+              className="min-h-11"
+              variant="outline"
+              isDisabled={busy || processing}
+              onPress={openCloudDictation}
+            >
+              Dictar con IA
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className="min-h-11 min-w-11"
             aria-label="Cerrar aviso de dictado"
-            onPress={dictation.dismissNotice}
+            onPress={() => {
+              dictation.dismissNotice()
+              cloud.dismissNotice()
+            }}
           >
             <X aria-hidden="true" className="size-4" />
           </Button>
