@@ -10,6 +10,22 @@ export class AppCheckError extends Error {
   }
 }
 
+export class AppAssetLoadError extends Error {
+  constructor(cause: unknown) {
+    super('A versioned page resource did not load', { cause })
+  }
+}
+
+export function isAppAssetLoadFailure(error: unknown): boolean {
+  return (
+    error instanceof AppAssetLoadError ||
+    (error instanceof Error &&
+      /^(?:failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css for)/i.test(
+        error.message,
+      ))
+  )
+}
+
 const checks: Record<Exclude<Check, 'configuration'>, string> = {
   session: 'comprobar tu sesión',
   onboarding: 'comprobar el alta de tu empresa',
@@ -25,12 +41,7 @@ export function describePageFailure(error: unknown, offline: boolean) {
       title: 'Sin conexión',
       description: `Necesitas conexión para ${action}. Vuelve a conectarte y reintenta.`,
     }
-  if (
-    error instanceof Error &&
-    /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css/i.test(
-      error.message,
-    )
-  )
+  if (isAppAssetLoadFailure(error))
     return {
       title: 'No se pudo cargar esta pantalla',
       description: 'Recarga la página para volver a descargarla.',
