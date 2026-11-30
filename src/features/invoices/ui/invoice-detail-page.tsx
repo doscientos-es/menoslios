@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
+import { can, useSession } from '@/features/auth'
 import { formatEuros } from '@/shared/domain/money'
 import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
@@ -30,8 +31,10 @@ import {
   type PaymentMethod,
 } from '../application/invoice-actions'
 import { isCollectionOverdue } from '../domain/invoice-collection'
+import { invoiceReminderFacts } from '../domain/invoice-reminder'
 import { InvoiceDocument } from './invoice-document'
 import { InvoicePaymentHistory } from './invoice-payment-history'
+import { InvoiceReminderDialog } from './invoice-reminder-dialog'
 
 const statusConfig: Record<
   InvoiceStatus,
@@ -44,6 +47,7 @@ const statusConfig: Record<
 
 export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
   const { invoices, clients, tenant, estimates } = useTenantData()
+  const session = useSession()
   const documentRef = useRef<HTMLElement>(null)
   const [printing, setPrinting] = useState(false)
   const invoice = invoices.find((i) => i.id === invoiceId)
@@ -65,6 +69,10 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
     : undefined
   const { label, variant } = statusConfig[invoice.status]
   const overdue = isCollectionOverdue(invoice, todayInMadrid())
+  const reminderFacts =
+    invoice.tenantId === tenant.id && can(session?.role, 'invoices:read')
+      ? invoiceReminderFacts(invoice)
+      : null
 
   async function send(inv: Invoice) {
     if (!client?.email) {
@@ -168,7 +176,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
             <Detail label="Saldo pendiente" value={formatEuros(invoiceOutstandingCents(invoice))} />
             <Detail
               label="Vence"
-              value={`${invoice.dueDate}${overdue ? ' · vencida' : ''}`}
+              value={`${invoice.dueDate || '—'}${overdue ? ' · vencida' : ''}`}
               danger={overdue}
             />
             <div>
@@ -196,6 +204,14 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
               </dd>
             </div>
           </dl>
+          {reminderFacts && session ? (
+            <InvoiceReminderDialog
+              key={JSON.stringify([tenant.id, invoice.id, reminderFacts])}
+              tenantId={tenant.id}
+              userId={session.userId}
+              facts={reminderFacts}
+            />
+          ) : null}
           <PaymentForm key={invoice.paidCents} invoice={invoice} />
           <InvoicePaymentHistory tenantId={invoice.tenantId} invoiceId={invoice.id} />
         </aside>

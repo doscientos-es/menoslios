@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.49
+
+### Nuevas funciones
+
+- Simplificar el asistente en móvil y escritorio (#99)
+- Preparar recordatorios de cobro desde la factura (#98)
+
 ## 2026-11-30 — v0.0.48
 
 ### Correcciones

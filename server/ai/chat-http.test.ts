@@ -392,3 +392,77 @@ describe('chat HTTP boundary', () => {
     expect(stream).not.toHaveBeenCalled()
   })
 })
+
+describe('OpenAI voice turn', () => {
+  const voiceBody = {
+    ...body,
+    messages: [
+      {
+        id: 'voice-1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Para mañana' }, audio(1)],
+      },
+    ],
+  }
+
+  it('transcribes once after reservation and streams a transcript for follow-ups', async () => {
+    const transcribe = vi.fn(async (wav: Buffer) => {
+      expect(reserve).toHaveBeenCalledOnce()
+      expect(wav.toString('ascii', 8, 12)).toBe('WAVE')
+      return 'Prepara un presupuesto'
+    })
+    const voiceHandler = createChatHandler({
+      origin: 'https://app.example',
+      audioAllowed: true,
+      authenticate,
+      reserve,
+      stream,
+      transcribe,
+    })
+    const response = await invoke(voiceBody, {}, voiceHandler)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain(
+      '"type":"data-transcription","data":{"messageId":"voice-1","text":"Prepara un presupuesto"},"transient":true',
+    )
+    const textOnly = [
+      { type: 'text', text: 'Para mañana' },
+      { type: 'text', text: '[Nota de voz transcrita]\nPrepara un presupuesto' },
+    ]
+    expect(stream).toHaveBeenCalledWith(
+      [{ id: 'voice-1', role: 'user', parts: textOnly }],
+      null,
+      expect.any(AbortSignal),
+    )
+    const followUp = { ...voiceBody, messages: [{ ...voiceBody.messages[0], parts: textOnly }] }
+    expect((await invoke(followUp, {}, voiceHandler)).status).toBe(200)
+    expect(transcribe).toHaveBeenCalledOnce()
+  })
+
+  it('does not dispatch on missing auth, invalid input, or a denied reservation', async () => {
+    const transcribe = vi.fn(async () => 'Texto')
+    const voiceHandler = createChatHandler({
+      origin: 'https://app.example',
+      audioAllowed: true,
+      authenticate,
+      reserve,
+      stream,
+      transcribe,
+    })
+    expect((await invoke(voiceBody, { authorization: '' }, voiceHandler)).status).toBe(401)
+    expect(
+      (
+        await invoke(
+          { ...body, messages: [{ ...voiceBody.messages[0], parts: [audio(16)] }] },
+          {},
+          voiceHandler,
+        )
+      ).status,
+    ).toBe(400)
+    expect(reserve).not.toHaveBeenCalled()
+    reserve.mockResolvedValueOnce('forbidden').mockResolvedValueOnce('limit')
+    expect((await invoke(voiceBody, {}, voiceHandler)).status).toBe(403)
+    expect((await invoke(voiceBody, {}, voiceHandler)).status).toBe(429)
+    expect(transcribe).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+})

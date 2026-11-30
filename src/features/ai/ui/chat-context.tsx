@@ -1,7 +1,17 @@
 import { Button } from '@doscientos/ui'
 import { Sparkle } from '@phosphor-icons/react'
 import { CatchBoundary } from '@tanstack/react-router'
-import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 
 import type { Estimate } from '@/shared/domain/types'
 
@@ -66,9 +76,32 @@ function ScopedAiChatProvider({
   const [requested, setRequested] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [estimate, setEstimate] = useState<DraftTarget | null>(null)
+  const [mobile, setMobile] = useState(false)
+  const trigger = useRef<HTMLElement | null>(null)
+  const fallbackLauncher = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const query = window.matchMedia('(width < 48rem)')
+    const update = () => setMobile(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  const setAssistantOpen = useCallback((next: boolean, restoreFocus = true) => {
+    setOpen(next)
+    if (!next && restoreFocus)
+      window.requestAnimationFrame(() => {
+        const previous = trigger.current
+        if (previous?.isConnected && previous !== document.body) previous.focus()
+        else fallbackLauncher.current?.focus()
+      })
+  }, [])
 
   function showAssistant(value = '') {
     if (!access.data) return
+    if (!open && document.activeElement instanceof HTMLElement)
+      trigger.current = document.activeElement
     setPrompt(value)
     setRequested(true)
     setOpen(true)
@@ -76,9 +109,16 @@ function ScopedAiChatProvider({
 
   return (
     <ChatContext.Provider value={{ open: showAssistant, setEstimate, estimate }}>
-      {children}
+      <div className="contents" inert={mobile && open && Boolean(access.data)}>
+        {children}
+      </div>
       {access.data && !open ? (
-        <Button type="button" className={launcherPosition} onPress={() => showAssistant()}>
+        <Button
+          ref={fallbackLauncher}
+          type="button"
+          className={launcherPosition}
+          onPress={() => showAssistant()}
+        >
           <Sparkle aria-hidden="true" className="size-4" /> Asistente
         </Button>
       ) : null}
@@ -93,7 +133,7 @@ function ScopedAiChatProvider({
                 <p role="alert">
                   No se pudo abrir el asistente. Recarga la página para reintentarlo.
                 </p>
-                <Button size="sm" variant="outline" onPress={() => setOpen(false)}>
+                <Button size="sm" variant="outline" onPress={() => setAssistantOpen(false)}>
                   Cerrar aviso
                 </Button>
               </div>
@@ -103,17 +143,21 @@ function ScopedAiChatProvider({
           <Suspense
             fallback={
               open ? (
-                <output
-                  className={`bg-background text-foreground border-border rounded-lg border px-4 py-2 text-sm ${launcherPosition}`}
+                <div
+                  className={`bg-background text-foreground border-border flex items-center gap-3 rounded-lg border px-4 py-2 text-sm ${launcherPosition}`}
                 >
-                  Abriendo el asistente…
-                </output>
+                  <output>Abriendo el asistente…</output>
+                  <Button size="sm" variant="ghost" onPress={() => setAssistantOpen(false)}>
+                    Cerrar
+                  </Button>
+                </div>
               ) : null
             }
           >
             <AiChatPanel
               open={open}
-              onOpenChange={setOpen}
+              onOpenChange={setAssistantOpen}
+              mobile={mobile}
               prompt={prompt}
               onPromptUsed={() => setPrompt('')}
               tenantId={tenantId}

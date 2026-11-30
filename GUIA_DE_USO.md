@@ -63,6 +63,12 @@ Puedes descargar un PDF operativo para revisar o compartir. No incluye notas int
 
 En un presupuesto enviado, vigente y sin respuesta, **Preparar recordatorio** abre una vista previa con el destinatario, un mensaje editable y el enlace ya publicado. Puedes copiar el mensaje completo o abrir un borrador en WhatsApp si la ficha tiene un número válido. Esta acción no envía nada ni cambia la fecha de validez.
 
+### Preparar un presupuesto con el asistente
+
+1. Describe el trabajo indicando cliente, partidas, cantidades y precios que ya conozcas. **Revisar presupuesto** abre el editor con la propuesta. Completa o quita las partidas pendientes; un precio desconocido no equivale a cero.
+2. Si solo hay una propuesta reciente y está completa, puedes escribir **Guárdalo** en el chat para crear un borrador. Si ya la abriste en el editor, guarda desde allí para conservar tus cambios.
+3. Con ese borrador guardado, **Envíalo** abre la revisión del correo. Comprueba destinatario y documento y confirma allí si quieres enviarlo. Escribirlo en el chat no envía nada.
+
 ### Controlar materiales y proveedores
 
 1. En **Proveedores**, guarda el nombre y, para preparar solicitudes, el correo electrónico.
@@ -172,6 +178,7 @@ Cuando haga falta otra actuación, la oficina puede convertir la incidencia a pr
 3. Emite después de la revisión. La factura recibe número y conserva una instantánea de emisor, cliente, origen, importe e IVA.
 4. Abre la factura para descargar el PDF, enviarla por email o compartirla manualmente. La aceptación del proveedor de correo y el saldo cobrado se muestran por separado.
 5. Para registrar un cobro, indica importe, fecha y método. Puede ser parcial; el servidor impide superar el saldo pendiente.
+6. Desde **Gestión del cobro → Preparar recordatorio**, revisa, edita y copia un mensaje con el saldo pendiente y el vencimiento, si consta. Si tienes acceso a IA, puedes pedir otro tono sin enviar a la IA los datos de la factura. Esta acción no envía ningún mensaje.
 
 **Reembolsos:** esta copia del código incluye el registro de devoluciones desde el historial de cobros de la factura. El reembolso reduce el importe cobrado y deja intacta la factura emitida. Su uso real requiere aplicar y validar la migración `20261026070000_invoice_payment_methods_refunds.sql` antes de habilitarlo. Una factura que deba corregirse legalmente necesita un documento rectificativo; el reembolso no lo sustituye.
 

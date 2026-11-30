@@ -198,6 +198,18 @@ salida, pero esto no garantiza un precio máximo. Configura también presupuesto
 alertas en el proveedor. Las reservas de créditos de Menos Líos se mantienen incluso si
 el proveedor falla después de la reserva.
 
+En el chat pueden enviarse hasta cinco imágenes JPEG, PNG o WebP, reducidas en el
+navegador, y una nota de voz de hasta 15 s. La grabación y la vista previa no se
+suben hasta pulsar Enviar. Los siguientes mensajes no vuelven a enviar adjuntos de
+turnos anteriores. El chat no acepta PDF: el procesado de documentos tiene un
+circuito separado con sus propios límites.
+
+Con Gemini el modelo recibe directamente el audio validado. Con OpenAI el servidor
+usa el mismo proyecto y clave para transcribirlo con `gpt-transcribe` y pasa solo
+texto al modelo de chat. Se realiza como máximo una transcripción por turno normal,
+incluida en la reserva de un crédito del chat; la transcripción tiene un precio
+propio en OpenAI. No crea un archivo persistente en Menos Líos ni cambia de proveedor.
+
 ### Integraciones de informes e invitaciones
 
 - **Invitaciones:** `APP_URL` determina el enlace. Para permitir otros orígenes,

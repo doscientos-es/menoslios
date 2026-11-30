@@ -13,12 +13,20 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   stop: vi.fn(),
   setText: vi.fn(),
+  saveEstimate: vi.fn(),
+  composer: { text: '', attachments: [] as unknown[], quote: undefined as unknown },
+  estimates: [] as unknown[],
+  onComposerSubmit: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
+  onComposerSendClick: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
   credits: { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 } as {
     monthly_limit: number
     monthly_used: number
     extra_remaining: number
   } | null,
   inventory: true,
+  access: true,
+  error: null as Error | null,
+  regenerate: vi.fn(),
   role: 'admin',
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
@@ -47,6 +55,8 @@ vi.mock('@ai-sdk/react', () => ({
     mocks.prepareRequest = options.transport.prepareSendMessagesRequest
     return {
       messages: mocks.messages,
+      error: mocks.error,
+      regenerate: mocks.regenerate,
       status: mocks.status,
       addToolOutput: mocks.output,
       setMessages: vi.fn(),
@@ -55,14 +65,28 @@ vi.mock('@ai-sdk/react', () => ({
   },
 }))
 vi.mock('@assistant-ui/ai-sdk', () => ({
-  useAISDKRuntime: () => ({ thread: { composer: { setText: mocks.setText } } }),
+  useAISDKRuntime: () => ({
+    thread: { composer: { setText: mocks.setText, getState: () => mocks.composer } },
+  }),
 }))
 vi.mock('@assistant-ui/react', () => ({
   AssistantRuntimeProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   ComposerPrimitive: {
-    Root: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    Root: ({
+      children,
+      onSubmit,
+    }: {
+      children: ReactNode
+      onSubmit: typeof mocks.onComposerSubmit
+    }) => {
+      mocks.onComposerSubmit = onSubmit
+      return <div>{children}</div>
+    },
     Input: () => <textarea />,
-    Send: () => <button>Enviar</button>,
+    Send: ({ onClick }: { onClick: typeof mocks.onComposerSendClick }) => {
+      mocks.onComposerSendClick = onClick
+      return <button>Enviar</button>
+    },
   },
 }))
 vi.mock('@doscientos/ui', () => ({
@@ -89,6 +113,9 @@ vi.mock('@/features/auth', () => ({
   useSession: () => ({ role: mocks.role }),
   can: (role: string) => role === 'admin',
 }))
+vi.mock('@/features/estimates/application/save-chat-estimate', () => ({
+  saveChatEstimate: mocks.saveEstimate,
+}))
 vi.mock('@/features/product-modules', () => ({ useModuleEnabled: () => mocks.inventory }))
 vi.mock('../application/search-records', () => ({
   searchRecords: async () => ({ type: 'clientes', matches: [{ id: 'client-id', name: 'Marta' }] }),
@@ -104,7 +131,7 @@ vi.mock('@/shared/store/store', () => ({
         archivedAt: null,
       },
     ],
-    estimates: [],
+    estimates: mocks.estimates,
   }),
 }))
 vi.mock('@/shared/lib/supabase/client', () => ({
@@ -113,7 +140,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
   }),
 }))
 vi.mock('../application/ai-access', () => ({
-  useAiAccess: () => ({ data: true }),
+  useAiAccess: () => ({ data: mocks.access }),
   useAiCredits: () => ({ data: mocks.credits }),
 }))
 vi.mock('./estimate-suggestion-preview', () => ({
@@ -122,7 +149,9 @@ vi.mock('./estimate-suggestion-preview', () => ({
     return <div>Vista previa</div>
   },
 }))
-vi.mock('./chat-attachments', () => ({ ChatAttachments: () => <div>Adjuntos</div> }))
+vi.mock('./chat-attachments', () => ({
+  ChatAttachments: ({ action }: { action?: React.ReactNode }) => <div>Adjuntos{action}</div>,
+}))
 
 import type { DraftTarget } from './chat-context'
 import { AiChatPanel } from './chat-panel'
@@ -134,7 +163,13 @@ beforeEach(() => {
   mocks.status = 'ready'
   mocks.credits = { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 }
   mocks.inventory = true
+  mocks.access = true
+  mocks.error = null
   mocks.role = 'admin'
+  mocks.composer = { text: '', attachments: [], quote: undefined }
+  mocks.estimates = []
+  mocks.onComposerSubmit = undefined
+  mocks.onComposerSendClick = undefined
   mocks.prepareRequest = null
   mocks.buttons.clear()
   vi.clearAllMocks()
@@ -195,7 +230,7 @@ it('refreshes the credit balance after successful and failed model calls', () =>
 
 it('offers starter prompts without sending them and reflects the remaining allowance', () => {
   const { html } = render()
-  expect(html).toContain('¿En qué puedo ayudarte?')
+  expect(html).toContain('¿Qué necesitas hacer?')
   expect(html).toContain('Solicitudes disponibles')
   expect(html).toContain('value="476"')
   expect(html).toContain('max="500"')
@@ -231,8 +266,8 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   ]
   const { html } = render()
   expect(html).toContain('Preparando los datos del cliente…')
-  expect(html).toContain('Detener')
-  expect(html).not.toContain('¿En qué puedo ayudarte?')
+  expect(mocks.buttons.has('Detener respuesta')).toBe(true)
+  expect(html).not.toContain('¿Qué necesitas hacer?')
   mocks.buttons.get('Detener respuesta')?.()
   expect(mocks.stop).toHaveBeenCalledOnce()
 })
@@ -256,7 +291,7 @@ it('shows when a real search is running', () => {
   expect(render().html).toContain('Buscando en Menos Líos…')
 })
 
-it('renders assistant markdown and keeps returned reasoning behind a disclosure', () => {
+it('renders assistant markdown without exposing reasoning', () => {
   mocks.messages = [
     {
       id: 'a',
@@ -269,7 +304,8 @@ it('renders assistant markdown and keeps returned reasoning behind a disclosure'
   ]
   const { html } = render()
   expect(html).toContain('<details')
-  expect(html).toContain('Ver razonamiento')
+  expect(html).not.toContain('Ver razonamiento')
+  expect(html).not.toContain('Comprobando datos')
   expect(html).toContain('<strong>este dato</strong>')
 })
 
@@ -446,11 +482,97 @@ it('opens a new editor on review with an opaque reference and no changes to the 
   })
   expect(apply).not.toHaveBeenCalled()
 
-  mocks.role = 'viewer'
+  mocks.role = 'user'
   render(vi.fn(), target)
   expect(mocks.preview).toHaveBeenLastCalledWith(
     expect.objectContaining({
       review: { title: 'Reforma', client: 'Cliente pendiente', onOpen: undefined },
     }),
   )
+})
+
+it('does not expose the chat without AI access', () => {
+  mocks.access = false
+  expect(render().html).toBe('')
+})
+
+it('explains exhausted requests without offering a duplicate attempt', () => {
+  mocks.error = new Error('{"error":"limit_reached"}')
+  mocks.messages = [{ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Hola' }] }]
+  const { html } = render()
+  expect(html).toContain('Has agotado las solicitudes')
+  expect(html).not.toContain('Reintentar')
+})
+
+it('offers a manual retry for a failed turn without creating another entry', () => {
+  mocks.error = new Error('Network error')
+  mocks.messages = [{ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Hola' }] }]
+  expect(render().html).toContain('Reintentar')
+  mocks.buttons.get('Reintentar')?.()
+  expect(mocks.regenerate).toHaveBeenCalledOnce()
+})
+
+it('only handles a plain user submit and never sends from the chat', async () => {
+  mocks.messages = [
+    { id: 'u', role: 'user', parts: [{ type: 'text', text: 'Prepara presupuesto' }] },
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Guárdalo' },
+        {
+          type: 'tool-proponer_presupuesto',
+          toolCallId: 'call',
+          state: 'output-available',
+          input: {
+            title: 'Instalación',
+            clientId: '529c0e17-7e0b-4475-91bc-b111b4ffc278',
+            suggestion: {
+              message: 'Propuesta',
+              lines: [
+                {
+                  description: 'Instalar',
+                  kind: 'labor',
+                  unit: 'hora',
+                  quantity: 1,
+                  unitPriceCents: 1000,
+                  details: null,
+                },
+              ],
+            },
+          },
+          output: {},
+        },
+      ],
+    },
+  ]
+  mocks.composer = { text: 'Guárdalo', attachments: [{ name: 'Foto' }], quote: undefined }
+  mocks.estimates = [{ id: 'line-id', tenantId: 'tenant', status: 'draft' }]
+  mocks.saveEstimate.mockResolvedValue({ saved: true, id: 'line-id' })
+  render()
+  const event = { preventDefault: vi.fn() }
+  mocks.onComposerSubmit?.(event)
+  expect(event.preventDefault).toHaveBeenCalledOnce()
+  expect(mocks.saveEstimate).not.toHaveBeenCalled()
+  expect(mocks.navigate).not.toHaveBeenCalled()
+
+  mocks.composer = { text: 'Envíalo', attachments: [], quote: undefined }
+  mocks.onComposerSendClick?.(event)
+  expect(mocks.navigate).not.toHaveBeenCalled()
+
+  mocks.composer.text = 'Guárdalo'
+  mocks.onComposerSubmit?.(event)
+  mocks.onComposerSendClick?.(event)
+  expect(mocks.saveEstimate).toHaveBeenCalledOnce()
+  expect(mocks.saveEstimate).toHaveBeenCalledWith(
+    expect.objectContaining({ draftId: 'line-id', tenantId: 'tenant', userId: 'user' }),
+  )
+  await vi.waitFor(() => expect(mocks.setText).toHaveBeenCalledWith(''))
+
+  mocks.composer.text = 'Envíalo'
+  mocks.onComposerSendClick?.(event)
+  expect(mocks.navigate).toHaveBeenCalledWith({
+    href: '/presupuestos/line-id?revisarEnvio=true',
+  })
+  expect(mocks.saveEstimate).toHaveBeenCalledOnce()
 })

@@ -43,7 +43,7 @@ export function EstimateSuggestionPreview({
               key={index}
               className="flex min-w-0 flex-wrap items-start justify-between gap-2 p-3"
             >
-              <div className="min-w-0 flex-1 space-y-1">
+              <div className="min-w-0 flex-1 basis-36 space-y-1">
                 <p className="text-sm font-medium break-words">
                   {line.description ?? 'Descripción pendiente'}
                 </p>
@@ -56,7 +56,7 @@ export function EstimateSuggestionPreview({
                   {!line.kind ? ' · tipo pendiente' : ''}
                 </p>
               </div>
-              <p className="shrink-0 text-right text-sm font-medium tabular-nums">
+              <p className="max-w-full text-right text-sm font-medium break-words tabular-nums">
                 {line.unitPriceCents === null
                   ? 'Precio pendiente'
                   : `${formatEuros(line.unitPriceCents)} / ${line.unit ?? 'unidad'}`}

@@ -8,6 +8,10 @@ import {
   type EstimateSuggestion,
   type ReceiptSuggestion,
 } from '../domain/suggestions'
+import {
+  visitReportSuggestionSchema,
+  type VisitReportSuggestion,
+} from '../domain/visit-report-suggestion'
 
 const aiUpload = { ...receiptUpload, maxMiB: 2 }
 
@@ -31,7 +35,16 @@ export function requestSuggestion(
   tenantId: string,
   request: Extract<AiRequest, { task: 'estimate' }>,
 ): Promise<EstimateSuggestion>
-export async function requestSuggestion(tenantId: string, request: AiRequest) {
+export function requestSuggestion(
+  tenantId: string,
+  request: Extract<AiRequest, { task: 'visit-report' }>,
+  signal?: AbortSignal,
+): Promise<VisitReportSuggestion>
+export async function requestSuggestion(
+  tenantId: string,
+  request: AiRequest,
+  signal?: AbortSignal,
+) {
   const { data, error } = await createBrowserSupabaseClient().auth.getSession()
   if (error || !data.session) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.')
   const response = await fetch('/api/ai_suggestion', {
@@ -41,6 +54,7 @@ export async function requestSuggestion(tenantId: string, request: AiRequest) {
       Authorization: `Bearer ${data.session.access_token}`,
     },
     body: JSON.stringify({ tenantId, request }),
+    ...(signal ? { signal } : {}),
   })
   if (!response.ok) {
     if (response.status === 403)
@@ -60,7 +74,11 @@ export async function requestSuggestion(tenantId: string, request: AiRequest) {
   const suggestion =
     body && typeof body === 'object' && 'suggestion' in body ? body.suggestion : null
   const parsed = (
-    request.task === 'receipt' ? receiptSuggestionSchema : estimateSuggestionSchema
+    request.task === 'receipt'
+      ? receiptSuggestionSchema
+      : request.task === 'visit-report'
+        ? visitReportSuggestionSchema
+        : estimateSuggestionSchema
   ).safeParse(suggestion)
   if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
   return parsed.data

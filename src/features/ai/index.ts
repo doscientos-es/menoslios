@@ -13,3 +13,18 @@ export { AiTestSettings } from './ui/ai-test-settings'
 export { AiChatProvider, useAiChat } from './ui/chat-context'
 export { useEstimateReviews } from './ui/estimate-reviews-context'
 export { ReceiptAiReview } from './ui/receipt-ai-review'
+export { requestVisitReportSuggestion, useAiVisitReportAccess } from './application/visit-report-ai'
+export {
+  visitReportSourceLimit,
+  visitReportSuggestionLimit,
+  type VisitReportSuggestion,
+} from './domain/visit-report-suggestion'
+
+export async function suggestReminderTone(
+  tenantId: string,
+  instruction: string,
+  signal: AbortSignal,
+) {
+  const { requestReminderTone } = await import('./infrastructure/request-reminder-tone')
+  return requestReminderTone(tenantId, instruction, signal)
+}
