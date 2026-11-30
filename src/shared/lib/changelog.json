@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.56",
+      "date": "2026-11-30",
+      "title": "v0.0.56",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Fija la cuota anual en 348 euros (#117)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2eb017467e9ddb1ed8d29e21c1bb52fd3422305f",
+          "type": "fix",
+          "scope": "DEV-136",
+          "breaking": false,
+          "description": "Fija la cuota anual en 348 euros (#117)"
+        }
+      ]
+    },
+    {
       "version": "0.0.55",
       "date": "2026-11-30",
       "title": "v0.0.55",

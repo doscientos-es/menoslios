@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.56
+
+### Correcciones
+
+- Fija la cuota anual en 348 euros (#117)
+
 ## 2026-11-30 — v0.0.55
 
 ### Correcciones
