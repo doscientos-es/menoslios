@@ -30,10 +30,9 @@ export function PageLoading({ layout = 'content' }: { layout?: 'content' | 'work
           : 'min-w-0 space-y-5 sm:space-y-6'
       }
     >
-      <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        <Spinner aria-hidden="true" size="sm" />
-        <output>Preparando tu espacio…</output>
-      </div>
+      <output className="sr-only">
+        {layout === 'workspace' ? 'Preparando tu espacio…' : 'Cargando pantalla…'}
+      </output>
       <div className="space-y-2" aria-hidden="true">
         <Skeleton className="h-7 w-40 max-w-full" />
         <Skeleton className="h-4 w-64 max-w-full" />
