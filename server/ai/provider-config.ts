@@ -9,3 +9,15 @@ export function aiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
   if (!apiKey || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(model)) return null
   return { provider, model, apiKey }
 }
+
+/** Read only trusted deployment configuration, never a browser-supplied Origin. */
+export function aiAppOrigin(env: NodeJS.ProcessEnv): string | null {
+  const candidate = env.APP_ORIGIN?.trim() || env.APP_URL?.trim()
+  if (!candidate) return null
+  try {
+    const url = new URL(candidate)
+    return url.protocol === 'https:' && url.origin === candidate ? candidate : null
+  } catch {
+    return null
+  }
+}

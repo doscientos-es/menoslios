@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { generateSuggestion } from './provider'
-import { aiConfig, type AiConfig } from './provider-config'
+import { aiAppOrigin, aiConfig, type AiConfig } from './provider-config'
 import { parseAiRequest } from './request'
 import { maxCountedInputTokens } from './token-budget'
 
@@ -57,6 +57,16 @@ const openaiOutput = (value: unknown) => ({
     input_tokens_details: { cached_tokens: 0 },
     output_tokens_details: { reasoning_tokens: 0 },
   },
+})
+
+it('uses the explicit AI origin or the trusted application URL from Workers', () => {
+  const app = 'https://app.menoslios.com'
+  const override = 'https://preview.example.test'
+  expect(aiAppOrigin({ APP_URL: app })).toBe(app)
+  expect(aiAppOrigin({ APP_ORIGIN: override, APP_URL: app })).toBe(override)
+  expect(aiAppOrigin({ APP_ORIGIN: 'http://localhost:8080', APP_URL: app })).toBeNull()
+  expect(aiAppOrigin({ APP_URL: app + '/entrar' })).toBeNull()
+  expect(aiAppOrigin({})).toBeNull()
 })
 
 describe('AI provider configuration', () => {

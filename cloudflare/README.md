@@ -5,12 +5,14 @@ Workers Builds: directorio raíz del repositorio, `pnpm run build` y
 El frontend necesita `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en
 tiempo de compilación, además de las otras variables VITE que se utilicen.
 
-Configurar en el Worker las variables de servidor existentes en Vercel: `APP_ORIGIN`,
+Configurar en el Worker las variables de servidor: `APP_URL`,
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `STRIPE_CLIENT_ID`,
 `STRIPE_SECRET_KEY`, `STRIPE_CONNECT_MODE`, `STRIPE_CONNECT_WEBHOOK_SECRET`,
 `AI_PROVIDER`, `AI_MODEL` y las claves de IA requeridas por el proveedor. Las claves
 privadas deben ser secretos del Worker, no variables `VITE_` ni archivos en Git.
-`APP_ORIGIN` debe coincidir con el dominio HTTPS público de la aplicación.
+`APP_URL` debe ser el origen HTTPS público de la aplicación. La IA toma ese origen
+si no se configura `APP_ORIGIN` de forma explícita; no acepta rutas ni deduce el
+origen desde la petición.
 
 En el panel del Worker que sirve el dominio de producción, abre **Settings → Runtime
 variables and secrets → Production**. Para `SUPABASE_SERVICE_ROLE_KEY` elige **Secret**;
