@@ -26,7 +26,7 @@ vi.mock('@doscientos/ui', async (original) => {
     Button: ({ children, onPress, ...props }: ComponentProps<typeof ui.Button>) => {
       if (children === 'Crear borrador de factura') state.draftClick = () => onPress?.({} as never)
       return (
-        <ui.Button {...props} onPress={onPress}>
+        <ui.Button {...props} {...(onPress ? { onPress } : {})}>
           {children}
         </ui.Button>
       )
