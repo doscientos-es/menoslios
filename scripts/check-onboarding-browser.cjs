@@ -356,7 +356,7 @@ const products = [
     await page.screenshot({ path: join(tmpdir(), 'abaco-module-procurement.png') })
     await page.goto(origin + '/')
     await page.getByRole('button', { name: 'Asistente', exact: true }).click()
-    await page.getByRole('heading', { name: 'Asistente', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Asistente de Menos Líos', exact: true }).waitFor()
     await page.screenshot({ path: join(tmpdir(), 'abaco-module-ai.png') })
     // A separate tenant granted explicit courtesy by the platform bypasses the paid flow.
     courtesy = true
