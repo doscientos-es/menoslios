@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Route } from '@/routes/presupuestos.nuevo'
 
+vi.mock('@/features/ai', () => ({ useEstimateReviews: () => null }))
 vi.mock('@/features/auth', () => ({ requirePermission: () => () => undefined }))
 vi.mock('@/features/estimates/ui/estimate-create-page', () => ({ EstimateCreatePage: () => null }))
 

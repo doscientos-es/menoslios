@@ -27,6 +27,7 @@ vi.mock('@/shared/store/store', () => ({
   newId: () => crypto.randomUUID(),
   useSaveStatus: () => ({ state: 'saved' }),
   useTenantData: () => ({
+    clients: [],
     tenant: {
       id: 'tenant',
       name: 'Empresa',
@@ -44,8 +45,12 @@ import { EstimateCreatePage } from './estimate-create-page'
 
 afterEach(() => vi.unstubAllGlobals())
 
-function form() {
-  const tree = EstimateCreatePage({ clientId: 'client', title: 'Nuevo' }) as ReactElement<{
+function form(extra: Partial<Parameters<typeof EstimateCreatePage>[0]> = {}) {
+  const tree = EstimateCreatePage({
+    clientId: 'client',
+    title: 'Nuevo',
+    ...extra,
+  }) as ReactElement<{
     children: ReactElement<{ onSubmit: (event: FormEvent<HTMLFormElement>) => void }>
   }>
   const target = { reportValidity: () => true }
@@ -90,7 +95,7 @@ describe('creation synchronization', () => {
     const page = form()
     page.submit()
     await vi.waitFor(() =>
-      expect(mocks.setters[3]).toHaveBeenLastCalledWith('Sin conexión al servidor'),
+      expect(mocks.setters[4]).toHaveBeenLastCalledWith('Sin conexión al servidor'),
     )
     expect(mocks.submit).not.toHaveBeenCalled()
     page.submit()
@@ -103,7 +108,7 @@ describe('creation synchronization', () => {
     page.submit()
     await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce())
     page.submit()
-    await vi.waitFor(() => expect(mocks.setters[2]).toHaveBeenLastCalledWith(false))
+    await vi.waitFor(() => expect(mocks.setters[3]).toHaveBeenLastCalledWith(false))
     expect(mocks.submit).toHaveBeenCalledOnce()
     expect(mocks.synchronize).toHaveBeenCalledTimes(4)
   })
@@ -130,13 +135,44 @@ describe('creation synchronization', () => {
     )
   })
 
+  it('does not submit an AI proposal with unresolved lines', () => {
+    const onProposalSaved = vi.fn()
+    const page = form({
+      proposalDraftId: 'proposal',
+      onProposalSaved,
+      proposal: {
+        title: null,
+        clientId: null,
+        suggestion: {
+          message: 'Revisa el precio',
+          lines: [
+            {
+              description: 'Revisión',
+              details: null,
+              kind: 'labor',
+              unit: 'hora',
+              quantity: 2,
+              unitPriceCents: null,
+            },
+          ],
+        },
+      },
+    })
+    page.submit()
+    expect(mocks.submit).not.toHaveBeenCalled()
+    expect(onProposalSaved).not.toHaveBeenCalled()
+    expect(mocks.setters[4]).toHaveBeenLastCalledWith(
+      'Completa o quita las partidas pendientes antes de guardar.',
+    )
+  })
+
   it('stays on the form after a failed save and retries without duplicating the estimate', async () => {
     mocks.synchronize
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('Sin conexión'))
     const page = form()
     page.submit()
-    await vi.waitFor(() => expect(mocks.setters[3]).toHaveBeenLastCalledWith('Sin conexión'))
+    await vi.waitFor(() => expect(mocks.setters[4]).toHaveBeenLastCalledWith('Sin conexión'))
     expect(mocks.navigate).not.toHaveBeenCalled()
     page.submit()
     await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce())

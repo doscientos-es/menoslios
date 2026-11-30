@@ -1,31 +1,44 @@
 import { useBlocker, useNavigate } from '@tanstack/react-router'
 import { useRef, useState, type FormEvent } from 'react'
 
+import { appendEstimateSuggestion, type EstimateDraftProposal } from '@/features/ai'
 import type { EstimateFormat } from '@/shared/domain/estimate-document'
 import type { Estimate } from '@/shared/domain/types'
 import { newId, synchronizeStoreSaves, useSaveStatus, useTenantData } from '@/shared/store/store'
 
 import { submitEstimateDraft } from '../application/estimate-actions'
+import { seedEstimateProposal } from '../domain/estimate-from-proposal'
 import { buildEstimateDraft, type EstimatePurpose } from '../domain/new-estimate'
 import { EstimateDraftProvider } from './estimate-draft-context'
 import { EstimateEditorPage } from './estimate-editor-page'
+import { EstimateProposalReview } from './estimate-proposal-review'
 
 export function EstimateCreatePage({
   clientId = '',
   title = '',
   format = 'sections',
   purpose = 'contract',
+  proposal,
+  proposalDraftId,
+  onProposalSaved,
 }: {
   clientId?: string
   title?: string
   format?: EstimateFormat
   purpose?: EstimatePurpose
+  proposal?: EstimateDraftProposal
+  proposalDraftId?: string
+  onProposalSaved?: (draftId: string) => void
 }) {
-  const { tenant } = useTenantData()
+  const { tenant, clients } = useTenantData()
   const navigate = useNavigate()
-  const [draft, setDraft] = useState(() =>
-    buildEstimateDraft(tenant, clientId, title, format, newId, new Date(), purpose),
-  )
+  const [initial] = useState(() => {
+    const base = buildEstimateDraft(tenant, clientId, title, format, newId, new Date(), purpose)
+    return proposal
+      ? seedEstimateProposal({ ...base, id: proposalDraftId ?? base.id }, proposal, clients, newId)
+      : { draft: base, pendingLines: [] }
+  })
+  const [draft, setDraft] = useState(initial.draft)
   const draftRef = useRef(draft)
   const submitted = useRef(false)
   const saved = useRef(false)
@@ -33,6 +46,10 @@ export function EstimateCreatePage({
   const [synchronizing, setSynchronizing] = useState(false)
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  const [pendingLines, setPendingLines] = useState(() =>
+    initial.pendingLines.map((line, id) => ({ id, line })),
+  )
+  const handledLines = useRef(new Set<number>())
   const status = useSaveStatus()
   const busy = synchronizing || (pending && status.state !== 'error')
 
@@ -56,6 +73,10 @@ export function EstimateCreatePage({
     if (busy || submitting.current) return
     // Keyboard submission must also commit inputs that normally commit on blur.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    if (pendingLines.length) {
+      setError('Completa o quita las partidas pendientes antes de guardar.')
+      return
+    }
     if (!event.currentTarget.reportValidity()) return
     submitting.current = true
     setSynchronizing(true)
@@ -74,12 +95,19 @@ export function EstimateCreatePage({
         params: { estimateId: draftRef.current.id },
         replace: true,
       })
+      if (proposalDraftId) onProposalSaved?.(proposalDraftId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo crear el presupuesto.')
     } finally {
       submitting.current = false
       setSynchronizing(false)
     }
+  }
+
+  function discardPendingLine(id: number) {
+    handledLines.current.add(id)
+    setPendingLines((previous) => previous.filter((item) => item.id !== id))
+    setError(null)
   }
 
   return (
@@ -89,6 +117,7 @@ export function EstimateCreatePage({
         patch,
         busy,
         submitted: pending,
+        fromProposal: Boolean(proposal),
         error:
           error ??
           (pending && status.state === 'error'
@@ -102,7 +131,27 @@ export function EstimateCreatePage({
         }}
       >
         <fieldset disabled={busy} className="min-w-0">
-          <EstimateEditorPage estimateId={draft.id} />
+          <EstimateEditorPage
+            estimateId={draft.id}
+            proposalReview={
+              <EstimateProposalReview
+                lines={pendingLines}
+                onDiscard={discardPendingLine}
+                onAdd={(id, line) => {
+                  if (handledLines.current.has(id) || submitted.current) return false
+                  const result = appendEstimateSuggestion(
+                    draftRef.current,
+                    { message: 'Partida revisada', lines: [line] },
+                    newId,
+                  )
+                  if (!result.patch.lines) return false
+                  patch(draftRef.current.id, result.patch)
+                  discardPendingLine(id)
+                  return true
+                }}
+              />
+            }
+          />
         </fieldset>
       </form>
     </EstimateDraftProvider>

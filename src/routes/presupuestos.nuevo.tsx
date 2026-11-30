@@ -1,11 +1,17 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 
+import { useEstimateReviews } from '@/features/ai'
 import { requirePermission } from '@/features/auth'
 import { EstimateCreatePage } from '@/features/estimates/ui/estimate-create-page'
+import { PageNotFound } from '@/shared/ui/page-states'
 
 export const Route = createFileRoute('/presupuestos/nuevo')({
   beforeLoad: requirePermission('estimates:write'),
   validateSearch: (search: Record<string, unknown>) => ({
+    ...(typeof search.review === 'string' &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(search.review)
+      ? { review: search.review }
+      : {}),
     clientId: typeof search.clientId === 'string' ? search.clientId : '',
     title: typeof search.title === 'string' ? search.title : '',
     format: search.format === 'table' ? ('table' as const) : ('sections' as const),
@@ -16,5 +22,34 @@ export const Route = createFileRoute('/presupuestos/nuevo')({
 
 function CreateRoute() {
   const search = Route.useSearch()
-  return <EstimateCreatePage {...search} />
+  const reviews = useEstimateReviews()
+  const review = search.review ? reviews?.byDraftId(search.review) : undefined
+  if (search.review && !review) {
+    return (
+      <PageNotFound
+        title="Esta propuesta ya no está disponible"
+        description="Comprueba si ya guardaste el borrador. Si no, vuelve al chat para preparar otra propuesta."
+        backTo="/presupuestos"
+        backLabel="Ver mis presupuestos"
+      />
+    )
+  }
+  if (review?.saved) {
+    return (
+      <Navigate to="/presupuestos/$estimateId" params={{ estimateId: review.draftId }} replace />
+    )
+  }
+  return (
+    <EstimateCreatePage
+      key={review?.draftId ?? 'new-estimate'}
+      {...search}
+      {...(review && reviews
+        ? {
+            proposal: review.proposal,
+            proposalDraftId: review.draftId,
+            onProposalSaved: reviews.markSaved,
+          }
+        : {})}
+    />
+  )
 }

@@ -41,6 +41,7 @@ import {
   ChatProposal,
   ChatWelcome,
 } from './chat-presentation'
+import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
 import { RecordProposal } from './record-proposal'
 
@@ -70,6 +71,7 @@ export function AiChatPanel({
   const access = useAiAccess(tenantId, userId)
   const credits = useAiCredits(tenantId, access.data ? userId : undefined)
   const queryClient = useQueryClient()
+  const estimateReviews = useEstimateReviews()
   const data = useTenantData()
   const session = useSession()
   const procurement = useModuleEnabled(tenantId, 'procurement')
@@ -248,6 +250,10 @@ export function AiChatPanel({
   useEffect(() => {
     if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
   }, [completedClientProposalId])
+  const completedEstimateToolIds = estimateReviews?.completedToolIds
+  useEffect(() => {
+    for (const id of completedEstimateToolIds ?? []) completedProposals.current.add(id)
+  }, [completedEstimateToolIds])
   useEffect(
     () => () => {
       void stop()
@@ -604,95 +610,72 @@ export function AiChatPanel({
                     ) : null
                   }
                   if (
-                    (part.type === 'tool-proponer_partidas' ||
-                      part.type === 'tool-proponer_presupuesto') &&
+                    part.type === 'tool-proponer_presupuesto' &&
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
-                    const draft =
-                      part.type === 'tool-proponer_presupuesto'
-                        ? estimateDraftProposalSchema.safeParse(part.input)
-                        : null
-                    const proposal =
-                      part.type === 'tool-proponer_partidas'
-                        ? estimateSuggestionSchema.safeParse(part.input)
-                        : null
-                    const suggestion = draft?.success
-                      ? draft.data.suggestion
-                      : proposal?.success
-                        ? proposal.data
-                        : null
-                    const proposedClient = draft?.success
-                      ? data.clients.find(
-                          (client) => client.id === draft.data.clientId && !client.archivedAt,
-                        )
-                      : null
-                    const proposedTitle = draft?.success ? (draft.data.title ?? '') : ''
-                    const draftReady = part.type !== 'tool-proponer_presupuesto' || target?.isNew
-                    return suggestion ? (
+                    const parsed = estimateDraftProposalSchema.safeParse(part.input)
+                    if (!parsed.success) return null
+                    const { clientId, title, suggestion } = parsed.data
+                    const client = data.clients.find(
+                      (item) =>
+                        item.id === clientId && item.tenantId === tenantId && !item.archivedAt,
+                    )
+                    const key = `${message.id}:${part.toolCallId}`
+                    const previousReview = estimateReviews?.byMessage(key)
+                    const mayReview = estimateReviews && can(session?.role, 'estimates:write')
+                    return (
+                      <EstimateSuggestionPreview
+                        key={index}
+                        suggestion={suggestion}
+                        review={{
+                          title: title?.trim() || 'Presupuesto sin título',
+                          client: client?.name ?? 'Cliente pendiente',
+                          ...(mayReview && previousReview?.saved
+                            ? { savedId: previousReview.draftId }
+                            : {}),
+                          onOpen: mayReview
+                            ? () => {
+                                onOpenChange(false)
+                                if (previousReview?.saved) return
+                                const review = estimateReviews.stage(
+                                  key,
+                                  part.toolCallId,
+                                  parsed.data,
+                                )
+                                void navigate({
+                                  to: '/presupuestos/nuevo',
+                                  search: {
+                                    review: review.draftId,
+                                    clientId: '',
+                                    title: '',
+                                    format: 'table',
+                                    purpose: 'work',
+                                  },
+                                })
+                              }
+                            : undefined,
+                        }}
+                      />
+                    )
+                  }
+                  if (
+                    part.type === 'tool-proponer_partidas' &&
+                    (part.state === 'input-available' || part.state === 'output-available')
+                  ) {
+                    const parsed = estimateSuggestionSchema.safeParse(part.input)
+                    if (!parsed.success) return null
+                    const suggestion = parsed.data
+                    const disabled =
+                      !target ||
+                      !can(session?.role, 'estimates:write') ||
+                      applied.has(part.toolCallId)
+                    return (
                       <div key={index} className="space-y-3">
-                        {draft?.success ? (
-                          <p className="text-sm">
-                            {proposedTitle || 'Presupuesto sin título'} ·{' '}
-                            {proposedClient?.name ?? 'Cliente pendiente'}
-                          </p>
-                        ) : null}
-                        {draft?.success && target?.isNew ? (
-                          <p className="text-muted-foreground text-xs">
-                            Puedes añadir las partidas al borrador abierto. Revisa su título y
-                            cliente en el formulario.
-                          </p>
-                        ) : null}
-                        {(!target ||
-                          (part.type === 'tool-proponer_presupuesto' && !target.isNew)) &&
-                        can(session?.role, 'estimates:write') ? (
-                          <div className="flex flex-wrap gap-2">
-                            {(
-                              [
-                                { format: 'table', purpose: 'work', label: 'Abrir como obra' },
-                                {
-                                  format: 'sections',
-                                  purpose: 'contract',
-                                  label: 'Abrir como servicio',
-                                },
-                              ] as const
-                            ).map((choice) => (
-                              <Button
-                                key={choice.purpose}
-                                type="button"
-                                variant="outline"
-                                onPress={() => {
-                                  void navigate({
-                                    to: '/presupuestos/nuevo',
-                                    search: {
-                                      clientId: proposedClient?.id ?? '',
-                                      title: proposedTitle,
-                                      format: choice.format,
-                                      purpose: choice.purpose,
-                                    },
-                                  })
-                                }}
-                              >
-                                {choice.label}
-                              </Button>
-                            ))}
-                          </div>
-                        ) : null}
                         <EstimateSuggestionPreview
                           suggestion={suggestion}
-                          disabled={
-                            !target ||
-                            !draftReady ||
-                            !can(session?.role, 'estimates:write') ||
-                            applied.has(part.toolCallId)
-                          }
+                          disabled={disabled}
                           onApply={() => {
-                            if (
-                              !target ||
-                              !draftReady ||
-                              !can(session?.role, 'estimates:write') ||
-                              applied.has(part.toolCallId)
-                            )
-                              return
+                            if (!target || disabled) return
                             const { patch, incomplete } = appendEstimateSuggestion(
                               target.estimate,
                               suggestion,
@@ -716,7 +699,7 @@ export function AiChatPanel({
                           </p>
                         ) : null}
                       </div>
-                    ) : null
+                    )
                   }
                   return null
                 })}

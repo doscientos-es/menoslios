@@ -7,6 +7,7 @@ import type { Estimate } from '@/shared/domain/types'
 
 import { useAiAccess } from '../application/ai-access'
 import type { ClientProposal, ClientProposalProgress } from '../domain/chat-tools'
+import { EstimateReviewsProvider } from './estimate-reviews-context'
 const AiChatPanel = lazy(() =>
   import('./chat-panel').then((module) => ({ default: module.AiChatPanel })),
 )
@@ -45,7 +46,11 @@ type AiChatProviderProps = {
 }
 
 export function AiChatProvider(props: AiChatProviderProps) {
-  return <ScopedAiChatProvider key={`${props.tenantId}:${props.userId}`} {...props} />
+  return (
+    <EstimateReviewsProvider key={`${props.tenantId}:${props.userId}`}>
+      <ScopedAiChatProvider {...props} />
+    </EstimateReviewsProvider>
+  )
 }
 
 function ScopedAiChatProvider({

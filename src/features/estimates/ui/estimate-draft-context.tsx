@@ -9,6 +9,7 @@ type EstimateDraft = {
   patch: typeof patchEstimate
   busy: boolean
   submitted: boolean
+  fromProposal?: boolean
   error: string | null
 }
 

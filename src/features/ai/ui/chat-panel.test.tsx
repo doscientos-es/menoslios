@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     extra_remaining: number
   } | null,
   inventory: true,
+  role: 'admin',
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
   prepareRequest: null as
@@ -85,7 +86,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }))
 vi.mock('@/features/auth', () => ({
-  useSession: () => ({ role: 'admin' }),
+  useSession: () => ({ role: mocks.role }),
   can: (role: string) => role === 'admin',
 }))
 vi.mock('@/features/product-modules', () => ({ useModuleEnabled: () => mocks.inventory }))
@@ -95,7 +96,14 @@ vi.mock('../application/search-records', () => ({
 vi.mock('@/shared/store/store', () => ({
   newId: () => 'line-id',
   useTenantData: () => ({
-    clients: [{ id: 'client-id', name: 'Marta', archivedAt: null }],
+    clients: [
+      {
+        id: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+        tenantId: 'otro-tenant',
+        name: 'Marta',
+        archivedAt: null,
+      },
+    ],
     estimates: [],
   }),
 }))
@@ -118,6 +126,7 @@ vi.mock('./chat-attachments', () => ({ ChatAttachments: () => <div>Adjuntos</div
 
 import type { DraftTarget } from './chat-context'
 import { AiChatPanel } from './chat-panel'
+import { EstimateReviewsProvider } from './estimate-reviews-context'
 
 beforeEach(() => {
   mocks.messages = []
@@ -125,6 +134,7 @@ beforeEach(() => {
   mocks.status = 'ready'
   mocks.credits = { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 }
   mocks.inventory = true
+  mocks.role = 'admin'
   mocks.prepareRequest = null
   mocks.buttons.clear()
   vi.clearAllMocks()
@@ -137,18 +147,20 @@ function render(
   completedClientProposalId: string | null = null,
 ) {
   const html = renderToStaticMarkup(
-    <AiChatPanel
-      open
-      onOpenChange={vi.fn()}
-      prompt=""
-      onPromptUsed={vi.fn()}
-      tenantId="tenant"
-      userId="user"
-      onCreateClient={onCreateClient}
-      onClientProgress={onClientProgress}
-      completedClientProposalId={completedClientProposalId}
-      target={target}
-    />,
+    <EstimateReviewsProvider>
+      <AiChatPanel
+        open
+        onOpenChange={vi.fn()}
+        prompt=""
+        onPromptUsed={vi.fn()}
+        tenantId="tenant"
+        userId="user"
+        onCreateClient={onCreateClient}
+        onClientProgress={onClientProgress}
+        completedClientProposalId={completedClientProposalId}
+        target={target}
+      />
+    </EstimateReviewsProvider>,
   )
   return { html, onCreateClient, onClientProgress }
 }
@@ -387,7 +399,12 @@ it('shows proposed client data and opens the real form only on confirmation', ()
   expect(onCreateClient).toHaveBeenCalledWith(proposal, 'call')
 })
 
-it('only enables a new estimate proposal for an open new draft', () => {
+it('opens a new editor on review with an opaque reference and no changes to the current draft', () => {
+  const proposal = {
+    title: 'Reforma',
+    clientId: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+    suggestion: { message: 'Propuesta', lines: [] },
+  }
   mocks.messages = [
     {
       id: 'a',
@@ -397,26 +414,43 @@ it('only enables a new estimate proposal for an open new draft', () => {
           type: 'tool-proponer_presupuesto',
           toolCallId: 'call',
           state: 'output-available',
-          input: {
-            title: 'Reforma',
-            clientId: null,
-            suggestion: { message: 'Propuesta', lines: [] },
-          },
+          input: proposal,
           output: {},
         },
       ],
     },
   ]
+  const apply = vi.fn()
   const target = {
     estimate: { id: 'existing', number: 'P-1', title: 'Anterior' },
-    apply: vi.fn(),
+    apply,
     isNew: false,
   } as unknown as DraftTarget
   render(vi.fn(), target)
-  expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }))
-  expect(mocks.buttons.has('Abrir como obra')).toBe(true)
-  mocks.buttons.clear()
-  render(vi.fn(), { ...target, isNew: true })
-  expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: false }))
-  expect(mocks.buttons.has('Abrir como obra')).toBe(false)
+  expect(mocks.navigate).not.toHaveBeenCalled()
+  expect(mocks.preview).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      review: expect.objectContaining({
+        title: 'Reforma',
+        client: 'Cliente pendiente',
+        onOpen: expect.any(Function),
+      }),
+    }),
+  )
+  const details = mocks.preview.mock.lastCall?.[0].review as { onOpen: () => void }
+  details.onOpen()
+  details.onOpen()
+  expect(mocks.navigate).toHaveBeenCalledWith({
+    to: '/presupuestos/nuevo',
+    search: { review: 'line-id', clientId: '', title: '', format: 'table', purpose: 'work' },
+  })
+  expect(apply).not.toHaveBeenCalled()
+
+  mocks.role = 'viewer'
+  render(vi.fn(), target)
+  expect(mocks.preview).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      review: { title: 'Reforma', client: 'Cliente pendiente', onOpen: undefined },
+    }),
+  )
 })

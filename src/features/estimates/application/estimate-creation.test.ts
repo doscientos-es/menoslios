@@ -19,6 +19,11 @@ import {
   tenantToRow,
 } from '@/shared/store/supabase-mappers'
 
+import {
+  editableProposedLine,
+  seedEstimateProposal,
+  validatedProposedLine,
+} from '../domain/estimate-from-proposal'
 import { changeSectionPrice } from '../domain/estimate-section-price'
 import { buildEstimateDraft, estimatePurposePatch, newEstimateError } from '../domain/new-estimate'
 import {
@@ -81,6 +86,78 @@ function completeDraft(): Estimate {
 const saved = () => vi.waitFor(() => expect(getSaveStatus().state).toBe('saved'))
 
 describe('explicit estimate creation', () => {
+  it('reopens a reviewed AI draft from the saved repository without reserving a duplicate number', async () => {
+    const raw = buildEstimateDraft(data.tenant, '', '', 'table', newId, new Date(), 'work')
+    const proposalLine = {
+      description: 'Instalación',
+      details: 'En el local',
+      kind: 'labor' as const,
+      unit: 'hora',
+      quantity: 2,
+      unitPriceCents: 12_500,
+    }
+    const pending = { ...proposalLine, description: 'Revisión', unitPriceCents: null }
+    const { draft, pendingLines } = seedEstimateProposal(
+      raw,
+      {
+        title: 'Instalación puntual',
+        clientId: 'client',
+        suggestion: { message: 'Revisa la propuesta', lines: [proposalLine, pending] },
+      },
+      data.clients,
+      newId,
+    )
+
+    expect(draft.title).toBe('Instalación puntual')
+    expect(draft.clientId).toBe('client')
+    expect(draft.lines).toMatchObject([proposalLine])
+    expect(pendingLines).toEqual([pending])
+    expect(currentTenantData()?.estimates).toEqual([])
+    expect(save).not.toHaveBeenCalled()
+    expect(validatedProposedLine(editableProposedLine(pending))).toBeNull()
+    expect(validatedProposedLine({ ...editableProposedLine(pending), price: 'gratis' })).toBeNull()
+    expect(
+      validatedProposedLine({ ...editableProposedLine(pending), price: '0' })?.unitPriceCents,
+    ).toBe(0)
+
+    // Review the document and explicitly leave the second, unpriced line out.
+    submitEstimateDraft(draft)
+    await saved()
+    submitEstimateDraft(draft)
+    await saved()
+    expect(save).toHaveBeenCalledTimes(1)
+
+    const persisted = save.mock.lastCall?.[1]
+    expect(persisted).toBeDefined()
+    if (!persisted) throw new Error('Missing persisted draft')
+    setRepository({ load: async () => persisted, save })
+    await hydrateStore()
+
+    expect(currentTenantData()?.tenant.nextEstimateNumber).toBe(2)
+    expect(currentTenantData()?.estimates).toMatchObject([
+      { id: raw.id, title: draft.title, status: 'draft', lines: [proposalLine] },
+    ])
+  })
+
+  it('keeps unknown title and external or archived clients unset in an AI proposal', () => {
+    const raw = buildEstimateDraft(data.tenant, '', '', 'table', newId)
+    const proposed = {
+      title: null,
+      clientId: 'client',
+      suggestion: { message: 'Propuesta', lines: [] },
+    }
+    const client = data.clients[0]!
+    for (const candidate of [
+      { ...client, tenantId: 'another' },
+      { ...client, archivedAt: '2026-11-30' },
+    ]) {
+      const imported = seedEstimateProposal(raw, proposed, [candidate], newId).draft
+      expect(imported).toMatchObject({ title: '', clientId: '' })
+      expect(() => submitEstimateDraft(imported)).toThrow('Selecciona un cliente.')
+    }
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('rejects payment for an unsubmitted estimate without queuing a ledger entry', () => {
     const draft = completeDraft()
     const milestone = { id: 'milestone', label: 'Señal', percent: 100 }
