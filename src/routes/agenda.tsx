@@ -10,7 +10,8 @@ export const Route = createFileRoute('/agenda')({
   loader: ({ deps }) => {
     throw redirect({
       to: '/trabajos',
-      search: deps,
+      // Old links that specify a period implied the calendar; bare links can use the responsive default.
+      search: deps.period && !deps.view ? { ...deps, view: 'calendar' } : deps,
       replace: true,
     })
   },

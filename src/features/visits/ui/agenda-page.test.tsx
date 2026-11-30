@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   search: {} as WorkPlanningSearch,
   visits: [] as VisitSummary[],
+  listPlanning: vi.fn(),
+  queryVisits: undefined as undefined | (() => unknown),
   selectedVisitId: null as string | null,
   role: 'admin',
   activeTenantId: 'tenant-1',
@@ -152,8 +154,9 @@ vi.mock('@/shared/ui/calendar-details-dialog', () => ({
 vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
-  useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+  useQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn?: () => unknown }) => {
     mocks.queryKeys.push(queryKey)
+    if (queryKey[0] === 'office-visits' && queryKey[2] !== 'resolution') mocks.queryVisits = queryFn
     return {
       isSuccess: queryKey[0] === 'office-visits' && mocks.visitsLoaded,
       isFetching: queryKey[0] === 'office-visits' && mocks.visitsFetching,
@@ -195,7 +198,7 @@ vi.mock('../application/visit-actions', () => ({
   createServiceVisit: mocks.create,
   replanServiceVisit: mocks.replan,
   replanContractDay: mocks.replanContract,
-  listPlanningVisits: vi.fn(),
+  listPlanningVisits: mocks.listPlanning,
   listTechnicians: vi.fn(),
   transitionServiceVisit: vi.fn(),
 }))
@@ -256,6 +259,7 @@ describe('AgendaPage: nueva visita', () => {
     mocks.knownClients = []
     mocks.visitsLoaded = false
     mocks.wide = true
+    mocks.queryVisits = undefined
     mocks.visitsFetching = false
     mocks.change = undefined
     mocks.click = undefined
@@ -348,6 +352,45 @@ describe('AgendaPage: nueva visita', () => {
     expect(filtered).toContain('aria-label="Ver visita solapada: Consulta mañana"')
     expect(filtered).not.toContain('Sin responsable')
     expect(filtered).not.toContain('Asignar visita')
+  })
+
+  it('checks the next day for midnight overlaps without listing visits outside the day', () => {
+    mocks.wide = false
+    mocks.visitsLoaded = true
+    mocks.search = { date: '2026-11-13' }
+    const fixture: VisitSummary = {
+      id: 'late',
+      title: 'Visita nocturna',
+      client_name: 'Cliente',
+      location_name: '',
+      address: '',
+      timezone: 'Europe/Madrid',
+      scheduled_start_at: '2026-11-13T22:00:00Z',
+      scheduled_end_at: '2026-11-14T01:00:00Z',
+      status: 'scheduled',
+      assigned_user_id: 'owner',
+      assigned_user_name: 'Responsable',
+      work_team_id: null,
+      work_team_name: '',
+      priority: 'normal',
+      notes: '',
+      updated_at: 'initial',
+    }
+    mocks.visits = [
+      fixture,
+      {
+        ...fixture,
+        id: 'tomorrow',
+        title: 'Visita del día siguiente',
+        scheduled_start_at: '2026-11-14T00:00:00Z',
+        scheduled_end_at: '2026-11-14T02:00:00Z',
+      },
+    ]
+    const html = render()
+    mocks.queryVisits?.()
+    expect(mocks.listPlanning).toHaveBeenCalledWith('tenant-1', '2026-11-12', '2026-11-14', null)
+    expect(html).toContain('Solape de horario · Visita del día siguiente')
+    expect(html).not.toContain('>Visita del día siguiente</p>')
   })
 
   it('only mounts the upcoming resolution queue for a company admin', () => {

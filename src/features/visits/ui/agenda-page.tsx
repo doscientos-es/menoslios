@@ -156,7 +156,8 @@ export function AgendaPage() {
   const queryKey = ['office-visits', tenant.id, from, to, filterTechnicianId, queryPage]
   const visits = useQuery({
     queryKey,
-    queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), to, null),
+    // Include boundary days for overnight conflicts; visible rows still respect the selected period.
+    queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), moveDays(to, 1), null),
   })
   const teams = useQuery(workTeamsQuery(tenant.id))
   const visibleVisits = (visits.data ?? [])
