@@ -31,6 +31,8 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const opened = search.contacts === 'importar' || search.contacts === 'error'
+  const disabled = status.data?.enabled === false
+  const canImport = status.data?.enabled === true && !status.isError
 
   async function start() {
     if (busy) return
@@ -57,8 +59,6 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
     go(undefined)
   }
 
-  if (!status.data?.enabled && !opened) return null
-
   return (
     <Card variant="flat" className={opened ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
       <CardHeader>
@@ -66,7 +66,9 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
           <span className="bg-muted/60 flex size-11 items-center justify-center rounded-lg">
             <AddressBook className="size-6" aria-hidden="true" />
           </span>
-          <Badge variant="neutral">Solo lectura</Badge>
+          {status.data ? (
+            <Badge variant="neutral">{disabled ? 'En pruebas' : 'Solo lectura'}</Badge>
+          ) : null}
         </div>
         <CardTitle>
           <h3>Contactos de Google</h3>
@@ -76,7 +78,26 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {opened && status.data?.connected ? (
+        {status.isPending ? <output>Comprobando disponibilidad…</output> : null}
+        {status.isError ? (
+          <div className="space-y-2">
+            <p role="alert" className="text-destructive">
+              {status.error instanceof GoogleContactsError
+                ? status.error.message
+                : 'No se pudo comprobar la importación.'}
+            </p>
+            <Button variant="outline" onPress={() => void status.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
+        {disabled && !status.isError ? (
+          <p className="text-muted-foreground text-sm">
+            Todavía no puedes conectar Google. Mientras tanto, puedes importar un CSV desde
+            Clientes.
+          </p>
+        ) : null}
+        {opened && canImport && status.data?.connected ? (
           <GoogleContactsPicker
             key={`${tenantId}:${userId ?? ''}`}
             tenantId={tenantId}
@@ -84,25 +105,7 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
           />
         ) : opened ? (
           <>
-            {status.isPending ? <output>Comprobando si puedes usar la importación…</output> : null}
-            {status.isError ? (
-              <div className="space-y-2">
-                <p role="alert" className="text-destructive">
-                  {status.error instanceof GoogleContactsError
-                    ? status.error.message
-                    : 'No se pudo comprobar la importación.'}
-                </p>
-                <Button variant="outline" onPress={() => void status.refetch()}>
-                  Reintentar
-                </Button>
-              </div>
-            ) : null}
-            {status.data && !status.data.enabled ? (
-              <p className="text-muted-foreground">
-                Contactos de Google aún no está disponible en esta instalación.
-              </p>
-            ) : null}
-            {status.data?.enabled ? (
+            {canImport ? (
               <>
                 <p className="text-muted-foreground text-sm">
                   Solo leemos el nombre, la empresa, el email y el teléfono. Nada se copia hasta que
@@ -123,11 +126,11 @@ export function GoogleContactsSettings({ tenantId }: { tenantId: string }) {
               Volver a Integraciones
             </Button>
           </>
-        ) : (
+        ) : canImport ? (
           <Button variant="outline" onPress={() => go('importar')}>
             Importar desde Google
           </Button>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   )
