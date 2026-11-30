@@ -202,8 +202,8 @@ async function run() {
       /Nota de seguimiento conservada/,
     )
     assert.equal(generations.length, 2)
-    console.log(
-      'Mi jornada a 320 px: técnico, propuesta editable, revisión con foco, sin guardado automático, guardado explícito, fallo manual y cuenta sin permiso.',
+    process.stdout.write(
+      'Mi jornada a 320 px: técnico, propuesta editable, revisión con foco, sin guardado automático, guardado explícito, fallo manual y cuenta sin permiso.\n',
     )
   } finally {
     await browser.close()
@@ -211,6 +211,6 @@ async function run() {
 }
 
 run().catch((error) => {
-  console.error(error)
+  process.stderr.write(String(error.stack ?? error) + '\n')
   process.exitCode = 1
 })
