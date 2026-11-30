@@ -283,6 +283,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       key={`${tenant.id}:${session?.userId ?? ''}`}
       tenantId={tenant.id}
       userId={session?.userId ?? ''}
+      blockingDialogOpen={creatingCompany || activeProposal !== null || searchMode !== null}
       completedClientProposalId={
         completedClientProposal?.scope === proposalScope ? completedClientProposal.id : null
       }
