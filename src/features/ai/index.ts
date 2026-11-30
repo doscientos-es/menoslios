@@ -15,3 +15,12 @@ export {
   visitReportSuggestionLimit,
   type VisitReportSuggestion,
 } from './domain/visit-report-suggestion'
+
+export async function suggestReminderTone(
+  tenantId: string,
+  instruction: string,
+  signal: AbortSignal,
+) {
+  const { requestReminderTone } = await import('./infrastructure/request-reminder-tone')
+  return requestReminderTone(tenantId, instruction, signal)
+}
