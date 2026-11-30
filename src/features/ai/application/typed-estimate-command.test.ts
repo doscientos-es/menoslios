@@ -50,7 +50,17 @@ describe('explicit estimate commands', () => {
       latestEstimateProposal([user, assistant([proposal, { ...proposal, toolCallId: 'other' }])]),
     ).toBeNull()
     expect(
-      latestEstimateProposal([user, assistant([{ ...proposal, state: 'input-streaming' }])]),
+      latestEstimateProposal([
+        user,
+        assistant([
+          {
+            type: proposal.type,
+            toolCallId: proposal.toolCallId,
+            input: proposal.input,
+            state: 'input-streaming',
+          },
+        ]),
+      ]),
     ).toBeNull()
     expect(latestEstimateProposal([user, assistant([proposal]), assistant([])])).toBeNull()
   })

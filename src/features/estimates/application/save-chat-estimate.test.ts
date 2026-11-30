@@ -101,7 +101,7 @@ it('confirms only after real save and reuses the same id on retry', async () => 
 
 it('does not write for another user, company, untrusted client or missing price', async () => {
   await expect(
-    saveChatEstimate({ ...inputs, session: { ...session, role: 'viewer' } }),
+    saveChatEstimate({ ...inputs, session: { ...session, role: 'user' } }),
   ).resolves.toMatchObject({ saved: false })
   mocks.userId = 'other-user'
   await expect(saveChatEstimate(inputs)).resolves.toMatchObject({ saved: false })
