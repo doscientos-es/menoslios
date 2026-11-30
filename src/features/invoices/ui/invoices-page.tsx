@@ -42,6 +42,7 @@ import {
   countInvoices,
   listInvoices,
   listInvoicesForExport,
+  loadFilteredInvoiceTotal,
   loadInvoiceCollectionTotals,
 } from '../application/invoice-list-actions'
 import { buildCollectionsWorklistCsv } from '../domain/collections-worklist-csv'
@@ -104,22 +105,19 @@ export function InvoicesPage() {
   }
   const hasIssuePeriod = Boolean(desde || hasta)
   const reversedIssuePeriod = isReversedIssuePeriod(issuePeriod)
-  const filterKey = `${collection}|${status}|${clientId}|${q.trim().toLocaleLowerCase('es')}|${desde ?? ''}|${hasta ?? ''}|${today}`
+  const filters = { collection, status, clientId, query: q, today, issuePeriod }
+  const filterKey = JSON.stringify(filters)
   const pager = useServerPagination(filterKey)
   const invoiceQuery = useQuery({
     queryKey: ['invoice-list', tenantId, filterKey, pager.page, pager.pageSize],
     enabled: tab === 'emitidas' && !reversedIssuePeriod,
     queryFn: () =>
-      listInvoices(tenantId, {
-        page: pager.page - 1,
-        pageSize: pager.pageSize,
-        collection,
-        status,
-        clientId,
-        query: q,
-        today,
-        issuePeriod,
-      }),
+      listInvoices(tenantId, { ...filters, page: pager.page - 1, pageSize: pager.pageSize }),
+  })
+  const filteredTotalQuery = useQuery({
+    queryKey: ['invoice-list', tenantId, 'filtered-total', filterKey],
+    enabled: tab === 'emitidas' && !reversedIssuePeriod && (invoiceQuery.data?.count ?? 0) > 0,
+    queryFn: () => loadFilteredInvoiceTotal(tenantId, filters),
   })
   const allCountQuery = useQuery({
     queryKey: ['invoice-list-count', tenantId],
@@ -148,12 +146,6 @@ export function InvoicesPage() {
   const pendingCents = collectionTotalsQuery.data?.pendingCents ?? 0
   const overdueCents = collectionTotalsQuery.data?.overdueCents ?? 0
   const filtered = status !== 'all' || clientId !== 'all' || q !== '' || hasIssuePeriod
-  const visibleTotal = visible.reduce(
-    (sum, invoice) =>
-      sum + (collection === 'todas' ? invoice.totalCents : invoiceOutstandingCents(invoice)),
-    0,
-  )
-
   function rowAmount(invoice: Invoice) {
     return collection === 'todas' ? invoice.totalCents : invoiceOutstandingCents(invoice)
   }
@@ -219,17 +211,16 @@ export function InvoicesPage() {
   }
 
   async function exportWorklist() {
-    if (!filteredCount || exporting || !can(session?.role, 'invoices:read')) return
+    if (
+      reversedIssuePeriod ||
+      !invoiceQuery.data?.count ||
+      exporting ||
+      !can(session?.role, 'invoices:read')
+    )
+      return
     setExporting(true)
     try {
-      const invoices = await listInvoicesForExport(tenantId, {
-        collection,
-        status,
-        clientId,
-        query: q,
-        today,
-        issuePeriod,
-      })
+      const invoices = await listInvoicesForExport(tenantId, filters)
       const names = new Map(invoices.map((invoice) => [invoice.clientId, invoice.clientName]))
       downloadTextFile(
         `menoslios-cobros-${collection}-${today}.csv`,
@@ -405,8 +396,20 @@ export function InvoicesPage() {
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:ml-auto sm:flex-none">
               <output className="text-muted-foreground text-sm tabular-nums">
                 {filteredCount} {filteredCount === 1 ? 'factura' : 'facturas'}
-                {visible.length > 0 ? (
-                  <> · Importe en esta página: {formatEuros(visibleTotal)}</>
+                {filteredCount > 0 && !reversedIssuePeriod ? (
+                  filteredTotalQuery.isError ? (
+                    <> · No se pudo calcular el total</>
+                  ) : filteredTotalQuery.data !== undefined ? (
+                    <>
+                      {' '}
+                      · {collection === 'todas'
+                        ? 'Total filtrado'
+                        : 'Saldo pendiente filtrado'}:{' '}
+                      {formatEuros(filteredTotalQuery.data)}
+                    </>
+                  ) : (
+                    <> · Calculando total…</>
+                  )
                 ) : null}
               </output>
               {can(session?.role, 'invoices:read') ? (
@@ -414,7 +417,7 @@ export function InvoicesPage() {
                   size="sm"
                   variant="outline"
                   className="max-md:min-h-11"
-                  isDisabled={!filteredCount || exporting}
+                  isDisabled={reversedIssuePeriod || !invoiceQuery.data?.count || exporting}
                   aria-label="Exportar facturas filtradas a CSV"
                   onPress={() => void exportWorklist()}
                 >

@@ -38,7 +38,13 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
     queryKey[0] === 'invoice-list'
-      ? { data: { items: mocks.invoices, count: 1 }, isPending: false, isError: false }
+      ? queryKey[2] === 'filtered-total'
+        ? { data: 30000, isPending: false, isError: false }
+        : {
+            data: { items: mocks.invoices, count: mocks.search.desde ? 2 : 1 },
+            isPending: false,
+            isError: false,
+          }
       : queryKey[0] === 'invoice-list-count'
         ? { data: 2, isPending: false, isError: false }
         : { data: { pendingCents: 23141, overdueCents: 0 }, isPending: false, isError: false },
@@ -129,7 +135,10 @@ describe('lista de facturas emitidas', () => {
       const html = renderToStaticMarkup(<InvoicesPage />)
       expect(html).toContain('F-2026-003')
       expect(html).not.toContain('F-2026-002')
-      expect(html).toContain('Importe en esta página: 231,41')
+      expect(html).toContain('2 facturas')
+      expect(html).toContain('Saldo pendiente filtrado')
+      expect(html).toContain('300,00')
+      expect(html).not.toContain('Importe en esta página')
       expect(html).toContain('Emisión: del 2026-01-01 al 2026-03-31')
     } finally {
       mocks.search = { q: 'F-2026-003' }

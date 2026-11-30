@@ -1,6 +1,7 @@
 import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
+import { containsSearchPattern } from '@/shared/lib/supabase/search-pattern'
 import { invoiceFromRow } from '@/shared/store/supabase-mappers'
 
 import type { IssuePeriod } from '../domain/invoice-issue-period'
@@ -16,21 +17,25 @@ export type InvoiceListFilters = {
   issuePeriod?: IssuePeriod
 }
 
+export type InvoiceSelectionFilters = Omit<InvoiceListFilters, 'page' | 'pageSize'>
+
 export type InvoiceListItem = Invoice & { clientName: string; estimateNumber: string }
 
 function filteredQuery(
   tenantId: string,
-  filters: Omit<InvoiceListFilters, 'page' | 'pageSize'>,
+  filters: InvoiceSelectionFilters,
+  projection = '*,clients(name),estimates(number)',
   withCount = false,
-  countOnly = false,
 ) {
-  const table = createBrowserSupabaseClient().from('invoices')
-  let query = countOnly
-    ? table.select('id,clients(name),estimates(number)', { count: 'exact' })
-    : withCount
-      ? table.select('*,clients(name),estimates(number)', { count: 'exact' })
-      : table.select('*,clients(name),estimates(number)')
-  query = query.eq('tenant_id', tenantId)
+  const search = filters.query.trim()
+  // Keep presentation embeds independent of the two left-join search embeds.
+  const select = search
+    ? projection + ',client_match:clients(),estimate_match:estimates()'
+    : projection
+  let query = createBrowserSupabaseClient()
+    .from('invoices')
+    .select(select, withCount ? { count: 'exact' } : undefined)
+    .eq('tenant_id', tenantId)
 
   if (filters.collection !== 'todas') query = query.neq('status', 'paid')
   if (filters.collection === 'vencidas') query = query.lt('due_date', filters.today)
@@ -38,23 +43,20 @@ function filteredQuery(
   if (filters.clientId !== 'all') query = query.eq('client_id', filters.clientId)
   if (filters.issuePeriod?.desde) query = query.gte('issued_at', filters.issuePeriod.desde)
   if (filters.issuePeriod?.hasta) query = query.lte('issued_at', filters.issuePeriod.hasta)
-  const search = filters.query.trim()
   if (search) {
-    const pattern = escapePostgrestText(search)
-    query = query.or(
-      `number.ilike."%${pattern}%",concept.ilike."%${pattern}%",clients.name.ilike."%${pattern}%",estimates.number.ilike."%${pattern}%"`,
-    )
+    const { sqlPattern, logicPattern } = containsSearchPattern(search)
+    query = query
+      .ilike('client_match.name', sqlPattern)
+      .ilike('estimate_match.number', sqlPattern)
+      .or(
+        `number.ilike.${logicPattern},concept.ilike.${logicPattern},client_match.not.is.null,estimate_match.not.is.null`,
+      )
   }
   return query
 }
 
-function orderedQuery(
-  tenantId: string,
-  filters: Omit<InvoiceListFilters, 'page' | 'pageSize'>,
-  withCount = false,
-  countOnly = false,
-) {
-  return filteredQuery(tenantId, filters, withCount, countOnly)
+function orderedQuery(tenantId: string, filters: InvoiceSelectionFilters, withCount = false) {
+  return filteredQuery(tenantId, filters, undefined, withCount)
     .order(filters.collection === 'todas' ? 'issued_at' : 'due_date', {
       ascending: filters.collection !== 'todas',
     })
@@ -94,16 +96,16 @@ export async function listInvoices(
 
 export async function countInvoices(
   tenantId: string,
-  filters: Omit<InvoiceListFilters, 'page' | 'pageSize'>,
+  filters: InvoiceSelectionFilters,
 ): Promise<number> {
-  const { count, error } = await filteredQuery(tenantId, filters, true, true).range(0, 0)
+  const { count, error } = await filteredQuery(tenantId, filters, 'id', true).range(0, 0)
   if (error) throw new Error(error.message)
   return count ?? 0
 }
 
 export async function listInvoicesForExport(
   tenantId: string,
-  filters: Omit<InvoiceListFilters, 'page' | 'pageSize'>,
+  filters: InvoiceSelectionFilters,
 ): Promise<InvoiceListItem[]> {
   try {
     const rows = await fetchAllPages<Record<string, unknown>>(
@@ -115,6 +117,24 @@ export async function listInvoicesForExport(
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : 'No se pudieron cargar las facturas.')
   }
+}
+
+/** Same filters as CSV, but no document fields, relations or page state in the summary. */
+export async function loadFilteredInvoiceTotal(tenantId: string, filters: InvoiceSelectionFilters) {
+  const rows = await fetchAllPages<{ total_cents: number; paid_cents: number }>(
+    (from, to) =>
+      filteredQuery(tenantId, filters, 'total_cents,paid_cents')
+        .order('id', { ascending: true })
+        .range(from, to),
+    'No se pudo calcular el total de las facturas filtradas.',
+    { continueUntilEmpty: true },
+  )
+  return rows.reduce((sum, row) => {
+    const total = Number(row.total_cents)
+    return (
+      sum + (filters.collection === 'todas' ? total : Math.max(0, total - Number(row.paid_cents)))
+    )
+  }, 0)
 }
 
 export async function loadInvoiceCollectionTotals(tenantId: string, today: string) {
@@ -159,8 +179,4 @@ export async function loadInvoice(
     .maybeSingle()
   if (error) throw new Error(error.message)
   return data ? mapInvoice(data as Record<string, unknown>) : null
-}
-
-function escapePostgrestText(value: string): string {
-  return value.replace(/[\\"%_]/g, (character) => `\\${character}`)
 }

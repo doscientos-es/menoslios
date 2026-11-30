@@ -2,6 +2,7 @@ export {
   countInvoices,
   listInvoices,
   listInvoicesForExport,
+  loadFilteredInvoiceTotal,
   loadInvoice,
   loadInvoiceCollectionTotals,
 } from '../infrastructure/invoice-list-repository'

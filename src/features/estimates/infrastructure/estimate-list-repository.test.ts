@@ -8,6 +8,7 @@ const { query, from } = vi.hoisted(() => {
     eq: vi.fn(),
     lt: vi.fn(),
     or: vi.fn(),
+    ilike: vi.fn(),
     order: vi.fn(),
     range: vi.fn(),
   }
@@ -21,7 +22,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   from.mockReturnValue(query)
-  for (const method of ['select', 'eq', 'lt', 'or', 'order'] as const)
+  for (const method of ['select', 'eq', 'lt', 'ilike', 'or', 'order'] as const)
     query[method].mockReturnValue(query)
   query.range.mockResolvedValue({
     data: [
@@ -56,8 +57,9 @@ describe('estimate list repository', () => {
       ['status', 'sent'],
     ])
     expect(query.lt).toHaveBeenCalledWith('valid_until', '2026-11-29')
+    expect(query.ilike).toHaveBeenCalledWith('client_match.name', '%Mantenimiento%')
     expect(query.or).toHaveBeenCalledWith(
-      'number.ilike."%Mantenimiento%",title.ilike."%Mantenimiento%",clients.name.ilike."%Mantenimiento%"',
+      'number.ilike."%Mantenimiento%",title.ilike."%Mantenimiento%",client_match.not.is.null',
     )
     expect(query.order.mock.calls).toEqual([
       ['valid_until', { ascending: true, nullsFirst: false }],
@@ -74,10 +76,10 @@ describe('estimate list repository', () => {
 
   it('counts from a lightweight id-only query and includes status-label matches', async () => {
     await countEstimates('tenant', { query: 'acept' })
-    expect(query.select).toHaveBeenCalledWith('id,clients(name)', { count: 'exact' })
+    expect(query.select).toHaveBeenCalledWith('id,client_match:clients()', { count: 'exact' })
     expect(query.range).toHaveBeenCalledWith(0, 0)
     expect(query.or).toHaveBeenCalledWith(
-      'number.ilike."%acept%",title.ilike."%acept%",clients.name.ilike."%acept%",status.eq.accepted',
+      'number.ilike."%acept%",title.ilike."%acept%",client_match.not.is.null,status.eq.accepted',
     )
   })
 })
