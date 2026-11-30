@@ -91,6 +91,28 @@ describe('Redsys subscription provider', () => {
     })
   })
 
+  it('encodes the full annual amount for 1000 seats and modules in the signed sandbox form', () => {
+    const form = firstPaymentForm({
+      config,
+      order,
+      amountCents: 11_680_977,
+      notifyUrl: 'https://example.test/notify',
+      okUrl: 'https://example.test/bienvenida?pago=ok',
+      koUrl: 'https://example.test/bienvenida?pago=cancelado',
+    })
+    expect(new URL(form.url).hostname).toBe('sis-t.redsys.es')
+    expect(JSON.parse(Buffer.from(form.merchantParameters, 'base64url').toString())).toMatchObject({
+      DS_MERCHANT_AMOUNT: '11680977',
+      DS_MERCHANT_ORDER: order,
+      DS_MERCHANT_CURRENCY: '978',
+    })
+    const cipher = createCipheriv('aes-128-cbc', config.secretKey, Buffer.alloc(16))
+    const key = Buffer.concat([cipher.update(order, 'utf8'), cipher.final()]).toString('base64')
+    expect(form.signature).toBe(
+      createHmac('sha512', key).update(form.merchantParameters).digest('base64url'),
+    )
+  })
+
   it('accepts a signed notification with the terminal in its numeric form', () => {
     const { params, signature } = callback()
     expect(redsysTerminalMatches('1', '001')).toBe(true)

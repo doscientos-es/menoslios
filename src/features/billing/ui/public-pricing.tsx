@@ -10,7 +10,7 @@ import { billingCatalogQuery } from '../application/billing-actions'
 import {
   catalogQuote,
   formatEuros,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   smallestRateFor,
   type Interval,
 } from '../domain/plans'
@@ -46,13 +46,13 @@ export function PublicPricing({ viewer }: { viewer: 'guest' | 'admin' | 'worker'
   const valid = Number.isInteger(seats) && seats >= 1
   const standard = rates.data?.filter((rate) => rate.plan === 'standard') ?? []
   const base = standard[0]
-  const rate = valid && seats <= MAX_SCALE_PLAN_MEMBERS ? smallestRateFor(standard, seats) : null
+  const rate = valid && seats <= MAX_BILLING_SEATS ? smallestRateFor(standard, seats) : null
   const quote = rate ? catalogQuote(rate, period) : null
   const saving = base ? base.monthly_cents * 12 - base.yearly_cents : 0
   const hasTwoMonths = Boolean(base && base.monthly_cents > 0 && saving === base.monthly_cents * 2)
   const unit = period === 'year' ? 'año' : 'mes'
   const adjustSeats = (by: number) =>
-    setSeats(String(Math.max(1, Math.min(MAX_SCALE_PLAN_MEMBERS, (valid ? seats : 1) + by))))
+    setSeats(String(Math.max(1, Math.min(MAX_BILLING_SEATS, (valid ? seats : 1) + by))))
 
   return (
     <main className="public-flow">
@@ -131,6 +131,7 @@ export function PublicPricing({ viewer }: { viewer: 'guest' | 'admin' | 'worker'
                   type="number"
                   inputMode="numeric"
                   min={1}
+                  max={MAX_BILLING_SEATS}
                   step={1}
                   value={seatsText}
                   onChange={(event) => setSeats(event.currentTarget.value)}
@@ -139,7 +140,7 @@ export function PublicPricing({ viewer }: { viewer: 'guest' | 'admin' | 'worker'
                 <button
                   type="button"
                   aria-label="Añadir una plaza"
-                  disabled={valid && seats >= MAX_SCALE_PLAN_MEMBERS}
+                  disabled={valid && seats >= MAX_BILLING_SEATS}
                   onClick={() => adjustSeats(1)}
                   className="grid size-10 place-items-center rounded-lg bg-[#edf5e5] disabled:opacity-40"
                 >
@@ -158,7 +159,7 @@ export function PublicPricing({ viewer }: { viewer: 'guest' | 'admin' | 'worker'
                 </button>
               </div>
             ) : null}
-            {rates.isSuccess && valid && seats > MAX_SCALE_PLAN_MEMBERS ? <CustomPlanCard /> : null}
+            {rates.isSuccess && valid && seats > MAX_BILLING_SEATS ? <CustomPlanCard /> : null}
             {rates.isSuccess && !base ? (
               <p role="alert" className="flow-muted text-sm">
                 La tarifa por persona no está disponible ahora.

@@ -34,12 +34,13 @@ describe('manual company provisioning in PostgreSQL', () => {
     mode: 'external' | 'test' | 'courtesy',
     email = 'verified@example.com',
     request: string = crypto.randomUUID(),
+    seats = 3,
   ) =>
     (
       await db.query<{ id: string }>(
         `select public.superadmin_create_manual_company($1,' Taller ' || $2,$3,$2,'standard','year',
-          3,case when $2 = 'external' then (now() at time zone 'Europe/Madrid')::date + 7 end,0,array['procurement','procurement']) as id`,
-        [request, mode, email],
+          $4,case when $2 = 'external' then (now() at time zone 'Europe/Madrid')::date + 7 end,0,array['procurement','procurement']) as id`,
+        [request, mode, email, seats],
       )
     ).rows[0]?.id
 
@@ -71,10 +72,13 @@ describe('manual company provisioning in PostgreSQL', () => {
         subscription_status text not null default 'trialing', is_complimentary boolean not null default false,
         billing_interval text, current_period_end timestamptz, cancel_at_period_end boolean not null default false,
         created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
-        trial_ends_at timestamptz, past_due_since timestamptz, billing_seats integer, billing_net_cents integer,
-        billing_vat_percent integer default 21, billing_paid_vat_percent integer default 21,
+        trial_ends_at timestamptz, past_due_since timestamptz,
+        billing_seats integer constraint tenants_billing_seats_check check (billing_seats between 1 and 200),
+        billing_net_cents integer check (billing_net_cents between 1 and 10000000),
+        billing_module_net_cents integer default 0, billing_vat_percent integer default 21, billing_paid_vat_percent integer default 21,
         billing_fixed_net_cents integer, next_plan text, next_interval text, next_billing_net_cents integer,
-        next_billing_seats integer, next_billing_managed boolean default false
+        next_billing_seats integer constraint tenants_next_billing_seats_check check (next_billing_seats between 1 and 200),
+        next_billing_managed boolean default false
       );
       create table public.memberships(tenant_id uuid references tenants(id),user_id uuid references profiles(id),
         role text,primary key(tenant_id,user_id));
@@ -82,21 +86,27 @@ describe('manual company provisioning in PostgreSQL', () => {
       create table app_private.referral_codes(tenant_id uuid,code text);
       create table app_private.referral_attributions(tenant_id uuid,referrer_tenant_id uuid,code text);
       create table app_private.platform_archived_companies(tenant_id uuid,archived_at timestamptz,restored_at timestamptz);
-      create table public.billing_catalog(plan text,seats integer,monthly_cents integer,yearly_cents integer,seat_monthly_cents integer);
+      create table public.billing_catalog(plan text,
+        seats integer constraint billing_catalog_seats_check check (seats between 1 and 200),
+        monthly_cents integer,yearly_cents integer,seat_monthly_cents integer,
+        constraint billing_catalog_standard_anchor check (plan <> 'standard' or seats = 1),
+        constraint billing_catalog_enterprise_anchor check (plan <> 'scale' or seats = 16));
       insert into public.billing_catalog values ('standard',1,3480,34800,500),('team',5,5980,59800,0);
       create table public.billing_module_catalog(code text primary key,status text,monthly_cents integer,yearly_cents integer);
       insert into public.billing_module_catalog values
         ('procurement','pilot',2300,23000),('workers','pilot',600,6000),('mcp','planned',9900,99000);
       create table public.tenant_modules (
         tenant_id uuid references tenants(id), module_code text references billing_module_catalog(code),
-        enabled boolean, gifted boolean, updated_by uuid references auth.users(id), next_enabled boolean,
+        enabled boolean, gifted boolean not null default false, updated_by uuid references auth.users(id), next_enabled boolean,
         monthly_cents integer, yearly_cents integer, updated_at timestamptz default now(), primary key(tenant_id,module_code)
       );
       create table public.billing_payments (
-        id uuid primary key default gen_random_uuid(), tenant_id uuid references tenants(id),merchant_order text,kind text,plan text,period text,seats integer,
+        id uuid primary key default gen_random_uuid(), tenant_id uuid references tenants(id),merchant_order text,kind text,plan text,period text,
+        seats integer constraint billing_payments_seats_check check (seats between 1 and 200),
         net_cents integer,module_net_cents integer,vat_percent integer,amount_cents integer,
         status text default 'pending',created_at timestamptz default now()
       );
+      create table public.subscription_billing_profiles(tenant_id uuid primary key, legal_name text);
       create table app_private.subscription_invoice_handoffs(payment_id uuid,recipient jsonb);
       create table public.billing_methods(tenant_id uuid primary key references tenants(id),redsys_reference text);
       create table public.billing_agreement_log (
@@ -108,6 +118,8 @@ describe('manual company provisioning in PostgreSQL', () => {
     `)
     await loadFunctions(db, '20261013204758_billing', 'public.plan_price_cents')
     await loadFunctions(db, '20261122195851_per_person_pricing', 'public.billing_catalog_net')
+    await db.exec(`revoke all on function public.billing_catalog_net(text,integer,text)
+      from public, anon, authenticated`)
     await loadFunctions(
       db,
       '20261120120524_subscription_pricing_tiers_and_module_gifts',
@@ -116,6 +128,7 @@ describe('manual company provisioning in PostgreSQL', () => {
       'app_private.billing_module_net',
       'public.billing_reserve_renewal',
       'public.billing_manage',
+      'public.superadmin_schedule_billing',
     )
     await loadFunctions(
       db,
@@ -124,6 +137,11 @@ describe('manual company provisioning in PostgreSQL', () => {
       'app_private.billing_require_capacity',
       'public.enforce_member_limit',
       'public.billing_due_renewals',
+    )
+    await loadFunctions(
+      db,
+      '20261120120524_subscription_pricing_tiers_and_module_gifts',
+      'app_private.billing_charge_preview',
     )
     await loadFunctions(
       db,
@@ -136,6 +154,7 @@ describe('manual company provisioning in PostgreSQL', () => {
       db,
       '20261118213552_subscription_invoice_handoff',
       'public.reserve_subscription_invoice_payment',
+      'app_private.capture_subscription_invoice_recipient',
     )
     await db.exec(`alter function public.reserve_subscription_invoice_payment(uuid,jsonb,text,uuid,text,text,text,integer,integer)
       rename to reserve_subscription_invoice_payment_undiscounted`)
@@ -162,10 +181,19 @@ describe('manual company provisioning in PostgreSQL', () => {
     await db.exec(`
       create trigger memberships_enforce_limit before insert on public.memberships
       for each row execute function public.enforce_member_limit();
+      create trigger capture_subscription_invoice_recipient after insert on public.billing_payments
+      for each row execute function app_private.capture_subscription_invoice_recipient();
       create trigger billing_payments_prevent_complimentary before insert on public.billing_payments
       for each row execute function public.prevent_complimentary_payment();
     `)
     await db.exec(await getMigration('20261130170747_superadmin_manual_company'))
+    await db.exec(`revoke all on function public.reserve_onboarding_payment(uuid,jsonb,text,uuid,text,integer,integer,text[])
+      from public, anon, authenticated;
+      grant execute on function public.reserve_onboarding_payment(uuid,jsonb,text,uuid,text,integer,integer,text[]) to service_role;
+      revoke all on function app_private.validate_manual_company_plan(text,text,text,integer,date,integer)
+      from public, anon, authenticated;`)
+    await db.exec(await getMigration('20261130191016_extend_billing_seat_capacity'))
+    await loadFunctions(db, '20261122195851_per_person_pricing', 'public.plan_member_limit')
   }, 30_000)
 
   afterAll(() => db.close())
@@ -525,5 +553,122 @@ describe('manual company provisioning in PostgreSQL', () => {
       where merchant_order='ordinary-checkout'`)
       ).rows,
     ).toEqual([{ net_cents: 48750, module_net_cents: 19000 }])
+  })
+
+  it('reserves 201 or 1000 annual seats at the current catalogue price and rejects 1001', async () => {
+    await db.exec(`
+      reset role;
+      update public.billing_catalog set seat_monthly_cents = 800 where plan = 'standard';
+      update public.billing_module_catalog set monthly_cents = 900, yearly_cents = 9000 where code = 'workers';
+      update public.billing_module_catalog set monthly_cents = 1500, yearly_cents = 15000 where code = 'procurement';
+      insert into public.billing_module_catalog values ('ai','pilot',375,4500);
+    `)
+    for (const [seats, net, total] of [
+      [201, 1983300, 2399793],
+      [1000, 9653700, 11680977],
+    ] as const) {
+      const tenant = crypto.randomUUID()
+      const order = `seat-test-${seats}`
+      await db.query("insert into tenants(id,name) values($1,'Alta de capacidad')", [tenant])
+      await db.query("insert into memberships values($1,$2,'admin')", [tenant, owner])
+      await db.query(
+        'insert into app_private.company_onboarding(tenant_id,owner_id) values($1,$2)',
+        [tenant, owner],
+      )
+      await db.query(
+        "insert into public.subscription_billing_profiles values ($1,'Cliente de prueba')",
+        [tenant],
+      )
+      const reserve = (capacity: number) =>
+        db.query(
+          `select public.reserve_onboarding_payment($1,'{"legal_name":"Cliente de prueba"}',$2,$3,
+        'year',$4,$5,array['workers','procurement','ai']) as amount`,
+          [tenant, order, owner, capacity, total],
+        )
+      await login(owner)
+      await expect(reserve(seats)).rejects.toMatchObject({ code: '42501' })
+      await db.exec('reset role; set role service_role')
+      await expect(reserve(1001)).rejects.toMatchObject({ code: '22023' })
+      expect((await reserve(seats)).rows).toEqual([{ amount: total }])
+      await db.exec('reset role')
+      expect(
+        (
+          await db.query(
+            'select seats, net_cents, module_net_cents, amount_cents from billing_payments where merchant_order = $1',
+            [order],
+          )
+        ).rows,
+      ).toEqual([{ seats, net_cents: net, module_net_cents: 28500, amount_cents: total }])
+      await expect(
+        db.query('update billing_payments set seats = 1001 where merchant_order = $1', [order]),
+      ).rejects.toMatchObject({ code: '23514', constraint: 'billing_payments_seats_check' })
+    }
+  })
+
+  it('honours up to 1000 agreed seats without changing stored legacy capacity or catalogue anchors', async () => {
+    const agreedTenant = crypto.randomUUID()
+    await db.exec('reset role')
+    await db.query(
+      "insert into tenants(id,name,plan,subscription_status,billing_seats) values ($1,'Acuerdo de prueba','standard','active',1)",
+      [agreedTenant],
+    )
+    await login(admin)
+    const tenant = await provision('courtesy', 'verified@example.com', crypto.randomUUID(), 1000)
+    await expect(
+      provision('courtesy', 'verified@example.com', crypto.randomUUID(), 1001),
+    ).rejects.toMatchObject({ code: '22023' })
+    await db.query("select public.superadmin_schedule_billing($1,'standard','year',1000,null)", [
+      agreedTenant,
+    ])
+    await expect(
+      db.query("select public.superadmin_schedule_billing($1,'standard','year',1001,null)", [
+        agreedTenant,
+      ]),
+    ).rejects.toThrow('Plan o capacidad no disponible')
+    await db.exec('reset role')
+    expect(
+      (
+        await db.query(
+          'select billing_seats, next_billing_seats, next_billing_net_cents from tenants where id = $1',
+          [agreedTenant],
+        )
+      ).rows,
+    ).toEqual([{ billing_seats: 1, next_billing_seats: 1000, next_billing_net_cents: 9625200 }])
+    const updateSeats = (column: 'billing_seats' | 'next_billing_seats') =>
+      db.query(`update tenants set ${column} = 1001 where id = $1`, [tenant])
+    for (const column of ['billing_seats', 'next_billing_seats'] as const) {
+      await expect(updateSeats(column)).rejects.toMatchObject({
+        code: '23514',
+        constraint: `tenants_${column}_check`,
+      })
+    }
+    await expect(
+      db.exec("insert into billing_catalog values ('standard',2,3480,34800,800)"),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'billing_catalog_standard_anchor' })
+    await expect(
+      db.exec("insert into billing_catalog values ('scale',17,3480,34800,800)"),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'billing_catalog_enterprise_anchor' })
+    expect((await db.query("select public.plan_member_limit('standard') as cap")).rows).toEqual([
+      { cap: 200 },
+    ])
+    await db.exec(`
+      insert into auth.users (id) select md5(i::text)::uuid from generate_series(1,1000) as i;
+      insert into profiles select md5(i::text)::uuid from generate_series(1,1000) as i;
+    `)
+    await db.query(
+      `insert into memberships
+      select $1,md5(i::text)::uuid,'user' from generate_series(1,999) as i`,
+      [tenant],
+    )
+    expect(
+      (
+        await db.query('select count(*)::int as members from memberships where tenant_id=$1', [
+          tenant,
+        ])
+      ).rows,
+    ).toEqual([{ members: 1000 }])
+    await expect(
+      db.query("insert into memberships values ($1,md5('1000')::uuid,'user')", [tenant]),
+    ).rejects.toMatchObject({ code: 'P0403' })
   })
 })

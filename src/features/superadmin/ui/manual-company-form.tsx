@@ -17,7 +17,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import {
   billingCatalogQuery,
   catalogRateForCapacity,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   catalogQuote,
   type CatalogRate,
   type Interval,
@@ -96,7 +96,7 @@ function PlanFields({
             {...props}
             type="number"
             min={minSeats}
-            max={MAX_SCALE_PLAN_MEMBERS}
+            max={MAX_BILLING_SEATS}
             step={1}
             required
             value={form.seats}

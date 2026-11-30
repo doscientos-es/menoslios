@@ -37,7 +37,7 @@ Por ejemplo, tres personas cuestan 50,80 €/mes o 540 €/año (45 €/mes equi
 
 - El alta guiada nueva no tiene días de prueba. Tras elegir módulos y licencias, requiere confirmar la primera cuota y reservar la puesta en marcha. No se modifican las condiciones de empresas previas.
 - El pago anual se cobra de una vez; su equivalente mensual no es una cuota mensual.
-- Más de 200 personas o necesidades especiales: conversación y alcance evaluado, no una integración prometida.
+- Más de 1.000 personas o necesidades especiales: conversación y alcance evaluado, no una integración prometida.
 - Los planes anteriores se mantienen para clientes existentes; no se cambian sus condiciones automáticamente. El paso a la nueva tarifa es voluntario y sus módulos incluidos deben contratarse aparte si se quieren conservar.
 
 ### Módulos opcionales

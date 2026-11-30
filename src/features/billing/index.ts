@@ -14,7 +14,7 @@ export {
   catalogQuote,
   formatEuros,
   withModulePrice,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   paidPlans,
   planCatalog,
   planInfo,

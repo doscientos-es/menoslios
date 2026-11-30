@@ -31,22 +31,26 @@ const input = {
 }
 
 it('includes legacy technicians when loading the team', async () => {
-  const order = vi.fn().mockResolvedValue({
-    data: [
-      {
-        user_id: 'worker',
-        role: 'technician',
-        profiles: { email: 'a@example.test', full_name: 'Ana' },
-      },
-      {
-        user_id: 'other',
-        role: 'unknown',
-        profiles: { email: 'b@example.test', full_name: 'Bea' },
-      },
-    ],
-    error: null,
-  })
-  from.mockReturnValue({ select: () => ({ eq: () => ({ order }) }) })
+  const range = vi
+    .fn()
+    .mockResolvedValueOnce({
+      data: [
+        {
+          user_id: 'worker',
+          role: 'technician',
+          profiles: { email: 'a@example.test', full_name: 'Ana' },
+        },
+        {
+          user_id: 'other',
+          role: 'unknown',
+          profiles: { email: 'b@example.test', full_name: 'Bea' },
+        },
+      ],
+      error: null,
+    })
+    .mockResolvedValue({ data: [], error: null })
+  const order = vi.fn().mockReturnThis()
+  from.mockReturnValue({ select: () => ({ eq: () => ({ order, range }) }) })
   const queryFn = teamQuery('tenant').queryFn
   if (typeof queryFn !== 'function') throw new Error('Missing team query function')
   expect(await queryFn({} as never)).toEqual([
@@ -60,13 +64,41 @@ it('includes legacy technicians when loading the team', async () => {
   ])
 })
 
+it('loads all 1000 team members with stable ordering even when the API caps pages at 250', async () => {
+  const members = Array.from({ length: 1_000 }, (_, i) => ({
+    user_id: String(i),
+    role: 'user',
+    profiles: { email: `person-${i}@example.test`, full_name: `Person ${i}` },
+  }))
+  const range = vi.fn((start: number) =>
+    Promise.resolve({ data: members.slice(start, start + 250), error: null }),
+  )
+  const order = vi.fn().mockReturnThis()
+  const tenant = vi.fn(() => ({ order, range }))
+  from.mockReturnValue({ select: () => ({ eq: tenant }) })
+  const queryFn = teamQuery('tenant').queryFn
+  if (typeof queryFn !== 'function') throw new Error('Missing team query function')
+  const result = await queryFn({} as never)
+  expect(result).toHaveLength(1_000)
+  expect(result.at(-1)?.userId).toBe('999')
+  expect(tenant).toHaveBeenCalledWith('tenant_id', 'tenant')
+  expect(order.mock.calls.slice(0, 2)).toEqual([['created_at', { ascending: true }], ['user_id']])
+  expect(range.mock.calls.map(([offset]) => offset)).toEqual([0, 250, 500, 750, 1000])
+})
+
 it('loads pending activations only for the selected company and reports errors', async () => {
   const queryFn = pendingTeamActivationsQuery('tenant').queryFn
   if (typeof queryFn !== 'function') throw new Error('Missing pending activations query')
-  rpc.mockResolvedValueOnce({ data: [{ user_id: 'ana' }], error: null })
+  const range = vi
+    .fn()
+    .mockResolvedValueOnce({ data: [{ user_id: 'ana' }], error: null })
+    .mockResolvedValueOnce({ data: [], error: null })
+  const order = vi.fn(() => ({ range }))
+  rpc.mockReturnValue({ order })
   expect(await queryFn({} as never)).toEqual(['ana'])
   expect(rpc).toHaveBeenCalledWith('pending_team_activations', { p_tenant_id: 'tenant' })
-  rpc.mockResolvedValueOnce({ data: null, error: { message: 'denied' } })
+  expect(order).toHaveBeenCalledWith('user_id')
+  range.mockResolvedValueOnce({ data: null, error: { message: 'denied' } })
   await expect(queryFn({} as never)).rejects.toThrow(
     'No se pudieron cargar las invitaciones pendientes.',
   )

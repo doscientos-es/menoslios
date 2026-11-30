@@ -17,12 +17,27 @@ export const teamQuery = (tenantId: string) =>
   queryOptions({
     queryKey: ['team', tenantId],
     queryFn: async (): Promise<TeamMember[]> => {
-      const { data, error } = await createBrowserSupabaseClient()
-        .from('memberships')
-        .select('user_id, role, calendar_color, profiles(email, full_name)')
-        .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: true })
-      if (error) throw new Error('No se pudo cargar el equipo.')
+      const db = createBrowserSupabaseClient()
+      const data = await fetchAllPages<{
+        user_id: string
+        role: string
+        calendar_color: string | null
+        profiles:
+          | { email: string; full_name: string }
+          | { email: string; full_name: string }[]
+          | null
+      }>(
+        (from, to) =>
+          db
+            .from('memberships')
+            .select('user_id, role, calendar_color, profiles(email, full_name)')
+            .eq('tenant_id', tenantId)
+            .order('created_at', { ascending: true })
+            .order('user_id')
+            .range(from, to),
+        'No se pudo cargar el equipo.',
+        { continueUntilEmpty: true },
+      )
       return data.flatMap((row) => {
         const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
         const role = roleFromMembership(row.role)
@@ -71,11 +86,17 @@ export const pendingTeamActivationsQuery = (tenantId: string) =>
   queryOptions({
     queryKey: ['pending-team-activations', tenantId],
     queryFn: async (): Promise<string[]> => {
-      const { data, error } = await createBrowserSupabaseClient().rpc('pending_team_activations', {
-        p_tenant_id: tenantId,
-      })
-      if (error) throw new Error('No se pudieron cargar las invitaciones pendientes.')
-      return (data as { user_id: string }[]).map((row) => row.user_id)
+      const db = createBrowserSupabaseClient()
+      const rows = await fetchAllPages<{ user_id: string }>(
+        (from, to) =>
+          db
+            .rpc('pending_team_activations', { p_tenant_id: tenantId })
+            .order('user_id')
+            .range(from, to),
+        'No se pudieron cargar las invitaciones pendientes.',
+        { continueUntilEmpty: true },
+      )
+      return rows.map((row) => row.user_id)
     },
   })
 

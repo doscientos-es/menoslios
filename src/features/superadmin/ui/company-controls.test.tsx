@@ -177,7 +177,7 @@ describe('company billing controls', () => {
     expect(trigger?.match(/aria-describedby="([^"]+)"/)?.[1]?.split(' ')).toEqual(
       expect.arrayContaining([`${capacityId}-hint`, `${capacityId}-error`]),
     )
-    expect(insufficient).toContain(`id="${capacityId}-error">Indica entre 6 y 200 plazas.`)
+    expect(insufficient).toContain(`id="${capacityId}-error">Indica entre 6 y 1000 plazas.`)
     client.setQueryData(billingPreviewQuery(tenantId).queryKey, { ...preview, pending: true })
     const html = renderBilling(3, 'cuota')
     expect(html).toContain('Resuelve el pago pendiente')

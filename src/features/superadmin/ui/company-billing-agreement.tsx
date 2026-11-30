@@ -8,7 +8,7 @@ import {
   billingVatLabel,
   catalogRateForCapacity,
   catalogQuote,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   planLabel,
   subscriptionQuery,
   type BillingTerms,
@@ -340,7 +340,7 @@ function AgreementForm({
       : []
   const count = Number(seats)
   const seatsValid =
-    /^\d+$/.test(seats) && count >= Math.max(1, members) && count <= MAX_SCALE_PLAN_MEMBERS
+    /^\d+$/.test(seats) && count >= Math.max(1, members) && count <= MAX_BILLING_SEATS
   const rate = seatsValid ? catalogRateForCapacity(rates, 'standard', count) : null
   const agreed = mode === 'agreed' || mode === 'gross'
   const exactGross = mode === 'gross'
@@ -387,7 +387,7 @@ function AgreementForm({
             hint={`El equipo actual tiene ${members} personas.`}
             error={
               !seatsValid
-                ? `Indica entre ${Math.max(1, members)} y ${MAX_SCALE_PLAN_MEMBERS} plazas.`
+                ? `Indica entre ${Math.max(1, members)} y ${MAX_BILLING_SEATS} plazas.`
                 : undefined
             }
           >
@@ -396,7 +396,7 @@ function AgreementForm({
                 {...control}
                 type="number"
                 min={Math.max(1, members)}
-                max={MAX_SCALE_PLAN_MEMBERS}
+                max={MAX_BILLING_SEATS}
                 step={1}
                 value={seats}
                 onChange={(event) => setSeats(event.currentTarget.value)}
