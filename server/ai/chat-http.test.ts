@@ -436,6 +436,34 @@ describe('chat HTTP boundary', () => {
     expect(reserve).toHaveBeenCalledOnce()
   })
 
+  it('streams an actionable input limit code without exposing other internal errors', async () => {
+    for (const [cause, expected] of [
+      ['ai_input_too_large', 'ai_input_too_large'],
+      ['private provider diagnostics', 'No se pudo completar la respuesta.'],
+    ]) {
+      const failingHandler = createChatHandler({
+        origin: 'https://app.example',
+        authenticate,
+        reserve,
+        stream: async () =>
+          ({
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue({ type: 'start' })
+                controller.enqueue({ type: 'error', error: new Error(cause) })
+                controller.close()
+              },
+            }),
+          }) as unknown as Awaited<ReturnType<typeof streamChat>>,
+      })
+      const response = await invoke(body, {}, failingHandler)
+      expect(response.status).toBe(200)
+      const chunks = await response.text()
+      expect(chunks).toContain(JSON.stringify({ type: 'error', errorText: expected }))
+      expect(chunks).not.toContain('private provider diagnostics')
+    }
+  })
+
   it('does not start the model if the client disconnects during reservation', async () => {
     let finishReservation: (() => void) | undefined
     let reservationStarted: (() => void) | undefined
