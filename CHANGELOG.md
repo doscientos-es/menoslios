@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.53
+
+### Nuevas funciones
+
+- Update additional person pricing and clarify offer details
+- Update standard plan pricing to 39 EUR monthly
+
 ## 2026-11-30 — v0.0.52
 
 ### Correcciones
