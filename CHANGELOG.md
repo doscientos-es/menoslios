@@ -2,6 +2,19 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.69
+
+### Nuevas funciones
+
+- Refactor navigation structure and add tests
+- Implement account menu component for user actions
+- Enhance AI test settings UI with new components
+- Enhance user account menu with company switching options
+
+### Correcciones
+
+- Allow contacts authentication on Cloudflare
+
 ## 2026-11-30 — v0.0.68
 
 ### Nuevas funciones

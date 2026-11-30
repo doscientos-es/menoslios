@@ -1,6 +1,65 @@
 {
   "releases": [
     {
+      "version": "0.0.69",
+      "date": "2026-11-30",
+      "title": "v0.0.69",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Refactor navigation structure and add tests",
+            "Implement account menu component for user actions",
+            "Enhance AI test settings UI with new components",
+            "Enhance user account menu with company switching options"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Allow contacts authentication on Cloudflare"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "26b654221f8b701a55dbb8552925ed1765b4fffa",
+          "type": "feat",
+          "scope": "navigation",
+          "breaking": false,
+          "description": "Refactor navigation structure and add tests"
+        },
+        {
+          "sha": "d1bef0f1807cc210d1e0f3816977660f0fcf1851",
+          "type": "feat",
+          "scope": "account-menu",
+          "breaking": false,
+          "description": "Implement account menu component for user actions"
+        },
+        {
+          "sha": "fc4bcae74e0abdc37c80e7fe0b916d17ccda11f1",
+          "type": "feat",
+          "scope": "ai-test-settings",
+          "breaking": false,
+          "description": "Enhance AI test settings UI with new components"
+        },
+        {
+          "sha": "cd4acfe5964c853e3c0d95381c0a3b071af841cb",
+          "type": "feat",
+          "scope": "account-menu",
+          "breaking": false,
+          "description": "Enhance user account menu with company switching options"
+        },
+        {
+          "sha": "a37f35ebf31be7024ed8543ea1f0f509ef01e144",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Allow contacts authentication on Cloudflare"
+        }
+      ]
+    },
+    {
       "version": "0.0.68",
       "date": "2026-11-30",
       "title": "v0.0.68",
