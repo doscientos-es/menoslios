@@ -272,7 +272,7 @@ export function AiChatPanel({
     }
   }, [open])
   useEffect(() => {
-    if (!open) return
+    if (!open || !panelRef.current) return
     const dismissOptions = (event: PointerEvent) => {
       const options = optionsRef.current
       if (options?.open && event.target instanceof Node && !options.contains(event.target))
