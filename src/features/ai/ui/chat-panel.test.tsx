@@ -221,7 +221,7 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   ]
   const { html } = render()
   expect(html).toContain('Preparando los datos del cliente…')
-  expect(html).toContain('Detener respuesta')
+  expect(mocks.buttons.has('Detener respuesta')).toBe(true)
   expect(html).not.toContain('¿En qué puedo ayudarte?')
   mocks.buttons.get('Detener respuesta')?.()
   expect(mocks.stop).toHaveBeenCalledOnce()
