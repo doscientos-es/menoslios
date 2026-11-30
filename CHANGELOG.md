@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.64
+
+### Nuevas funciones
+
+- Aclara y amplía la búsqueda de Lía (#128)
+
 ## 2026-11-30 — v0.0.63
 
 ### Correcciones
