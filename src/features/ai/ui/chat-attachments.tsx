@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import { prepareChatAudio, prepareChatImage } from '../application/prepare-chat-attachment'
 import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-limits'
+import { ChatCamera } from './chat-camera'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
 const recordingTime = maxChatAudioSeconds * 1000 - 400
@@ -96,7 +97,7 @@ export function ChatAttachments({
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
   const imageInput = useRef<HTMLInputElement>(null)
-  const cameraInput = useRef<HTMLInputElement>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const audioInput = useRef<HTMLInputElement>(null)
   const locked = useRef(false)
   const capture = useRef<Recording | null>(null)
@@ -261,14 +262,19 @@ export function ChatAttachments({
         hidden
         onChange={(event) => pick(event.target, 'image')}
       />
-      <input
-        ref={cameraInput}
-        type="file"
-        accept={imageTypes}
-        capture="environment"
-        hidden
-        onChange={(event) => pick(event.target, 'image')}
-      />
+      {cameraOpen ? (
+        <ChatCamera
+          onClose={() => setCameraOpen(false)}
+          onChooseFiles={() => {
+            imageInput.current?.click()
+            setCameraOpen(false)
+          }}
+          onPhoto={(photo) => {
+            setCameraOpen(false)
+            if (!busy) void addFiles([photo], 'image')
+          }}
+        />
+      ) : null}
       {audioAllowed ? (
         <input
           ref={audioInput}
@@ -296,7 +302,7 @@ export function ChatAttachments({
                 <DropdownMenuItem onAction={() => imageInput.current?.click()}>
                   <Image aria-hidden="true" className="size-4" /> Elegir fotos
                 </DropdownMenuItem>
-                <DropdownMenuItem onAction={() => cameraInput.current?.click()}>
+                <DropdownMenuItem onAction={() => setCameraOpen(true)}>
                   <Camera aria-hidden="true" className="size-4" /> Hacer una foto
                 </DropdownMenuItem>
                 {audioAllowed ? (
