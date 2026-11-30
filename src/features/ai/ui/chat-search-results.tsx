@@ -1,8 +1,10 @@
-import { ArrowRight, WarningCircle } from '@phosphor-icons/react'
+import { ArrowRight, EnvelopeSimple, Phone, User, WarningCircle } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { UIMessage } from 'ai'
-import type { MouseEvent } from 'react'
+import { useId, type MouseEvent } from 'react'
 import { z } from 'zod'
+
+import type { Client } from '@/shared/domain/types'
 
 import { searchRecordsSchema } from '../domain/chat-tools'
 import { ChatProposal } from './chat-presentation'
@@ -69,10 +71,14 @@ const rowClass =
 export function ChatSearchResults({
   output,
   showEmpty,
+  clients,
+  tenantId,
   onOpen,
 }: {
   output: unknown
   showEmpty: boolean
+  clients: readonly Client[]
+  tenantId: string
   onOpen: () => void
 }) {
   const parsed = schema.safeParse(output)
@@ -82,6 +88,39 @@ export function ChatSearchResults({
   if (error) return <SearchError detail={error} />
   if (!matches.length)
     return showEmpty ? <p className="text-muted-foreground text-sm">{labels.empty}</p> : null
+
+  const handleOpen = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen()
+  }
+  const limitNotice = truncated ? (
+    <p className="text-muted-foreground text-xs">
+      Mostrando {matches.length}. Añade más detalles para acotar la búsqueda.
+    </p>
+  ) : null
+
+  if (type === 'clientes') {
+    return (
+      <section className="min-w-0 space-y-2 text-sm">
+        <h3 className="text-sm font-semibold">{labels.title}</h3>
+        <ul className="space-y-2">
+          {matches.map(({ id, name }) => (
+            <li key={id}>
+              <ClientSearchCard
+                id={id}
+                name={name}
+                client={clients.find(
+                  (client) =>
+                    client.id === id && client.tenantId === tenantId && !client.archivedAt,
+                )}
+                onOpen={handleOpen}
+              />
+            </li>
+          ))}
+        </ul>
+        {limitNotice}
+      </section>
+    )
+  }
 
   return (
     <ChatProposal title={labels.title}>
@@ -95,18 +134,12 @@ export function ChatSearchResults({
           )
           const shared = {
             'aria-label': `${labels.open}: ${name}`,
-            onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen()
-            },
+            onClick: handleOpen,
             className: rowClass,
           }
           return (
             <li key={id}>
-              {type === 'clientes' ? (
-                <Link {...shared} to="/clientes/$clientId" params={{ clientId: id }}>
-                  {caption}
-                </Link>
-              ) : type === 'presupuestos' ? (
+              {type === 'presupuestos' ? (
                 <Link {...shared} to="/presupuestos/$estimateId" params={{ estimateId: id }}>
                   {caption}
                 </Link>
@@ -119,12 +152,69 @@ export function ChatSearchResults({
           )
         })}
       </ul>
-      {truncated ? (
-        <p className="text-muted-foreground text-xs">
-          Mostrando {matches.length}. Añade más detalles para acotar la búsqueda.
-        </p>
-      ) : null}
+      {limitNotice}
     </ChatProposal>
+  )
+}
+
+function ClientSearchCard({
+  id,
+  name,
+  client,
+  onOpen,
+}: {
+  id: string
+  name: string
+  client: Client | undefined
+  onOpen: (event: MouseEvent<HTMLAnchorElement>) => void
+}) {
+  const detailsId = useId()
+  const email = client?.email.trim()
+  const phone = client?.phone.trim()
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join('')
+    .toLocaleUpperCase('es')
+
+  return (
+    <Link
+      to="/clientes/$clientId"
+      params={{ clientId: id }}
+      onClick={onOpen}
+      aria-label={`${copy.clientes.open}: ${name}`}
+      aria-describedby={email || phone ? detailsId : undefined}
+      className="border-border bg-background hover:bg-muted/50 hover:border-primary/30 focus-visible:ring-ring flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border p-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+    >
+      <span
+        aria-hidden="true"
+        className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+      >
+        {initials || <User className="size-4" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block leading-snug font-semibold wrap-anywhere">{name}</span>
+        {email || phone ? (
+          <span id={detailsId} className="text-muted-foreground mt-1 block space-y-0.5 text-xs">
+            {email ? (
+              <span className="flex items-start gap-1.5">
+                <EnvelopeSimple aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{email}</span>
+              </span>
+            ) : null}
+            {phone ? (
+              <span className="flex items-start gap-1.5">
+                <Phone aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{phone}</span>
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
+      <ArrowRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+    </Link>
   )
 }
 

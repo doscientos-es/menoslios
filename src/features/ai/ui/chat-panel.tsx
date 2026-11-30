@@ -775,6 +775,8 @@ export function AiChatPanel({
                         key={part.toolCallId}
                         output={part.output}
                         showEmpty={searchFallbacks.has(part.toolCallId)}
+                        clients={can(session?.role, 'clients:read') ? data.clients : []}
+                        tenantId={tenantId}
                         onOpen={() => {
                           if (mobile) onOpenChange(false, false)
                         }}
