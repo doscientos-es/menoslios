@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DashboardConfig, Invoice, LedgerEntry } from '@/shared/domain/types'
 import { moveDays, todayInMadrid } from '@/shared/lib/date-range'
 
+import { dashboardWidgets } from '../domain/dashboard-config'
 import { DashboardExpenseChart, DashboardIncomeChart } from './dashboard-charts'
 import { DashboardPage } from './dashboard-page'
 
@@ -47,16 +48,19 @@ vi.mock('@tanstack/react-router', () => ({
     title,
     search,
     hash,
+    className,
   }: {
     children: React.ReactNode
     to: string
     title?: string
     search?: Record<string, string>
     hash?: string
+    className?: string
   }) => (
     <a
       href={to + (search ? `?${new URLSearchParams(search)}` : '') + (hash ? `#${hash}` : '')}
       title={title}
+      className={className}
     >
       {children}
     </a>
@@ -74,10 +78,24 @@ describe('dashboard customization', () => {
     mocks.ledger = []
   })
 
-  it('offers an accessible icon-only customization action', () => {
+  it('keeps only the summary title in the mobile heading and puts customization with the available modules', () => {
     const html = renderToStaticMarkup(<DashboardPage />)
-    expect(html).toMatch(/<button[^>]*aria-label="Personalizar resumen"[^>]*>/)
-    expect(html).toContain('data-slot="icon-button"')
+    expect(html).toContain('<h1>Resumen</h1>')
+    expect(html).toMatch(
+      /<a href="\/presupuestos" class="[^"]*\bhidden\b[^"]*\bmd:inline-flex\b[^"]*">Ver presupuestos/,
+    )
+    expect(html.match(/aria-label="Personalizar resumen"/g)).toHaveLength(1)
+    const modules = html.slice(html.indexOf('aria-label="Módulos disponibles"'))
+    expect(modules).toMatch(/<button[^>]*aria-label="Personalizar resumen"[^>]*>.*?Personalizar/)
+  })
+
+  it('still lets an admin customize when all modules are already active', () => {
+    mocks.config.widgets = dashboardWidgets.map(({ id }) => id)
+    const html = renderToStaticMarkup(<DashboardPage />)
+    expect(html).not.toContain('Módulos disponibles')
+    const layout = html.slice(html.indexOf('aria-label="Diseño del resumen"'))
+    expect(layout).toContain('aria-label="Personalizar resumen"')
+    expect(layout).not.toContain('aria-label="Añadir ')
   })
 
   it('hides customization for people without permission', () => {
