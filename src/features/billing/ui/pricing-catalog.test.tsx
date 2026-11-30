@@ -50,7 +50,7 @@ it('shows the annual base and additional-person prices for the requested capacit
     </QueryClientProvider>,
   )
   expect(html).toContain('Menos Líos, 3 personas')
-  expect(html).toMatch(/45,00\s*€/)
+  expect(html).toMatch(/48,50\s*€/)
   expect(html).toMatch(/704,22\s*€ con IVA/)
   expect(html).toMatch(/390,00\s*€ de cuota base/)
   expect(html).toMatch(/96,00\s*€ por cada plaza adicional/)

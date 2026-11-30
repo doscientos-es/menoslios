@@ -7,7 +7,7 @@ import { pendingReportReviewsQuery } from '@/features/visits'
 import { formatEuros } from '@/shared/domain/money'
 
 const actionClass =
-  'border-border bg-card hover:bg-muted focus-visible:ring-ring flex h-full min-h-14 min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5 text-left outline-none focus-visible:ring-2 motion-safe:transition-colors'
+  'group hover:bg-muted/60 focus-visible:ring-ring flex h-full min-h-14 min-w-0 items-start gap-3 rounded-lg px-2 py-3 text-left outline-none focus-visible:ring-2 motion-safe:transition-colors'
 
 export function OfficeTodayPanel({
   tenantId,
@@ -39,15 +39,12 @@ export function OfficeTodayPanel({
   }
 
   return (
-    <section
-      aria-labelledby="office-today-title"
-      className="border-border bg-muted/45 min-w-0 space-y-2.5 rounded-xl border p-3 sm:p-4"
-    >
+    <section aria-labelledby="office-today-title" className="min-w-0 space-y-2">
       <h2 id="office-today-title" className="text-base font-semibold">
         Qué toca hoy
       </h2>
-      <ul className="grid min-w-0 gap-2 md:grid-cols-3">
-        <li className="min-w-0">
+      <ul className="divide-border grid min-w-0 divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
+        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
           <Link
             to="/trabajos"
             search={{ tab: 'planificacion', period: 'day', date: today }}
@@ -61,7 +58,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0">
+        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
           <Link to="/trabajos" search={{ tab: 'revision' }} className={actionClass}>
             <Action
               icon={<ClipboardText aria-hidden="true" />}
@@ -71,7 +68,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0">
+        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
           <Link
             to="/facturas"
             search={{ tab: 'emitidas', cobro: 'vencidas' }}
@@ -106,7 +103,7 @@ function Action({
 }) {
   return (
     <>
-      <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-md [&>svg]:size-5">
+      <span className="text-primary mt-0.5 grid size-6 shrink-0 place-items-center [&>svg]:size-5">
         {icon}
       </span>
       <span className="min-w-0 flex-1 wrap-anywhere">
@@ -118,7 +115,10 @@ function Action({
           {detail}
         </span>
       </span>
-      <ArrowRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+      <ArrowRight
+        aria-hidden="true"
+        className="text-muted-foreground mt-1 size-4 shrink-0 group-hover:translate-x-1 motion-safe:transition-transform"
+      />
     </>
   )
 }
