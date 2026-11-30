@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.59",
+      "date": "2026-11-30",
+      "title": "v0.0.59",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-140: hacer accionables las partidas de presupuesto que propone Lía (#123)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "5d17c5d888b186d86e49b908a8e107978840f27d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-140: hacer accionables las partidas de presupuesto que propone Lía (#123)"
+        }
+      ]
+    },
+    {
       "version": "0.0.58",
       "date": "2026-11-30",
       "title": "v0.0.58",

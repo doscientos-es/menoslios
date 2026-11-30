@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.59
+
+### Nuevas funciones
+
+- DEV-140: hacer accionables las partidas de presupuesto que propone Lía (#123)
+
 ## 2026-11-30 — v0.0.58
 
 ### Nuevas funciones
