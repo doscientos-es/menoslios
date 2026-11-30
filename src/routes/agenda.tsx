@@ -10,7 +10,7 @@ export const Route = createFileRoute('/agenda')({
   loader: ({ deps }) => {
     throw redirect({
       to: '/trabajos',
-      search: { ...deps, view: deps.view ?? 'calendar' },
+      search: deps,
       replace: true,
     })
   },
