@@ -2,7 +2,7 @@ import { useChat } from '@ai-sdk/react'
 import { useAISDKRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider, ComposerPrimitive } from '@assistant-ui/react'
 import { Button } from '@doscientos/ui'
-import { ArrowUp, ArrowsClockwise, Sparkle, Stop, X } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, DotsThree, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
@@ -15,7 +15,8 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { newId, useTenantData } from '@/shared/store/store'
 
 import { useAiAccess, useAiCredits } from '../application/ai-access'
-import { chatContextWindow, pendingContextLimitMessage } from '../application/chat-context-window'
+import { chatContextWindow } from '../application/chat-context-window'
+import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { searchRecords } from '../application/search-records'
 import {
   catalogCreateProposalSchema,
@@ -46,6 +47,7 @@ import { RecordProposal } from './record-proposal'
 
 export function AiChatPanel({
   open,
+  mobile = false,
   onOpenChange,
   prompt,
   onPromptUsed,
@@ -57,7 +59,8 @@ export function AiChatPanel({
   target,
 }: {
   open: boolean
-  onOpenChange: (open: boolean) => void
+  mobile?: boolean
+  onOpenChange: (open: boolean, restoreFocus?: boolean) => void
   prompt: string
   onPromptUsed: () => void
   tenantId: string
@@ -77,6 +80,13 @@ export function AiChatPanel({
   const [applyError, setApplyError] = useState('')
   const [preparingAttachments, setPreparingAttachments] = useState(false)
   const messagesRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const optionsRef = useRef<HTMLDetailsElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const stickToLatest = useRef(true)
+  const scrollPosition = useRef(0)
+  const lastSent = useRef<string | null>(null)
+  const [showLatest, setShowLatest] = useState(false)
   const latest = useRef(data)
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
@@ -255,9 +265,63 @@ export function AiChatPanel({
     [stop],
   )
   useEffect(() => {
+    if (open) {
+      titleRef.current?.focus()
+      if (messagesRef.current && !stickToLatest.current)
+        messagesRef.current.scrollTop = scrollPosition.current
+    }
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const dismissOptions = (event: PointerEvent) => {
+      const options = optionsRef.current
+      if (options?.open && event.target instanceof Node && !options.contains(event.target))
+        options.open = false
+    }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (!panelRef.current?.contains(document.activeElement)) return
+      event.preventDefault()
+      const options = optionsRef.current
+      if (options?.open) {
+        options.open = false
+        options.querySelector('summary')?.focus()
+      } else onOpenChange(false)
+    }
+    document.addEventListener('pointerdown', dismissOptions)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOptions)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [onOpenChange, open])
+  useEffect(() => {
+    if (!mobile || !open) return
+    const panel = panelRef.current
+    const viewport = window.visualViewport
+    if (!panel || !viewport) return
+    const update = () => {
+      panel.style.setProperty('--ai-chat-viewport-height', `${viewport.height}px`)
+      panel.style.setProperty('--ai-chat-viewport-top', `${viewport.offsetTop}px`)
+    }
+    update()
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+      panel.style.removeProperty('--ai-chat-viewport-height')
+      panel.style.removeProperty('--ai-chat-viewport-top')
+    }
+  }, [mobile, open])
+  useEffect(() => {
+    if (latestMessage?.role === 'user' && lastSent.current !== latestMessage.id) {
+      lastSent.current = latestMessage.id
+      stickToLatest.current = true
+    }
     const element = messagesRef.current
-    if (element) element.scrollTop = element.scrollHeight
-  }, [chat.messages])
+    if (element && stickToLatest.current) element.scrollTop = element.scrollHeight
+  }, [chat.messages, latestMessage, open])
   useEffect(() => {
     if (!prompt) return
     runtime.thread.composer.setText(prompt)
@@ -289,63 +353,107 @@ export function AiChatPanel({
     }
   }, [chat.messages, busy, onClientProgress, session?.role, stop, access.data, open])
 
+  const failure = chat.error
+    ? chatFailure(chat.error, typeof navigator !== 'undefined' && navigator.onLine === false)
+    : null
+  const canRetry =
+    failure?.retry &&
+    !busy &&
+    (latestMessage?.role === 'user' ||
+      (latestMessage?.role === 'assistant' &&
+        !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
+  function jumpToLatest() {
+    stickToLatest.current = true
+    const element = messagesRef.current
+    if (element) {
+      element.scrollTop = element.scrollHeight
+      element.focus({ preventScroll: true })
+    }
+    setShowLatest(false)
+  }
+  function close() {
+    onOpenChange(false)
+  }
+
   if (!access.data) return null
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       {open ? (
         <aside
-          aria-label="Asistente de Menos Líos"
-          className="bg-background border-border fixed right-2 bottom-2 z-40 flex h-[min(46rem,calc(100dvh-1rem))] w-[min(30rem,calc(100vw-1rem))] flex-col rounded-2xl border shadow-xl"
+          ref={panelRef}
+          role={mobile ? 'dialog' : undefined}
+          aria-modal={mobile || undefined}
+          aria-labelledby="menoslios-chat-title"
+          className="bg-background border-border fixed inset-x-0 top-[var(--ai-chat-viewport-top,0px)] z-50 flex h-[var(--ai-chat-viewport-height,100dvh)] min-w-0 flex-col overflow-hidden md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:h-[min(48rem,calc(100dvh-2rem))] md:w-[min(32rem,calc(100vw-2rem))] md:rounded-2xl md:border md:shadow-xl"
         >
-          <header className="border-border space-y-3 border-b px-4 pt-4 pb-3">
-            <div className="flex items-center gap-3">
-              <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-xl">
-                <Sparkle aria-hidden="true" weight="fill" className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-semibold">Asistente</h2>
-                <p className="text-muted-foreground text-xs">
-                  Tu espacio para consultar y preparar
-                </p>
+          <header className="border-border flex shrink-0 items-center gap-1 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+            <h2
+              id="menoslios-chat-title"
+              ref={titleRef}
+              tabIndex={-1}
+              className="min-w-0 flex-1 truncate text-base font-semibold outline-none"
+            >
+              Asistente de Menos Líos
+            </h2>
+            <details ref={optionsRef} className="relative">
+              <summary
+                aria-label="Opciones del asistente"
+                className="hover:bg-muted focus-visible:ring-ring grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+              >
+                <DotsThree aria-hidden="true" weight="bold" className="size-5" />
+              </summary>
+              <div className="bg-popover text-popover-foreground border-border absolute top-full right-0 z-20 mt-1 w-64 max-w-[calc(100vw-5.5rem)] space-y-2 rounded-xl border p-3 shadow-lg">
+                <ChatCredits credits={credits.data} error={credits.isError} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11 w-full justify-start"
+                  aria-label="Limpiar chat"
+                  isDisabled={busy || !chat.messages.length}
+                  onPress={() => {
+                    chat.setMessages([])
+                    setApplied(new Set())
+                    clientProgress.current.clear()
+                    completedProposals.current.clear()
+                    setApplyError('')
+                    stickToLatest.current = true
+                    setShowLatest(false)
+                    titleRef.current?.focus()
+                    if (optionsRef.current) optionsRef.current.open = false
+                  }}
+                >
+                  Nueva conversación
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Limpiar chat"
-                isDisabled={busy || !chat.messages.length}
-                onPress={() => {
-                  chat.setMessages([])
-                  setApplied(new Set())
-                  clientProgress.current.clear()
-                  completedProposals.current.clear()
-                  setApplyError('')
-                }}
-              >
-                <ArrowsClockwise aria-hidden="true" className="size-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Cerrar asistente"
-                onPress={() => onOpenChange(false)}
-              >
-                <X aria-hidden="true" className="size-4" />
-              </Button>
-            </div>
-            <ChatCredits credits={credits.data} error={credits.isError} />
+            </details>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Cerrar asistente"
+              className="size-11"
+              onPress={close}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
           </header>
-          <div
+          <section
             ref={messagesRef}
-            className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-5"
-            aria-live="polite"
+            tabIndex={-1}
+            aria-label="Conversación"
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
+            onScroll={(event) => {
+              scrollPosition.current = event.currentTarget.scrollTop
+              const nearEnd = isNearChatEnd(event.currentTarget)
+              stickToLatest.current = nearEnd
+              setShowLatest(!nearEnd)
+            }}
           >
             {!chat.messages.length ? (
               <ChatWelcome
                 onSuggest={(value) => runtime.thread.composer.setText(value)}
                 clients={can(session?.role, 'clients:read')}
-                estimates={can(session?.role, 'estimates:read')}
+                estimates={can(session?.role, 'estimates:write')}
                 inventory={procurement && can(session?.role, 'catalog:read')}
               />
             ) : null}
@@ -374,20 +482,8 @@ export function AiChatPanel({
                           aria-label="Audio adjunto"
                           className="max-w-full"
                         />
-                        <p className="text-muted-foreground text-xs">
-                          Audio adjunto · sin transcripción
-                        </p>
                       </div>
                     ) : null
-                  if (part.type === 'reasoning' && part.text)
-                    return (
-                      <details key={index} className="text-muted-foreground text-xs">
-                        <summary className="cursor-pointer py-1">Ver razonamiento</summary>
-                        <p className="mt-2 border-l pl-3 leading-relaxed whitespace-pre-wrap">
-                          {part.text}
-                        </p>
-                      </details>
-                    )
                   if (part.type === 'tool-buscar') {
                     if (part.state !== 'output-available') return null
                     const result = part.output as {
@@ -594,7 +690,7 @@ export function AiChatPanel({
                           type="button"
                           isDisabled={!can(session?.role, 'clients:write')}
                           onPress={() => {
-                            onOpenChange(false)
+                            onOpenChange(false, false)
                             onCreateClient(proposal.data, part.toolCallId)
                           }}
                         >
@@ -723,31 +819,51 @@ export function AiChatPanel({
               </div>
             ))}
             {busy ? <ChatActivity>{activity}</ChatActivity> : null}
-            {chat.error ? (
-              <p role="alert" className="text-destructive text-sm">
-                {chat.error.message === pendingContextLimitMessage
-                  ? chat.error.message
-                  : 'No se pudo completar la solicitud. Comprueba tu acceso y créditos de IA.'}
-              </p>
+            {failure ? (
+              <div className="border-destructive/25 space-y-1 border-l-2 pl-3">
+                <p role="alert" className="text-destructive text-sm">
+                  {failure.message}
+                </p>
+                {canRetry ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => void chat.regenerate()}
+                  >
+                    Reintentar
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
             {applyError ? (
               <p role="alert" className="text-destructive text-sm">
                 {applyError}
               </p>
             ) : null}
-          </div>
-          <div className="border-border space-y-2 border-t p-3">
+          </section>
+          <div className="border-border relative shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {showLatest ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="bg-background absolute right-4 bottom-full mb-2 shadow-sm"
+                onPress={jumpToLatest}
+              >
+                <ArrowDown aria-hidden="true" /> Ir al final
+              </Button>
+            ) : null}
             <ComposerPrimitive.Root className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2">
               <ComposerPrimitive.Input
                 aria-label="Mensaje al asistente"
-                placeholder="¿En qué te ayudo?"
+                placeholder="Escribe un mensaje…"
                 maxLength={4000}
                 addAttachmentOnPaste={false}
-                className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none"
+                className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none"
               />
               <ChatAttachments busy={busy} onProcessingChange={setPreparingAttachments} />
-              <div className="flex items-center justify-between gap-2 pl-2">
-                <span className="text-muted-foreground text-xs">Revisa siempre las propuestas</span>
+              <div className="flex items-center justify-end gap-2">
                 {busy ? (
                   <Button
                     type="button"
@@ -761,7 +877,7 @@ export function AiChatPanel({
                 ) : (
                   <ComposerPrimitive.Send
                     aria-label="Enviar mensaje"
-                    className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
+                    className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
                   >
                     <ArrowUp aria-hidden="true" className="size-4" />
                   </ComposerPrimitive.Send>
