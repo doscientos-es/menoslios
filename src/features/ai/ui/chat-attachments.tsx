@@ -8,6 +8,8 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { prepareChatAudio, prepareChatImage } from '../application/prepare-chat-attachment'
 import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-limits'
 import { ChatCamera } from './chat-camera'
+import { ChatDictation } from './chat-dictation'
+import { useChatDictation } from './use-chat-dictation'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
 const recordingTime = maxChatAudioSeconds * 1000 - 400
@@ -83,13 +85,18 @@ function AttachmentPreview() {
 export function ChatAttachments({
   busy,
   onProcessingChange,
+  onDictationChange,
+  onTranscript,
   action,
 }: {
   busy: boolean
   onProcessingChange: (processing: boolean) => void
+  onDictationChange: (active: boolean) => void
+  onTranscript: (text: string) => void
   action?: ReactNode
 }) {
   const aui = useAui()
+  const dictation = useChatDictation({ onActiveChange: onDictationChange, onTranscript })
   const count = useAuiState((state) => state.composer.attachments.length)
   const [audioAllowed, setAudioAllowed] = useState<boolean | null>(null)
   const [processing, setProcessing] = useState(false)
@@ -245,6 +252,8 @@ export function ChatAttachments({
     if (!busy) void addFiles(files, kind)
   }
 
+  if (dictation.phase !== 'idle') return <ChatDictation dictation={dictation} />
+
   return (
     <div className="space-y-1">
       {count > 0 ? (
@@ -310,25 +319,24 @@ export function ChatAttachments({
                     <Microphone aria-hidden="true" className="size-4" /> Adjuntar audio
                   </DropdownMenuItem>
                 ) : null}
+                {audioAllowed && canRecord ? (
+                  <DropdownMenuItem onAction={() => void startRecording()}>
+                    <Microphone aria-hidden="true" className="size-4" /> Grabar nota de voz
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenuTrigger>
-            {audioAllowed && canRecord ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="min-h-11 min-w-11"
-                aria-label="Grabar audio"
-                isDisabled={busy || processing}
-                onPress={() => void startRecording()}
-              >
-                <Microphone aria-hidden="true" className="size-5" />
-              </Button>
-            ) : audioAllowed === false ? (
-              <span className="text-muted-foreground text-xs">
-                Voz no disponible; puedes escribir.
-              </span>
-            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label="Dictar mensaje"
+              isDisabled={busy || processing}
+              onPress={() => void dictation.start()}
+            >
+              <Microphone aria-hidden="true" className="size-5" />
+            </Button>
             {processing ? (
               <output className="text-muted-foreground text-xs">Preparando adjunto…</output>
             ) : null}
@@ -375,6 +383,21 @@ export function ChatAttachments({
         )}
         {action ? <div className="ml-auto shrink-0">{action}</div> : null}
       </div>
+      {dictation.notice ? (
+        <div className="text-muted-foreground flex items-center gap-2 pl-2 text-sm">
+          <output className="flex-1">{dictation.notice}</output>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label="Cerrar aviso de dictado"
+            onPress={dictation.dismissNotice}
+          >
+            <X aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-destructive px-1 text-xs">
           {error}
