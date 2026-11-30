@@ -13,9 +13,12 @@ import {
   Spinner,
 } from '@doscientos/ui'
 import { Link, useRouter } from '@tanstack/react-router'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { describePageFailure } from '@/shared/lib/app-error-feedback'
+import { describePageFailure, isAppAssetLoadFailure } from '@/shared/lib/app-error-feedback'
+import { tryPageUpdate } from '@/shared/lib/page-update-recovery'
+import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
+import { getSaveStatus } from '@/shared/store/store'
 
 /** Shown while a page is loading: mimics the layout (title, 4 cards, 2 panels) so nothing jumps. */
 export function PageLoading({ layout = 'content' }: { layout?: 'content' | 'workspace' } = {}) {
@@ -53,8 +56,54 @@ export function PageError({ error }: { error: unknown }) {
   const router = useRouter()
   const retrying = useRef(false)
   const [pending, setPending] = useState(false)
-  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  const offline = !useBrowserOnline()
   const feedback = describePageFailure(error, offline)
+  const [checked, setChecked] = useState<{ error: unknown } | null>(null)
+  const build =
+    typeof document === 'undefined'
+      ? null
+      : document.querySelector<HTMLMetaElement>('meta[name="menoslios-build"]')?.content
+  const canCheck = !!build && !offline && isAppAssetLoadFailure(error)
+  const checking = canCheck && checked?.error !== error
+
+  useEffect(() => {
+    if (!checking) return
+    const controller = new AbortController()
+    let waitForNavigation: number | undefined
+    const finish = () => {
+      if (!controller.signal.aborted) setChecked({ error })
+    }
+    void tryPageUpdate({
+      build,
+      signal: controller.signal,
+      canReload: () => browserOnline() && getSaveStatus().state === 'saved',
+      loadLatest: async (signal) => {
+        const response = await fetch('/build-version.json', {
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(1500)]),
+        })
+        if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
+          return null
+        const payload = (await response.json()) as { version?: unknown } | null
+        return payload?.version
+      },
+      claim: (key) => {
+        if (sessionStorage.getItem(key)) return false
+        sessionStorage.setItem(key, '1')
+        return true
+      },
+      reload: () => window.location.reload(),
+    }).then((started) => {
+      if (controller.signal.aborted) return
+      if (started) waitForNavigation = window.setTimeout(finish, 2500)
+      else finish()
+    })
+    return () => {
+      controller.abort()
+      window.clearTimeout(waitForNavigation)
+    }
+  }, [build, checking, error])
 
   async function retry() {
     if ('reload' in feedback) {
@@ -70,6 +119,15 @@ export function PageError({ error }: { error: unknown }) {
       retrying.current = false
       setPending(false)
     }
+  }
+
+  if (checking) {
+    return (
+      <div className="text-muted-foreground mx-auto mt-8 flex max-w-lg items-center justify-center gap-2 px-4 py-10 text-sm">
+        <Spinner aria-hidden="true" size="sm" />
+        <output>Comprobando si hay una versión nueva…</output>
+      </div>
+    )
   }
 
   return (

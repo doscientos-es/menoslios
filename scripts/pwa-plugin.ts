@@ -71,6 +71,15 @@ export function pwaPlugin(): Plugin {
           else if (file?.type === 'asset') hash.update(file.source)
         }
         const version = hash.digest('hex').slice(0, 16)
+        entry.source = String(entry.source).replace(
+          '</head>',
+          `  <meta name="menoslios-build" content="${version}" />\n</head>`,
+        )
+        this.emitFile({
+          type: 'asset',
+          fileName: 'build-version.json',
+          source: JSON.stringify({ version }),
+        })
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
