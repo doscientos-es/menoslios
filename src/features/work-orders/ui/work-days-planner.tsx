@@ -9,7 +9,7 @@ import {
 } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
 import { es } from 'react-day-picker/locale'
 
@@ -28,8 +28,22 @@ import {
 import { loadWorkTargetOptions, type WorkOrder } from '../application/work-order-actions'
 import { workDayChanges, workVisitDay } from '../domain/work-days'
 
-export function WorkDaysPlanner({ tenantId, order }: { tenantId: string; order: WorkOrder }) {
+export function WorkDaysPlanner({
+  tenantId,
+  order,
+  focusOnOpen = false,
+}: {
+  tenantId: string
+  order: WorkOrder
+  focusOnOpen?: boolean
+}) {
   const queryClient = useQueryClient()
+  const planning = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!focusOnOpen || !planning.current) return
+    planning.current.focus({ preventScroll: true })
+    planning.current.scrollIntoView()
+  }, [focusOnOpen])
   const key = ['work-days', tenantId, order.id]
   const visits = useQuery({ queryKey: key, queryFn: () => listWorkDayVisits(tenantId, order.id) })
   const locations = useQuery({
@@ -107,77 +121,85 @@ export function WorkDaysPlanner({ tenantId, order }: { tenantId: string; order: 
   }
 
   return (
-    <Card id="planificacion">
-      <CardHeader>
-        <CardTitle>Planear trabajo</CardTitle>
-        <CardDescription>
-          Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o quitar
-          días después.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {message ? (
-          <p role="alert" className="text-destructive text-sm">
-            {message}
-          </p>
-        ) : null}
-        {reloadRequired ? (
-          <Button
-            variant="outline"
-            isDisabled={busy}
-            onPress={() => {
-              setBusy(true)
-              void reload()
-                .then(() => setMessage('Días actualizados. Revisa la planificación.'))
-                .catch(() => setMessage('No se pudieron recargar los días. Inténtalo de nuevo.'))
-                .finally(() => setBusy(false))
-            }}
-          >
-            Recargar días
-          </Button>
-        ) : null}
-        {visits.isPending || locations.isPending || technicians.isPending ? (
-          <output>Cargando planificación…</output>
-        ) : null}
-        {visits.isError || locations.isError || technicians.isError ? (
-          <div role="alert" className="space-y-2 text-sm">
-            <p>No se pudo cargar la planificación.</p>
+    <section
+      id="planificacion"
+      className="scroll-mt-4"
+      ref={planning}
+      tabIndex={-1}
+      aria-labelledby="work-planning-title"
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle id="work-planning-title">Planear trabajo</CardTitle>
+          <CardDescription>
+            Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o quitar
+            días después.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {message ? (
+            <p role="alert" className="text-destructive text-sm">
+              {message}
+            </p>
+          ) : null}
+          {reloadRequired ? (
             <Button
               variant="outline"
+              isDisabled={busy}
               onPress={() => {
-                void visits.refetch()
-                void locations.refetch()
-                void technicians.refetch()
+                setBusy(true)
+                void reload()
+                  .then(() => setMessage('Días actualizados. Revisa la planificación.'))
+                  .catch(() => setMessage('No se pudieron recargar los días. Inténtalo de nuevo.'))
+                  .finally(() => setBusy(false))
               }}
             >
-              Reintentar
+              Recargar días
             </Button>
-          </div>
-        ) : null}
-        {visits.data && locations.data && technicians.data ? (
-          <WorkDaysEditor
-            key={revision}
-            visits={visits.data}
-            technicians={technicians.data}
-            disabled={busy || reloadRequired || order.status === 'canceled'}
-            locationMissing={Boolean(order.location_id && !location)}
-            onSave={save}
-          />
-        ) : null}
-        {order.status === 'canceled' ? (
-          <p className="text-muted-foreground text-sm">
-            La obra está cancelada y no admite nuevos días.
-          </p>
-        ) : null}
-        <Link
-          to="/trabajos"
-          search={{ view: 'calendar' }}
-          className="text-primary text-sm underline"
-        >
-          Ver agenda de trabajos
-        </Link>
-      </CardContent>
-    </Card>
+          ) : null}
+          {visits.isPending || locations.isPending || technicians.isPending ? (
+            <output>Cargando planificación…</output>
+          ) : null}
+          {visits.isError || locations.isError || technicians.isError ? (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>No se pudo cargar la planificación.</p>
+              <Button
+                variant="outline"
+                onPress={() => {
+                  void visits.refetch()
+                  void locations.refetch()
+                  void technicians.refetch()
+                }}
+              >
+                Reintentar
+              </Button>
+            </div>
+          ) : null}
+          {visits.data && locations.data && technicians.data ? (
+            <WorkDaysEditor
+              key={revision}
+              visits={visits.data}
+              technicians={technicians.data}
+              disabled={busy || reloadRequired || order.status === 'canceled'}
+              locationMissing={Boolean(order.location_id && !location)}
+              onSave={save}
+            />
+          ) : null}
+          {order.status === 'canceled' ? (
+            <p className="text-muted-foreground text-sm">
+              La obra está cancelada y no admite nuevos días.
+            </p>
+          ) : null}
+          <Link
+            to="/trabajos"
+            search={{ view: 'calendar' }}
+            className="text-primary text-sm underline"
+          >
+            Ver agenda de trabajos
+          </Link>
+        </CardContent>
+      </Card>
+    </section>
   )
 }
 
