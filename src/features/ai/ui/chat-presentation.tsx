@@ -51,8 +51,8 @@ export function ChatCredits({
             Continuar tras una búsqueda puede consumir otra.
           </p>
           <p>
-            Las propuestas se revisan antes de aplicarse. Tras completar una acción, Lía
-            puede iniciar un contexto nuevo; los mensajes siguen visibles.
+            Las propuestas se revisan antes de aplicarse. Tras completar una acción, Lía puede
+            iniciar un contexto nuevo; los mensajes siguen visibles.
           </p>
         </div>
       </details>
