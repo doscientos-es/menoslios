@@ -33,6 +33,7 @@ import {
   inventoryProposalSchema,
   searchRecordsSchema,
   type ClientProposal,
+  type EstimateDraftProposal,
 } from '../domain/chat-tools'
 import { applyChatTranscripts, chatTranscriptSchema } from '../domain/chat-transcript'
 import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
@@ -99,6 +100,10 @@ export function AiChatPanel({
     null,
   )
   const savingEstimateRef = useRef(false)
+  const [addedEstimateLines, setAddedEstimateLines] = useState<
+    ReadonlyMap<string, { draftId: string; isNew: boolean }>
+  >(() => new Map())
+  const addedEstimateCalls = useRef(new Set<string>())
   const messagesRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const optionsRef = useRef<HTMLDetailsElement>(null)
@@ -466,6 +471,44 @@ export function AiChatPanel({
     onOpenChange(false)
   }
 
+  function reviewEstimateProposal(
+    key: string,
+    toolCallId: string,
+    proposal: EstimateDraftProposal,
+    fromLines = false,
+  ) {
+    const existing = estimateReviews?.byMessage(key)
+    const allowed = estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
+    const client = data.clients.find(
+      (item) => item.id === proposal.clientId && item.tenantId === tenantId && !item.archivedAt,
+    )
+    return {
+      ...(fromLines ? {} : { title: proposal.title?.trim() || 'Presupuesto sin título' }),
+      ...(client ? { client: client.name } : {}),
+      ...(allowed && existing?.saved ? { savedId: existing.draftId } : {}),
+      actionLabel: fromLines && !existing ? 'Crear presupuesto' : 'Revisar presupuesto',
+      onOpen:
+        allowed && (existing || !fromLines || proposal.suggestion.lines.length)
+          ? () => {
+              if (savingEstimateRef.current) return
+              onOpenChange(false, false)
+              if (existing?.saved) return
+              const review = estimateReviews.stage(key, toolCallId, proposal)
+              void navigate({
+                to: '/presupuestos/nuevo',
+                search: {
+                  review: review.draftId,
+                  clientId: '',
+                  title: '',
+                  format: 'table',
+                  purpose: 'work',
+                },
+              })
+            }
+          : undefined,
+    }
+  }
+
   function submitEstimateCommand(event: SyntheticEvent) {
     if (dictating) {
       event.preventDefault()
@@ -616,6 +659,8 @@ export function AiChatPanel({
                     setApplied(new Set())
                     clientProgress.current.clear()
                     completedProposals.current.clear()
+                    addedEstimateCalls.current.clear()
+                    setAddedEstimateLines(new Map())
                     transcripts.current.clear()
                     dismissedFailedTurns.current.clear()
                     setApplyError('')
@@ -934,47 +979,15 @@ export function AiChatPanel({
                   ) {
                     const parsed = estimateDraftProposalSchema.safeParse(part.input)
                     if (!parsed.success) return null
-                    const { clientId, title, suggestion } = parsed.data
-                    const client = data.clients.find(
-                      (item) =>
-                        item.id === clientId && item.tenantId === tenantId && !item.archivedAt,
-                    )
-                    const key = `${message.id}:${part.toolCallId}`
-                    const previousReview = estimateReviews?.byMessage(key)
-                    const mayReview =
-                      estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
                     return (
                       <EstimateSuggestionPreview
                         key={index}
-                        suggestion={suggestion}
-                        review={{
-                          title: title?.trim() || 'Presupuesto sin título',
-                          client: client?.name ?? 'Cliente pendiente',
-                          ...(mayReview && previousReview?.saved
-                            ? { savedId: previousReview.draftId }
-                            : {}),
-                          onOpen: mayReview
-                            ? () => {
-                                onOpenChange(false, false)
-                                if (previousReview?.saved) return
-                                const review = estimateReviews.stage(
-                                  key,
-                                  part.toolCallId,
-                                  parsed.data,
-                                )
-                                void navigate({
-                                  to: '/presupuestos/nuevo',
-                                  search: {
-                                    review: review.draftId,
-                                    clientId: '',
-                                    title: '',
-                                    format: 'table',
-                                    purpose: 'work',
-                                  },
-                                })
-                              }
-                            : undefined,
-                        }}
+                        suggestion={parsed.data.suggestion}
+                        review={reviewEstimateProposal(
+                          `${message.id}:${part.toolCallId}`,
+                          part.toolCallId,
+                          parsed.data,
+                        )}
                       />
                     )
                   }
@@ -985,40 +998,104 @@ export function AiChatPanel({
                     const parsed = estimateSuggestionSchema.safeParse(part.input)
                     if (!parsed.success) return null
                     const suggestion = parsed.data
-                    const disabled =
-                      !target ||
-                      !can(session?.role, 'estimates:write') ||
-                      applied.has(part.toolCallId)
-                    return (
-                      <div key={index} className="space-y-3">
+                    const key = `${message.id}:${part.toolCallId}`
+                    const previousReview = estimateReviews?.byMessage(key)
+                    const appliedHere = addedEstimateLines.get(key)
+
+                    if (!can(session?.role, 'estimates:write')) {
+                      return (
                         <EstimateSuggestionPreview
+                          key={index}
                           suggestion={suggestion}
-                          disabled={disabled}
-                          onApply={() => {
-                            if (!target || disabled) return
-                            const { patch, incomplete } = appendEstimateSuggestion(
-                              target.estimate,
-                              suggestion,
-                              newId,
-                            )
-                            if (!patch.lines) {
-                              setApplyError(
-                                'No se pueden añadir las partidas. Revisa los bloques y límites del presupuesto.',
-                              )
-                              return
-                            }
-                            target.apply(patch)
-                            if (!incomplete) completedProposals.current.add(part.toolCallId)
-                            setApplied((previous) => new Set(previous).add(part.toolCallId))
-                            setApplyError('')
-                          }}
+                          blockedReason="No tienes permiso para crear o editar presupuestos."
                         />
-                        {applied.has(part.toolCallId) ? (
-                          <p className="text-primary text-sm">
-                            Partidas añadidas. Revisa el presupuesto.
-                          </p>
-                        ) : null}
-                      </div>
+                      )
+                    }
+
+                    if (appliedHere) {
+                      return (
+                        <EstimateSuggestionPreview
+                          key={index}
+                          suggestion={suggestion}
+                          {...(target?.estimate.id === appliedHere.draftId
+                            ? {
+                                applied: {
+                                  isNew: appliedHere.isNew,
+                                  onReview: () => onOpenChange(false),
+                                },
+                              }
+                            : {
+                                blockedReason:
+                                  'Estas partidas ya se añadieron al borrador que tenías abierto.',
+                              })}
+                        />
+                      )
+                    }
+
+                    if (
+                      previousReview ||
+                      !target ||
+                      target.estimate.status !== 'draft' ||
+                      target.estimate.tenantId !== tenantId
+                    ) {
+                      const review = reviewEstimateProposal(
+                        key,
+                        part.toolCallId,
+                        {
+                          clientId: null,
+                          title:
+                            suggestion.lines.length === 1
+                              ? (suggestion.lines[0]?.description ?? null)
+                              : null,
+                          suggestion,
+                        },
+                        true,
+                      )
+                      return (
+                        <EstimateSuggestionPreview
+                          key={index}
+                          suggestion={suggestion}
+                          review={review}
+                        />
+                      )
+                    }
+
+                    return (
+                      <EstimateSuggestionPreview
+                        key={index}
+                        suggestion={suggestion}
+                        onApply={() => {
+                          const current = targetRef.current
+                          if (
+                            current?.estimate.id !== target.estimate.id ||
+                            current.estimate.status !== 'draft' ||
+                            current.estimate.tenantId !== tenantId ||
+                            addedEstimateCalls.current.has(key)
+                          )
+                            return
+                          const { patch, incomplete } = appendEstimateSuggestion(
+                            current.estimate,
+                            suggestion,
+                            newId,
+                          )
+                          if (!patch.lines) {
+                            setApplyError(
+                              'No se pueden añadir las partidas. Revisa los bloques y límites del presupuesto.',
+                            )
+                            return
+                          }
+                          addedEstimateCalls.current.add(key)
+                          current.apply(patch)
+                          setAddedEstimateLines((previous) =>
+                            new Map(previous).set(key, {
+                              draftId: current.estimate.id,
+                              isNew: current.isNew,
+                            }),
+                          )
+                          if (!incomplete) completedProposals.current.add(part.toolCallId)
+                          setApplyError('')
+                        }}
+                      />
                     )
                   }
                   return null

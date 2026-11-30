@@ -1,11 +1,13 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
+import { APICallError } from 'ai'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createChatHandler } from './chat-http'
-import type { streamChat } from './chat-provider'
+import { streamChat } from './chat-provider'
+import * as tokenBudget from './token-budget'
 
 const tenantId = '00000000-0000-4000-8000-000000000001'
 const body = {
@@ -435,6 +437,82 @@ describe('chat HTTP boundary', () => {
     abort.abort()
     await vi.waitFor(() => expect(modelSignal?.aborted).toBe(true))
     expect(reserve).toHaveBeenCalledOnce()
+  })
+
+  it('streams an actionable input limit code without exposing other internal errors', async () => {
+    for (const [cause, expected] of [
+      ['ai_input_too_large', 'ai_input_too_large'],
+      ['private provider diagnostics', 'No se pudo completar la respuesta.'],
+    ]) {
+      const failingHandler = createChatHandler({
+        origin: 'https://app.example',
+        authenticate,
+        reserve,
+        stream: async () =>
+          ({
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue({ type: 'start' })
+                controller.enqueue({ type: 'error', error: new Error(cause) })
+                controller.close()
+              },
+            }),
+          }) as unknown as Awaited<ReturnType<typeof streamChat>>,
+      })
+      const response = await invoke(body, {}, failingHandler)
+      expect(response.status).toBe(200)
+      const chunks = await response.text()
+      expect(chunks).toContain(JSON.stringify({ type: 'error', errorText: expected }))
+      expect(chunks).not.toContain('private provider diagnostics')
+    }
+  })
+
+  it('preserves the real input count error through an OpenAI SDK wrapper on the SSE path', async () => {
+    const networkFetch = globalThis.fetch
+    const providerFetch = vi.fn(async () =>
+      Response.json({ input_tokens: tokenBudget.maxCountedInputTokens + 1 }),
+    )
+    vi.stubGlobal('fetch', (input: URL | RequestInfo, init?: RequestInit) => {
+      if (String(input).startsWith('http://127.0.0.1:')) return networkFetch(input, init)
+      expect(String(input)).toBe('https://api.openai.com/v1/responses/input_tokens')
+      return providerFetch()
+    })
+    const count = tokenBudget.countInput
+    const guard = vi.spyOn(tokenBudget, 'countInput').mockImplementation(async (...args) => {
+      try {
+        await count(...args)
+      } catch (cause) {
+        // Force even SDK versions that propagate plain Errors to use their actual
+        // APICallError wrapper; the original exception still comes from countInput.
+        throw Object.assign(cause as Error, { code: 'ECONNRESET' })
+      }
+    })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const limitHandler = createChatHandler({
+        origin: 'https://app.example',
+        authenticate,
+        reserve,
+        stream: (messages, context, signal) =>
+          streamChat(
+            messages,
+            { provider: 'openai', model: 'gpt-6-luna', apiKey: 'synthetic' },
+            context,
+            signal,
+          ),
+      })
+      const response = await invoke(body, {}, limitHandler)
+      expect(response.status).toBe(200)
+      const chunks = await response.text()
+      expect(chunks).toContain('"errorText":"ai_input_too_large"')
+      expect(chunks).not.toContain('Cannot connect')
+      expect(logged.mock.calls.some(([error]) => APICallError.isInstance(error))).toBe(true)
+      expect(providerFetch).toHaveBeenCalledOnce()
+    } finally {
+      guard.mockRestore()
+      logged.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('does not start the model if the client disconnects during reservation', async () => {
