@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
+import { ArrowRight } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
@@ -12,11 +13,12 @@ import type { TenantData } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { useSaveStatus, useTenantData } from '@/shared/store/store'
 import { EmptyHint } from '@/shared/ui/chart-card'
-import { DashboardLayoutEditor, DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
+import { DashboardLayoutEditor } from '@/shared/ui/dashboard-layout-editor'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { StatCard } from '@/shared/ui/stat-card'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { useDashboardLayout } from '@/shared/ui/use-dashboard-layout'
+import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import {
   dashboardConfigFrom,
@@ -91,15 +93,14 @@ function DashboardContent({
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <DashboardPageHeading
-        title={<>Hola, {tenant.name}</>}
-        editor={editor}
+      <WorkspacePageHeading
+        title="Resumen"
         actions={
           <Link
             to="/presupuestos"
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors max-md:min-h-11"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring hidden items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-2 md:inline-flex"
           >
-            Ver presupuestos
+            Ver presupuestos <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         }
       />
@@ -142,6 +143,7 @@ function DashboardContent({
         label="Bloques del resumen"
         editor={editor}
         options={dashboardWidgets}
+        actionsAtEnd
         notice={
           saveStatus.state === 'saving'
             ? 'Guardando tu resumen…'
