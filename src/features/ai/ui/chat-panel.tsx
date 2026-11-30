@@ -566,7 +566,7 @@ export function AiChatPanel({
           role={mobile ? 'dialog' : undefined}
           aria-modal={mobile || undefined}
           aria-labelledby="menoslios-chat-title"
-          className="bg-background border-border fixed inset-x-0 top-[var(--ai-chat-viewport-top,0px)] z-50 flex h-[var(--ai-chat-viewport-height,100dvh)] min-w-0 flex-col overflow-hidden md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:h-[min(48rem,calc(100dvh-2rem))] md:w-[min(32rem,calc(100vw-2rem))] md:rounded-2xl md:border md:shadow-xl"
+          className="ai-chat-surface bg-background text-foreground"
         >
           <header className="border-border flex shrink-0 items-center gap-1 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
             <h2
