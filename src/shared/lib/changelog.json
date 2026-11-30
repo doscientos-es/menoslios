@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.67",
+      "date": "2026-11-30",
+      "title": "v0.0.67",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Allow Google Contacts requests with no-referrer"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "51c81bd4e3f864a810b39954d510eb9658765536",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Allow Google Contacts requests with no-referrer"
+        }
+      ]
+    },
+    {
       "version": "0.0.66",
       "date": "2026-11-30",
       "title": "v0.0.66",

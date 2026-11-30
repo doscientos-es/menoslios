@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.67
+
+### Correcciones
+
+- Allow Google Contacts requests with no-referrer
+
 ## 2026-11-30 — v0.0.66
 
 ### Nuevas funciones
