@@ -13,52 +13,94 @@ describe('estimate suggestion review', () => {
     unitPriceCents: 350,
   }
 
-  it('distinguishes complete items from missing prices before the user applies them', () => {
+  it('labels the partial subtotal and allows explicit application of complete items only', () => {
+    const apply = vi.fn()
     const html = renderToStaticMarkup(
       <EstimateSuggestionPreview
         suggestion={{
           message: 'Revisa esta propuesta.',
           lines: [complete, { ...complete, description: 'Instalación', unitPriceCents: null }],
         }}
-        onApply={vi.fn()}
+        onApply={apply}
       />,
     )
-    expect(html).toContain('Revisa esta propuesta.')
-    expect(html).toContain('Precio pendiente')
-    expect(html).toContain('Una partida necesita más datos')
-    expect(html).toContain('Añadir al presupuesto')
-    expect(html).toContain('no sustituyen las que ya tienes')
+    expect(html).not.toContain('Revisa esta propuesta.')
+    expect(html).toContain('Pendiente: precio.')
+    expect(html).toContain('Subtotal parcial')
+    expect(html).toContain('Solo incluye 1 de 2 partidas con cantidad y precio.')
+    expect(html).toContain('1 partida por completar.')
+    expect(html).toContain('Solo se añadirán las completas.')
+    expect(html).toContain('Añadir al borrador')
+    expect(html.match(/<button/g)).toHaveLength(1)
+    expect(apply).not.toHaveBeenCalled()
   })
 
-  it('never offers to apply incomplete suggestions', () => {
+  it('keeps unknown quantities visible and never offers to apply incomplete-only suggestions', () => {
     const html = renderToStaticMarkup(
       <EstimateSuggestionPreview
         suggestion={{ message: '¿Cuántos metros?', lines: [{ ...complete, quantity: null }] }}
         onApply={vi.fn()}
       />,
     )
-    expect(html).toContain('Cantidad pendiente')
-    expect(html).not.toContain('Añadir al presupuesto')
+    expect(html).toContain('¿Cuántos metros?')
+    expect(html).toContain('Pendiente: cantidad.')
+    expect(html).not.toContain('Subtotal')
+    expect(html).not.toContain('<button')
   })
 
-  it('shows the line amount, an explicit create action and a reminder that the draft stays unsent', () => {
+  it('shows grounded client, line amount, subtotal and a single review action without claiming persistence', () => {
+    const review = vi.fn()
     const html = renderToStaticMarkup(
       <EstimateSuggestionPreview
         suggestion={{
-          message: 'Dos horas de revisión.',
+          message: 'Sujeto a confirmar el acceso al cuarto de calderas.',
           lines: [
             { ...complete, description: 'Revisión de caldera', unit: 'hora', unitPriceCents: 5500 },
+            { ...complete, description: 'Desplazamiento incluido', unitPriceCents: 0 },
           ],
         }}
-        review={{ actionLabel: 'Crear presupuesto', onOpen: vi.fn() }}
+        review={{ title: 'Revisión de caldera', client: 'Empresa Ejemplo', onOpen: review }}
       />,
     )
     expect(html).toMatch(/2 h × 55,00\s€ \/ h.*?110,00\s€/s)
-    expect(html).toContain('Importes sin IVA')
-    expect(html).toContain('Elige el cliente')
-    expect(html).toContain('No se enviará al cliente')
-    expect(html).toContain('Crear presupuesto')
-    expect(html).not.toMatch(/<button[^>]*\s(?:disabled|aria-disabled)(?:=|(?=\s|>))/)
+    expect(html).toContain('Empresa Ejemplo')
+    expect(html).toContain('Sujeto a confirmar')
+    expect(html).toContain('Subtotal de las partidas')
+    expect(html).toMatch(/<dd[^>]*>110,00\s€/s)
+    expect(html).toMatch(/0,00\s€/s)
+    expect(html).toContain('sin IVA')
+    expect(html).toContain('No se guardará ni se enviará todavía.')
+    expect(html).toContain('Revisar borrador')
+    expect(html.match(/<button/g)).toHaveLength(1)
+    expect(review).not.toHaveBeenCalled()
+  })
+
+  it('calls out an unbound customer rather than guessing one', () => {
+    const html = renderToStaticMarkup(
+      <EstimateSuggestionPreview
+        suggestion={{ message: 'Propuesta', lines: [] }}
+        review={{ onOpen: vi.fn() }}
+      />,
+    )
+    expect(html).toContain('Cliente por elegir')
+    expect(html).toContain('Sin partidas todavía')
+    expect(html).toContain('Revisar borrador')
+    expect(html).not.toContain('Subtotal')
+  })
+
+  it('does not offer to apply unsafe monetary values or show a fabricated subtotal', () => {
+    const html = renderToStaticMarkup(
+      <EstimateSuggestionPreview
+        suggestion={{
+          message: 'Propuesta',
+          lines: [{ ...complete, quantity: 999_999_999, unitPriceCents: 99_999_999_999 }],
+        }}
+        onApply={vi.fn()}
+      />,
+    )
+    expect(html).toContain('No se puede calcular el subtotal')
+    expect(html).not.toContain('Añadir al borrador')
+    expect(html).not.toContain('<dd')
   })
 
   it('shows a return path to the editor without claiming a draft has been persisted', () => {
@@ -68,8 +110,8 @@ describe('estimate suggestion review', () => {
         applied={{ isNew: true, onReview: vi.fn() }}
       />,
     )
-    expect(html).toContain('Revisa y guarda el borrador.')
-    expect(html).toContain('Revisar presupuesto')
+    expect(html).toContain('Aún no has guardado el borrador.')
+    expect(html).toContain('Volver al presupuesto')
     expect(html).not.toContain('Borrador guardado')
   })
 })

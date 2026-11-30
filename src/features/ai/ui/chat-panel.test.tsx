@@ -616,9 +616,70 @@ it('opens a new editor on review with an opaque reference and no changes to the 
   render(vi.fn(), target)
   expect(mocks.preview).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      review: { title: 'Reforma', actionLabel: 'Revisar presupuesto', onOpen: undefined },
+      review: { title: 'Reforma', onOpen: undefined },
+      blockedReason: 'No tienes permiso para crear presupuestos.',
     }),
   )
+})
+
+it('deduplicates only the settled proposal note and routine copy and hides the idle spinner for a ready card', () => {
+  const note = 'El acceso a la caldera está por confirmar.'
+  const question = '¿Puedes confirmar si hay ascensor?'
+  const modelText = [
+    { type: 'text', text: 'Aquí tienes la propuesta.' },
+    { type: 'text', text: note },
+    { type: 'text', text: question },
+    { type: 'text', text: 'Incluye hasta 20 € de desplazamiento.' },
+  ]
+  mocks.status = 'streaming'
+  mocks.messages = [
+    {
+      id: 'proposal-turn',
+      role: 'assistant',
+      parts: [
+        ...modelText,
+        {
+          type: 'tool-proponer_presupuesto',
+          state: 'input-available',
+          toolCallId: 'draft',
+          input: { title: 'Revisión', clientId: null, suggestion: { message: note, lines: [] } },
+        },
+      ],
+    },
+  ]
+  const { html } = render()
+  expect(html).not.toContain('Aquí tienes la propuesta.')
+  expect(html).not.toContain('El acceso a la caldera está por confirmar.')
+  expect(mocks.preview).toHaveBeenCalledWith(
+    expect.objectContaining({ suggestion: { message: note, lines: [] } }),
+  )
+  expect(html).toContain(question)
+  expect(html).toContain('Incluye hasta 20 €')
+  expect(html).not.toContain('Preparando respuesta…')
+  expect(html).toContain('Vista previa')
+})
+
+it('keeps explicit tool validation failure and useful text distinguishable', () => {
+  mocks.messages = [
+    {
+      id: 'invalid',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Aquí tienes la propuesta.' },
+        {
+          type: 'tool-proponer_partidas',
+          toolCallId: 'invalid',
+          state: 'output-error',
+          errorText: 'private tool details',
+        },
+      ],
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Aquí tienes la propuesta.')
+  expect(html).toContain('No se pudo preparar una propuesta válida.')
+  expect(html).not.toContain('private tool details')
+  expect(html).not.toContain('Vista previa')
 })
 
 it('offers the real create flow for standalone lines and stages the complete proposal without a client', () => {
@@ -654,7 +715,6 @@ it('offers the real create flow for standalone lines and stages the complete pro
   mocks.effects.forEach((effect) => effect())
   const preview = mocks.preview.mock.lastCall?.[0]
   expect(preview.review).toMatchObject({
-    actionLabel: 'Crear presupuesto',
     onOpen: expect.any(Function),
   })
   preview.review.onOpen()

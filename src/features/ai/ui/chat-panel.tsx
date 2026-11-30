@@ -50,6 +50,7 @@ import {
   ChatWelcome,
 } from './chat-presentation'
 import { ChatSearchResults, emptySearchFallbacks } from './chat-search-results'
+import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-proposal-presentation'
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
 import { RecordProposal } from './record-proposal'
@@ -285,6 +286,11 @@ export function AiChatPanel({
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
   const latestMessage = chat.messages.at(-1)
+  const proposalNotes = new Map(
+    chat.messages.map((message) => [message.id, visibleProposalNotes(message)]),
+  )
+  const latestHasEstimateCard =
+    latestMessage !== undefined && Boolean(proposalNotes.get(latestMessage.id)?.length)
   const searchFallbacks = emptySearchFallbacks(chat.messages, busy)
   const currentTool =
     latestMessage?.role === 'assistant'
@@ -473,6 +479,24 @@ export function AiChatPanel({
     onOpenChange(false)
   }
 
+  function estimateClientName(clientId: string | null) {
+    return data.clients.find(
+      (item) => item.id === clientId && item.tenantId === tenantId && !item.archivedAt,
+    )?.name
+  }
+
+  function openedEstimatePreview() {
+    const estimate = target?.estimate
+    if (!estimate || estimate.tenantId !== tenantId) return undefined
+    const client = estimateClientName(estimate.clientId)
+    return {
+      title: estimate.title
+        ? `Partidas para ${estimate.title}`
+        : 'Partidas para el borrador abierto',
+      ...(client ? { client } : {}),
+    }
+  }
+
   function reviewEstimateProposal(
     key: string,
     toolCallId: string,
@@ -481,14 +505,11 @@ export function AiChatPanel({
   ) {
     const existing = estimateReviews?.byMessage(key)
     const allowed = estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
-    const client = data.clients.find(
-      (item) => item.id === proposal.clientId && item.tenantId === tenantId && !item.archivedAt,
-    )
+    const client = estimateClientName(proposal.clientId)
     return {
       ...(fromLines ? {} : { title: proposal.title?.trim() || 'Presupuesto sin título' }),
-      ...(client ? { client: client.name } : {}),
+      ...(client ? { client } : {}),
       ...(allowed && existing?.saved ? { savedId: existing.draftId } : {}),
-      actionLabel: fromLines && !existing ? 'Crear presupuesto' : 'Revisar presupuesto',
       onOpen:
         allowed && (existing || !fromLines || proposal.suggestion.lines.length)
           ? () => {
@@ -711,7 +732,12 @@ export function AiChatPanel({
             {chat.messages.map((message) => (
               <div key={message.id} className="min-w-0 space-y-3 empty:hidden">
                 {message.parts.map((part, index) => {
-                  if (part.type === 'text')
+                  if (part.type === 'text') {
+                    if (
+                      part.state !== 'streaming' &&
+                      repeatsEstimateProposal(part.text, proposalNotes.get(message.id) ?? [])
+                    )
+                      return null
                     return (
                       <ChatMessage
                         key={index}
@@ -722,6 +748,7 @@ export function AiChatPanel({
                         }
                       />
                     )
+                  }
                   if (part.type === 'file' && message.role === 'user')
                     return part.mediaType === 'image/jpeg' ? (
                       <img
@@ -941,15 +968,27 @@ export function AiChatPanel({
                     ) : null
                   }
                   if (
+                    (part.type === 'tool-proponer_presupuesto' ||
+                      part.type === 'tool-proponer_partidas') &&
+                    part.state === 'output-error'
+                  )
+                    return <EstimateProposalProblem key={index} />
+
+                  if (
                     part.type === 'tool-proponer_presupuesto' &&
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
                     const parsed = estimateDraftProposalSchema.safeParse(part.input)
-                    if (!parsed.success) return null
+                    if (!parsed.success) return <EstimateProposalProblem key={index} />
                     return (
                       <EstimateSuggestionPreview
                         key={index}
                         suggestion={parsed.data.suggestion}
+                        blockedReason={
+                          can(session?.role, 'estimates:write')
+                            ? undefined
+                            : 'No tienes permiso para crear presupuestos.'
+                        }
                         review={reviewEstimateProposal(
                           `${message.id}:${part.toolCallId}`,
                           part.toolCallId,
@@ -963,7 +1002,7 @@ export function AiChatPanel({
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
                     const parsed = estimateSuggestionSchema.safeParse(part.input)
-                    if (!parsed.success) return null
+                    if (!parsed.success) return <EstimateProposalProblem key={index} />
                     const suggestion = parsed.data
                     const key = `${message.id}:${part.toolCallId}`
                     const previousReview = estimateReviews?.byMessage(key)
@@ -986,6 +1025,7 @@ export function AiChatPanel({
                           suggestion={suggestion}
                           {...(target?.estimate.id === appliedHere.draftId
                             ? {
+                                review: openedEstimatePreview(),
                                 applied: {
                                   isNew: appliedHere.isNew,
                                   onReview: () => onOpenChange(false),
@@ -1031,6 +1071,7 @@ export function AiChatPanel({
                       <EstimateSuggestionPreview
                         key={index}
                         suggestion={suggestion}
+                        review={openedEstimatePreview()}
                         onApply={() => {
                           const current = targetRef.current
                           if (
@@ -1069,7 +1110,7 @@ export function AiChatPanel({
                 })}
               </div>
             ))}
-            {busy && (!hasStreamingText || searching || currentTool) ? (
+            {busy && (searching || currentTool || (!hasStreamingText && !latestHasEstimateCard)) ? (
               <ChatActivity>{activity}</ChatActivity>
             ) : null}
             {failure ? (
@@ -1204,5 +1245,16 @@ export function AiChatPanel({
         </aside>
       ) : null}
     </AssistantRuntimeProvider>
+  )
+}
+
+function EstimateProposalProblem() {
+  return (
+    <p
+      role="alert"
+      className="border-destructive/25 bg-destructive/5 text-destructive rounded-xl border px-3 py-2.5 text-sm"
+    >
+      No se pudo preparar una propuesta válida. Revisa los datos o vuelve a pedírmela.
+    </p>
   )
 }
