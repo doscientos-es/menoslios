@@ -11,11 +11,37 @@ const state = vi.hoisted(() => ({
   canReadInvoices: true,
   canEditSettings: true,
   canReadWork: true,
+  showAccountMenu: false,
+  companies: [] as Array<{ id: string; name: string; role: 'admin' }>,
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
   useRouterState: () => state.pathname,
+}))
+vi.mock('@doscientos/ui', async (importOriginal) => ({
+  ...(await importOriginal()),
+  DropdownMenuContent: ({
+    children,
+    'aria-label': ariaLabel,
+  }: {
+    children: ReactNode
+    'aria-label'?: string
+  }) =>
+    state.showAccountMenu ? (
+      <div role="menu" aria-label={ariaLabel}>
+        {children}
+      </div>
+    ) : null,
+  DropdownMenuGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  DropdownMenuItem: ({ children, textValue }: { children: ReactNode; textValue?: string }) => (
+    <div role="menuitem" aria-label={textValue}>
+      {children}
+    </div>
+  ),
+  DropdownMenuLabel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  DropdownMenuSeparator: () => <hr />,
+  DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -42,9 +68,10 @@ vi.mock('@/features/auth', () => ({
   useSession: () => ({
     role: 'admin',
     fullName: 'Ana',
+    email: 'ana@example.com',
     tenantId: 'company',
     userId: 'user',
-    companies: [],
+    companies: state.companies,
   }),
   useSignOut: () => vi.fn(),
 }))
@@ -71,6 +98,33 @@ vi.mock('@/shared/store/store', () => ({
 import { AppFrame } from './app-frame'
 
 describe('estado de guardado en la aplicación', () => {
+  it('shows a structured account panel with the active company and account actions', () => {
+    state.showAccountMenu = true
+    state.companies = [
+      { id: 'company', name: 'Empresa', role: 'admin' },
+      { id: 'other', name: 'Otra empresa', role: 'admin' },
+    ]
+    try {
+      const html = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
+      const panel = html.slice(html.indexOf('aria-label="Menú de cuenta"'))
+
+      expect(panel).toContain('Ana')
+      expect(panel).toContain('ana@example.com')
+      expect(panel).toContain('Empresas')
+      expect(panel).toContain('Empresa')
+      expect(panel).toContain('Activa')
+      expect(panel).toContain('Otra empresa')
+      expect(panel).toContain('Nueva empresa')
+      expect(panel).toContain('Personalizar Menos Líos')
+      expect(panel).toContain('Ajustes')
+      expect(panel).toContain('Cambiar contraseña')
+      expect(panel).toContain('Cerrar sesión')
+    } finally {
+      state.showAccountMenu = false
+      state.companies = []
+    }
+  })
+
   it('shows the company and section trail only on internal pages', () => {
     try {
       for (const pathname of ['/', '/presupuestos', '/presupuestos/', '/clientes', '/ajustes']) {
