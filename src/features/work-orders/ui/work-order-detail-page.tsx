@@ -68,7 +68,13 @@ const nextActions: Partial<
   ],
 }
 
-export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
+export function WorkOrderDetailPage({
+  workOrderId,
+  focusPlanning = false,
+}: {
+  workOrderId: string
+  focusPlanning?: boolean
+}) {
   const { tenant } = useTenantData()
   const session = useSession()
   const queryClient = useQueryClient()
@@ -112,6 +118,21 @@ export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
 
   if (work.isPending) return <output>Cargando trabajo…</output>
   if (work.isError) {
+    if (focusPlanning) {
+      return (
+        <div role="alert" className="space-y-2 text-sm">
+          <p className="font-medium">No se pudo cargar la planificación.</p>
+          <p className="text-muted-foreground">El trabajo ya está vinculado al presupuesto.</p>
+          <Button
+            variant="outline"
+            isDisabled={work.isFetching}
+            onPress={() => void work.refetch()}
+          >
+            {work.isFetching ? 'Cargando planificación…' : 'Reintentar'}
+          </Button>
+        </div>
+      )
+    }
     return (
       <PageNotFound
         title="No se pudo cargar el trabajo"
@@ -182,7 +203,7 @@ export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
       {order.origin_estimate_id &&
       order.kind === 'installation' &&
       can(session?.role, 'visits:write') ? (
-        <WorkDaysPlanner tenantId={tenant.id} order={order} />
+        <WorkDaysPlanner tenantId={tenant.id} order={order} focusOnOpen={focusPlanning} />
       ) : null}
 
       {order.scope && order.acceptance && totals ? (

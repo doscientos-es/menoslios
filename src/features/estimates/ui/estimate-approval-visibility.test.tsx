@@ -21,12 +21,23 @@ const state = vi.hoisted(() => ({
   validUntil: '2099-12-01',
   respondedAt: '',
   contractId: '',
+  workId: '',
+  workQueryError: false,
+  workQueryPending: false,
 }))
 const approval = vi.hoisted(() => ({
   run: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
   button: null as ComponentProps<typeof UI.Button> | null,
+}))
+const planning = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  navigate: vi.fn(),
+  button: null as ComponentProps<typeof UI.Button> | null,
+}))
+vi.mock('@/shared/lib/supabase/client', () => ({
+  createBrowserSupabaseClient: () => ({ rpc: planning.rpc }),
 }))
 vi.mock('@doscientos/ui', async (original) => {
   const ui = await original<typeof UI>()
@@ -35,6 +46,7 @@ vi.mock('@doscientos/ui', async (original) => {
     toast: Object.assign(vi.fn(), ui.toast, { success: approval.success, error: approval.error }),
     Button: (props: ComponentProps<typeof UI.Button>) => {
       if (props['aria-label'] === 'Marcar como aprobado') approval.button = props
+      if (props.children === 'Planear trabajo') planning.button = props
       return <ui.Button {...props} />
     },
   }
@@ -62,12 +74,22 @@ const sections: NonNullable<Estimate['sections']> = [
 ]
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, className }: { children: ReactNode; className?: string }) => (
-    <a href="/presupuestos" className={className}>
+  Link: ({
+    children,
+    className,
+    to,
+    hash,
+  }: {
+    children: ReactNode
+    className?: string
+    to?: string
+    hash?: string
+  }) => (
+    <a href={hash ? `${to}#${hash}` : (to ?? '/presupuestos')} className={className}>
       {children}
     </a>
   ),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => planning.navigate,
 }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -90,8 +112,11 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
             ? state.contractId || null
             : queryKey[0] === 'work-target-options'
               ? { locations: [], assets: [] }
-              : null,
-    isPending: false,
+              : queryKey[0] === 'estimate-work'
+                ? state.workId || null
+                : null,
+    isPending: queryKey[0] === 'estimate-work' && state.workQueryPending,
+    isError: queryKey[0] === 'estimate-work' && state.workQueryError,
   }),
 }))
 vi.mock('@/features/auth', () => ({ can, useSession: () => ({ role: state.role }) }))
@@ -142,6 +167,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   approval.run.mockResolvedValue(undefined)
   approval.button = null
+  planning.rpc.mockReset().mockResolvedValue({ data: 'work-from-rpc', error: null, status: 200 })
+  planning.navigate.mockReset().mockResolvedValue(undefined)
+  planning.button = null
   state.status = 'draft'
   state.role = 'admin'
   state.automaticContract = false
@@ -152,6 +180,9 @@ beforeEach(() => {
   state.validUntil = '2099-12-01'
   state.respondedAt = ''
   state.contractId = ''
+  state.workId = ''
+  state.workQueryError = false
+  state.workQueryPending = false
 })
 
 describe('acceso a la aprobación del presupuesto', () => {
@@ -167,6 +198,69 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(html).toContain('>Instalación<')
     expect(html).toContain('Planear trabajo')
     expect(html).not.toContain('Crear contrato')
+  })
+
+  it.each(['error', 'pending'])(
+    'permite planear aunque la lectura preliminar esté en %s y evita dos envíos simultáneos',
+    async (condition) => {
+      state.status = 'accepted'
+      state.purpose = 'work'
+      state.workQueryError = condition === 'error'
+      state.workQueryPending = condition === 'pending'
+      const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+      expect(html).not.toContain('No se pudo comprobar si el presupuesto')
+      expect(planning.button?.isDisabled).toBe(false)
+      planning.button?.onPress?.({} as never)
+      planning.button?.onPress?.({} as never)
+      expect(planning.rpc).toHaveBeenCalledExactlyOnceWith('convert_accepted_estimate_to_work', {
+        p_tenant_id: 'tenant',
+        p_estimate_id: 'estimate',
+        p_operation_id: expect.any(String),
+      })
+      await vi.waitFor(() =>
+        expect(planning.navigate).toHaveBeenCalledExactlyOnceWith({
+          to: '/trabajos/$workOrderId',
+          params: { workOrderId: 'work-from-rpc' },
+          hash: 'planificacion',
+          hashScrollIntoView: false,
+        }),
+      )
+    },
+  )
+
+  it('abre el trabajo encontrado sin repetir la conversión', () => {
+    state.status = 'accepted'
+    state.purpose = 'work'
+    state.workId = 'already-planned'
+    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(html).toContain('href="/trabajos/$workOrderId#planificacion"')
+    expect(planning.button).toBeNull()
+    expect(planning.rpc).not.toHaveBeenCalled()
+  })
+
+  it('no permite convertir un presupuesto de mantenimiento en un trabajo', () => {
+    state.status = 'accepted'
+    state.purpose = 'contract'
+    renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(planning.button).toBeNull()
+    expect(planning.rpc).not.toHaveBeenCalled()
+  })
+
+  it('reutiliza la clave de conversión tras perder la respuesta', async () => {
+    state.status = 'accepted'
+    state.purpose = 'work'
+    planning.rpc.mockResolvedValueOnce({ error: { code: '' }, status: 0, data: null })
+    renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const press = planning.button?.onPress
+    expect(press).toBeTypeOf('function')
+    press?.({} as never)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(planning.navigate).not.toHaveBeenCalled()
+    press?.({} as never)
+    await vi.waitFor(() => expect(planning.navigate).toHaveBeenCalledOnce())
+    expect(planning.rpc).toHaveBeenCalledTimes(2)
+    expect(planning.rpc.mock.calls[1]).toEqual(planning.rpc.mock.calls[0])
   })
 
   it.each(['draft', 'sent'])(

@@ -206,7 +206,7 @@ export async function convertAcceptedEstimate(
   estimateId: string,
   operationId: string,
 ): Promise<string> {
-  const { data, error } = await createBrowserSupabaseClient().rpc(
+  const { data, error, status } = await createBrowserSupabaseClient().rpc(
     'convert_accepted_estimate_to_work',
     {
       p_tenant_id: tenantId,
@@ -214,8 +214,23 @@ export async function convertAcceptedEstimate(
       p_operation_id: operationId,
     },
   )
-  if (error || typeof data !== 'string')
-    throw new Error(error?.message ?? 'No se pudo crear el trabajo.')
+  if (error || typeof data !== 'string') {
+    if (status === 401)
+      throw new Error('Tu sesión ha caducado. Vuelve a entrar y abre el presupuesto.')
+    if (error?.code === '42501')
+      throw new Error('No tienes permiso para preparar trabajos. Pídeselo a un administrador.')
+    if (error?.code === 'P0402')
+      throw new Error('Tu empresa no puede crear trabajos. Revisa el estado de la suscripción.')
+    if (error?.code === 'P0002')
+      throw new Error('El presupuesto ya no está disponible. Vuelve a la lista de presupuestos.')
+    if (error?.code === 'P0409')
+      throw new Error(
+        'Recarga el presupuesto y comprueba si le corresponde un trabajo o un contrato.',
+      )
+    throw new Error(
+      'Vuelve a pulsar «Planear trabajo». Si el trabajo ya existe, se abrirá sin duplicarlo.',
+    )
+  }
   return data
 }
 
