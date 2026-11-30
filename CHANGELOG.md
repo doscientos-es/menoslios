@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.58
+
+### Nuevas funciones
+
+- Ofrece dictado con IA cuando el local no funciona (#120)
+
 ## 2026-11-30 — v0.0.57
 
 ### Nuevas funciones

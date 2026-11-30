@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.58",
+      "date": "2026-11-30",
+      "title": "v0.0.58",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Ofrece dictado con IA cuando el local no funciona (#120)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d484fac1bcfb3c35c200c6c79728dbc8c7612e82",
+          "type": "feat",
+          "scope": "DEV-139",
+          "breaking": false,
+          "description": "Ofrece dictado con IA cuando el local no funciona (#120)"
+        }
+      ]
+    },
+    {
       "version": "0.0.57",
       "date": "2026-11-30",
       "title": "v0.0.57",
