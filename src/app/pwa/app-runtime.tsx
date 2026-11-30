@@ -1,8 +1,9 @@
-import { RouterProvider } from '@tanstack/react-router'
+import { RouterProvider, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { WorkerOfflineStart } from '@/features/visits/ui/worker-offline-start'
 import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
+import { PageLoading } from '@/shared/ui/page-states'
 
 import { router } from '../router'
 import { PwaRuntime } from './pwa-runtime'
@@ -37,8 +38,19 @@ export function AppRuntime() {
           onUnpersistedNote={setHasUnpersistedNote}
         />
       ) : (
-        <RouterProvider router={router} />
+        <OnlineRouter />
       )}
+    </>
+  )
+}
+
+// Before the first match there is no authorised workspace to preserve.
+function OnlineRouter() {
+  const booting = useRouterState({ router, select: (state) => state.matches.length === 0 })
+  return (
+    <>
+      {booting ? <PageLoading layout="workspace" /> : null}
+      <RouterProvider router={router} />
     </>
   )
 }

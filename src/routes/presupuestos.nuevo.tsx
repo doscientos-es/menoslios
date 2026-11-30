@@ -3,6 +3,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useEstimateReviews } from '@/features/ai'
 import { requirePermission } from '@/features/auth'
 import { EstimateCreatePage } from '@/features/estimates/ui/estimate-create-page'
+import { EstimateEditorLoading } from '@/features/estimates/ui/estimate-loading'
 import { useTenantData } from '@/shared/store/store'
 import { PageNotFound } from '@/shared/ui/page-states'
 
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/presupuestos/nuevo')({
     format: search.format === 'table' ? ('table' as const) : ('sections' as const),
     purpose: search.purpose === 'work' ? ('work' as const) : ('contract' as const),
   }),
+  pendingComponent: EstimateEditorLoading,
   component: CreateRoute,
 })
 

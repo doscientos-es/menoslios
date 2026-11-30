@@ -56,6 +56,9 @@ const isPublicPath = (path: string) =>
   publicPaths.includes(path) || path.startsWith('/p/') || path.startsWith('/i/')
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // Keep the committed workspace visible while its access guards revalidate.
+  // Once authorised, any slower child page can render its own pending state in the outlet.
+  pendingMs: Infinity,
   beforeLoad: async ({ context, location }) => {
     // Invalidated sessions must be refreshed before deciding whether to redirect.
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
