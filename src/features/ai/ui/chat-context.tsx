@@ -151,7 +151,7 @@ function ScopedAiChatProvider({
             onHoverStart={warmAssistant}
             onPress={() => showAssistant()}
           >
-            <Sparkle aria-hidden="true" className="size-4" /> Asistente
+            <Sparkle aria-hidden="true" className="size-4" /> Lía
           </Button>
         ) : null}
         {access.data && requested ? (
@@ -232,14 +232,14 @@ function AiChatPlaceholder({
           tabIndex={-1}
           className="min-w-0 flex-1 truncate text-base font-semibold outline-none"
         >
-          Asistente de Menos Líos
+          Lía
         </h2>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="size-11"
-          aria-label="Cerrar asistente"
+          aria-label="Cerrar Lía"
           onPress={onClose}
         >
           <X aria-hidden="true" className="size-4" />
