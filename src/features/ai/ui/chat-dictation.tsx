@@ -43,12 +43,19 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
   return (
     <section
       aria-label="Dictado"
+      data-phase={phase}
+      data-hearing={(listening && dictation.hearing) || undefined}
       data-listening={listening || undefined}
       className="ai-dictation relative isolate overflow-hidden rounded-xl px-3 pt-3 pb-1 sm:px-4"
     >
       <div className="text-foreground flex items-center gap-2 text-sm font-medium">
         <Microphone aria-hidden="true" className="text-primary size-4" />
         <output>{label}</output>
+        <span aria-hidden="true" className="ai-dictation-indicator ml-auto">
+          <i />
+          <i />
+          <i />
+        </span>
       </div>
       <div
         ref={viewport}
@@ -65,19 +72,21 @@ export function ChatDictation({ dictation }: { dictation: ReturnType<typeof useC
             {speech.provisional ? (
               <>
                 {speech.confirmed ? ' ' : null}
-                <span className="text-foreground">{speech.provisional}</span>
+                <span className="text-foreground ai-dictation-current">{speech.provisional}</span>
               </>
             ) : null}
           </p>
         ) : (
           <p className="text-muted-foreground text-base font-normal">
             {listening
-              ? 'Habla cuando quieras.'
+              ? dictation.hint || 'Habla cuando quieras.'
               : phase === 'download' || phase === 'installing'
                 ? 'Configura el dictado en español la primera vez. La voz se procesa en tu dispositivo.'
                 : phase === 'ready'
                   ? 'Ya puedes hablar y revisar el texto antes de enviarlo.'
-                  : null}
+                  : phase === 'opening'
+                    ? 'Espera a que el micrófono esté listo.'
+                    : null}
           </p>
         )}
       </div>

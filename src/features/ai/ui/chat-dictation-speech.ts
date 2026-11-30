@@ -9,6 +9,8 @@ export type DictationRecognition = {
   continuous: boolean
   interimResults: boolean
   onstart: (() => void) | null
+  onsoundstart: (() => void) | null
+  onsoundend: (() => void) | null
   onend: (() => void) | null
   onerror: ((event: { error: string }) => void) | null
   onresult: ((event: { results: SpeechResults }) => void) | null
