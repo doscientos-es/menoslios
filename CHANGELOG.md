@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.55
+
+### Correcciones
+
+- Respuesta visual del micrófono y del dictado (#116)
+
 ## 2026-11-30 — v0.0.54
 
 ### Nuevas funciones

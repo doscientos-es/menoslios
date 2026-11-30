@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.55",
+      "date": "2026-11-30",
+      "title": "v0.0.55",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Respuesta visual del micrófono y del dictado (#116)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "f30f87ff32a972bf4829670e9261b7f523cab97b",
+          "type": "fix",
+          "scope": "DEV-130",
+          "breaking": false,
+          "description": "Respuesta visual del micrófono y del dictado (#116)"
+        }
+      ]
+    },
+    {
       "version": "0.0.54",
       "date": "2026-11-30",
       "title": "v0.0.54",
