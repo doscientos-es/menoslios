@@ -22,9 +22,10 @@ const session = {
   expires_at: exp,
   user,
 }
+const fixtureDay = Date.parse('2026-11-16T12:00:00Z')
 const dayAt = (offset) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(
-    new Date(Date.now() + offset * 86_400_000),
+    new Date(fixtureDay + offset * 86_400_000),
   )
 const today = dayAt(0)
 const tomorrow = dayAt(1)
@@ -253,6 +254,8 @@ async function run() {
         return json([
           { visit_id: visitId, contract_id: contractId, contract_title: 'Local ficticio' },
         ])
+      if (name === 'visit_measurement_context')
+        return json({ supported: false, parameters: [], readings: [] })
       if (name === 'service_visit_reports') {
         if (reportReadGate) await reportReadGate
         return json(createdReport)
@@ -285,6 +288,7 @@ async function run() {
     })
 
     const page = await context.newPage()
+    page.setDefaultTimeout(12_000)
     await page.clock.setFixedTime(new Date(`${today}T07:45:00Z`))
     await page.goto(`${origin}/mi-jornada`)
     await page.getByRole('heading', { name: 'Visitas del día' }).waitFor()
@@ -678,7 +682,7 @@ async function run() {
     await assertNoHorizontalOverflow(page)
     assert.deepEqual(officeRequests, [])
     process.stdout.write(
-      'Worker smoke: 320px + desktop, week/month, exact focus, geolocation, failed save/retry, arrival/maps/copy, history search/read-only, and scoped evidence with safe photo retry.\n',
+      'Worker smoke: 390px + 320px + desktop, week/month, exact focus, geolocation, failed save/retry, arrival/maps/copy, history search/read-only, and scoped evidence with safe photo retry.\n',
     )
   } finally {
     await browser.close()
