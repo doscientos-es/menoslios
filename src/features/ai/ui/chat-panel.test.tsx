@@ -108,7 +108,30 @@ vi.mock('@doscientos/ui', () => ({
   },
   Spinner: () => <span />,
 }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mocks.navigate,
+  Link: ({
+    children,
+    to,
+    params,
+    search,
+    ...props
+  }: React.ComponentProps<'a'> & {
+    to: string
+    params?: Record<string, string>
+    search?: Record<string, string>
+  }) => (
+    <a
+      href={
+        to.replace(/\$(\w+)/g, (_, key: string) => params?.[key] ?? '') +
+        (search ? `?${new URLSearchParams(search).toString()}` : '')
+      }
+      {...props}
+    >
+      {children}
+    </a>
+  ),
+}))
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }))
@@ -302,6 +325,91 @@ it('shows when a real search is running', () => {
     },
   ]
   expect(render().html).toContain('Buscando en Menos Líos…')
+})
+
+it('hides empty search chrome when the same-turn follow-up already explains it', async () => {
+  const messages = [
+    {
+      id: 'user',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Prepara un presupuesto para Jaime' }],
+    },
+    {
+      id: 'lookup',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-buscar',
+          state: 'output-available',
+          toolCallId: 'clients',
+          input: { type: 'clientes', query: 'Jaime' },
+          output: { type: 'clientes', matches: [] },
+        },
+      ],
+    },
+    {
+      id: 'answer',
+      role: 'assistant',
+      parts: [{ type: 'text', text: 'No encuentro a Jaime entre tus clientes.' }],
+    },
+  ]
+  mocks.messages = messages
+  const { html } = render()
+  expect(html).toContain('No encuentro a Jaime')
+  expect(html).not.toContain('Resultados de búsqueda')
+  expect(html).not.toContain('No encontré clientes que coincidan.')
+  expect((await mocks.prepareRequest?.({ messages }))?.body.messages).toEqual(messages)
+})
+
+it('shows a single empty fallback when no answer arrives, and distinguishes search errors', () => {
+  const empty = {
+    type: 'tool-buscar',
+    state: 'output-available',
+    toolCallId: 'empty-clients',
+    output: { type: 'clientes', matches: [] },
+  }
+  const failed = {
+    type: 'tool-buscar',
+    state: 'output-available',
+    toolCallId: 'failed-estimates',
+    output: { type: 'presupuestos', matches: [], error: 'Sin permiso' },
+  }
+  mocks.messages = [
+    { id: 'lookup', role: 'assistant', parts: [empty, { ...empty, toolCallId: 'again' }, failed] },
+  ]
+  const { html } = render()
+  expect(html.match(/No encontré clientes que coincidan/g)).toHaveLength(1)
+  expect(html).toContain('No se pudo hacer la búsqueda.')
+  expect(html).toContain('Sin permiso')
+  mocks.status = 'streaming'
+  expect(render().html).not.toContain('No encontré clientes que coincidan')
+})
+
+it('uses entity-specific labels and only the existing record and catalog routes', () => {
+  mocks.messages = [
+    {
+      id: 'lookup',
+      role: 'assistant',
+      parts: [
+        { type: 'clientes', id: 'client-123', name: 'Jàime Pérez' },
+        { type: 'presupuestos', id: 'estimate-456', name: 'P-42 · Reparación' },
+        { type: 'inventario', id: 'material-789', name: 'Pieza dañada' },
+      ].map(({ type, id, name }) => ({
+        type: 'tool-buscar',
+        state: 'output-available',
+        toolCallId: id,
+        output: { type, matches: [{ id, name }] },
+      })),
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Clientes encontrados')
+  expect(html).toContain('Presupuestos encontrados')
+  expect(html).toContain('Materiales en inventario')
+  expect(html).toContain('aria-label="Abrir cliente: Jàime Pérez"')
+  expect(html).toContain('href="/clientes/client-123"')
+  expect(html).toContain('href="/presupuestos/estimate-456"')
+  expect(html).toContain('href="/catalogo?q=Pieza+da%C3%B1ada"')
 })
 
 it('renders assistant markdown without exposing reasoning', () => {
