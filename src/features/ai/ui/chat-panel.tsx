@@ -38,6 +38,7 @@ import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/su
 import { CatalogBatchProposal } from './catalog-batch-proposal'
 import { ChatAttachments } from './chat-attachments'
 import type { ClientProgress, DraftTarget } from './chat-context'
+import { mergeDictation } from './chat-dictation-speech'
 import {
   ChatActivity,
   ChatCredits,
@@ -84,6 +85,13 @@ export function AiChatPanel({
   const [applied, setApplied] = useState<Set<string>>(() => new Set())
   const [applyError, setApplyError] = useState('')
   const [preparingAttachments, setPreparingAttachments] = useState(false)
+  const [dictationOpen, setDictating] = useState(false)
+  const [previousOpen, setPreviousOpen] = useState(open)
+  if (open !== previousOpen) {
+    setPreviousOpen(open)
+    setDictating(false)
+  }
+  const dictating = open && dictationOpen
   const [savingEstimate, setSavingEstimate] = useState(false)
   const [estimateCommand, setEstimateCommand] = useState<{ message: string; id?: string } | null>(
     null,
@@ -262,7 +270,7 @@ export function AiChatPanel({
     },
   })
   const runtime = useAISDKRuntime(chat, {
-    isSendDisabled: preparingAttachments || savingEstimate,
+    isSendDisabled: preparingAttachments || savingEstimate || dictating,
   })
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
@@ -449,10 +457,15 @@ export function AiChatPanel({
     setShowLatest(false)
   }
   function close() {
+    setDictating(false)
     onOpenChange(false)
   }
 
   function submitEstimateCommand(event: SyntheticEvent) {
+    if (dictating) {
+      event.preventDefault()
+      return
+    }
     const composer = runtime.thread.composer
     const state = composer.getState()
     const command = typedEstimateCommand(state.text)
@@ -1065,20 +1078,33 @@ export function AiChatPanel({
               onSubmit={submitEstimateCommand}
               className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
             >
-              <ComposerPrimitive.Input
-                ref={inputRef}
-                onChange={() => {
-                  if (chat.error) dismissFailure(true)
-                }}
-                aria-label="Mensaje al asistente"
-                placeholder="Escribe un mensaje…"
-                maxLength={4000}
-                addAttachmentOnPaste={false}
-                className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none"
-              />
+              {!dictating ? (
+                <ComposerPrimitive.Input
+                  ref={inputRef}
+                  onChange={() => {
+                    if (chat.error) dismissFailure(true)
+                  }}
+                  aria-label="Mensaje al asistente"
+                  placeholder="Escribe un mensaje…"
+                  maxLength={4000}
+                  addAttachmentOnPaste={false}
+                  className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none"
+                />
+              ) : null}
               <ChatAttachments
                 busy={busy}
                 onProcessingChange={setPreparingAttachments}
+                onDictationChange={(active) => {
+                  setDictating(active)
+                  if (!active && !mobile) {
+                    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+                  }
+                }}
+                onTranscript={(text) => {
+                  if (chat.error) dismissFailure(true)
+                  const composer = runtime.thread.composer
+                  composer.setText(mergeDictation(composer.getState().text, text, 4000))
+                }}
                 action={
                   busy ? (
                     <Button
