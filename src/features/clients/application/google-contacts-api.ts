@@ -39,7 +39,8 @@ async function request<T>(
     },
     body: JSON.stringify({ ...input, tenantId }),
     cache: 'no-store',
-    mode: 'same-origin',
+    // With no-referrer, same-origin mode sends Origin: null; the server checks Origin.
+    mode: 'cors',
     redirect: 'error',
     signal: signal ?? null,
   })
