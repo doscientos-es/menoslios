@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 
 import { formatEuros } from '@/shared/domain/money'
 
+import { monthlyChartOption } from './chart-options'
 import { ExpenseCategoryPlot } from './expense-category-plot'
 import { MonthlyChart } from './monthly-chart'
 
@@ -49,4 +50,29 @@ it('shows exact category amounts and radial shares outside the SVG', () => {
   expect(html).toContain(formatEuros(7500))
   expect(html).toContain('75 %')
   expect(html).toContain('25 %')
+})
+
+it('preserves themed bar fills while showing the monthly axis tooltip', () => {
+  const option = monthlyChartOption(
+    [
+      { key: '2026-10', label: 'oct', income: 24200, expense: -1900 },
+      { key: '2026-11', label: 'nov', income: 23141, expense: 0 },
+    ],
+    'bars',
+  )
+  expect(option.tooltip).toMatchObject({ trigger: 'axis' })
+  expect(option.series).toMatchObject([
+    {
+      type: 'bar',
+      data: [24200, 23141],
+      itemStyle: { color: 'var(--success)' },
+      emphasis: { itemStyle: { color: 'var(--success)' } },
+    },
+    {
+      type: 'bar',
+      data: [-1900, 0],
+      itemStyle: { color: 'var(--destructive)' },
+      emphasis: { itemStyle: { color: 'var(--destructive)' } },
+    },
+  ])
 })
