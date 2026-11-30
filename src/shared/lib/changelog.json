@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.62",
+      "date": "2026-11-30",
+      "title": "v0.0.62",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Alta manual, cortesía y suscripción actual (DEV-138) (#121)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Verifica la versión antes de recargar una ruta (#126)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "505e4e827768ffbdd1b6f0cf7c6b9b9ed0cbedf6",
+          "type": "fix",
+          "scope": "DEV-143",
+          "breaking": false,
+          "description": "Verifica la versión antes de recargar una ruta (#126)"
+        },
+        {
+          "sha": "45cc255b8c22a63d767d90c87f132fe7705a56b4",
+          "type": "feat",
+          "scope": "superadmin",
+          "breaking": false,
+          "description": "Alta manual, cortesía y suscripción actual (DEV-138) (#121)"
+        }
+      ]
+    },
+    {
       "version": "0.0.61",
       "date": "2026-11-30",
       "title": "v0.0.61",

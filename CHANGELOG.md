@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.62
+
+### Nuevas funciones
+
+- Alta manual, cortesía y suscripción actual (DEV-138) (#121)
+
+### Correcciones
+
+- Verifica la versión antes de recargar una ruta (#126)
+
 ## 2026-11-30 — v0.0.61
 
 ### Nuevas funciones
