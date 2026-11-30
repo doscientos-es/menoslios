@@ -1,6 +1,12 @@
 import { AttachmentPrimitive, ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
-import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@doscientos/ui'
-import { Camera, Image, Microphone, Paperclip, Stop, X } from '@phosphor-icons/react'
+import {
+  Button,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@doscientos/ui'
+import { Camera, Image, Microphone, Paperclip, Stop, Waveform, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
@@ -13,6 +19,7 @@ import { useChatDictation } from './use-chat-dictation'
 import { useCloudChatDictation } from './use-cloud-chat-dictation'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
+const attachmentActionClass = 'min-h-11 gap-2.5 px-2.5 py-2 md:min-h-10'
 const recordingTime = maxChatAudioSeconds * 1000 - 400
 
 type Recording = {
@@ -339,22 +346,50 @@ export function ChatAttachments({
               >
                 <Paperclip aria-hidden="true" className="size-5" />
               </Button>
-              <DropdownMenuContent placement="top start">
-                <DropdownMenuItem onAction={() => imageInput.current?.click()}>
-                  <Image aria-hidden="true" className="size-4" /> Elegir fotos
+              <DropdownMenuContent
+                placement="top start"
+                offset={8}
+                className="w-56 max-w-[calc(100vw-2rem)] min-w-0 p-1.5"
+                aria-label="Adjuntos de Lía"
+              >
+                <DropdownMenuItem
+                  className={attachmentActionClass}
+                  textValue="Elegir fotos"
+                  onAction={() => imageInput.current?.click()}
+                >
+                  <Image aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Elegir fotos</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onAction={() => setCameraOpen(true)}>
-                  <Camera aria-hidden="true" className="size-4" /> Hacer una foto
+                <DropdownMenuItem
+                  className={attachmentActionClass}
+                  textValue="Hacer una foto"
+                  onAction={() => setCameraOpen(true)}
+                >
+                  <Camera aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Hacer una foto</span>
                 </DropdownMenuItem>
                 {audioAllowed ? (
-                  <DropdownMenuItem onAction={() => audioInput.current?.click()}>
-                    <Microphone aria-hidden="true" className="size-4" /> Adjuntar audio
-                  </DropdownMenuItem>
-                ) : null}
-                {audioAllowed && canRecord ? (
-                  <DropdownMenuItem onAction={() => void startRecording()}>
-                    <Microphone aria-hidden="true" className="size-4" /> Grabar nota de voz
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className={attachmentActionClass}
+                      textValue="Adjuntar audio"
+                      onAction={() => audioInput.current?.click()}
+                    >
+                      <Waveform aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Adjuntar audio</span>
+                    </DropdownMenuItem>
+                    {canRecord ? (
+                      <DropdownMenuItem
+                        className={attachmentActionClass}
+                        textValue="Grabar nota de voz"
+                        onAction={() => void startRecording()}
+                      >
+                        <Microphone aria-hidden="true" className="size-4 shrink-0" />
+                        <span>Grabar nota de voz</span>
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
                 ) : null}
               </DropdownMenuContent>
             </DropdownMenuTrigger>
