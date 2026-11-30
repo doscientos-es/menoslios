@@ -2,17 +2,17 @@ import { LinkButton } from '@doscientos/ui'
 
 import { fieldIcons } from '@/shared/ui/field-icons'
 
-import { MAX_SCALE_PLAN_MEMBERS } from '../domain/plans'
+import { MAX_BILLING_SEATS } from '../domain/plans'
 
 export function CustomPlanCard() {
   return (
     <article
-      aria-label={`Plan personalizado para más de ${MAX_SCALE_PLAN_MEMBERS} personas`}
+      aria-label={`Plan personalizado para más de ${MAX_BILLING_SEATS} personas`}
       className="border-foreground bg-foreground text-background relative flex flex-col gap-3 overflow-hidden rounded-lg border p-4 shadow-sm"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="bg-background/10 rounded-full px-2 py-0.5 text-[11px] font-medium">
-          Más de {MAX_SCALE_PLAN_MEMBERS} personas
+          Más de {MAX_BILLING_SEATS} personas
         </span>
         <span className="bg-background/10 flex size-8 items-center justify-center rounded-lg">
           {fieldIcons.building}

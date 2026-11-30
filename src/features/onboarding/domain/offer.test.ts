@@ -52,7 +52,7 @@ describe('onboarding selection', () => {
   it('does not allow a legacy plan or an unavailable module', () => {
     expect(onboardingOffer(catalog, modules, ['supplier_logistics'], 1, 'month')).toBeNull()
     expect(onboardingOffer(catalog, modules, ['mcp'], 1, 'month')).toBeNull()
-    expect(onboardingOffer(catalog, modules, [], 201, 'month')).toBeNull()
+    expect(onboardingOffer(catalog, modules, [], 1001, 'month')).toBeNull()
   })
   it('never trusts a browser return to decide whether to enter the workspace', () => {
     for (const stage of ['selection', 'pending', 'booking', 'billing_issue'] as const) {

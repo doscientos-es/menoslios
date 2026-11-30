@@ -10,7 +10,7 @@ import {
   billingProfileQuery,
   planLabel,
   formatEuros,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   startOnboardingCheckout,
   submitToRedsys,
   SubscriptionBillingProfileForm,
@@ -413,7 +413,7 @@ function PlanSelection({
                     className="border-input bg-background w-32 rounded-lg border px-3 py-2"
                     type="number"
                     min={1}
-                    max={MAX_SCALE_PLAN_MEMBERS}
+                    max={MAX_BILLING_SEATS}
                     step={1}
                     value={seats}
                     onChange={(event) => {
@@ -429,7 +429,7 @@ function PlanSelection({
                   </p>
                 ) : (
                   <p className="text-muted-foreground text-sm">
-                    Introduce entre 1 y {MAX_SCALE_PLAN_MEMBERS} licencias.
+                    Introduce entre 1 y {MAX_BILLING_SEATS} licencias.
                   </p>
                 )}
                 <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
