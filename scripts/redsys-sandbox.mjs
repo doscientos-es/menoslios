@@ -95,7 +95,7 @@ async function readFields(req) {
 export function createSandbox() {
   const operations = new Map()
   const notifyPath = '/notify/' + randomUUID()
-  const server = createServer(async (req, res) => {
+  async function handle(req, res) {
     try {
       const origin = 'http://' + HOST + ':' + server.address().port
       if (req.headers.host !== new URL(origin).host) {
@@ -186,6 +186,9 @@ export function createSandbox() {
       if (!res.headersSent) return json(res, 500, { error: 'No se pudo completar la prueba' })
       res.end()
     }
+  }
+  const server = createServer((req, res) => {
+    void handle(req, res)
   })
 
   return {

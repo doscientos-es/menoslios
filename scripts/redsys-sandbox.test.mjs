@@ -30,7 +30,7 @@ function signedNotice(order, overrides = {}) {
   }
 }
 
-test('probe pins the official sandbox with no redirects and requires its card form', async () => {
+await test('probe pins the official sandbox with no redirects and requires its card form', async () => {
   await probeSandbox(async (url, request) => {
     assert.equal(url, 'https://sis-t.redsys.es:25443/sis/realizarPago')
     assert.equal(request.redirect, 'error')
@@ -48,7 +48,7 @@ test('probe pins the official sandbox with no redirects and requires its card fo
   )
 })
 
-test('only matching signed notices settle the isolated checkout; a replay is idempotent', async (t) => {
+await test('only matching signed notices settle the isolated checkout; a replay is idempotent', async (t) => {
   const sandbox = createSandbox()
   const origin = await sandbox.start(0)
   t.after(() => sandbox.close())
