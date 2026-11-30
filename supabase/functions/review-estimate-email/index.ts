@@ -157,7 +157,10 @@ Deno.serve(async (request) => {
           .update({ email_sent_at: new Date().toISOString() })
           .eq('id', id)
           .eq('tenant_id', tenantId)
-        if (markError) console.error('review-estimate-email: correo aceptado, marcador pendiente')
+        if (markError) {
+          // eslint-disable-next-line no-console -- the provider accepted the message; don't cause a blind resend
+          console.error('review-estimate-email: correo aceptado, marcador pendiente')
+        }
       },
     })
     return reply(200, result)
