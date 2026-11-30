@@ -49,6 +49,7 @@ import {
   ChatProposal,
   ChatWelcome,
 } from './chat-presentation'
+import { ChatSearchResults, emptySearchFallbacks } from './chat-search-results'
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
 import { RecordProposal } from './record-proposal'
@@ -284,6 +285,7 @@ export function AiChatPanel({
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
   const latestMessage = chat.messages.at(-1)
+  const searchFallbacks = emptySearchFallbacks(chat.messages, busy)
   const currentTool =
     latestMessage?.role === 'assistant'
       ? latestMessage.parts.find((part) => 'state' in part && part.state === 'input-streaming')
@@ -707,7 +709,7 @@ export function AiChatPanel({
               />
             ) : null}
             {chat.messages.map((message) => (
-              <div key={message.id} className="min-w-0 space-y-3">
+              <div key={message.id} className="min-w-0 space-y-3 empty:hidden">
                 {message.parts.map((part, index) => {
                   if (part.type === 'text')
                     return (
@@ -740,52 +742,17 @@ export function AiChatPanel({
                         />
                       </div>
                     ) : null
-                  if (part.type === 'tool-buscar') {
-                    if (part.state !== 'output-available') return null
-                    const result = part.output as {
-                      type: 'clientes' | 'presupuestos' | 'inventario' | 'catalogo'
-                      matches: { id: string; name: string }[]
-                      error?: string
-                      truncated?: boolean
-                    }
+                  if (part.type === 'tool-buscar' && part.state === 'output-available')
                     return (
-                      <ChatProposal key={index} title="Resultados de búsqueda">
-                        <div className="divide-border divide-y">
-                          {result.matches.map((item) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              className="hover:bg-muted focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
-                              onClick={() =>
-                                void navigate(
-                                  result.type === 'clientes'
-                                    ? { to: '/clientes/$clientId', params: { clientId: item.id } }
-                                    : result.type === 'presupuestos'
-                                      ? {
-                                          to: '/presupuestos/$estimateId',
-                                          params: { estimateId: item.id },
-                                        }
-                                      : { to: '/catalogo', search: { q: item.name } },
-                                )
-                              }
-                            >
-                              {item.name}
-                              <ArrowUp
-                                aria-hidden="true"
-                                className="text-muted-foreground size-4 rotate-45"
-                              />
-                            </button>
-                          ))}
-                        </div>
-                        {result.error ? (
-                          <p>{result.error}</p>
-                        ) : !result.matches.length ? (
-                          <p>No hay resultados.</p>
-                        ) : null}
-                        {result.truncated ? <p>Hay más resultados; concreta la búsqueda.</p> : null}
-                      </ChatProposal>
+                      <ChatSearchResults
+                        key={part.toolCallId}
+                        output={part.output}
+                        showEmpty={searchFallbacks.has(part.toolCallId)}
+                        onOpen={() => {
+                          if (mobile) onOpenChange(false, false)
+                        }}
+                      />
                     )
-                  }
                   if (
                     (part.type === 'tool-proponer_materiales' ||
                       part.type === 'tool-proponer_precios_catalogo') &&
