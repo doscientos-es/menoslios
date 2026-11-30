@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.70
+
+### Nuevas funciones
+
+- Enhance UI with footer and import options
+
 ## 2026-11-30 — v0.0.69
 
 ### Nuevas funciones

@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.70",
+      "date": "2026-11-30",
+      "title": "v0.0.70",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Enhance UI with footer and import options"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6342240fc51fb76d2b3162dfa6e87e711d8346fc",
+          "type": "feat",
+          "scope": "google-contacts-settings",
+          "breaking": false,
+          "description": "Enhance UI with footer and import options"
+        }
+      ]
+    },
+    {
       "version": "0.0.69",
       "date": "2026-11-30",
       "title": "v0.0.69",
