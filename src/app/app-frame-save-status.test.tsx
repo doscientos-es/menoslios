@@ -13,6 +13,17 @@ const state = vi.hoisted(() => ({
   canReadWork: true,
   showAccountMenu: false,
   companies: [] as Array<{ id: string; name: string; role: 'admin' }>,
+  canPermission(permission: string) {
+    return permission === 'vacations:manage'
+      ? this.canManageVacations
+      : permission === 'invoices:read'
+        ? this.canReadInvoices
+        : permission === 'settings:write'
+          ? this.canEditSettings
+          : permission === 'work:read'
+            ? this.canReadWork
+            : true
+  },
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
@@ -51,16 +62,7 @@ vi.mock('@/features/ai', () => ({
   AiChatProvider: ({ children }: { children: ReactNode }) => children,
 }))
 vi.mock('@/features/auth', () => ({
-  can: (_role: string, permission: string) =>
-    permission === 'vacations:manage'
-      ? state.canManageVacations
-      : permission === 'invoices:read'
-        ? state.canReadInvoices
-        : permission === 'settings:write'
-          ? state.canEditSettings
-          : permission === 'work:read'
-            ? state.canReadWork
-            : true,
+  can: (_role: string, permission: string) => state.canPermission(permission),
   CompanyDialog: () => null,
   UserAvatar: () => null,
   roleLabels: { admin: 'Administrador' },
@@ -74,6 +76,9 @@ vi.mock('@/features/auth', () => ({
     companies: state.companies,
   }),
   useSignOut: () => vi.fn(),
+}))
+vi.mock('@/features/auth/domain/permissions', () => ({
+  can: (_role: string, permission: string) => state.canPermission(permission),
 }))
 vi.mock('@/features/billing', () => ({ PlanBanner: () => null }))
 vi.mock('@/features/global-search', () => ({

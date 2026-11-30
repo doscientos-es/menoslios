@@ -22,7 +22,6 @@ import {
   useSession,
   useSignOut,
   UserAvatar,
-  type Permission,
 } from '@/features/auth'
 import { PlanBanner } from '@/features/billing'
 import { ClientFormDialog } from '@/features/clients'
@@ -32,11 +31,7 @@ import {
   type SearchItem,
   type SearchMode,
 } from '@/features/global-search'
-import {
-  NavigationLayoutContext,
-  useNavigationLayout,
-  type NavigationGroup,
-} from '@/features/interface-preferences'
+import { NavigationLayoutContext, useNavigationLayout } from '@/features/interface-preferences'
 import { ContractInvoiceNotifications } from '@/features/invoices'
 import { useModuleEnabled, useStaffModule } from '@/features/product-modules'
 import { platformAccessQuery } from '@/features/superadmin'
@@ -47,94 +42,13 @@ import { brandThemeStyle } from '@/shared/ui/brand-theme'
 import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
 import { AccountMenu } from './account-menu'
-import { MobileBrandLink, SidebarLink, type NavItem, type NavTo } from './frame-navigation'
+import { MobileBrandLink, SidebarLink, type NavItem } from './frame-navigation'
 import { MobileNavigation } from './mobile-navigation'
 import { navIcons } from './nav-icons'
+import { mobileDefaults, resolveNavigation, type NavigationItem } from './navigation-model'
 import { MobileSaveStatus, SaveStatusIndicator, SaveStatusNotice } from './save-status-notice'
 
-const navGroups: NavigationGroup<NavItem>[] = [
-  {
-    id: 'general',
-    label: 'General',
-    items: [
-      { to: '/', label: 'Resumen', icon: navIcons.home },
-      { to: '/mi-jornada', label: 'Mi jornada', icon: navIcons.myDay },
-      { to: '/horarios', label: 'Mi horario', icon: navIcons.mySchedule },
-      { to: '/mis-vacaciones', label: 'Mis ausencias', icon: navIcons.myAbsences },
-    ],
-  },
-  {
-    id: 'sales',
-    label: 'Ventas',
-    items: [
-      {
-        to: '/presupuestos',
-        label: 'Presupuestos',
-        mobileLabel: 'Presup.',
-        icon: navIcons.estimates,
-      },
-      { to: '/contratos', label: 'Contratos', icon: navIcons.contracts },
-      { to: '/clientes', label: 'Clientes', icon: navIcons.clients },
-      { to: '/catalogo', label: 'Catálogo', icon: navIcons.catalog },
-      { to: '/proveedores', label: 'Proveedores', icon: navIcons.clients },
-    ],
-  },
-  {
-    id: 'operations',
-    label: 'Operaciones',
-    items: [
-      { to: '/trabajos', label: 'Planificación', mobileLabel: 'Trabajos', icon: navIcons.work },
-      { to: '/trabajadores', label: 'Trabajadores', icon: navIcons.clients },
-    ],
-  },
-  {
-    id: 'finance',
-    label: 'Finanzas',
-    items: [
-      { to: '/facturas', label: 'Facturas', icon: navIcons.invoices },
-      { to: '/contabilidad', label: 'Contabilidad', icon: navIcons.ledger },
-    ],
-  },
-  {
-    id: 'account',
-    label: 'Cuenta',
-    items: [
-      { to: '/personalizar', label: 'Personalizar', icon: navIcons.personalize },
-      { to: '/superadmin', label: 'Administración de Menos Líos', icon: navIcons.settings },
-    ],
-  },
-]
-
-/** Keep the existing shortcuts as defaults, with fallbacks for restricted accounts. */
-const mobileDefaults: NavTo[] = [
-  '/',
-  '/presupuestos',
-  '/clientes',
-  '/trabajos',
-  '/contratos',
-  '/trabajadores',
-  '/facturas',
-  '/catalogo',
-  '/contabilidad',
-]
-const settingsItem: NavItem = { to: '/ajustes', label: 'Ajustes', icon: navIcons.settings }
-
-/** Pages each item needs; hidden from the menu when the role lacks it. RLS still enforces it. */
-const navPermission: Partial<Record<NavTo, Permission>> = {
-  '/trabajadores': 'team:manage',
-  '/trabajos': 'work:read',
-  '/horarios': 'settings:personal',
-  '/mi-jornada': 'visits:assigned',
-  '/mis-vacaciones': 'vacations:request',
-  '/contratos': 'contracts:read',
-  '/vacaciones': 'vacations:manage',
-  '/facturas': 'invoices:read',
-  '/contabilidad': 'ledger:read',
-  '/catalogo': 'catalog:read',
-  '/proveedores': 'catalog:read',
-  '/ajustes': 'settings:write',
-  '/personalizar': 'settings:write',
-}
+const toNavItem = (item: NavigationItem): NavItem => ({ ...item, icon: navIcons[item.icon] })
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const data = useTenantData()
@@ -166,25 +80,23 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const [headingTarget, setHeadingTarget] = useState<HTMLDivElement | null>(null)
   const [tabsTarget, setTabsTarget] = useState<HTMLDivElement | null>(null)
   const userName = session?.fullName || session?.email || tenant.name
-  const allowed = (item: NavItem) => {
-    if (item.to === '/superadmin') return hasPlatformAccess === true
-    if (item.to === '/proveedores' && !procurement) return false
-    if (item.to === '/trabajadores' && !staff) return false
-    const needed = navPermission[item.to]
-    return !needed || can(session?.role, needed)
-  }
-  const groups = navGroups
-    .map((group) => ({ ...group, items: group.items.filter(allowed) }))
-    .filter((group) => group.items.length > 0)
-  const canSeeSettings = allowed(settingsItem)
+  const navigation = resolveNavigation({
+    role: session?.role,
+    hasPlatformAccess: hasPlatformAccess === true,
+    hasProcurementModule: procurement,
+    hasStaffModule: staff,
+  })
+  const groups = navigation.groups.map((group) => ({
+    ...group,
+    items: group.items.map(toNavItem),
+  }))
+  const choices = navigation.choices.map(toNavItem)
+  const canSeeSettings = navigation.canSeeSettings
   const navigationLayout = useNavigationLayout({
     tenantId: tenant.id,
     userId: session?.userId ?? '',
     groups,
-    choices: [
-      ...groups.flatMap((group) => group.items).filter((item) => item.to !== '/superadmin'),
-      ...(canSeeSettings ? [settingsItem] : []),
-    ],
+    choices,
     mobileDefaults,
   })
   const pathname = useRouterState({ select: (state) => state.location.pathname })

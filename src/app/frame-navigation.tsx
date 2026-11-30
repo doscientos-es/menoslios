@@ -3,24 +3,9 @@ import type { ReactNode } from 'react'
 
 import { brand } from '@/shared/lib/brand'
 
-export type NavTo =
-  | '/'
-  | '/presupuestos'
-  | '/clientes'
-  | '/trabajos'
-  | '/trabajadores'
-  | '/contratos'
-  | '/vacaciones'
-  | '/catalogo'
-  | '/proveedores'
-  | '/facturas'
-  | '/contabilidad'
-  | '/ajustes'
-  | '/personalizar'
-  | '/superadmin'
-  | '/mi-jornada'
-  | '/mis-vacaciones'
-  | '/horarios'
+import type { NavTo } from './navigation-model'
+
+export type { NavTo } from './navigation-model'
 
 export type NavItem = { to: NavTo; label: string; icon: ReactNode; mobileLabel?: string }
 
