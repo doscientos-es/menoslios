@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -186,7 +186,10 @@ function render(
 ) {
   let reviews: ReturnType<typeof useEstimateReviews> = null
   function CaptureReview() {
-    reviews = useEstimateReviews()
+    const current = useEstimateReviews()
+    useEffect(() => {
+      reviews = current
+    }, [current])
     return null
   }
   const html = renderToStaticMarkup(
@@ -540,6 +543,7 @@ it('offers the real create flow for standalone lines and stages the complete pro
     },
   ]
   const mounted = render()
+  mocks.effects.forEach((effect) => effect())
   const preview = mocks.preview.mock.lastCall?.[0]
   expect(preview.review).toMatchObject({
     actionLabel: 'Crear presupuesto',

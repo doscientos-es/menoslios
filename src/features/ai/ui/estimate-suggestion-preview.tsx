@@ -119,7 +119,7 @@ export function EstimateSuggestionPreview({
       ) : applied ? (
         <div className="space-y-2">
           <output className="text-primary block text-sm">
-            Partidas añadidas al editor.{' '}
+            {complete === 1 ? 'Partida añadida al editor.' : 'Partidas añadidas al editor.'}{' '}
             {applied.isNew
               ? 'Revisa y guarda el borrador.'
               : 'Revisa las partidas y el estado de guardado.'}
