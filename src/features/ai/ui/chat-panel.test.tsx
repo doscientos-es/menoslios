@@ -3,6 +3,15 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+const mixedScopeClient = {
+  id: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+  tenantId: 'otro-tenant',
+  name: 'Marta',
+  archivedAt: null,
+  email: 'marta-privada@example.test',
+  phone: '699 555 444',
+}
+
 const mocks = vi.hoisted(() => ({
   messages: [] as unknown[],
   onToolCall: null as null | ((event: unknown) => void),
@@ -16,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   saveEstimate: vi.fn(),
   composer: { text: '', attachments: [] as unknown[], quote: undefined as unknown },
   estimates: [] as unknown[],
+  clients: [] as unknown[],
   onComposerSubmit: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
   onComposerSendClick: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
   credits: { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 } as {
@@ -149,14 +159,7 @@ vi.mock('../application/search-records', () => ({
 vi.mock('@/shared/store/store', () => ({
   newId: () => 'line-id',
   useTenantData: () => ({
-    clients: [
-      {
-        id: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
-        tenantId: 'otro-tenant',
-        name: 'Marta',
-        archivedAt: null,
-      },
-    ],
+    clients: mocks.clients,
     estimates: mocks.estimates,
   }),
 }))
@@ -194,6 +197,7 @@ beforeEach(() => {
   mocks.role = 'admin'
   mocks.composer = { text: '', attachments: [], quote: undefined }
   mocks.estimates = []
+  mocks.clients = [mixedScopeClient]
   mocks.onComposerSubmit = undefined
   mocks.onComposerSendClick = undefined
   mocks.prepareRequest = null
@@ -410,6 +414,55 @@ it('uses entity-specific labels and only the existing record and catalog routes'
   expect(html).toContain('href="/clientes/client-123"')
   expect(html).toContain('href="/presupuestos/estimate-456"')
   expect(html).toContain('href="/catalogo?q=Pieza+da%C3%B1ada"')
+})
+
+it('enriches client cards only with local, accessible contact data and never sends it to the model', async () => {
+  const match = { id: 'client-card', name: 'Joana Torres' }
+  const archived = { id: 'archived-card', name: 'Archivo' }
+  const client = {
+    ...match,
+    tenantId: 'tenant',
+    email: '  joana@example.test  ',
+    phone: '600 123 456',
+  }
+  mocks.clients = [
+    client,
+    mixedScopeClient,
+    { ...archived, tenantId: 'tenant', archivedAt: '2026-01-01', email: 'archivo@example.test' },
+  ]
+  const messages = [
+    {
+      id: 'lookup',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-buscar',
+          state: 'output-available',
+          toolCallId: 'contacts',
+          output: {
+            type: 'clientes',
+            matches: [match, { id: mixedScopeClient.id, name: mixedScopeClient.name }, archived],
+            truncated: true,
+          },
+        },
+      ],
+    },
+  ]
+  mocks.messages = messages
+  const { html } = render()
+  expect(html).toContain('aria-label="Abrir cliente: Joana Torres"')
+  expect(html).toContain('aria-describedby=')
+  expect(html).toContain('>JT</span>')
+  expect(html).toContain('>joana@example.test</span>')
+  expect(html).toContain('>600 123 456</span>')
+  expect(html).toContain('Mostrando 3.')
+  expect(html).toContain('aria-label="Abrir cliente: Marta"')
+  expect(html).not.toContain('marta-privada@example.test')
+  expect(html).not.toContain('archivo@example.test')
+  expect((await mocks.prepareRequest?.({ messages }))?.body.messages).toEqual(messages)
+
+  mocks.role = 'user'
+  expect(render().html).not.toContain('joana@example.test')
 })
 
 it('renders assistant markdown without exposing reasoning', () => {
