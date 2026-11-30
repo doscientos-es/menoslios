@@ -146,7 +146,8 @@ describe('explicit estimate creation', () => {
       clientId: 'client',
       suggestion: { message: 'Propuesta', lines: [] },
     }
-    const client = data.clients[0]!
+    const client = data.clients[0]
+    if (!client) throw new Error('Missing test client')
     for (const candidate of [
       { ...client, tenantId: 'another' },
       { ...client, archivedAt: '2026-11-30' },

@@ -9,12 +9,18 @@ type EstimateReview = {
   toolCallId: string
   proposal: EstimateDraftProposal
   saved: boolean
+  source: 'editor' | 'chat'
 }
 
 type EstimateReviews = {
   byMessage: (key: string) => EstimateReview | undefined
   byDraftId: (draftId: string) => EstimateReview | undefined
-  stage: (key: string, toolCallId: string, proposal: EstimateDraftProposal) => EstimateReview
+  stage: (
+    key: string,
+    toolCallId: string,
+    proposal: EstimateDraftProposal,
+    source?: EstimateReview['source'],
+  ) => EstimateReview
   markSaved: (draftId: string) => void
   completedToolIds: ReadonlySet<string>
 }
@@ -32,10 +38,13 @@ export function EstimateReviewsProvider({ children }: { children: ReactNode }) {
   const value: EstimateReviews = {
     byMessage: (key) => reviews.current.get(key),
     byDraftId: (draftId) => [...reviews.current.values()].find((item) => item.draftId === draftId),
-    stage: (key, toolCallId, proposal) => {
+    stage: (key, toolCallId, proposal, source = 'editor') => {
       const current = reviews.current.get(key)
-      if (current) return current
-      const review = { draftId: newId(), toolCallId, proposal, saved: false }
+      if (current) {
+        if (!current.saved && source === 'editor') current.source = 'editor'
+        return current
+      }
+      const review = { draftId: newId(), toolCallId, proposal, saved: false, source }
       reviews.current.set(key, review)
       return review
     },

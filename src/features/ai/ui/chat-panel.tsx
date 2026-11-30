@@ -4,11 +4,12 @@ import { AssistantRuntimeProvider, ComposerPrimitive } from '@assistant-ui/react
 import { Button } from '@doscientos/ui'
 import { ArrowUp, ArrowsClockwise, Sparkle, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 
 import { can, useSession } from '@/features/auth'
+import { saveChatEstimate } from '@/features/estimates/application/save-chat-estimate'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formatEuros } from '@/shared/domain/money'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
@@ -17,6 +18,7 @@ import { newId, useTenantData } from '@/shared/store/store'
 import { useAiAccess, useAiCredits } from '../application/ai-access'
 import { chatContextWindow, pendingContextLimitMessage } from '../application/chat-context-window'
 import { searchRecords } from '../application/search-records'
+import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
   catalogCreateProposalSchema,
   catalogPriceProposalSchema,
@@ -78,6 +80,11 @@ export function AiChatPanel({
   const [applied, setApplied] = useState<Set<string>>(() => new Set())
   const [applyError, setApplyError] = useState('')
   const [preparingAttachments, setPreparingAttachments] = useState(false)
+  const [savingEstimate, setSavingEstimate] = useState(false)
+  const [estimateCommand, setEstimateCommand] = useState<{ message: string; id?: string } | null>(
+    null,
+  )
+  const savingEstimateRef = useRef(false)
   const messagesRef = useRef<HTMLDivElement>(null)
   const latest = useRef(data)
   const targetRef = useRef(target)
@@ -225,7 +232,9 @@ export function AiChatPanel({
         )
     },
   })
-  const runtime = useAISDKRuntime(chat, { isSendDisabled: preparingAttachments })
+  const runtime = useAISDKRuntime(chat, {
+    isSendDisabled: preparingAttachments || savingEstimate,
+  })
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
   const latestMessage = chat.messages.at(-1)
@@ -295,6 +304,101 @@ export function AiChatPanel({
     }
   }, [chat.messages, busy, onClientProgress, session?.role, stop, access.data, open])
 
+  function submitEstimateCommand(event: SyntheticEvent) {
+    const composer = runtime.thread.composer
+    const state = composer.getState()
+    if (state.attachments.length || state.quote) return
+    const command = typedEstimateCommand(state.text)
+    if (!command) return
+    event.preventDefault()
+    if (busy || preparingAttachments || savingEstimateRef.current) return
+    const submitText = state.text
+    const estimate = latestEstimateProposal(chat.messages)
+    if (!estimate || !estimateReviews) {
+      setEstimateCommand({
+        message:
+          command === 'save'
+            ? 'No se guardó nada. Revisa el presupuesto que quieres guardar.'
+            : 'No se envió nada. Abre primero el presupuesto que quieres enviar.',
+      })
+      return
+    }
+    if (!can(session?.role, 'estimates:write')) {
+      setEstimateCommand({
+        message:
+          command === 'save'
+            ? 'No tienes permiso para guardar presupuestos.'
+            : 'No tienes permiso para enviar presupuestos.',
+      })
+      return
+    }
+
+    const existing = estimateReviews.byMessage(estimate.key)
+    if (command === 'review-email') {
+      const persisted = existing?.saved
+        ? latest.current.estimates.find(
+            (item) => item.id === existing.draftId && item.tenantId === tenantId,
+          )
+        : undefined
+      if (!persisted || (persisted.status !== 'draft' && persisted.status !== 'sent')) {
+        setEstimateCommand({
+          message: 'No se envió nada. Guarda primero el presupuesto y abre la revisión de envío.',
+        })
+        return
+      }
+      composer.setText('')
+      // The estimate detail route owns recipient resolution and final external-send approval.
+      void navigate({ href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true` })
+      onOpenChange(false)
+      return
+    }
+    if (existing?.saved) {
+      composer.setText('')
+      setEstimateCommand({ message: 'El borrador ya estaba guardado.', id: existing.draftId })
+      return
+    }
+    if (target || existing?.source === 'editor') {
+      setEstimateCommand({
+        message: 'Guarda el borrador en el editor para conservar los cambios que hayas hecho.',
+      })
+      return
+    }
+    const review = estimateReviews.stage(
+      estimate.key,
+      estimate.toolCallId,
+      estimate.proposal,
+      'chat',
+    )
+    savingEstimateRef.current = true
+    setSavingEstimate(true)
+    setEstimateCommand(null)
+    void saveChatEstimate({
+      tenantId,
+      userId,
+      session,
+      draftId: review.draftId,
+      proposal: estimate.proposal,
+    })
+      .then((result) => {
+        if (!result.saved) {
+          setEstimateCommand({ message: result.reason })
+          return
+        }
+        estimateReviews.markSaved(result.id)
+        if (composer.getState().text === submitText) composer.setText('')
+        setEstimateCommand({ message: 'Borrador guardado. No se ha enviado.', id: result.id })
+      })
+      .catch(() => {
+        setEstimateCommand({
+          message: 'No pude confirmar el guardado. Reintenta con «guardar borrador».',
+        })
+      })
+      .finally(() => {
+        savingEstimateRef.current = false
+        setSavingEstimate(false)
+      })
+  }
+
   if (!access.data) return null
   return (
     <AssistantRuntimeProvider runtime={runtime}>
@@ -319,13 +423,14 @@ export function AiChatPanel({
                 variant="ghost"
                 size="icon"
                 aria-label="Limpiar chat"
-                isDisabled={busy || !chat.messages.length}
+                isDisabled={busy || savingEstimate || !chat.messages.length}
                 onPress={() => {
                   chat.setMessages([])
                   setApplied(new Set())
                   clientProgress.current.clear()
                   completedProposals.current.clear()
                   setApplyError('')
+                  setEstimateCommand(null)
                 }}
               >
                 <ArrowsClockwise aria-hidden="true" className="size-4" />
@@ -720,7 +825,26 @@ export function AiChatPanel({
             ) : null}
           </div>
           <div className="border-border space-y-2 border-t p-3">
-            <ComposerPrimitive.Root className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2">
+            {savingEstimate ? <ChatActivity>Guardando el borrador…</ChatActivity> : null}
+            {estimateCommand ? (
+              <output className="block text-sm">
+                {estimateCommand.message}
+                {estimateCommand.id ? (
+                  <Link
+                    to="/presupuestos/$estimateId"
+                    params={{ estimateId: estimateCommand.id }}
+                    className="text-primary ml-2 inline-flex min-h-11 items-center font-medium underline"
+                    onClick={() => onOpenChange(false)}
+                  >
+                    Abrir presupuesto
+                  </Link>
+                ) : null}
+              </output>
+            ) : null}
+            <ComposerPrimitive.Root
+              onSubmit={submitEstimateCommand}
+              className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
+            >
               <ComposerPrimitive.Input
                 aria-label="Mensaje al asistente"
                 placeholder="¿En qué te ayudo?"
@@ -744,6 +868,7 @@ export function AiChatPanel({
                 ) : (
                   <ComposerPrimitive.Send
                     aria-label="Enviar mensaje"
+                    onClick={submitEstimateCommand}
                     className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-9 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
                   >
                     <ArrowUp aria-hidden="true" className="size-4" />
