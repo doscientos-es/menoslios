@@ -526,6 +526,17 @@ it('lets users recover the text from a rejected photo and dismiss the error', ()
   expect(mocks.setMessages).toHaveBeenCalledOnce()
 })
 
+it('keeps a dismissed failed turn out of the next request', async () => {
+  mocks.error = new Error('{"error":"invalid_attachment"}')
+  const failed = { id: 'u', role: 'user', parts: [{ type: 'text', text: 'Mensaje fallido' }] }
+  const replacement = { id: 'v', role: 'user', parts: [{ type: 'text', text: 'Mensaje nuevo' }] }
+  mocks.messages = [failed]
+  render()
+  mocks.buttons.get('Cerrar aviso de error')?.()
+  const request = await mocks.prepareRequest?.({ messages: [failed, replacement] })
+  expect(request?.body.messages).toEqual([replacement])
+})
+
 it('shows partial answer text while streaming without the generic loading message', () => {
   mocks.status = 'streaming'
   mocks.messages = [

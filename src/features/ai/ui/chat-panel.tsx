@@ -102,6 +102,7 @@ export function AiChatPanel({
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
   const transcripts = useRef(new Map<string, string>())
+  const dismissedFailedTurns = useRef(new Set<string>())
   const clientProgress = useRef(
     new Map<string, { fingerprint: string; values: ClientProgress['values'] }>(),
   )
@@ -118,7 +119,10 @@ export function AiChatPanel({
           const { data: session } = await createBrowserSupabaseClient().auth.getSession()
           if (!session.session) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.')
           const bounded = chatContextWindow(
-            applyChatTranscripts(messages, transcripts.current),
+            applyChatTranscripts(
+              messages.filter((message) => !dismissedFailedTurns.current.has(message.id)),
+              transcripts.current,
+            ),
             completedProposals.current,
           )
           const estimate = targetRef.current?.estimate
@@ -418,11 +422,20 @@ export function AiChatPanel({
           .join('\n')
           .trim()
       : ''
+  function dismissFailure(removeTurn = false) {
+    if (latestMessage?.role === 'user') {
+      dismissedFailedTurns.current.add(latestMessage.id)
+      if (removeTurn)
+        chat.setMessages((messages) =>
+          messages.filter((message) => message.id !== latestMessage.id),
+        )
+    }
+    chat.clearError()
+  }
   function recoverText() {
     const composer = runtime.thread.composer
     if (!failedText || composer.getState().text) return
-    chat.clearError()
-    chat.setMessages((messages) => messages.filter((message) => message.id !== latestMessage?.id))
+    dismissFailure(true)
     composer.setText(failedText)
     inputRef.current?.focus()
   }
@@ -586,6 +599,7 @@ export function AiChatPanel({
                     clientProgress.current.clear()
                     completedProposals.current.clear()
                     transcripts.current.clear()
+                    dismissedFailedTurns.current.clear()
                     setApplyError('')
                     setEstimateCommand(null)
                     stickToLatest.current = true
@@ -1007,7 +1021,7 @@ export function AiChatPanel({
                   variant="ghost"
                   size="icon"
                   aria-label="Cerrar aviso de error"
-                  onPress={() => chat.clearError()}
+                  onPress={() => dismissFailure()}
                 >
                   <X aria-hidden="true" className="size-4" />
                 </Button>
@@ -1054,7 +1068,7 @@ export function AiChatPanel({
               <ComposerPrimitive.Input
                 ref={inputRef}
                 onChange={() => {
-                  if (chat.error) chat.clearError()
+                  if (chat.error) dismissFailure(true)
                 }}
                 aria-label="Mensaje al asistente"
                 placeholder="Escribe un mensaje…"
