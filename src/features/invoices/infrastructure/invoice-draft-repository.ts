@@ -38,6 +38,17 @@ export async function listOpenInvoiceDrafts(
   }
 }
 
+export async function listOpenMilestoneDraftsForEstimate(tenantId: string, estimateId: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('invoice_milestone_drafts')
+    .select('milestone_id')
+    .eq('tenant_id', tenantId)
+    .eq('estimate_id', estimateId)
+    .eq('status', 'draft')
+  if (error) throw new Error(error.message)
+  return (data ?? []).map(({ milestone_id }) => String(milestone_id))
+}
+
 export async function createMilestoneInvoiceDraft(input: {
   tenantId: string
   estimateId: string
