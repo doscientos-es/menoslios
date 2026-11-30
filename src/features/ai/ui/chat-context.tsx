@@ -1,6 +1,6 @@
 import { Button } from '@doscientos/ui'
 import { Sparkle, X } from '@phosphor-icons/react'
-import { CatchBoundary } from '@tanstack/react-router'
+import { CatchBoundary, type ErrorComponentProps } from '@tanstack/react-router'
 import {
   createContext,
   lazy,
@@ -14,17 +14,25 @@ import {
 } from 'react'
 
 import type { Estimate } from '@/shared/domain/types'
+import { isAppAssetLoadFailure } from '@/shared/lib/app-error-feedback'
+import { useBrowserOnline } from '@/shared/lib/use-browser-online'
+import { getSaveStatus } from '@/shared/store/store'
 
 import { useAiAccess } from '../application/ai-access'
 import type { ClientProposal, ClientProposalProgress } from '../domain/chat-tools'
+import { createChatPanelLoader } from './chat-panel-loader'
 import { EstimateReviewsProvider } from './estimate-reviews-context'
 
 import './chat-surface.css'
 
-const loadAiChatPanel = () =>
-  import('./chat-panel').then((module) => ({ default: module.AiChatPanel }))
+const loadAiChatPanel = createChatPanelLoader(() =>
+  import('./chat-panel').then((module) => ({ default: module.AiChatPanel })),
+)
 
-const AiChatPanel = lazy(loadAiChatPanel)
+function newPanelAttempt(number: number) {
+  // React.lazy also caches rejections; a retry needs a fresh lazy component.
+  return { Panel: lazy(loadAiChatPanel), number }
+}
 const narrowChatQuery = '(width < 64rem)'
 
 function warmAssistant() {
@@ -87,9 +95,11 @@ function ScopedAiChatProvider({
   const access = useAiAccess(tenantId, userId)
   const [open, setOpen] = useState(false)
   const [requested, setRequested] = useState(false)
+  const [{ Panel, number: attempt }, setAttempt] = useState(() => newPanelAttempt(0))
   const [prompt, setPrompt] = useState('')
   const [estimate, setEstimate] = useState<DraftTarget | null>(null)
   const [mobile, setMobile] = useState(false)
+  const retryOnOpen = useRef(false)
   const trigger = useRef<HTMLElement | null>(null)
   const fallbackLauncher = useRef<HTMLButtonElement>(null)
   const layout = useRef<HTMLDivElement>(null)
@@ -127,11 +137,19 @@ function ScopedAiChatProvider({
       frame.querySelector<HTMLElement>('h2')?.focus()
   }, [mobile, shown])
 
+  const retryPanel = useCallback(() => {
+    setAttempt((previous) => newPanelAttempt(previous.number + 1))
+  }, [])
+
   function showAssistant(value = '') {
     if (!access.data || (mobile && blockingDialogOpen)) return
     if (!open && document.activeElement instanceof HTMLElement)
       trigger.current = document.activeElement
-    setPrompt(value)
+    if (retryOnOpen.current) {
+      retryOnOpen.current = false
+      retryPanel()
+    }
+    if (value) setPrompt(value)
     setRequested(true)
     setOpen(true)
   }
@@ -156,10 +174,18 @@ function ScopedAiChatProvider({
         ) : null}
         {access.data && requested ? (
           <CatchBoundary
+            key={attempt}
             getResetKey={() => shown}
-            errorComponent={() =>
+            errorComponent={({ error }: ErrorComponentProps) =>
               shown ? (
-                <AiChatPlaceholder mobile={mobile} error onClose={() => setAssistantOpen(false)} />
+                <AiChatPlaceholder
+                  mobile={mobile}
+                  failure={{ error, retry: retryPanel, retried: attempt > 0 }}
+                  onClose={() => {
+                    retryOnOpen.current = true
+                    setAssistantOpen(false)
+                  }}
+                />
               ) : null
             }
           >
@@ -170,7 +196,7 @@ function ScopedAiChatProvider({
                 ) : null
               }
             >
-              <AiChatPanel
+              <Panel
                 open={shown}
                 onOpenChange={setAssistantOpen}
                 mobile={mobile}
@@ -193,11 +219,11 @@ function ScopedAiChatProvider({
 
 function AiChatPlaceholder({
   mobile,
-  error = false,
+  failure,
   onClose,
 }: {
   mobile: boolean
-  error?: boolean
+  failure?: { error: unknown; retry: () => void; retried: boolean }
   onClose: () => void
 }) {
   const frame = useRef<HTMLElement>(null)
@@ -245,10 +271,8 @@ function AiChatPlaceholder({
           <X aria-hidden="true" className="size-4" />
         </Button>
       </header>
-      {error ? (
-        <p role="alert" className="text-muted-foreground p-4 text-sm">
-          No se pudo abrir la conversación. Recarga la página para volver a intentarlo.
-        </p>
+      {failure ? (
+        <AiChatOpenError {...failure} />
       ) : (
         <>
           <div className="min-h-0 flex-1 space-y-3 p-4">
@@ -262,5 +286,58 @@ function AiChatPlaceholder({
         </>
       )}
     </aside>
+  )
+}
+
+function AiChatOpenError({
+  error,
+  retry,
+  retried,
+}: {
+  error: unknown
+  retry: () => void
+  retried: boolean
+}) {
+  const online = useBrowserOnline()
+  const assetFailure = isAppAssetLoadFailure(error)
+  const [saveWarning, setSaveWarning] = useState(false)
+
+  return (
+    <div className="space-y-3 p-4">
+      <div role="alert" className="space-y-1 text-sm">
+        <p className="font-medium">{online ? 'No se pudo abrir Lía' : 'Sin conexión'}</p>
+        <p className="text-muted-foreground">
+          {!online
+            ? 'Vuelve a conectarte para abrir Lía.'
+            : assetFailure && retried
+              ? 'Si sigue sin cargar, puedes volver a descargar la app.'
+              : assetFailure
+                ? 'No se pudo cargar el panel. Puedes reintentarlo aquí.'
+                : 'Puedes volver a abrir el panel sin salir de esta página.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onPress={retry} isDisabled={!online}>
+          Reintentar
+        </Button>
+        {online && assetFailure && retried ? (
+          <Button
+            type="button"
+            variant="outline"
+            onPress={() => {
+              if (getSaveStatus().state === 'saved') window.location.reload()
+              else setSaveWarning(true)
+            }}
+          >
+            Recargar la app
+          </Button>
+        ) : null}
+      </div>
+      {saveWarning ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          Guarda los cambios de esta página antes de recargar.
+        </p>
+      ) : null}
+    </div>
   )
 }
