@@ -31,12 +31,12 @@ const rates = [
 ]
 
 describe('catalogue quotes', () => {
-  const standard = rate('standard', 1, 3480, 800)
+  const standard = rate('standard', 1, 3900, 800)
 
   it.each([
-    [1, 3480, 34800],
-    [3, 5080, 54000],
-    [200, 162680, 1945200],
+    [1, 3900, 39000],
+    [3, 5500, 58200],
+    [200, 163100, 1949400],
   ])(
     'prices %s people with one included and annual seats billed for 12 months',
     (seats, monthly, yearly) => {
