@@ -1,5 +1,6 @@
 import { Button, Input } from '@doscientos/ui'
-import { useEffect, useRef, useState } from 'react'
+import { CheckCircle, MagnifyingGlass, Users } from '@phosphor-icons/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { formLimits } from '@/shared/domain/form-limits'
 import { getSaveStatus, refreshStore } from '@/shared/store/store'
@@ -10,27 +11,34 @@ import {
   GoogleContactsError,
   importContacts,
   previewContacts,
-  searchContacts,
 } from '../application/google-contacts-api'
-import { contactsSelectionLimit, type GoogleContact } from '../domain/google-contacts'
+import {
+  contactsSelectionLimit,
+  matchesGoogleContact,
+  type GoogleContact,
+} from '../domain/google-contacts'
 
-type BrowsePosition = { search: string; tokens: string[] }
 const errorDescription = (error: unknown) =>
   error instanceof GoogleContactsError
     ? error.message
     : 'No se pudo completar la operación. Inténtalo de nuevo.'
+const pageSize = 50
 
 export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; onEnd: () => void }) {
-  const [position, setPosition] = useState<BrowsePosition>({ search: '', tokens: [] })
+  const [contacts, setContacts] = useState<GoogleContact[]>([])
+  const [nextPage, setNextPage] = useState<string | undefined>()
+  const [loaded, setLoaded] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState('')
-  const [list, setList] = useState<Awaited<ReturnType<typeof browseContacts>> | null>(null)
+  const [onlySelected, setOnlySelected] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(pageSize)
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewContacts>> | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [requiresConnect, setRequiresConnect] = useState(false)
   const [created, setCreated] = useState<number | null>(null)
-  const [searchPage, setSearchPage] = useState(0)
   const lock = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -41,34 +49,50 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
   }
 
   useEffect(() => {
+    if (loaded || preview || created !== null) return
     const abort = new AbortController()
-    const request = position.search
-      ? searchContacts(tenantId, position.search, abort.signal)
-      : browseContacts(tenantId, position.tokens.at(-1), abort.signal)
-    void request
-      .then((next) => {
-        if (!abort.signal.aborted) setList(next)
-      })
-      .catch((cause: unknown) => {
+    async function load() {
+      setLoading(true)
+      let token = nextPage
+      try {
+        do {
+          const page = await browseContacts(tenantId, token, abort.signal)
+          if (abort.signal.aborted) return
+          setContacts((current) => {
+            const merged = new Map(current.map((contact) => [contact.id, contact]))
+            page.contacts.forEach((contact) => merged.set(contact.id, contact))
+            return [...merged.values()]
+          })
+          token = page.nextPage ?? undefined
+          setNextPage(token)
+        } while (token)
+        setLoaded(true)
+      } catch (cause) {
         if (!abort.signal.aborted) reportError(cause)
-      })
+      } finally {
+        if (!abort.signal.aborted) setLoading(false)
+      }
+    }
+    void load()
     return () => abort.abort()
-  }, [tenantId, position])
+    // The effect resumes from the last successful page only after an explicit retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, retry, loaded, preview, created])
 
-  function changePage(next: BrowsePosition) {
-    setError(null)
-    setList(null)
-    setSearchPage(0)
-    setPosition(next)
-  }
+  const filtered = useMemo(() => {
+    return contacts.filter((contact) => {
+      if (onlySelected && !selected.has(contact.id)) return false
+      return matchesGoogleContact(contact, search)
+    })
+  }, [contacts, search, onlySelected, selected])
+  const visible = filtered.slice(0, visibleCount)
+  const selectedVisible = visible.filter((contact) => selected.has(contact.id)).length
 
   function toggle(id: string, checked: boolean) {
-    if (!list || lock.current) return
-    setPreview(null)
     setSelected((current) => {
       const next = new Set(current)
       if (!checked) next.delete(id)
-      if (checked && next.size < contactsSelectionLimit) next.add(id)
+      else if (next.size < contactsSelectionLimit) next.add(id)
       return next
     })
   }
@@ -89,7 +113,7 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
   }
 
   function review() {
-    return run(async () => {
+    void run(async () => {
       setPreview(await previewContacts(tenantId, [...selected]))
       requestAnimationFrame(() => heading.current?.focus())
     })
@@ -106,7 +130,6 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
         const result = await importContacts(tenantId, [...selected], preview.snapshot)
         setCreated(result.created)
         setPreview(null)
-        setList(null)
         setSelected(new Set())
         await refreshStore()
       } catch (cause) {
@@ -126,38 +149,48 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
       onEnd()
     })
   }
-
   const ready = preview?.rows.filter((contact) => contact.status === 'ready').length ?? 0
-  const searchPageSize = 10
-  const visible = position.search
-    ? list?.contacts.slice(searchPage * searchPageSize, (searchPage + 1) * searchPageSize)
-    : list?.contacts
 
   return (
-    <section aria-labelledby="google-contacts-heading" className="space-y-4">
-      <h3
-        id="google-contacts-heading"
-        ref={heading}
-        tabIndex={-1}
-        className="text-lg font-semibold"
-      >
-        {created !== null
-          ? 'Importación completada'
-          : preview
-            ? 'Vista previa de clientes'
-            : 'Elige los contactos que quieres importar'}
-      </h3>
+    <section aria-labelledby="google-contacts-heading" className="space-y-5">
+      <div className="flex items-start gap-3">
+        <span className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl">
+          <Users size={21} />
+        </span>
+        <div>
+          <h3
+            id="google-contacts-heading"
+            ref={heading}
+            tabIndex={-1}
+            className="text-lg font-semibold"
+          >
+            {created !== null
+              ? 'Importación completada'
+              : preview
+                ? 'Revisa tus nuevos clientes'
+                : 'Elige tus contactos'}
+          </h3>
+          <p className="text-muted-foreground text-sm">
+            {preview
+              ? 'Comprueba los datos antes de crear las fichas.'
+              : 'Busca y selecciona los contactos que quieras añadir a esta empresa.'}
+          </p>
+        </div>
+      </div>
       {created !== null ? (
-        <>
-          <output className="block">
+        <div className="bg-primary/5 rounded-xl border p-5">
+          <CheckCircle size={26} className="text-primary mb-2" />
+          <output className="block font-medium">
             {created === 1 ? 'Se ha creado 1 cliente.' : `Se han creado ${created} clientes.`}
           </output>
-          <Button onPress={onEnd}>Terminar</Button>
-        </>
+          <Button className="mt-4" onPress={onEnd}>
+            Terminar
+          </Button>
+        </div>
       ) : (
         <>
           {error ? (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="text-destructive text-sm">
               {error}
             </p>
           ) : null}
@@ -165,29 +198,40 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
             <Button onPress={onEnd}>Volver a conectar</Button>
           ) : preview ? (
             <>
-              <p className="text-muted-foreground text-sm">
-                Si el contacto tiene empresa, se usará como nombre del cliente. El nombre de la
-                persona irá en las notas de la ficha. No se modificará ningún cliente existente.
-              </p>
-              <ul className="divide-y rounded-lg border">
+              <div className="bg-muted/50 rounded-xl p-4 text-sm">
+                <strong>
+                  {ready} {ready === 1 ? 'cliente nuevo' : 'clientes nuevos'}
+                </strong>
+                <span className="text-muted-foreground">
+                  {' '}
+                  · {preview.rows.length - ready} omitidos
+                </span>
+                <p className="text-muted-foreground mt-1">
+                  Si hay empresa, se usará como nombre del cliente y la persona se guardará en las
+                  notas. Los clientes existentes no se modifican.
+                </p>
+              </div>
+              <ul className="max-h-96 divide-y overflow-auto rounded-xl border">
                 {preview.rows.map((row) => (
-                  <li key={row.id} className="space-y-1 p-3 break-words">
-                    <strong>{row.clientName || row.email || row.phone || 'Sin nombre'}</strong>
-                    {row.company && row.name && row.company !== row.name ? (
-                      <p>Contacto: {row.name}</p>
-                    ) : null}
-                    <ContactDetails contact={row} />
-                    <p className="text-muted-foreground text-sm">
+                  <li key={row.id} className="flex flex-wrap items-start justify-between gap-2 p-4">
+                    <div className="min-w-0 break-words">
+                      <strong>{row.clientName || row.email || row.phone || 'Sin nombre'}</strong>
+                      {row.company && row.name && row.company !== row.name ? (
+                        <p className="text-muted-foreground text-sm">Contacto: {row.name}</p>
+                      ) : null}
+                      <ContactDetails contact={row} />
+                    </div>
+                    <span className="text-muted-foreground text-xs">
                       {row.status === 'duplicate'
-                        ? 'Omitido · email o teléfono duplicado'
+                        ? 'Omitido · duplicado'
                         : row.status === 'missing_name'
-                          ? 'Omitido · sin nombre ni empresa'
+                          ? 'Omitido · sin nombre'
                           : 'Nuevo cliente'}
-                    </p>
+                    </span>
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap justify-between gap-2">
                 <Button
                   variant="outline"
                   isDisabled={busy}
@@ -198,148 +242,176 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
                 >
                   Volver a la selección
                 </Button>
-                <Button variant="ghost" isDisabled={busy} onPress={close}>
-                  Cancelar importación
-                </Button>
-                <Button isDisabled={!ready} isPending={busy} onPress={confirm}>
-                  {ready === 1 ? 'Importar 1 cliente' : `Importar ${ready} clientes`}
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="ghost" isDisabled={busy} onPress={close}>
+                    Cancelar
+                  </Button>
+                  <Button isDisabled={!ready} isPending={busy} onPress={confirm}>
+                    {ready === 1 ? 'Importar 1 cliente' : `Importar ${ready} clientes`}
+                  </Button>
+                </div>
               </div>
             </>
           ) : (
             <>
-              <form
-                className="flex flex-col gap-2 sm:flex-row"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  if (!lock.current) changePage({ search: search.trim(), tokens: [] })
-                }}
-              >
-                <Input
-                  aria-label="Buscar en Contactos de Google"
-                  placeholder="Nombre, empresa, correo o teléfono"
-                  maxLength={formLimits.searchQuery}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <Button type="submit" variant="outline" isDisabled={busy}>
-                  Buscar
-                </Button>
-                {position.search ? (
-                  <Button
-                    variant="ghost"
-                    isDisabled={busy}
-                    onPress={() => {
-                      setSearch('')
-                      changePage({ search: '', tokens: [] })
+              <div className="space-y-3 rounded-xl border p-4">
+                <div className="relative">
+                  <MagnifyingGlass
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                    size={18}
+                  />
+                  <Input
+                    aria-label="Buscar en Contactos de Google"
+                    placeholder="Buscar por nombre, empresa, correo o teléfono"
+                    className="pl-10"
+                    maxLength={formLimits.searchQuery}
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setVisibleCount(pageSize)
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div>
+                    <strong>{selected.size} seleccionados</strong>
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · máximo {contactsSelectionLimit} por importación
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-primary font-medium underline-offset-4 hover:underline"
+                    onClick={() => {
+                      setOnlySelected(!onlySelected)
+                      setVisibleCount(pageSize)
                     }}
                   >
-                    Limpiar
-                  </Button>
-                ) : null}
-              </form>
-              <output className="text-muted-foreground block text-sm">
-                {selected.size} de hasta {contactsSelectionLimit} seleccionados
-              </output>
-              {!list && !error ? <output>Cargando contactos…</output> : null}
-              {!list && error ? (
-                <Button variant="outline" onPress={() => changePage({ ...position })}>
-                  Reintentar consulta
-                </Button>
-              ) : null}
-              {list && !visible?.length ? (
-                <p className="text-muted-foreground text-sm">
-                  {position.search
-                    ? 'No encontramos contactos con esa búsqueda.'
-                    : 'No hay contactos en esta página.'}
-                </p>
-              ) : null}
-              {visible?.length ? (
-                <ul className="divide-y rounded-lg border">
-                  {visible.map((contact) => (
-                    <li key={contact.id}>
-                      <label className="flex min-w-0 cursor-pointer items-start gap-3 p-3">
-                        <input
-                          type="checkbox"
-                          checked={selected.has(contact.id)}
-                          className="mt-1 size-4 shrink-0"
-                          disabled={
-                            busy ||
-                            (selected.size >= contactsSelectionLimit && !selected.has(contact.id))
+                    {onlySelected ? 'Ver todos' : 'Ver seleccionados'}
+                  </button>
+                </div>
+                <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <output>
+                    {loading
+                      ? `Cargando contactos… ${contacts.length} disponibles`
+                      : loaded
+                        ? `${filtered.length} ${filtered.length === 1 ? 'contacto' : 'contactos'}${search || onlySelected ? ' encontrados' : ''}`
+                        : `${contacts.length} contactos cargados`}
+                  </output>
+                  {visible.length ? (
+                    <button
+                      type="button"
+                      className="text-primary font-medium underline-offset-4 hover:underline"
+                      disabled={busy}
+                      onClick={() => {
+                        const all = selectedVisible === visible.length
+                        setSelected((current) => {
+                          const next = new Set(current)
+                          for (const contact of visible) {
+                            if (all) next.delete(contact.id)
+                            else if (next.size < contactsSelectionLimit) next.add(contact.id)
                           }
-                          onChange={(event) => toggle(contact.id, event.target.checked)}
-                        />
-                        <span className="min-w-0 space-y-1 break-words">
-                          <strong className="block">
-                            {contact.name || contact.company || 'Sin nombre'}
-                          </strong>
-                          {contact.company && contact.name && contact.company !== contact.name ? (
-                            <span className="block">{contact.company}</span>
-                          ) : null}
-                          <ContactDetails contact={contact} />
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                {position.search && list ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      isDisabled={!searchPage || busy}
-                      onPress={() => setSearchPage((page) => page - 1)}
-                    >
-                      Anterior
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      isDisabled={(searchPage + 1) * searchPageSize >= list.contacts.length || busy}
-                      onPress={() => setSearchPage((page) => page + 1)}
-                    >
-                      Siguiente
-                    </Button>
-                    <p className="text-muted-foreground text-sm">
-                      Google busca por el inicio de las palabras y muestra hasta 30 coincidencias.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      isDisabled={!list || !position.tokens.length || busy}
-                      onPress={() =>
-                        changePage({ search: '', tokens: position.tokens.slice(0, -1) })
-                      }
-                    >
-                      Anterior
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      isDisabled={!list?.nextPage || busy}
-                      onPress={() => {
-                        if (list?.nextPage)
-                          changePage({ search: '', tokens: [...position.tokens, list.nextPage] })
+                          return next
+                        })
                       }}
                     >
-                      Siguiente
-                    </Button>
-                  </>
-                )}
+                      {selectedVisible === visible.length
+                        ? 'Quitar selección visible'
+                        : 'Seleccionar visibles'}
+                    </button>
+                  ) : null}
+                </div>
+                {!loading && !loaded && !requiresConnect ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onPress={() => {
+                      setError(null)
+                      setRetry((value) => value + 1)
+                    }}
+                  >
+                    Reintentar carga
+                  </Button>
+                ) : null}
+                {visible.length ? (
+                  <ul className="max-h-96 divide-y overflow-auto rounded-lg border">
+                    {visible.map((contact) => (
+                      <li key={contact.id}>
+                        <label
+                          className={`hover:bg-muted/50 flex cursor-pointer items-center gap-3 p-3 transition-colors ${selected.has(contact.id) ? 'bg-primary/5' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected.has(contact.id)}
+                            className="accent-primary size-4 shrink-0"
+                            disabled={
+                              busy ||
+                              (selected.size >= contactsSelectionLimit && !selected.has(contact.id))
+                            }
+                            onChange={(event) => toggle(contact.id, event.target.checked)}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                          >
+                            {(contact.name || contact.company || '?')
+                              .trim()
+                              .charAt(0)
+                              .toLocaleUpperCase()}
+                          </span>
+                          <span className="min-w-0 flex-1 break-words">
+                            <strong className="block text-sm">
+                              {contact.name || contact.company || 'Sin nombre'}
+                            </strong>
+                            {contact.company && contact.name && contact.company !== contact.name ? (
+                              <span className="text-muted-foreground block text-xs">
+                                {contact.company}
+                              </span>
+                            ) : null}
+                            <ContactDetails contact={contact} />
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : !loading ? (
+                  <p className="text-muted-foreground py-6 text-center text-sm">
+                    {onlySelected
+                      ? 'Todavía no has seleccionado contactos.'
+                      : search
+                        ? 'No encontramos contactos con esa búsqueda.'
+                        : 'No hay contactos guardados en esta cuenta de Google.'}
+                  </p>
+                ) : null}
+                {filtered.length > visibleCount ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onPress={() => setVisibleCount((count) => count + pageSize)}
+                  >
+                    Mostrar más contactos
+                  </Button>
+                ) : null}
+                {selected.size >= contactsSelectionLimit ? (
+                  <p className="text-muted-foreground text-xs">
+                    Has alcanzado el máximo de {contactsSelectionLimit}. Puedes importar el resto en
+                    otra selección.
+                  </p>
+                ) : null}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap justify-between gap-2">
                 <Button variant="outline" isDisabled={busy} onPress={close}>
-                  Cancelar importación
+                  Cancelar
                 </Button>
-                <Button isDisabled={!selected.size} isPending={busy} onPress={() => void review()}>
-                  Revisar selección
+                <Button isDisabled={!selected.size} isPending={busy} onPress={review}>
+                  Revisar {selected.size ? `selección (${selected.size})` : 'selección'}
                 </Button>
               </div>
+              <p className="text-muted-foreground text-xs">
+                Solo se importan los contactos que elijas y confirmes. No se modifica tu agenda de
+                Google.
+              </p>
             </>
           )}
         </>
@@ -350,7 +422,7 @@ export function GoogleContactsPicker({ tenantId, onEnd }: { tenantId: string; on
 
 function ContactDetails({ contact }: { contact: Pick<GoogleContact, 'email' | 'phone'> }) {
   return (
-    <span className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
+    <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
       {contact.email ? <span>{contact.email}</span> : null}
       {contact.phone ? <span>{contact.phone}</span> : null}
     </span>

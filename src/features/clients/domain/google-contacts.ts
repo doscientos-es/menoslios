@@ -15,6 +15,19 @@ export const googleContact = z.object({
 })
 export type GoogleContact = z.infer<typeof googleContact>
 
+export function matchesGoogleContact(contact: GoogleContact, query: string): boolean {
+  const normalize = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase()
+  const text = normalize([contact.name, contact.company, contact.email, contact.phone].join(' '))
+  return normalize(query.trim())
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => text.includes(term))
+}
+
 export type GoogleContactsPreview = Array<
   GoogleContact & {
     clientName: string

@@ -111,7 +111,7 @@ export function createGoogleContacts(fetcher: typeof fetch, accessToken: string)
   return {
     async browse(pageToken?: string) {
       const params = new URLSearchParams({
-        pageSize: '25',
+        pageSize: '100',
         sortOrder: 'FIRST_NAME_ASCENDING',
         personFields: fields,
         sources,
