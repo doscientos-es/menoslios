@@ -97,8 +97,8 @@ export function ImportDialog<T>({
     setImportError('')
     try {
       const result = onImport(valid)
-      await result
       if (result) {
+        await result
         toast.success(
           `${valid.length} ${valid.length === 1 ? 'registro importado' : 'registros importados'}`,
         )
