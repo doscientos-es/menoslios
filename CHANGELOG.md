@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.48
+
+### Correcciones
+
+- Recuperar búsqueda y total filtrado en las listas (#97)
+
 ## 2026-11-29 — v0.0.47
 
 ### Nuevas funciones

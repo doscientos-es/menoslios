@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.48",
+      "date": "2026-11-30",
+      "title": "v0.0.48",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Recuperar búsqueda y total filtrado en las listas (#97)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "36652074105643380718bcfaf252a13b2b22df5a",
+          "type": "fix",
+          "scope": "DEV-106",
+          "breaking": false,
+          "description": "Recuperar búsqueda y total filtrado en las listas (#97)"
+        }
+      ]
+    },
+    {
       "version": "0.0.47",
       "date": "2026-11-29",
       "title": "v0.0.47",
