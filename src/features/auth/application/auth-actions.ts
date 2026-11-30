@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
+import { clearEstimateHandoff } from '@/shared/lib/estimate-handoff-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import { can, type Permission } from '../domain/permissions'
@@ -134,5 +135,6 @@ export async function updatePassword(password: string): Promise<ActionResult> {
 }
 
 export async function signOut(): Promise<void> {
+  clearEstimateHandoff()
   await createBrowserSupabaseClient().auth.signOut()
 }

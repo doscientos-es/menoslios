@@ -76,8 +76,9 @@ type AiChatProviderProps = {
 }
 
 export function AiChatProvider(props: AiChatProviderProps) {
+  const scope = `${props.tenantId}:${props.userId}`
   return (
-    <EstimateReviewsProvider key={`${props.tenantId}:${props.userId}`}>
+    <EstimateReviewsProvider key={scope} {...(props.tenantId && props.userId ? { scope } : {})}>
       <ScopedAiChatProvider {...props} />
     </EstimateReviewsProvider>
   )

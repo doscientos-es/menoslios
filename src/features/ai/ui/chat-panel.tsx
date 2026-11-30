@@ -514,9 +514,9 @@ export function AiChatPanel({
         allowed && (existing || !fromLines || proposal.suggestion.lines.length)
           ? () => {
               if (savingEstimateRef.current) return
-              onOpenChange(false, false)
               if (existing?.saved) return
               const review = estimateReviews.stage(key, toolCallId, proposal)
+              onOpenChange(false, false)
               void navigate({
                 to: '/presupuestos/nuevo',
                 search: {
