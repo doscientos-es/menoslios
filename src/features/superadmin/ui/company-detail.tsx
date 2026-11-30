@@ -28,6 +28,7 @@ import { CompanyBillingAgreement } from './company-billing-agreement'
 import { CompanyCollectionOverview, CompanyPayments } from './company-payments'
 import { CompanyProfileSection } from './company-profile'
 import { CompanyReferralSection } from './company-referral'
+import { GrantCompanyCourtesy } from './grant-company-courtesy'
 import { ManualCompanyAgreement } from './manual-company-form'
 import { CompanyNavigation } from './platform-shell'
 import {
@@ -168,13 +169,16 @@ export function CompanyDetail({
                   </PlatformMessage>
                 </div>
               ) : (
-                <CompanyBillingAgreement
-                  key={search.edicion ?? 'detail'}
-                  tenantId={company.id}
-                  members={company.member_count}
-                  subscriptionStatus={company.subscription_status}
-                  search={search}
-                />
+                <>
+                  <CompanyBillingAgreement
+                    key={search.edicion ?? 'detail'}
+                    tenantId={company.id}
+                    members={company.member_count}
+                    subscriptionStatus={company.subscription_status}
+                    search={search}
+                  />
+                  {!search.edicion ? <GrantCompanyCourtesy company={company} /> : null}
+                </>
               )}
             </>
           )}

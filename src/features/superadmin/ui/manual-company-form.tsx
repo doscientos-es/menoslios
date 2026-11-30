@@ -17,12 +17,13 @@ import { useRef, useState, type FormEvent } from 'react'
 import {
   billingCatalogQuery,
   catalogRateForCapacity,
-  planLabel,
-  paidPlans,
+  MAX_SCALE_PLAN_MEMBERS,
+  catalogQuote,
   type CatalogRate,
   type Interval,
 } from '@/features/billing'
 import { isModuleIncludedInPlan, moduleCatalogQuery, modules } from '@/features/product-modules'
+import { formatEuros } from '@/shared/domain/money'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 
 import {
@@ -42,14 +43,15 @@ function madridToday() {
 }
 
 function usePlanForm(company?: PlatformCompany, access?: ManualCompanyAccess) {
-  const [plan, setPlan] = useState(company?.plan ?? 'standard')
   const [period, setPeriod] = useState<Interval>(
     company?.billing_interval === 'month' ? 'month' : 'year',
   )
-  const [seats, setSeats] = useState(String(access?.seats ?? 1))
+  const [seats, setSeats] = useState(
+    String(Math.max(access?.seats ?? 1, company?.member_count ?? 1)),
+  )
   const [until, setUntil] = useState(access?.until ?? '')
   const [vat, setVat] = useState(access?.vat === 0 ? '0' : '21')
-  return { plan, period, seats, until, vat, setPlan, setPeriod, setSeats, setUntil, setVat }
+  return { period, seats, until, vat, setPeriod, setSeats, setUntil, setVat }
 }
 type PlanFormState = ReturnType<typeof usePlanForm>
 
@@ -59,11 +61,10 @@ function planInput(
   rates: CatalogRate[],
 ): ManualCompanyFields | null {
   const seats = Number(form.seats)
-  const plan = paidPlans.find((entry) => entry === form.plan)
-  if (!plan || !Number.isInteger(seats) || !catalogRateForCapacity(rates, plan, seats)) return null
+  if (!catalogRateForCapacity(rates, 'standard', seats)) return null
   if (mode === 'external' && (!form.until || form.until < madridToday())) return null
   return {
-    p_plan: form.plan,
+    p_plan: 'standard',
     p_period: form.period,
     p_seats: seats,
     p_until: mode === 'external' ? form.until : null,
@@ -78,46 +79,24 @@ function PlanFields({
   form,
   mode,
   rates,
+  minSeats = 1,
 }: {
   form: PlanFormState
   mode: ManualCompanyMode
   rates: CatalogRate[]
+  minSeats?: number
 }) {
-  const plans = [...new Set(rates.map((rate) => rate.plan))]
+  const rate = catalogRateForCapacity(rates, 'standard', Number(form.seats))
+  const quote = rate ? catalogQuote(rate, form.period, Number(form.vat)) : null
   return (
     <>
-      <PlatformField label="Plan">
-        {(props) => (
-          <select
-            {...props}
-            className={selectClass}
-            value={form.plan}
-            onChange={(event) => {
-              const next = event.currentTarget.value
-              form.setPlan(next)
-              form.setSeats(String(rates.find((rate) => rate.plan === next)?.seats ?? 1))
-            }}
-          >
-            {!plans.includes(form.plan as CatalogRate['plan']) && (
-              <option value={form.plan} disabled>
-                Selecciona un plan
-              </option>
-            )}
-            {plans.map((plan) => (
-              <option key={plan} value={plan}>
-                {planLabel(plan, rates)}
-              </option>
-            ))}
-          </select>
-        )}
-      </PlatformField>
       <PlatformField label="Plazas" hint="Incluye la cuenta administradora.">
         {(props) => (
           <Input
             {...props}
             type="number"
-            min={1}
-            max={200}
+            min={minSeats}
+            max={MAX_SCALE_PLAN_MEMBERS}
             step={1}
             required
             value={form.seats}
@@ -174,6 +153,16 @@ function PlanFields({
           )}
         </PlatformField>
       ) : null}
+      <output className="text-muted-foreground text-sm sm:col-span-2">
+        {quote ? (
+          <>
+            Base de catálogo: {formatEuros(quote.net_cents)} sin IVA /{' '}
+            {form.period === 'year' ? 'año' : 'mes'}. No se cobra en Menos Líos.
+          </>
+        ) : (
+          'No hay una tarifa disponible para esas plazas.'
+        )}
+      </output>
     </>
   )
 }
@@ -262,7 +251,7 @@ function CreateManualCompanyForm({
     })
   }
   const available = (moduleRates.data ?? []).filter(
-    (rate) => !isModuleIncludedInPlan(rate.code, form.plan),
+    (rate) => !isModuleIncludedInPlan(rate.code, 'standard'),
   )
   if (rates.isError || moduleRates.isError)
     return (
@@ -389,6 +378,8 @@ export function ManualCompanyAgreement({
   const lock = useActionLock()
   const form = usePlanForm(company, access)
   const [expected, setExpected] = useState(access.updated_at)
+  const legacy = company.plan !== 'standard' && company.plan !== 'trial'
+  const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState('')
   const mutation = useMutation({
     mutationFn: updateManualCompany,
@@ -414,8 +405,8 @@ export function ManualCompanyAgreement({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const input = planInput(form, access.mode, rates.data ?? [])
-    if (!input) {
-      setError('Elige un número de plazas válido para el plan y revisa la fecha de acceso.')
+    if (!input || input.p_seats < company.member_count || (legacy && !accepted)) {
+      setError('Revisa las plazas, la vigencia y la confirmación del cambio.')
       return
     }
     setError('')
@@ -443,14 +434,31 @@ export function ManualCompanyAgreement({
       ) : rates.data ? (
         <form className="space-y-3" onSubmit={submit}>
           <fieldset disabled={mutation.isPending} className="grid gap-3 sm:grid-cols-2">
-            <PlanFields form={form} mode={access.mode} rates={rates.data} />
+            <PlanFields
+              form={form}
+              mode={access.mode}
+              rates={rates.data}
+              minSeats={Math.max(1, company.member_count)}
+            />
+            {legacy ? (
+              <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={accepted}
+                  onChange={(event) => setAccepted(event.currentTarget.checked)}
+                />
+                Usar el catálogo actual. Revisa los módulos que estaban incluidos en el plan
+                anterior.
+              </label>
+            ) : null}
           </fieldset>
           {error || mutation.isError ? (
             <p role="alert" className="text-destructive text-sm">
               {error || mutation.error?.message}
             </p>
           ) : null}
-          <Button type="submit" isPending={mutation.isPending}>
+          <Button type="submit" isDisabled={legacy && !accepted} isPending={mutation.isPending}>
             Guardar acceso
           </Button>
           {mutation.isSuccess ? <output className="ml-2 text-sm">Acceso guardado.</output> : null}

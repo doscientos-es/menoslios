@@ -19,7 +19,7 @@ export type ManualCompanyFields = {
 
 export type ManualCompanyAccess = {
   mode: ManualCompanyMode
-  seats: number
+  seats: number | null
   vat: number
   until: string | null
   updated_at: string
@@ -72,4 +72,15 @@ export async function updateManualCompany(
     throw new Error(
       knownErrors.has(error.code) ? error.message : 'No se pudieron guardar los cambios.',
     )
+}
+
+export async function grantCompanyCourtesy(tenantId: string): Promise<void> {
+  const { error } = await createBrowserSupabaseClient().rpc('superadmin_grant_company_courtesy', {
+    p_tenant: tenantId,
+  })
+  if (error) {
+    throw new Error(
+      knownErrors.has(error.code) ? error.message : 'No se pudo conceder la cortesía.',
+    )
+  }
 }

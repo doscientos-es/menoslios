@@ -53,6 +53,10 @@ import {
 } from './platform-ui'
 
 const number = new Intl.NumberFormat('es-ES')
+const madridDate = new Intl.DateTimeFormat('es-ES', {
+  dateStyle: 'medium',
+  timeZone: 'Europe/Madrid',
+})
 const allFilters = [{ id: undefined, label: 'Todas' }, ...companyFilters] as const
 const actionLabels = {
   pause: 'Pausar renovación',
@@ -363,6 +367,11 @@ function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
           No renueva
         </Badge>
       ) : null}
+      {company.platform_access_mode === 'external' &&
+      !company.archived_at &&
+      (company.billing_bucket === 'canceled' || company.billing_bucket === 'attention') ? (
+        <Badge variant="warning">Acceso vencido</Badge>
+      ) : null}
       {company.archived_at ? <Badge variant="outline">Archivada</Badge> : null}
       {company.archived_at && company.billing_bucket === 'attention' ? (
         <Badge variant="warning">Renovación reactivada</Badge>
@@ -409,7 +418,11 @@ function CompanyTable({
           const plan = planLabel(company.plan, rates)
           const period = billingPeriodLabel(company.billing_interval)
           const members = number.format(company.member_count)
-          const ends = formatPlatformDate(company.current_period_end)
+          const external = company.platform_access_mode === 'external'
+          const ends =
+            external && company.current_period_end
+              ? madridDate.format(new Date(company.current_period_end).getTime() - 1)
+              : formatPlatformDate(company.current_period_end)
           return (
             <TableRow key={company.id} className="align-top">
               <TableCell className="min-w-0 py-3 whitespace-normal">
@@ -426,7 +439,9 @@ function CompanyTable({
                     {company.member_count === 1 ? 'persona' : 'personas'}
                   </p>
                   {company.current_period_end ? (
-                    <p className="text-muted-foreground text-xs">Fin de periodo: {ends}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {external ? 'Acceso hasta' : 'Fin de periodo'}: {ends}
+                    </p>
                   ) : null}
                 </div>
               </TableCell>

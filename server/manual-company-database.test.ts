@@ -34,7 +34,7 @@ describe('manual company provisioning in PostgreSQL', () => {
     (
       await db.query<{ id: string }>(
         `select public.superadmin_create_manual_company($1,' Taller ' || $2,$3,$2,'standard','year',
-          3,case when $2 = 'external' then (now() at time zone 'Europe/Madrid')::date + 7 end,0,array['lia','lia']) as id`,
+          3,case when $2 = 'external' then (now() at time zone 'Europe/Madrid')::date + 7 end,0,array['procurement','procurement']) as id`,
         [request, mode, email],
       )
     ).rows[0]?.id
@@ -75,7 +75,7 @@ describe('manual company provisioning in PostgreSQL', () => {
       create table public.billing_catalog(plan text,seats integer,monthly_cents integer,yearly_cents integer,seat_monthly_cents integer);
       insert into public.billing_catalog values ('standard',1,3480,34800,500),('team',5,5980,59800,0);
       create table public.billing_module_catalog(code text primary key,status text);
-      insert into public.billing_module_catalog values ('lia','pilot');
+      insert into public.billing_module_catalog values ('procurement','pilot');
       create table public.tenant_modules (
         tenant_id uuid references tenants(id), module_code text references billing_module_catalog(code),
         enabled boolean, gifted boolean, updated_by uuid references auth.users(id), next_enabled boolean,
@@ -261,7 +261,7 @@ describe('manual company provisioning in PostgreSQL', () => {
     const before = (await read()).rows[0]?.state
     const edit = (revision: string | undefined) =>
       db.query(
-        `select public.superadmin_update_manual_company($1,$2,'team','month',5,
+        `select public.superadmin_update_manual_company($1,$2,'standard','month',5,
         (now() at time zone 'Europe/Madrid')::date+20,21)`,
         [id, revision],
       )
@@ -276,7 +276,7 @@ describe('manual company provisioning in PostgreSQL', () => {
           [id],
         )
       ).rows,
-    ).toEqual([{ billing_interval: 'month', plan: 'team', cancel_at_period_end: true }])
+    ).toEqual([{ billing_interval: 'month', plan: 'standard', cancel_at_period_end: true }])
     expect(
       (
         await db.query('select count(*)::int as n from billing_agreement_log where tenant_id=$1', [
@@ -284,5 +284,118 @@ describe('manual company provisioning in PostgreSQL', () => {
         ])
       ).rows,
     ).toEqual([{ n: 2 }])
+  })
+
+  it('grants audited courtesy to an unpaid company without changing the agreement or fabricating a payment', async () => {
+    await db.exec('reset role')
+    const unpaid = '20000000-0000-4000-8000-000000000021'
+    await db.query(
+      `insert into tenants(id,name,plan,billing_seats)
+      values($1,'Firma sin pagar','business',15)`,
+      [unpaid],
+    )
+    await db.query(`insert into app_private.company_onboarding(tenant_id,owner_id) values($1,$2)`, [
+      unpaid,
+      owner,
+    ])
+    await db.query(
+      `insert into billing_payments(tenant_id,merchant_order,status)
+      values($1,'previous-failed','failed')`,
+      [unpaid],
+    )
+    const grant = () => db.query('select public.superadmin_grant_company_courtesy($1)', [unpaid])
+    await login(owner)
+    await expect(grant()).rejects.toMatchObject({ code: '42501' })
+    await login(admin)
+    await grant()
+    await grant()
+    await db.exec('reset role')
+    expect(
+      (
+        await db.query(
+          `
+      select plan, billing_seats, subscription_status, is_complimentary, platform_access_mode,
+        public.tenant_can_write(id) as writable
+      from tenants where id=$1`,
+          [unpaid],
+        )
+      ).rows,
+    ).toEqual([
+      {
+        plan: 'business',
+        billing_seats: 15,
+        subscription_status: 'trialing',
+        is_complimentary: true,
+        platform_access_mode: 'courtesy',
+        writable: true,
+      },
+    ])
+    expect(
+      (
+        await db.query('select merchant_order,status from billing_payments where tenant_id=$1', [
+          unpaid,
+        ])
+      ).rows,
+    ).toEqual([{ merchant_order: 'previous-failed', status: 'failed' }])
+    expect(
+      (
+        await db.query('select owner_id from app_private.company_onboarding where tenant_id=$1', [
+          unpaid,
+        ])
+      ).rows,
+    ).toEqual([{ owner_id: owner }])
+    expect(
+      (
+        await db.query(
+          `
+      select actor_id, app_private.platform_safe_agreement(previous_terms) as before,
+        app_private.platform_safe_agreement(scheduled_terms) as after
+      from billing_agreement_log where tenant_id=$1`,
+          [unpaid],
+        )
+      ).rows,
+    ).toEqual([
+      { actor_id: admin, before: { access_mode: 'automatic' }, after: { access_mode: 'courtesy' } },
+    ])
+  })
+
+  it('keeps pending payments, unresolved renewals and active periods out of courtesy', async () => {
+    await db.exec('reset role')
+    const guarded = '20000000-0000-4000-8000-000000000022'
+    await db.query(
+      `insert into tenants(id,name,plan,subscription_status,billing_interval,billing_seats,current_period_end)
+      values($1,'Abono activo','standard','active','month',3,now()+interval '1 day')`,
+      [guarded],
+    )
+    await db.query(
+      `insert into billing_payments(tenant_id,merchant_order) values($1,'pending-test')`,
+      [guarded],
+    )
+    const grant = () => db.query('select public.superadmin_grant_company_courtesy($1)', [guarded])
+    await login(admin)
+    await expect(grant()).rejects.toThrow('Hay un pago en curso')
+    await db.exec(
+      "reset role; update billing_payments set status='failed' where merchant_order='pending-test'",
+    )
+    await db.query("update tenants set subscription_status='past_due' where id=$1", [guarded])
+    await login(admin)
+    await expect(grant()).rejects.toThrow('Hay un cobro fallido pendiente')
+    await db.exec('reset role')
+    await db.query("update tenants set subscription_status='active' where id=$1", [guarded])
+    await login(admin)
+    await expect(grant()).rejects.toThrow('Primero pausa la renovación')
+    await db.exec('reset role')
+    await db.query('update tenants set cancel_at_period_end=true where id=$1', [guarded])
+    await login(admin)
+    await expect(grant()).rejects.toThrow('Hay un periodo activo')
+    await db.exec('reset role')
+    expect(
+      (await db.query('select is_complimentary,billing_seats from tenants where id=$1', [guarded]))
+        .rows,
+    ).toEqual([{ is_complimentary: false, billing_seats: 3 }])
+    expect(
+      (await db.query('select actor_id from billing_agreement_log where tenant_id=$1', [guarded]))
+        .rows,
+    ).toEqual([])
   })
 })

@@ -79,7 +79,7 @@ create function app_private.validate_manual_company_plan(
 ) returns integer language plpgsql stable set search_path = '' as $$
 declare v_net integer; v_today date := (now() at time zone 'Europe/Madrid')::date;
 begin
-  if p_mode is null or p_mode not in ('test','courtesy','external') or p_plan is null or p_plan not in ('solo','team','business','scale','standard')
+  if p_mode is null or p_mode not in ('test','courtesy','external') or p_plan is distinct from 'standard'
     or p_period is null or p_period not in ('month','year') or p_seats is null or p_seats not between 1 and 200
     or p_vat is null or p_vat not in (0,21)
     or (p_mode = 'external' and (p_until is null or p_until < v_today or p_until > v_today + 3660))
@@ -195,8 +195,9 @@ begin
   perform app_private.billing_require_capacity(v_tenant.id,p_seats);
   update public.tenants set plan=p_plan,billing_interval=p_period,billing_seats=p_seats,
     billing_net_cents=v_net,billing_vat_percent=p_vat,billing_paid_vat_percent=p_vat,
-    subscription_status='active',current_period_end=(p_until + 1)::timestamp at time zone 'Europe/Madrid',
-    cancel_at_period_end=(v_tenant.platform_access_mode = 'external'),past_due_since=null,
+    subscription_status=case when v_tenant.platform_access_mode = 'external' then 'active' else v_tenant.subscription_status end,
+    current_period_end=case when v_tenant.platform_access_mode = 'external'
+      then (p_until + 1)::timestamp at time zone 'Europe/Madrid' else v_tenant.current_period_end end,
     updated_at=clock_timestamp()
     where id = v_tenant.id;
   insert into public.billing_agreement_log(tenant_id,actor_id,previous_terms,scheduled_terms) values
@@ -204,7 +205,8 @@ begin
       jsonb_build_object('plan',v_tenant.plan,'period',v_tenant.billing_interval,
         'seats',v_tenant.billing_seats,'vat_percent',v_tenant.billing_vat_percent,'period_end',v_tenant.current_period_end),
       jsonb_build_object('plan',p_plan,'period',p_period,'seats',p_seats,'vat_percent',p_vat,'period_end',
-        (p_until + 1)::timestamp at time zone 'Europe/Madrid'));
+        case when v_tenant.platform_access_mode = 'external'
+          then (p_until + 1)::timestamp at time zone 'Europe/Madrid' else v_tenant.current_period_end end));
 end;
 $$;
 
@@ -307,4 +309,65 @@ begin
 end;
 $$;
 
+-- Grant courtesy only when no unresolved or still-current paid agreement exists.
+-- Lock the same tenant row used by payment reservation/settlement. We do not
+-- alter amounts, settlements, invoices, scheduled terms or the original plan.
+create function app_private.grant_company_courtesy(p_tenant uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_tenant public.tenants%rowtype; v_actor uuid := (select auth.uid());
+begin
+  if v_actor is null or public.is_platform_superadmin() is not true then
+    raise exception 'No autorizado.' using errcode = '42501';
+  end if;
+  select * into v_tenant from public.tenants where id = p_tenant for update;
+  if not found then
+    raise exception 'No se encuentra la empresa.' using errcode = 'P0001';
+  end if;
+  if v_tenant.is_complimentary then return; end if;
+  if v_tenant.platform_access_mode is not null or exists(
+    select 1 from app_private.platform_archived_companies a
+    where a.tenant_id = p_tenant and a.restored_at is null
+  ) then
+    raise exception 'La empresa tiene un acceso externo o está archivada. Revisa su ficha antes de cambiar el acceso.' using errcode = 'P0001';
+  end if;
+  if exists(select 1 from public.billing_payments where tenant_id = p_tenant and status = 'pending') then
+    raise exception 'Hay un pago en curso. Comprueba su estado en Pagos y espera a que el banco lo confirme o lo rechace.' using errcode = 'P0001';
+  end if;
+  if v_tenant.subscription_status = 'past_due' then
+    raise exception 'Hay un cobro fallido pendiente. Revisa el cobro en Pagos antes de conceder la cortesía.' using errcode = 'P0001';
+  end if;
+  if v_tenant.subscription_status = 'active' and not v_tenant.cancel_at_period_end then
+    raise exception 'Primero pausa la renovación en el listado de Empresas. La cortesía no cancela una suscripción activa.' using errcode = 'P0001';
+  end if;
+  if v_tenant.current_period_end > now()
+    or (v_tenant.subscription_status = 'active' and v_tenant.current_period_end is null) then
+    raise exception 'Hay un periodo activo. Concede la cortesía cuando termine, sin cambiar el acuerdo actual.' using errcode = 'P0001';
+  end if;
+  update public.tenants set is_complimentary=true,platform_access_mode='courtesy',updated_at=clock_timestamp()
+    where id = p_tenant;
+  insert into public.billing_agreement_log(tenant_id,actor_id,previous_terms,scheduled_terms)
+    values(p_tenant,v_actor,'{"access_mode":"automatic"}'::jsonb,'{"access_mode":"courtesy"}'::jsonb);
+end;
+$$;
+create function public.superadmin_grant_company_courtesy(p_tenant uuid) returns void
+language sql security invoker set search_path = ''
+begin atomic
+  select app_private.grant_company_courtesy(p_tenant);
+end;
+revoke all on function app_private.grant_company_courtesy(uuid),public.superadmin_grant_company_courtesy(uuid)
+  from public,anon,authenticated;
+grant execute on function app_private.grant_company_courtesy(uuid),public.superadmin_grant_company_courtesy(uuid)
+  to authenticated;
+
+create or replace function app_private.platform_safe_agreement(p jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select nullif(coalesce((select jsonb_object_agg(key,value) from jsonb_each(
+    case when jsonb_typeof(p)='object' then p else '{}'::jsonb end
+  ) where (key in ('seats','net_cents','base_net_cents','fixed_net_cents','vat_percent') and jsonb_typeof(value)='number')
+    or (key='plan' and value #>> '{}' in ('trial','standard','solo','team','business','scale'))
+    or (key='period' and value #>> '{}' in ('month','year'))
+    or (key='price_source' and value #>> '{}' in ('fixed','catalog'))
+  or (key='access_mode' and value #>> '{}' in ('automatic','courtesy'))
+  ), '{}'::jsonb), '{}'::jsonb);
+$$;
 notify pgrst, 'reload schema';

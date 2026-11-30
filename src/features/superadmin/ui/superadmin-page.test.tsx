@@ -284,6 +284,7 @@ describe('platform administration navigation', () => {
     expect(html).toContain('Total cobrado')
     expect(html).toContain('Falló el cobro automático')
     expect(html).toContain('Ver historial de pagos')
+    expect(html).toContain('Conceder cortesía')
   })
 
   it('shows external access without offering an automatic renewal', () => {
@@ -292,6 +293,7 @@ describe('platform administration navigation', () => {
     const html = renderToStaticMarkup(<SuperadminPage search={{ empresa: tenantId }} />)
     expect(html).toContain('Facturación externa')
     expect(html).toContain('Acceso hasta')
+    expect(html).not.toContain('Conceder cortesía')
     expect(html).not.toContain('Condiciones de facturación')
     expect(html).not.toContain('Falló el cobro automático')
     expect(state.queries).not.toContainEqual(['billing-preview', tenantId])
