@@ -24,11 +24,14 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   search: {} as WorkPlanningSearch,
   visits: [] as VisitSummary[],
+  listPlanning: vi.fn(),
+  queryVisits: undefined as undefined | (() => unknown),
   selectedVisitId: null as string | null,
   role: 'admin',
   activeTenantId: 'tenant-1',
   knownClients: [] as { id: string; name: string }[],
   visitsLoaded: false,
+  wide: true,
   visitsFetching: false,
   setSelected: vi.fn(),
   setReplanning: vi.fn(),
@@ -45,6 +48,8 @@ const mocks = vi.hoisted(() => ({
   buttons: new Map<string, () => void>(),
   dialog: null as null | { open: boolean; isDirty: boolean; onSubmit: () => void },
 }))
+
+vi.mock('./agenda-viewport', () => ({ useWidePlanningViewport: () => mocks.wide }))
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof React>()
@@ -149,8 +154,9 @@ vi.mock('@/shared/ui/calendar-details-dialog', () => ({
 vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
-  useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
+  useQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn?: () => unknown }) => {
     mocks.queryKeys.push(queryKey)
+    if (queryKey[0] === 'office-visits' && queryKey[2] !== 'resolution') mocks.queryVisits = queryFn
     return {
       isSuccess: queryKey[0] === 'office-visits' && mocks.visitsLoaded,
       isFetching: queryKey[0] === 'office-visits' && mocks.visitsFetching,
@@ -192,7 +198,7 @@ vi.mock('../application/visit-actions', () => ({
   createServiceVisit: mocks.create,
   replanServiceVisit: mocks.replan,
   replanContractDay: mocks.replanContract,
-  listPlanningVisits: vi.fn(),
+  listPlanningVisits: mocks.listPlanning,
   listTechnicians: vi.fn(),
   transitionServiceVisit: vi.fn(),
 }))
@@ -252,6 +258,8 @@ describe('AgendaPage: nueva visita', () => {
     mocks.activeTenantId = 'tenant-1'
     mocks.knownClients = []
     mocks.visitsLoaded = false
+    mocks.wide = true
+    mocks.queryVisits = undefined
     mocks.visitsFetching = false
     mocks.change = undefined
     mocks.click = undefined
@@ -266,6 +274,123 @@ describe('AgendaPage: nueva visita', () => {
     mocks.replan.mockResolvedValue(undefined)
     mocks.replanContract.mockResolvedValue(undefined)
     mocks.invalidate.mockResolvedValue(undefined)
+  })
+
+  it('opens a daily list on narrow viewports and preserves an explicitly shared calendar or desktop default', () => {
+    mocks.wide = false
+    mocks.search = { date: '2026-11-13' }
+    const mobile = render()
+    expect(mobile).toContain('aria-label="Visitas del día"')
+    expect(mobile).not.toContain('Calendario de trabajos')
+    expect(mobile.indexOf('Visitas del día')).toBeLessThan(mobile.indexOf('Por resolver'))
+    expect(
+      mocks.queryKeys.some(
+        (key) =>
+          key[0] === 'office-visits' && key.slice(2, 4).join('/') === '2026-11-13/2026-11-13',
+      ),
+    ).toBe(true)
+    mocks.search = { date: '2026-11-13', view: 'calendar', period: 'week' }
+    expect(render()).toContain('Calendario de trabajos')
+    expect(mocks.calendarView).toBe('week')
+    mocks.wide = true
+    mocks.search = { date: '2026-11-13' }
+    expect(render()).toContain('Calendario de trabajos')
+    expect(mocks.calendarView).toBe('month')
+  })
+
+  it('keeps team filters while surfacing actionable overlaps with another team and confirmed unassigned rows', () => {
+    mocks.wide = false
+    mocks.visitsLoaded = true
+    const fixture: VisitSummary = {
+      id: 'first',
+      title: 'Revisión tarde',
+      client_name: 'Cliente',
+      location_name: '',
+      address: '',
+      timezone: 'Europe/Madrid',
+      scheduled_start_at: '2026-11-13T10:30:00Z',
+      scheduled_end_at: '2026-11-13T12:00:00Z',
+      status: 'scheduled',
+      assigned_user_id: 'owner',
+      assigned_user_name: 'Responsable',
+      work_team_id: 'equipo-1',
+      work_team_name: 'Equipo 1',
+      priority: 'normal',
+      notes: '',
+      updated_at: 'initial',
+    }
+    mocks.visits = [
+      fixture,
+      {
+        ...fixture,
+        id: 'second',
+        title: 'Consulta mañana',
+        work_team_id: 'equipo-2',
+        scheduled_start_at: '2026-11-13T10:00:00Z',
+        scheduled_end_at: '2026-11-13T11:00:00Z',
+      },
+      {
+        ...fixture,
+        id: 'unassigned',
+        title: 'Sin responsable',
+        assigned_user_id: null,
+        assigned_user_name: '',
+        work_team_id: null,
+        work_team_name: '',
+        scheduled_start_at: '2026-11-13T07:30:00Z',
+        scheduled_end_at: '2026-11-13T08:30:00Z',
+      },
+    ]
+    mocks.search = { date: '2026-11-13' }
+    const all = render()
+    expect(all.indexOf('Sin responsable')).toBeLessThan(all.indexOf('Consulta mañana'))
+    expect(all).toContain('Asignar visita')
+    mocks.stateIndex = 0
+    mocks.search = { date: '2026-11-13', team: 'equipo-1' }
+    const filtered = render()
+    expect(filtered).toContain('Solape de horario · Consulta mañana')
+    expect(filtered).toContain('aria-label="Ver visita solapada: Consulta mañana"')
+    expect(filtered).not.toContain('Sin responsable')
+    expect(filtered).not.toContain('Asignar visita')
+  })
+
+  it('checks the next day for midnight overlaps without listing visits outside the day', () => {
+    mocks.wide = false
+    mocks.visitsLoaded = true
+    mocks.search = { date: '2026-11-13' }
+    const fixture: VisitSummary = {
+      id: 'late',
+      title: 'Visita nocturna',
+      client_name: 'Cliente',
+      location_name: '',
+      address: '',
+      timezone: 'Europe/Madrid',
+      scheduled_start_at: '2026-11-13T22:00:00Z',
+      scheduled_end_at: '2026-11-14T01:00:00Z',
+      status: 'scheduled',
+      assigned_user_id: 'owner',
+      assigned_user_name: 'Responsable',
+      work_team_id: null,
+      work_team_name: '',
+      priority: 'normal',
+      notes: '',
+      updated_at: 'initial',
+    }
+    mocks.visits = [
+      fixture,
+      {
+        ...fixture,
+        id: 'tomorrow',
+        title: 'Visita del día siguiente',
+        scheduled_start_at: '2026-11-14T00:00:00Z',
+        scheduled_end_at: '2026-11-14T02:00:00Z',
+      },
+    ]
+    const html = render()
+    mocks.queryVisits?.()
+    expect(mocks.listPlanning).toHaveBeenCalledWith('tenant-1', '2026-11-12', '2026-11-14', null)
+    expect(html).toContain('Solape de horario · Visita del día siguiente')
+    expect(html).not.toContain('>Visita del día siguiente</p>')
   })
 
   it('only mounts the upcoming resolution queue for a company admin', () => {
