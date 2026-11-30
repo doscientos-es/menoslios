@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.52",
+      "date": "2026-11-30",
+      "title": "v0.0.52",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Arreglar adjuntos y streaming del asistente (#110)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "1b9eea7fc5e2674e412136a5ce293ff56cbd83c5",
+          "type": "fix",
+          "scope": "DEV-123",
+          "breaking": false,
+          "description": "Arreglar adjuntos y streaming del asistente (#110)"
+        }
+      ]
+    },
+    {
       "version": "0.0.51",
       "date": "2026-11-30",
       "title": "v0.0.51",
