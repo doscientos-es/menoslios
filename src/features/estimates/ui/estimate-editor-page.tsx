@@ -11,7 +11,7 @@ import {
 } from '@doscientos/ui'
 import { CheckCircle, Eye, Sparkle } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { useAiAccess, useAiChat } from '@/features/ai'
 import { can, useSession } from '@/features/auth'
@@ -38,7 +38,13 @@ import { PublishedEstimatePage } from './published-estimate-page'
 import { ServiceProposalAssistant } from './service-proposal-assistant'
 import { useEstimateDocumentActions } from './use-estimate-document-actions'
 
-export function EstimateEditorPage({ estimateId }: { estimateId: string }) {
+export function EstimateEditorPage({
+  estimateId,
+  proposalReview,
+}: {
+  estimateId: string
+  proposalReview?: ReactNode
+}) {
   const data = useTenantData()
   const creation = useEstimateDraft()
   const estimate = creation?.estimate ?? data.estimates.find(({ id }) => id === estimateId)
@@ -52,10 +58,25 @@ export function EstimateEditorPage({ estimateId }: { estimateId: string }) {
       />
     )
   }
-  return <EstimateEditor key={estimate.id} estimate={estimate} data={data} />
+  return (
+    <EstimateEditor
+      key={estimate.id}
+      estimate={estimate}
+      data={data}
+      proposalReview={proposalReview}
+    />
+  )
 }
 
-function EstimateEditor({ estimate, data }: { estimate: Estimate; data: TenantData }) {
+function EstimateEditor({
+  estimate,
+  data,
+  proposalReview,
+}: {
+  estimate: Estimate
+  data: TenantData
+  proposalReview?: ReactNode
+}) {
   const { clients, catalog, tenant, ledger } = data
   const creation = useEstimateDraft()
   const isNewEstimate = Boolean(creation)
@@ -203,6 +224,7 @@ function EstimateEditor({ estimate, data }: { estimate: Estimate; data: TenantDa
           />
         ) : null}
         <EstimateDraftDetails key={estimate.id} estimate={estimate} clients={clients} />
+        {proposalReview}
 
         <EstimateTemplateField
           tenant={tenant}
@@ -264,7 +286,9 @@ function EstimateEditor({ estimate, data }: { estimate: Estimate; data: TenantDa
           <p className="text-muted-foreground text-sm">
             {creation.submitted
               ? 'La creación está pendiente de confirmación. Reintenta sin duplicar el presupuesto.'
-              : 'El presupuesto no se guardará hasta que pulses «Crear presupuesto».'}
+              : creation.fromProposal
+                ? 'Se guardará como borrador. No se enviará al cliente.'
+                : 'El presupuesto no se guardará hasta que pulses «Crear presupuesto».'}
           </p>
           {creation.error ? (
             <p role="alert" className="text-destructive text-sm">
@@ -280,7 +304,9 @@ function EstimateEditor({ estimate, data }: { estimate: Estimate; data: TenantDa
                 ? 'Creando presupuesto…'
                 : creation.submitted
                   ? 'Reintentar creación'
-                  : 'Crear presupuesto'}
+                  : creation.fromProposal
+                    ? 'Guardar borrador'
+                    : 'Crear presupuesto'}
             </Button>
           </div>
         </div>

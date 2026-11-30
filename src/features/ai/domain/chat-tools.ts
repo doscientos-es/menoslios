@@ -104,5 +104,6 @@ export const estimateDraftProposalSchema = z
   })
   .strict()
 
+export type EstimateDraftProposal = z.infer<typeof estimateDraftProposalSchema>
 export type ClientProposal = z.infer<typeof clientProposalSchema>
 export type ClientProposalProgress = z.infer<typeof clientProposalProgressSchema>

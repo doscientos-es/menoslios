@@ -13,6 +13,11 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   stop: vi.fn(),
   setText: vi.fn(),
+  saveEstimate: vi.fn(),
+  composer: { text: '', attachments: [] as unknown[], quote: undefined as unknown },
+  estimates: [] as unknown[],
+  onComposerSubmit: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
+  onComposerSendClick: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
   credits: { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 } as {
     monthly_limit: number
     monthly_used: number
@@ -22,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   access: true,
   error: null as Error | null,
   regenerate: vi.fn(),
+  role: 'admin',
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
   prepareRequest: null as
@@ -59,14 +65,28 @@ vi.mock('@ai-sdk/react', () => ({
   },
 }))
 vi.mock('@assistant-ui/ai-sdk', () => ({
-  useAISDKRuntime: () => ({ thread: { composer: { setText: mocks.setText } } }),
+  useAISDKRuntime: () => ({
+    thread: { composer: { setText: mocks.setText, getState: () => mocks.composer } },
+  }),
 }))
 vi.mock('@assistant-ui/react', () => ({
   AssistantRuntimeProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   ComposerPrimitive: {
-    Root: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    Root: ({
+      children,
+      onSubmit,
+    }: {
+      children: ReactNode
+      onSubmit: typeof mocks.onComposerSubmit
+    }) => {
+      mocks.onComposerSubmit = onSubmit
+      return <div>{children}</div>
+    },
     Input: () => <textarea />,
-    Send: () => <button>Enviar</button>,
+    Send: ({ onClick }: { onClick: typeof mocks.onComposerSendClick }) => {
+      mocks.onComposerSendClick = onClick
+      return <button>Enviar</button>
+    },
   },
 }))
 vi.mock('@doscientos/ui', () => ({
@@ -90,8 +110,11 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }))
 vi.mock('@/features/auth', () => ({
-  useSession: () => ({ role: 'admin' }),
+  useSession: () => ({ role: mocks.role }),
   can: (role: string) => role === 'admin',
+}))
+vi.mock('@/features/estimates/application/save-chat-estimate', () => ({
+  saveChatEstimate: mocks.saveEstimate,
 }))
 vi.mock('@/features/product-modules', () => ({ useModuleEnabled: () => mocks.inventory }))
 vi.mock('../application/search-records', () => ({
@@ -100,8 +123,15 @@ vi.mock('../application/search-records', () => ({
 vi.mock('@/shared/store/store', () => ({
   newId: () => 'line-id',
   useTenantData: () => ({
-    clients: [{ id: 'client-id', name: 'Marta', archivedAt: null }],
-    estimates: [],
+    clients: [
+      {
+        id: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+        tenantId: 'otro-tenant',
+        name: 'Marta',
+        archivedAt: null,
+      },
+    ],
+    estimates: mocks.estimates,
   }),
 }))
 vi.mock('@/shared/lib/supabase/client', () => ({
@@ -125,6 +155,7 @@ vi.mock('./chat-attachments', () => ({
 
 import type { DraftTarget } from './chat-context'
 import { AiChatPanel } from './chat-panel'
+import { EstimateReviewsProvider } from './estimate-reviews-context'
 
 beforeEach(() => {
   mocks.messages = []
@@ -134,6 +165,11 @@ beforeEach(() => {
   mocks.inventory = true
   mocks.access = true
   mocks.error = null
+  mocks.role = 'admin'
+  mocks.composer = { text: '', attachments: [], quote: undefined }
+  mocks.estimates = []
+  mocks.onComposerSubmit = undefined
+  mocks.onComposerSendClick = undefined
   mocks.prepareRequest = null
   mocks.buttons.clear()
   vi.clearAllMocks()
@@ -146,18 +182,20 @@ function render(
   completedClientProposalId: string | null = null,
 ) {
   const html = renderToStaticMarkup(
-    <AiChatPanel
-      open
-      onOpenChange={vi.fn()}
-      prompt=""
-      onPromptUsed={vi.fn()}
-      tenantId="tenant"
-      userId="user"
-      onCreateClient={onCreateClient}
-      onClientProgress={onClientProgress}
-      completedClientProposalId={completedClientProposalId}
-      target={target}
-    />,
+    <EstimateReviewsProvider>
+      <AiChatPanel
+        open
+        onOpenChange={vi.fn()}
+        prompt=""
+        onPromptUsed={vi.fn()}
+        tenantId="tenant"
+        userId="user"
+        onCreateClient={onCreateClient}
+        onClientProgress={onClientProgress}
+        completedClientProposalId={completedClientProposalId}
+        target={target}
+      />
+    </EstimateReviewsProvider>,
   )
   return { html, onCreateClient, onClientProgress }
 }
@@ -397,7 +435,12 @@ it('shows proposed client data and opens the real form only on confirmation', ()
   expect(onCreateClient).toHaveBeenCalledWith(proposal, 'call')
 })
 
-it('only enables a new estimate proposal for an open new draft', () => {
+it('opens a new editor on review with an opaque reference and no changes to the current draft', () => {
+  const proposal = {
+    title: 'Reforma',
+    clientId: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+    suggestion: { message: 'Propuesta', lines: [] },
+  }
   mocks.messages = [
     {
       id: 'a',
@@ -407,28 +450,45 @@ it('only enables a new estimate proposal for an open new draft', () => {
           type: 'tool-proponer_presupuesto',
           toolCallId: 'call',
           state: 'output-available',
-          input: {
-            title: 'Reforma',
-            clientId: null,
-            suggestion: { message: 'Propuesta', lines: [] },
-          },
+          input: proposal,
           output: {},
         },
       ],
     },
   ]
+  const apply = vi.fn()
   const target = {
     estimate: { id: 'existing', number: 'P-1', title: 'Anterior' },
-    apply: vi.fn(),
+    apply,
     isNew: false,
   } as unknown as DraftTarget
   render(vi.fn(), target)
-  expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }))
-  expect(mocks.buttons.has('Abrir como obra')).toBe(true)
-  mocks.buttons.clear()
-  render(vi.fn(), { ...target, isNew: true })
-  expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: false }))
-  expect(mocks.buttons.has('Abrir como obra')).toBe(false)
+  expect(mocks.navigate).not.toHaveBeenCalled()
+  expect(mocks.preview).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      review: expect.objectContaining({
+        title: 'Reforma',
+        client: 'Cliente pendiente',
+        onOpen: expect.any(Function),
+      }),
+    }),
+  )
+  const details = mocks.preview.mock.lastCall?.[0].review as { onOpen: () => void }
+  details.onOpen()
+  details.onOpen()
+  expect(mocks.navigate).toHaveBeenCalledWith({
+    to: '/presupuestos/nuevo',
+    search: { review: 'line-id', clientId: '', title: '', format: 'table', purpose: 'work' },
+  })
+  expect(apply).not.toHaveBeenCalled()
+
+  mocks.role = 'user'
+  render(vi.fn(), target)
+  expect(mocks.preview).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      review: { title: 'Reforma', client: 'Cliente pendiente', onOpen: undefined },
+    }),
+  )
 })
 
 it('does not expose the chat without AI access', () => {
@@ -450,4 +510,69 @@ it('offers a manual retry for a failed turn without creating another entry', () 
   expect(render().html).toContain('Reintentar')
   mocks.buttons.get('Reintentar')?.()
   expect(mocks.regenerate).toHaveBeenCalledOnce()
+})
+
+it('only handles a plain user submit and never sends from the chat', async () => {
+  mocks.messages = [
+    { id: 'u', role: 'user', parts: [{ type: 'text', text: 'Prepara presupuesto' }] },
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Guárdalo' },
+        {
+          type: 'tool-proponer_presupuesto',
+          toolCallId: 'call',
+          state: 'output-available',
+          input: {
+            title: 'Instalación',
+            clientId: '529c0e17-7e0b-4475-91bc-b111b4ffc278',
+            suggestion: {
+              message: 'Propuesta',
+              lines: [
+                {
+                  description: 'Instalar',
+                  kind: 'labor',
+                  unit: 'hora',
+                  quantity: 1,
+                  unitPriceCents: 1000,
+                  details: null,
+                },
+              ],
+            },
+          },
+          output: {},
+        },
+      ],
+    },
+  ]
+  mocks.composer = { text: 'Guárdalo', attachments: [{ name: 'Foto' }], quote: undefined }
+  mocks.estimates = [{ id: 'line-id', tenantId: 'tenant', status: 'draft' }]
+  mocks.saveEstimate.mockResolvedValue({ saved: true, id: 'line-id' })
+  render()
+  const event = { preventDefault: vi.fn() }
+  mocks.onComposerSubmit?.(event)
+  expect(event.preventDefault).toHaveBeenCalledOnce()
+  expect(mocks.saveEstimate).not.toHaveBeenCalled()
+  expect(mocks.navigate).not.toHaveBeenCalled()
+
+  mocks.composer = { text: 'Envíalo', attachments: [], quote: undefined }
+  mocks.onComposerSendClick?.(event)
+  expect(mocks.navigate).not.toHaveBeenCalled()
+
+  mocks.composer.text = 'Guárdalo'
+  mocks.onComposerSubmit?.(event)
+  mocks.onComposerSendClick?.(event)
+  expect(mocks.saveEstimate).toHaveBeenCalledOnce()
+  expect(mocks.saveEstimate).toHaveBeenCalledWith(
+    expect.objectContaining({ draftId: 'line-id', tenantId: 'tenant', userId: 'user' }),
+  )
+  await vi.waitFor(() => expect(mocks.setText).toHaveBeenCalledWith(''))
+
+  mocks.composer.text = 'Envíalo'
+  mocks.onComposerSendClick?.(event)
+  expect(mocks.navigate).toHaveBeenCalledWith({
+    href: '/presupuestos/line-id?revisarEnvio=true',
+  })
+  expect(mocks.saveEstimate).toHaveBeenCalledOnce()
 })

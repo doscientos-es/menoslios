@@ -63,6 +63,12 @@ Puedes descargar un PDF operativo para revisar o compartir. No incluye notas int
 
 En un presupuesto enviado, vigente y sin respuesta, **Preparar recordatorio** abre una vista previa con el destinatario, un mensaje editable y el enlace ya publicado. Puedes copiar el mensaje completo o abrir un borrador en WhatsApp si la ficha tiene un número válido. Esta acción no envía nada ni cambia la fecha de validez.
 
+### Preparar un presupuesto con el asistente
+
+1. Describe el trabajo indicando cliente, partidas, cantidades y precios que ya conozcas. **Revisar presupuesto** abre el editor con la propuesta. Completa o quita las partidas pendientes; un precio desconocido no equivale a cero.
+2. Si solo hay una propuesta reciente y está completa, puedes escribir **Guárdalo** en el chat para crear un borrador. Si ya la abriste en el editor, guarda desde allí para conservar tus cambios.
+3. Con ese borrador guardado, **Envíalo** abre la revisión del correo. Comprueba destinatario y documento y confirma allí si quieres enviarlo. Escribirlo en el chat no envía nada.
+
 ### Controlar materiales y proveedores
 
 1. En **Proveedores**, guarda el nombre y, para preparar solicitudes, el correo electrónico.

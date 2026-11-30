@@ -4,11 +4,12 @@ import { AssistantRuntimeProvider, ComposerPrimitive } from '@assistant-ui/react
 import { Button } from '@doscientos/ui'
 import { ArrowDown, ArrowUp, DotsThree, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 
 import { can, useSession } from '@/features/auth'
+import { saveChatEstimate } from '@/features/estimates/application/save-chat-estimate'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formatEuros } from '@/shared/domain/money'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
@@ -18,6 +19,7 @@ import { useAiAccess, useAiCredits } from '../application/ai-access'
 import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { searchRecords } from '../application/search-records'
+import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
   catalogCreateProposalSchema,
   catalogPriceProposalSchema,
@@ -43,6 +45,7 @@ import {
   ChatProposal,
   ChatWelcome,
 } from './chat-presentation'
+import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
 import { RecordProposal } from './record-proposal'
 
@@ -74,12 +77,18 @@ export function AiChatPanel({
   const access = useAiAccess(tenantId, userId)
   const credits = useAiCredits(tenantId, access.data ? userId : undefined)
   const queryClient = useQueryClient()
+  const estimateReviews = useEstimateReviews()
   const data = useTenantData()
   const session = useSession()
   const procurement = useModuleEnabled(tenantId, 'procurement')
   const [applied, setApplied] = useState<Set<string>>(() => new Set())
   const [applyError, setApplyError] = useState('')
   const [preparingAttachments, setPreparingAttachments] = useState(false)
+  const [savingEstimate, setSavingEstimate] = useState(false)
+  const [estimateCommand, setEstimateCommand] = useState<{ message: string; id?: string } | null>(
+    null,
+  )
+  const savingEstimateRef = useRef(false)
   const messagesRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const optionsRef = useRef<HTMLDetailsElement>(null)
@@ -247,7 +256,9 @@ export function AiChatPanel({
         )
     },
   })
-  const runtime = useAISDKRuntime(chat, { isSendDisabled: preparingAttachments })
+  const runtime = useAISDKRuntime(chat, {
+    isSendDisabled: preparingAttachments || savingEstimate,
+  })
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
   const latestMessage = chat.messages.at(-1)
@@ -272,6 +283,10 @@ export function AiChatPanel({
   useEffect(() => {
     if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
   }, [completedClientProposalId])
+  const completedEstimateToolIds = estimateReviews?.completedToolIds
+  useEffect(() => {
+    for (const id of completedEstimateToolIds ?? []) completedProposals.current.add(id)
+  }, [completedEstimateToolIds])
   useEffect(
     () => () => {
       void stop()
@@ -389,6 +404,109 @@ export function AiChatPanel({
     onOpenChange(false)
   }
 
+  function submitEstimateCommand(event: SyntheticEvent) {
+    const composer = runtime.thread.composer
+    const state = composer.getState()
+    const command = typedEstimateCommand(state.text)
+    if (!command) {
+      setEstimateCommand(null)
+      return
+    }
+    event.preventDefault()
+    if (busy || preparingAttachments || savingEstimateRef.current) return
+    if (state.attachments.length || state.quote) {
+      setEstimateCommand({
+        message: 'Envía la orden por separado, sin adjuntos ni citas.',
+      })
+      return
+    }
+    const submitText = state.text
+    const estimate = latestEstimateProposal(chat.messages)
+    if (!estimate || !estimateReviews) {
+      setEstimateCommand({
+        message:
+          command === 'save'
+            ? 'No se guardó nada. Revisa el presupuesto que quieres guardar.'
+            : 'No se envió nada. Abre primero el presupuesto que quieres enviar.',
+      })
+      return
+    }
+    if (!can(session?.role, 'estimates:write')) {
+      setEstimateCommand({
+        message:
+          command === 'save'
+            ? 'No tienes permiso para guardar presupuestos.'
+            : 'No tienes permiso para enviar presupuestos.',
+      })
+      return
+    }
+
+    const existing = estimateReviews.byMessage(estimate.key)
+    if (command === 'review-email') {
+      const persisted = existing?.saved
+        ? latest.current.estimates.find(
+            (item) => item.id === existing.draftId && item.tenantId === tenantId,
+          )
+        : undefined
+      if (!persisted || (persisted.status !== 'draft' && persisted.status !== 'sent')) {
+        setEstimateCommand({
+          message: 'No se envió nada. Guarda primero el presupuesto y abre la revisión de envío.',
+        })
+        return
+      }
+      composer.setText('')
+      // The estimate detail route owns recipient resolution and final external-send approval.
+      void navigate({ href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true` })
+      onOpenChange(false, false)
+      return
+    }
+    if (existing?.saved) {
+      composer.setText('')
+      setEstimateCommand({ message: 'El borrador ya estaba guardado.', id: existing.draftId })
+      return
+    }
+    if (target || existing?.source === 'editor') {
+      setEstimateCommand({
+        message: 'Guarda el borrador en el editor para conservar los cambios que hayas hecho.',
+      })
+      return
+    }
+    const review = estimateReviews.stage(
+      estimate.key,
+      estimate.toolCallId,
+      estimate.proposal,
+      'chat',
+    )
+    savingEstimateRef.current = true
+    setSavingEstimate(true)
+    setEstimateCommand(null)
+    void saveChatEstimate({
+      tenantId,
+      userId,
+      session,
+      draftId: review.draftId,
+      proposal: estimate.proposal,
+    })
+      .then((result) => {
+        if (!result.saved) {
+          setEstimateCommand({ message: result.reason })
+          return
+        }
+        estimateReviews.markSaved(result.id)
+        if (composer.getState().text === submitText) composer.setText('')
+        setEstimateCommand({ message: 'Borrador guardado. No se ha enviado.', id: result.id })
+      })
+      .catch(() => {
+        setEstimateCommand({
+          message: 'No pude confirmar el guardado. Reintenta con «guardar borrador».',
+        })
+      })
+      .finally(() => {
+        savingEstimateRef.current = false
+        setSavingEstimate(false)
+      })
+  }
+
   if (!access.data) return null
   return (
     <AssistantRuntimeProvider runtime={runtime}>
@@ -423,7 +541,7 @@ export function AiChatPanel({
                   variant="ghost"
                   className="min-h-11 w-full justify-start"
                   aria-label="Limpiar chat"
-                  isDisabled={busy || !chat.messages.length}
+                  isDisabled={busy || savingEstimate || !chat.messages.length}
                   onPress={() => {
                     chat.setMessages([])
                     setApplied(new Set())
@@ -431,6 +549,7 @@ export function AiChatPanel({
                     completedProposals.current.clear()
                     transcripts.current.clear()
                     setApplyError('')
+                    setEstimateCommand(null)
                     stickToLatest.current = true
                     setShowLatest(false)
                     titleRef.current?.focus()
@@ -715,95 +834,73 @@ export function AiChatPanel({
                     ) : null
                   }
                   if (
-                    (part.type === 'tool-proponer_partidas' ||
-                      part.type === 'tool-proponer_presupuesto') &&
+                    part.type === 'tool-proponer_presupuesto' &&
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
-                    const draft =
-                      part.type === 'tool-proponer_presupuesto'
-                        ? estimateDraftProposalSchema.safeParse(part.input)
-                        : null
-                    const proposal =
-                      part.type === 'tool-proponer_partidas'
-                        ? estimateSuggestionSchema.safeParse(part.input)
-                        : null
-                    const suggestion = draft?.success
-                      ? draft.data.suggestion
-                      : proposal?.success
-                        ? proposal.data
-                        : null
-                    const proposedClient = draft?.success
-                      ? data.clients.find(
-                          (client) => client.id === draft.data.clientId && !client.archivedAt,
-                        )
-                      : null
-                    const proposedTitle = draft?.success ? (draft.data.title ?? '') : ''
-                    const draftReady = part.type !== 'tool-proponer_presupuesto' || target?.isNew
-                    return suggestion ? (
+                    const parsed = estimateDraftProposalSchema.safeParse(part.input)
+                    if (!parsed.success) return null
+                    const { clientId, title, suggestion } = parsed.data
+                    const client = data.clients.find(
+                      (item) =>
+                        item.id === clientId && item.tenantId === tenantId && !item.archivedAt,
+                    )
+                    const key = `${message.id}:${part.toolCallId}`
+                    const previousReview = estimateReviews?.byMessage(key)
+                    const mayReview =
+                      estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
+                    return (
+                      <EstimateSuggestionPreview
+                        key={index}
+                        suggestion={suggestion}
+                        review={{
+                          title: title?.trim() || 'Presupuesto sin título',
+                          client: client?.name ?? 'Cliente pendiente',
+                          ...(mayReview && previousReview?.saved
+                            ? { savedId: previousReview.draftId }
+                            : {}),
+                          onOpen: mayReview
+                            ? () => {
+                                onOpenChange(false, false)
+                                if (previousReview?.saved) return
+                                const review = estimateReviews.stage(
+                                  key,
+                                  part.toolCallId,
+                                  parsed.data,
+                                )
+                                void navigate({
+                                  to: '/presupuestos/nuevo',
+                                  search: {
+                                    review: review.draftId,
+                                    clientId: '',
+                                    title: '',
+                                    format: 'table',
+                                    purpose: 'work',
+                                  },
+                                })
+                              }
+                            : undefined,
+                        }}
+                      />
+                    )
+                  }
+                  if (
+                    part.type === 'tool-proponer_partidas' &&
+                    (part.state === 'input-available' || part.state === 'output-available')
+                  ) {
+                    const parsed = estimateSuggestionSchema.safeParse(part.input)
+                    if (!parsed.success) return null
+                    const suggestion = parsed.data
+                    const disabled =
+                      !target ||
+                      !can(session?.role, 'estimates:write') ||
+                      applied.has(part.toolCallId)
+                    return (
                       <div key={index} className="space-y-3">
-                        {draft?.success ? (
-                          <p className="text-sm">
-                            {proposedTitle || 'Presupuesto sin título'} ·{' '}
-                            {proposedClient?.name ?? 'Cliente pendiente'}
-                          </p>
-                        ) : null}
-                        {draft?.success && target?.isNew ? (
-                          <p className="text-muted-foreground text-xs">
-                            Puedes añadir las partidas al borrador abierto. Revisa su título y
-                            cliente en el formulario.
-                          </p>
-                        ) : null}
-                        {(!target ||
-                          (part.type === 'tool-proponer_presupuesto' && !target.isNew)) &&
-                        can(session?.role, 'estimates:write') ? (
-                          <div className="flex flex-wrap gap-2">
-                            {(
-                              [
-                                { format: 'table', purpose: 'work', label: 'Abrir como obra' },
-                                {
-                                  format: 'sections',
-                                  purpose: 'contract',
-                                  label: 'Abrir como servicio',
-                                },
-                              ] as const
-                            ).map((choice) => (
-                              <Button
-                                key={choice.purpose}
-                                type="button"
-                                variant="outline"
-                                onPress={() => {
-                                  void navigate({
-                                    to: '/presupuestos/nuevo',
-                                    search: {
-                                      clientId: proposedClient?.id ?? '',
-                                      title: proposedTitle,
-                                      format: choice.format,
-                                      purpose: choice.purpose,
-                                    },
-                                  })
-                                }}
-                              >
-                                {choice.label}
-                              </Button>
-                            ))}
-                          </div>
-                        ) : null}
                         <EstimateSuggestionPreview
                           suggestion={suggestion}
-                          disabled={
-                            !target ||
-                            !draftReady ||
-                            !can(session?.role, 'estimates:write') ||
-                            applied.has(part.toolCallId)
-                          }
+                          disabled={disabled}
                           onApply={() => {
-                            if (
-                              !target ||
-                              !draftReady ||
-                              !can(session?.role, 'estimates:write') ||
-                              applied.has(part.toolCallId)
-                            )
-                              return
+                            if (!target || disabled) return
                             const { patch, incomplete } = appendEstimateSuggestion(
                               target.estimate,
                               suggestion,
@@ -827,7 +924,7 @@ export function AiChatPanel({
                           </p>
                         ) : null}
                       </div>
-                    ) : null
+                    )
                   }
                   return null
                 })}
@@ -869,7 +966,26 @@ export function AiChatPanel({
                 <ArrowDown aria-hidden="true" /> Ir al final
               </Button>
             ) : null}
-            <ComposerPrimitive.Root className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2">
+            {savingEstimate ? <ChatActivity>Guardando el borrador…</ChatActivity> : null}
+            {estimateCommand ? (
+              <output className="block text-sm">
+                {estimateCommand.message}
+                {estimateCommand.id ? (
+                  <Link
+                    to="/presupuestos/$estimateId"
+                    params={{ estimateId: estimateCommand.id }}
+                    className="text-primary ml-2 inline-flex min-h-11 items-center font-medium underline"
+                    onClick={() => onOpenChange(false, false)}
+                  >
+                    Abrir presupuesto
+                  </Link>
+                ) : null}
+              </output>
+            ) : null}
+            <ComposerPrimitive.Root
+              onSubmit={submitEstimateCommand}
+              className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
+            >
               <ComposerPrimitive.Input
                 aria-label="Mensaje al asistente"
                 placeholder="Escribe un mensaje…"
@@ -895,6 +1011,7 @@ export function AiChatPanel({
                   ) : (
                     <ComposerPrimitive.Send
                       aria-label="Enviar mensaje"
+                      onClick={submitEstimateCommand}
                       className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
                     >
                       <ArrowUp aria-hidden="true" className="size-4" />
