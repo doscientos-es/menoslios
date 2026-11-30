@@ -257,9 +257,15 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
             setBusy(false)
             if (!result.ok) toast.error('No se registró el cobro', { description: result.error })
             else
-              void queryClient.invalidateQueries({
-                queryKey: ['invoice-payment-history', invoice.tenantId, invoice.id],
-              })
+              void Promise.all([
+                queryClient.invalidateQueries({
+                  queryKey: ['invoice-payment-history', invoice.tenantId, invoice.id],
+                }),
+                queryClient.invalidateQueries({ queryKey: ['invoice-list', invoice.tenantId] }),
+                queryClient.invalidateQueries({
+                  queryKey: ['invoice-collection-totals', invoice.tenantId],
+                }),
+              ])
           })
         }}
       >
