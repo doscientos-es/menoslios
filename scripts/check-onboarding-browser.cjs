@@ -10,6 +10,18 @@ const {
   bookingConfirmation,
   validCalSignature,
 } = require('../supabase/functions/_shared/onboarding-cal.ts')
+const { firstPaymentForm, newMerchantOrder } = require('../supabase/functions/_shared/redsys.ts')
+const useRedsysSandbox = process.env.REDSYS_ONBOARDING_SANDBOX === '1'
+const fixtureSupabaseOrigin = 'http://localhost:54399'
+const sandboxCheckout = 'https://sis-t.redsys.es:25443/sis/realizarPago'
+// Public generic merchant provided by Redsys for the sandbox, never a production secret.
+const sandboxConfig = {
+  currency: '978',
+  environment: 'test',
+  merchantCode: '999008881',
+  secretKey: 'sq7HjrUOBfKmC576ILgskD5srU870gJ7',
+  terminal: '001',
+}
 const origin = 'http://127.0.0.1:4179'
 let tenant
 const user = {
@@ -72,6 +84,8 @@ const products = [
     let courtesy = false
     let showcase = false
     let paymentAttempts = 0
+    let sandboxForm
+    let sandboxResult
     const settlePayment = async (success) => {
       await db.query(
         "update public.billing_payments set status=$1 where tenant_id=$2 and status='pending'",
@@ -105,9 +119,41 @@ const products = [
           },
         })
       if (url.origin === origin) return route.continue()
+      if (useRedsysSandbox && url.href === sandboxCheckout && request.method() === 'POST') {
+        try {
+          assert.equal(request.isNavigationRequest(), true)
+          assert.ok(sandboxForm)
+          const fields = new URLSearchParams(request.postData())
+          assert.deepEqual(Object.fromEntries(fields), {
+            Ds_SignatureVersion: sandboxForm.signatureVersion,
+            Ds_MerchantParameters: sandboxForm.merchantParameters,
+            Ds_Signature: sandboxForm.signature,
+          })
+          // Forward only the three known, signed fields, never browser headers, cookies or local
+          // fixture credentials. No redirects or further requests to external destinations.
+          const response = await fetch(sandboxCheckout, {
+            method: 'POST',
+            body: fields,
+            redirect: 'error',
+            signal: AbortSignal.timeout(30_000),
+          })
+          assert.equal(response.status, 200, 'El TPV de pruebas no devolvió HTTP 200')
+          const body = Buffer.from(await response.arrayBuffer())
+          assert.match(body.toString('latin1'), /name=["']formTarjeta["']/i)
+          sandboxResult = { status: response.status }
+          return route.fulfill({
+            status: response.status,
+            contentType: response.headers.get('content-type') || 'text/html',
+            body,
+          })
+        } catch (error) {
+          sandboxResult = { error }
+          return route.abort()
+        }
+      }
       if (url.origin === 'https://cal.eu')
         return route.fulfill({ contentType: 'text/html', body: '<h1>Agenda simulada</h1>' })
-      if (url.hostname !== 'localhost') return route.abort()
+      if (url.origin !== fixtureSupabaseOrigin) return route.abort()
       if (request.method() === 'OPTIONS') return json({})
       if (path.startsWith('/auth/v1/user')) return json(user)
       if (path.endsWith('/create_company')) {
@@ -156,16 +202,33 @@ const products = [
         assert.equal(input.total, 81675)
         assert.deepEqual(input.modules.sort(), ['ai', 'workers'])
         ++paymentAttempts
-        await value('select public.reserve_onboarding_payment($1,$2,$3,$4,$5,$6,$7,$8)', [
-          tenant,
-          JSON.stringify(profile),
-          `1234ABC${paymentAttempts}`,
-          user.id,
-          input.interval,
-          input.seats,
-          input.total,
-          input.modules,
-        ])
+        const order = useRedsysSandbox ? newMerchantOrder() : `1234ABC${paymentAttempts}`
+        const amountCents = await value(
+          'select public.reserve_onboarding_payment($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            tenant,
+            JSON.stringify(profile),
+            order,
+            user.id,
+            input.interval,
+            input.seats,
+            input.total,
+            input.modules,
+          ],
+        )
+        if (useRedsysSandbox) {
+          assert.equal(amountCents, input.total)
+          sandboxForm = firstPaymentForm({
+            config: sandboxConfig,
+            order,
+            amountCents,
+            notifyUrl: fixtureSupabaseOrigin + '/sandbox-callback-not-public',
+            okUrl: origin + '/bienvenida?pago=ok',
+            koUrl: origin + '/bienvenida?pago=cancelado',
+          })
+          assert.equal(sandboxForm.url, sandboxCheckout)
+          return json({ form: sandboxForm })
+        }
         return json({
           form: {
             url: 'http://localhost:54399/redsys',
@@ -289,9 +352,34 @@ const products = [
       await page.getByText(/816,75\s*€/).waitFor()
       await page.getByRole('checkbox', { name: /Confirmo las licencias/ }).check()
       await page.getByRole('button', { name: 'Pagar con Redsys' }).click()
-      await page.getByRole('heading', { name: 'Estamos comprobando el pago' }).waitFor()
+      if (!useRedsysSandbox) {
+        await page.getByRole('heading', { name: 'Estamos comprobando el pago' }).waitFor()
+      }
     }
     await submit(true)
+    if (useRedsysSandbox) {
+      try {
+        await page.waitForURL(sandboxCheckout, { timeout: 35_000, waitUntil: 'domcontentloaded' })
+        await page.locator('form[name="formTarjeta"] #card-number').waitFor({
+          state: 'attached',
+          timeout: 10_000,
+        })
+      } catch (error) {
+        throw sandboxResult?.error || error
+      }
+      assert.equal(paymentAttempts, 1)
+      assert.equal(sandboxResult?.status, 200)
+      assert.equal(
+        (await value('select public.company_onboarding_status($1)', [tenant])).stage,
+        'pending',
+      )
+      assert.equal(await value('select public.tenant_can_write($1)', [tenant]), false)
+      assert.equal(businessRequests, 0)
+      process.stdout.write(
+        'PASS: alta local de Menos Líos → Pagar con Redsys → formulario oficial del TPV de pruebas, importe 816,75 € → pago pendiente en la base local; no se introdujo tarjeta ni se simuló la confirmación.\n',
+      )
+      return
+    }
     assert.equal(paymentAttempts, 1)
     await page.goto(origin + '/presupuestos?pago=ok')
     await page.getByRole('heading', { name: 'Estamos comprobando el pago' }).waitFor()
