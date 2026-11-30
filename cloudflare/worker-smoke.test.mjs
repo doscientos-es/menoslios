@@ -241,8 +241,6 @@ before(
       '--var',
       'CRON_SECRET:test-only',
       '--var',
-      `APP_ORIGIN:${appOrigin}`,
-      '--var',
       `APP_URL:${appOrigin}`,
       '--var',
       'OPENAI_API_KEY:test-only',
