@@ -63,6 +63,16 @@ describe('AI database search', () => {
     ])
   })
 
+  it('finds catalogue records of any kind without querying optional inventory', async () => {
+    const db = database([[{ id: 'service', name: 'Montaje', sku: 'SERV-1', kind: 'labor' }]])
+    const result = await searchRecords(db.client, 'tenant-a', { type: 'catalogo', query: 'SERV-1' })
+    expect(db.urls).toHaveLength(1)
+    expect(db.urls[0]?.pathname).toContain('catalog_items')
+    expect(db.urls[0]?.searchParams.get('tenant_id')).toBe('eq.tenant-a')
+    expect(db.urls[0]?.searchParams.get('kind')).toBeNull()
+    expect(result.matches).toMatchObject([{ id: 'service', sku: 'SERV-1' }])
+  })
+
   it('filters estimates and calculates totals only when every line is available', async () => {
     const line = {
       id: 'line',

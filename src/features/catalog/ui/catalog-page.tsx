@@ -14,7 +14,7 @@ import {
 import { UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -32,9 +32,16 @@ import { RowActions, TableRowActions } from '@/shared/ui/table-row-actions'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
-import { catalogImportSchema, catalogKeys } from '../application/catalog-import'
+import { saveCatalogItem, saveCatalogItems } from '../application/catalog-actions'
+import {
+  catalogImportSchema,
+  catalogKeys,
+  prepareCatalogImports,
+  type CatalogInput,
+} from '../application/catalog-import'
 import { listInventory } from '../application/inventory-actions'
 import { findCatalogItems } from '../domain/catalog-filter'
+import { catalogReferenceError } from '../domain/catalog-reference'
 import { InventoryDialog } from './inventory-dialog'
 import { MaterialShortages } from './material-shortages'
 
@@ -95,6 +102,16 @@ export function CatalogPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(empty)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const saveRunning = useRef(false)
+  const pendingImport = useRef<{
+    tenantId: string
+    values: CatalogInput[]
+    items: CatalogItem[]
+  } | null>(null)
+  const editing = catalog.find((item) => item.id === editingId)
+  const referenceError = catalogReferenceError(form.sku, catalog, editing)
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
   const [stockItem, setStockItem] = useState<CatalogItem | null>(null)
 
@@ -118,26 +135,34 @@ export function CatalogPage() {
 
   function set<K extends keyof typeof empty>(key: K, value: (typeof empty)[K]) {
     setForm((previous) => ({ ...previous, [key]: value }))
+    setSaveError('')
   }
 
   function reset() {
+    setSaveError('')
     setDialogOpen(false)
     setForm(empty)
     setEditingId(null)
   }
 
   function create() {
+    setSaveError('')
     setForm(empty)
     setEditingId(null)
     setDialogOpen(true)
   }
 
-  function save() {
+  async function save() {
+    if (saveRunning.current) return
+    if (editingId && !editing) {
+      setSaveError('El artículo ya no está en el catálogo.')
+      return
+    }
     const priceCents = parseEuros(form.price)
     if (
       !form.name.trim() ||
       form.name.trim().length > formLimits.catalogName ||
-      form.sku.trim().length > formLimits.sku ||
+      referenceError !== null ||
       form.category.trim().length > formLimits.category ||
       form.unit.trim().length > formLimits.unit ||
       priceCents < 0 ||
@@ -145,27 +170,44 @@ export function CatalogPage() {
     )
       return
     const values = {
-      sku: form.sku.trim(),
+      sku: editing?.sku === form.sku ? editing.sku : form.sku.trim(),
       name: form.name.trim(),
       kind: form.kind,
       category: form.category.trim(),
       unit: form.unit.trim() || 'ud',
       unitPriceCents: priceCents,
     }
-    updateTenantData((data) => {
-      if (editingId) {
-        return {
-          ...data,
-          catalog: data.catalog.map((i) => (i.id === editingId ? { ...i, ...values } : i)),
-        }
+    saveRunning.current = true
+    setSaving(true)
+    setSaveError('')
+    try {
+      await saveCatalogItem(
+        { id: editingId ?? newId(), tenantId: tenant.id, ...values },
+        editing?.sku,
+      )
+      reset()
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar el artículo.')
+    } finally {
+      saveRunning.current = false
+      setSaving(false)
+    }
+  }
+
+  async function importCatalog(values: CatalogInput[]) {
+    if (pendingImport.current?.values !== values || pendingImport.current.tenantId !== tenant.id) {
+      pendingImport.current = {
+        tenantId: tenant.id,
+        values,
+        items: prepareCatalogImports(values, catalog, tenant.id, newId),
       }
-      const item: CatalogItem = { id: newId(), tenantId: tenant.id, ...values }
-      return { ...data, catalog: [item, ...data.catalog] }
-    })
-    reset()
+    }
+    await saveCatalogItems(tenant.id, pendingImport.current.items, true)
+    pendingImport.current = null
   }
 
   function edit(item: CatalogItem) {
+    setSaveError('')
     setDialogOpen(true)
     setEditingId(item.id)
     setForm({
@@ -211,18 +253,13 @@ export function CatalogPage() {
 
       <ImportDialog
         open={importOpen}
-        onClose={() => setImportOpen(false)}
+        onClose={() => {
+          pendingImport.current = null
+          setImportOpen(false)
+        }}
         schema={catalogImportSchema}
         existingKeys={catalogKeys(catalog)}
-        onImport={(values) =>
-          updateTenantData((data) => ({
-            ...data,
-            catalog: [
-              ...values.map((v) => ({ id: newId(), tenantId: data.tenant.id, ...v })),
-              ...data.catalog,
-            ],
-          }))
-        }
+        onImport={importCatalog}
       />
 
       <FormDialog
@@ -234,10 +271,12 @@ export function CatalogPage() {
         submitDisabled={
           !form.name.trim() ||
           form.name.trim().length > formLimits.catalogName ||
+          referenceError !== null ||
           parseEuros(form.price) < 0 ||
           parseEuros(form.price) > formLimits.monetaryAmount * 100
         }
-        onSubmit={save}
+        isSubmitting={saving}
+        onSubmit={() => void save()}
       >
         <TextField
           label="Nombre"
@@ -253,10 +292,17 @@ export function CatalogPage() {
         />
         <TextField
           label="Referencia"
+          required={!editing || !!editing.sku.trim()}
           maxLength={formLimits.sku}
           placeholder="MAT-001"
           icon={fieldIcons.hash}
-          helper="Tu código interno."
+          helper={
+            referenceError && form.sku.trim()
+              ? referenceError
+              : editing && !editing.sku.trim()
+                ? 'Este artículo aún no tiene referencia. Puedes asignarla ahora.'
+                : 'Tu código interno, único en esta empresa.'
+          }
           value={form.sku}
           onChange={(v) => set('sku', v)}
         />
@@ -292,6 +338,11 @@ export function CatalogPage() {
           value={form.price}
           onChange={(v) => set('price', v)}
         />
+        {saveError ? (
+          <p role="alert" className="text-destructive text-sm sm:col-span-2">
+            {saveError}
+          </p>
+        ) : null}
       </FormDialog>
 
       <div className="space-y-2">

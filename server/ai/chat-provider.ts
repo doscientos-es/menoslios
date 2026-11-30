@@ -11,6 +11,7 @@ import {
 import {
   catalogCreateProposalSchema,
   catalogPriceProposalSchema,
+  catalogReferenceProposalSchema,
   clientProposalSchema,
   clientEditProposalSchema,
   estimateDraftProposalSchema,
@@ -25,7 +26,7 @@ import { countInput } from './token-budget.js'
 export const chatTools = {
   buscar: {
     description:
-      'Consulta datos actuales de clientes, presupuestos o inventario de la empresa activa. Usa query vacío para listar, recordId para un registro concreto; en presupuestos puedes filtrar por clientId y status.',
+      'Consulta datos actuales de clientes, presupuestos, catálogo o inventario de la empresa activa. Usa query vacío para listar, recordId para un registro concreto; en presupuestos puedes filtrar por clientId y status.',
     inputSchema: searchRecordsSchema,
   },
   proponer_cliente: {
@@ -45,6 +46,11 @@ export const chatTools = {
   proponer_materiales: {
     description: 'Prepara hasta 60 materiales nuevos para revisión, sin guardarlos.',
     inputSchema: catalogCreateProposalSchema,
+  },
+  proponer_referencia_catalogo: {
+    description:
+      'Prepara el cambio de referencia explícito de un artículo del catálogo. Busca su id y confirma que no sea ambiguo; nunca guarda datos.',
+    inputSchema: catalogReferenceProposalSchema,
   },
   proponer_precios_catalogo: {
     description: 'Prepara una variación porcentual de precios para revisión, sin aplicar cambios.',
@@ -104,7 +110,8 @@ Para buscar presupuestos de un cliente, busca primero el cliente y filtra con su
 El inventario sin registro de stock está sin controlar, no equivale a cero. Para editar stock busca el material y usa proponer_stock con la cantidad final explícita; pregunta si falta o es ambigua.
 Para editar un cliente busca su id y usa proponer_edicion_cliente; usa null para los campos que no se cambian. No inventes datos.
 Para crear un cliente usa proponer_cliente con los datos conocidos y null para los que falten. Si el usuario completa una propuesta de alta anterior, conserva sus datos y prepara una propuesta nueva con la corrección; no lo trates como un cliente existente.
-Para crear materiales usa proponer_materiales con los datos del texto, sin inventar precios: usa null para lo desconocido. El usuario podrá completar los precios en la revisión. Como máximo 60 por propuesta; si hay más, divídelos e indica que debe revisar cada propuesta.
+Para crear materiales usa proponer_materiales con los datos del texto. Conserva el precio y la referencia tal como se indiquen; no los inventes. Usa null si no se conocen. El usuario podrá completar los precios y editar las referencias; la aplicación asignará una referencia interna al guardar si falta. Como máximo 60 por propuesta; si hay más, divídelos e indica que debe revisar cada propuesta.
+Solo si se pide cambiar la referencia de un artículo existente, búscalo con buscar (type=catalogo, no inventario) y usa proponer_referencia_catalogo con su id y la nueva referencia exacta. Si el artículo o la nueva referencia son ambiguos, pregunta. No inventes el id ni la referencia.
 Para variar precios del catálogo usa proponer_precios_catalogo; basisPoints es el porcentaje multiplicado por 100 (subir 2% = 200, bajar 2% = -200). kind=all incluye material, mano de obra y otros; usa material si pide solo materiales. category es null salvo que se solicite una categoría exacta. Si el alcance es ambiguo, pregunta. La aplicación consultará el catálogo completo al revisar; no enumeres una búsqueda parcial como si fuera completa.
 Para presupuestos usa proponer_partidas; pregunta por cantidades y precios ausentes, nunca los inventes.
 Para modificar una partida del presupuesto abierto usa proponer_edicion_partida con los ids del contexto y solo los cambios solicitados; null conserva el valor. No alteres importes o cantidades no indicados.

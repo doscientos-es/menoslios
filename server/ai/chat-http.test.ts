@@ -348,6 +348,7 @@ describe('chat HTTP boundary', () => {
       },
     ],
     ['proponer_stock', { catalogItemId: tenantId, quantity: 2.5 }],
+    ['proponer_referencia_catalogo', { catalogItemId: tenantId, sku: 'MAT-01' }],
     [
       'proponer_materiales',
       { items: [{ name: 'Cemento', sku: null, category: null, unit: null, unitPriceCents: null }] },

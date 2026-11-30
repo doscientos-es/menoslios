@@ -23,6 +23,7 @@ import { latestEstimateProposal, typedEstimateCommand } from '../application/typ
 import {
   catalogCreateProposalSchema,
   catalogPriceProposalSchema,
+  catalogReferenceProposalSchema,
   clientProposalSchema,
   clientProposalProgressSchema,
   clientEditProposalSchema,
@@ -37,6 +38,7 @@ import {
 import { applyChatTranscripts, chatTranscriptSchema } from '../domain/chat-transcript'
 import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
 import { CatalogBatchProposal } from './catalog-batch-proposal'
+import { CatalogReferenceProposal } from './catalog-reference-proposal'
 import { ChatAttachments } from './chat-attachments'
 import type { ClientProgress, DraftTarget } from './chat-context'
 import { mergeDictation } from './chat-dictation-speech'
@@ -203,6 +205,7 @@ export function AiChatPanel({
             part.type === 'tool-proponer_edicion_cliente' ||
             part.type === 'tool-proponer_stock' ||
             part.type === 'tool-proponer_materiales' ||
+            part.type === 'tool-proponer_referencia_catalogo' ||
             part.type === 'tool-proponer_precios_catalogo' ||
             part.type === 'tool-proponer_edicion_partida' ||
             part.type === 'tool-proponer_partidas' ||
@@ -217,6 +220,7 @@ export function AiChatPanel({
         toolCall.toolName === 'proponer_edicion_cliente' ||
         toolCall.toolName === 'proponer_stock' ||
         toolCall.toolName === 'proponer_materiales' ||
+        toolCall.toolName === 'proponer_referencia_catalogo' ||
         toolCall.toolName === 'proponer_precios_catalogo' ||
         toolCall.toolName === 'proponer_edicion_partida' ||
         toolCall.toolName === 'proponer_partidas' ||
@@ -304,6 +308,7 @@ export function AiChatPanel({
     : currentTool?.type === 'tool-proponer_cliente'
       ? 'Preparando los datos del cliente…'
       : currentTool?.type === 'tool-proponer_materiales' ||
+          currentTool?.type === 'tool-proponer_referencia_catalogo' ||
           currentTool?.type === 'tool-proponer_precios_catalogo'
         ? 'Preparando la propuesta del catálogo…'
         : currentTool?.type === 'tool-proponer_partidas' ||
@@ -738,7 +743,7 @@ export function AiChatPanel({
                   if (part.type === 'tool-buscar') {
                     if (part.state !== 'output-available') return null
                     const result = part.output as {
-                      type: 'clientes' | 'presupuestos' | 'inventario'
+                      type: 'clientes' | 'presupuestos' | 'inventario' | 'catalogo'
                       matches: { id: string; name: string }[]
                       error?: string
                       truncated?: boolean
@@ -813,6 +818,24 @@ export function AiChatPanel({
                         tenantId={tenantId}
                         enabled={!applied.has(part.toolCallId)}
                         onAttempt={() => {
+                          completedProposals.current.add(part.toolCallId)
+                          setApplied((previous) => new Set(previous).add(part.toolCallId))
+                        }}
+                      />
+                    ) : null
+                  }
+                  if (
+                    part.type === 'tool-proponer_referencia_catalogo' &&
+                    (part.state === 'input-available' || part.state === 'output-available')
+                  ) {
+                    const parsed = catalogReferenceProposalSchema.safeParse(part.input)
+                    return parsed.success ? (
+                      <CatalogReferenceProposal
+                        key={index}
+                        proposal={parsed.data}
+                        tenantId={tenantId}
+                        enabled={!applied.has(part.toolCallId)}
+                        onSaved={() => {
                           completedProposals.current.add(part.toolCallId)
                           setApplied((previous) => new Set(previous).add(part.toolCallId))
                         }}
