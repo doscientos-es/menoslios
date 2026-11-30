@@ -158,7 +158,7 @@ vi.mock('./chat-attachments', () => ({
 
 import type { DraftTarget } from './chat-context'
 import { AiChatPanel } from './chat-panel'
-import { EstimateReviewsProvider } from './estimate-reviews-context'
+import { EstimateReviewsProvider, useEstimateReviews } from './estimate-reviews-context'
 
 beforeEach(() => {
   mocks.messages = []
@@ -184,8 +184,14 @@ function render(
   onClientProgress = vi.fn(),
   completedClientProposalId: string | null = null,
 ) {
+  let reviews: ReturnType<typeof useEstimateReviews> = null
+  function CaptureReview() {
+    reviews = useEstimateReviews()
+    return null
+  }
   const html = renderToStaticMarkup(
     <EstimateReviewsProvider>
+      <CaptureReview />
       <AiChatPanel
         open
         onOpenChange={vi.fn()}
@@ -200,7 +206,7 @@ function render(
       />
     </EstimateReviewsProvider>,
   )
-  return { html, onCreateClient, onClientProgress }
+  return { html, onCreateClient, onClientProgress, reviews: () => reviews }
 }
 
 it('returns matching records to the model when it requests a search', async () => {
@@ -374,12 +380,22 @@ it.each([
     ]
     mocks.messages = messages
     const target = {
-      estimate: { lines: [], documentFormat: 'table', title: '', number: '', clientId: '' },
+      estimate: {
+        id: 'draft',
+        tenantId: 'tenant',
+        status: 'draft',
+        lines: [],
+        documentFormat: 'table',
+        title: '',
+        number: '',
+        clientId: '',
+      },
       isNew: true,
       apply: vi.fn(),
     } as unknown as DraftTarget
     render(vi.fn(), target)
     const preview = mocks.preview.mock.calls.at(-1)?.[0] as { onApply: () => void }
+    preview.onApply()
     preview.onApply()
     expect(target.apply).toHaveBeenCalledOnce()
     const request = await mocks.prepareRequest?.({ messages })
@@ -472,7 +488,6 @@ it('opens a new editor on review with an opaque reference and no changes to the 
     expect.objectContaining({
       review: expect.objectContaining({
         title: 'Reforma',
-        client: 'Cliente pendiente',
         onOpen: expect.any(Function),
       }),
     }),
@@ -490,9 +505,64 @@ it('opens a new editor on review with an opaque reference and no changes to the 
   render(vi.fn(), target)
   expect(mocks.preview).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      review: { title: 'Reforma', client: 'Cliente pendiente', onOpen: undefined },
+      review: { title: 'Reforma', actionLabel: 'Revisar presupuesto', onOpen: undefined },
     }),
   )
+})
+
+it('offers the real create flow for standalone lines and stages the complete proposal without a client', () => {
+  const suggestion = {
+    message: 'Revisión',
+    lines: [
+      {
+        description: 'Revisión de caldera',
+        details: null,
+        kind: 'labor',
+        unit: 'hora',
+        quantity: 2,
+        unitPriceCents: 5500,
+      },
+    ],
+  }
+  mocks.messages = [
+    {
+      id: 'answer',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-proponer_partidas',
+          toolCallId: 'lines',
+          state: 'output-available',
+          input: suggestion,
+          output: {},
+        },
+      ],
+    },
+  ]
+  const mounted = render()
+  const preview = mocks.preview.mock.lastCall?.[0]
+  expect(preview.review).toMatchObject({
+    actionLabel: 'Crear presupuesto',
+    onOpen: expect.any(Function),
+  })
+  preview.review.onOpen()
+  expect(mocks.navigate).toHaveBeenCalledWith({
+    to: '/presupuestos/nuevo',
+    search: { review: 'line-id', clientId: '', title: '', format: 'table', purpose: 'work' },
+  })
+  const review = mounted.reviews()?.byDraftId('line-id')
+  expect(review).toMatchObject({
+    source: 'editor',
+    saved: false,
+    proposal: { title: 'Revisión de caldera', clientId: null, suggestion },
+  })
+  expect(mocks.saveEstimate).not.toHaveBeenCalled()
+
+  mocks.role = 'user'
+  render()
+  expect(mocks.preview.mock.lastCall?.[0]).toMatchObject({
+    blockedReason: expect.stringContaining('No tienes permiso'),
+  })
 })
 
 it('does not expose the chat without AI access', () => {
