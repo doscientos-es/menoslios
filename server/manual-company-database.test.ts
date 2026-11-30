@@ -192,7 +192,7 @@ describe('manual company provisioning in PostgreSQL', () => {
       grant execute on function public.reserve_onboarding_payment(uuid,jsonb,text,uuid,text,integer,integer,text[]) to service_role;
       revoke all on function app_private.validate_manual_company_plan(text,text,text,integer,date,integer)
       from public, anon, authenticated;`)
-    await db.exec(await getMigration('20261130185731_extend_billing_seat_capacity'))
+    await db.exec(await getMigration('20261130191016_extend_billing_seat_capacity'))
     await loadFunctions(db, '20261122195851_per_person_pricing', 'public.plan_member_limit')
   }, 30_000)
 
