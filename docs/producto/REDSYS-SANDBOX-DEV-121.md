@@ -19,7 +19,7 @@ El comercio genérico no requiere credenciales privadas. Este servidor escucha s
 ## Verificación local de avisos
 
 ```sh
-node --test scripts/redsys-sandbox.test.mjs
+node --test scripts/redsys-sandbox.node-check.mjs
 ```
 
 La prueba crea pedidos ficticios, demuestra que el retorno no activa nada, y envía al receptor local avisos firmados sintéticos (éxito, denegación, duplicado, firma errónea, importe o comercio incorrectos, pedido desconocido y resultados contradictorios). El ejercicio no prueba la activación de una suscripción en Supabase, ni confirma que BBVA permita cobros recurrentes reales.
