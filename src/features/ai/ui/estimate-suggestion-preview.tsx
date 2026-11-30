@@ -1,12 +1,21 @@
 import { Button } from '@doscientos/ui'
+import { ArrowRight, ClipboardText } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
+import { useId } from 'react'
 
 import { formatEuros, lineTotal } from '@/shared/domain/money'
 
 import { isCompleteEstimateSuggestion, type EstimateSuggestion } from '../domain/suggestions'
-import { ChatProposal } from './chat-presentation'
+import { isRoutineEstimateProposalText } from './estimate-proposal-presentation'
 
 const quantityFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 })
+
+type ProposalReview = {
+  title?: string
+  client?: string
+  onOpen?: (() => void) | undefined
+  savedId?: string
+}
 
 /** A suggestion is never applied until the user explicitly confirms it. */
 export function EstimateSuggestionPreview({
@@ -18,133 +27,183 @@ export function EstimateSuggestionPreview({
 }: {
   suggestion: EstimateSuggestion
   onApply?: () => void
-  blockedReason?: string
+  blockedReason?: string | undefined
   applied?: { isNew: boolean; onReview: () => void }
-  review?: {
-    title?: string
-    client?: string
-    actionLabel?: string
-    onOpen?: (() => void) | undefined
-    savedId?: string
-  }
+  review?: ProposalReview | undefined
 }) {
-  const complete = suggestion.lines.filter(isCompleteEstimateSuggestion).length
-  const incomplete = suggestion.lines.length - complete
-  const priced = suggestion.lines.some((line) => line.unitPriceCents !== null)
+  const titleId = useId()
+  const items = suggestion.lines.map((line) => ({
+    line,
+    amount:
+      line.quantity !== null && line.unitPriceCents !== null
+        ? lineTotal(line.quantity, line.unitPriceCents)
+        : null,
+  }))
+  const complete = items.filter(({ line }) => isCompleteEstimateSuggestion(line)).length
+  const incomplete = items.length - complete
+  const priced = items.filter(({ amount }) => amount !== null)
+  const subtotal = priced.reduce((sum, { amount }) => sum + (amount ?? 0), 0)
+  const invalidAmounts =
+    !Number.isSafeInteger(subtotal) || priced.some(({ amount }) => !Number.isSafeInteger(amount))
+  const partial = priced.length !== items.length
+  const showNote = !isRoutineEstimateProposalText(suggestion.message)
+  const action = review?.savedId ? (
+    <Link
+      to="/presupuestos/$estimateId"
+      params={{ estimateId: review.savedId }}
+      className="text-primary focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline focus-visible:ring-2 focus-visible:outline-none"
+      onClick={review.onOpen}
+    >
+      Abrir borrador guardado <ArrowRight aria-hidden="true" size={16} />
+    </Link>
+  ) : review?.onOpen ? (
+    <Button type="button" onPress={review.onOpen} className="min-h-11 w-full">
+      Revisar borrador <ArrowRight aria-hidden="true" size={16} />
+    </Button>
+  ) : applied ? (
+    <Button type="button" variant="outline" onPress={applied.onReview} className="min-h-11 w-full">
+      Volver al presupuesto <ArrowRight aria-hidden="true" size={16} />
+    </Button>
+  ) : onApply && complete && !invalidAmounts ? (
+    <Button type="button" onPress={onApply} className="min-h-11 w-full">
+      Añadir al borrador <ArrowRight aria-hidden="true" size={16} />
+    </Button>
+  ) : null
 
   return (
-    <ChatProposal title={review?.title ?? 'Propuesta de presupuesto'}>
-      {review?.client ? (
-        <p className="text-muted-foreground text-sm break-words">{review.client}</p>
-      ) : (
-        <p className="text-muted-foreground text-sm break-words whitespace-pre-wrap">
+    <article
+      aria-labelledby={titleId}
+      className="border-border bg-background min-w-0 overflow-hidden rounded-xl border text-sm"
+    >
+      <header className="border-border bg-muted/35 flex items-start gap-3 border-b px-3 py-3.5 sm:px-4">
+        <span className="text-primary bg-primary/10 grid size-9 shrink-0 place-items-center rounded-lg">
+          <ClipboardText aria-hidden="true" size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 id={titleId} className="font-semibold wrap-anywhere">
+            {review?.title ?? 'Propuesta de presupuesto'}
+          </h3>
+          <p className="text-muted-foreground mt-1 text-xs wrap-anywhere">
+            {review?.client ? (
+              <>
+                Cliente: <span className="text-foreground font-medium">{review.client}</span>
+              </>
+            ) : (
+              'Cliente por elegir'
+            )}
+            {items.length > 0 ? (
+              <> · {items.length === 1 ? '1 partida' : `${items.length} partidas`}</>
+            ) : null}
+          </p>
+        </div>
+      </header>
+
+      {showNote ? (
+        <p className="px-3 pt-3 leading-relaxed wrap-anywhere whitespace-pre-wrap sm:px-4">
           {suggestion.message}
         </p>
-      )}
+      ) : null}
 
-      {suggestion.lines.length ? (
-        <ul className="divide-border bg-muted/20 divide-y rounded-xl border">
-          {suggestion.lines.map((line, index) => {
+      {items.length ? (
+        <ul className="divide-border divide-y px-3 sm:px-4">
+          {items.map(({ line, amount }, index) => {
             const unit = line.unit === 'hora' || line.unit === 'horas' ? 'h' : line.unit
-            const amount =
-              line.quantity !== null && line.unitPriceCents !== null
-                ? lineTotal(line.quantity, line.unitPriceCents)
-                : null
             const price = line.unitPriceCents === null ? null : formatEuros(line.unitPriceCents)
+            const quantity = line.quantity === null ? null : quantityFormat.format(line.quantity)
+            const fields: string[] = []
+            if (!line.description) fields.push('Descripción')
+            if (!line.kind) fields.push('Tipo')
+            if (!unit) fields.push('Unidad')
+            if (quantity === null) fields.push('Cantidad')
+            if (price === null) fields.push('Precio')
             return (
-              <li key={index} className="min-w-0 space-y-1 p-3">
-                <p className="text-sm font-medium break-words">
-                  {line.description ?? 'Descripción pendiente'}
-                </p>
-                {line.details ? (
-                  <p className="text-muted-foreground text-xs break-words">{line.details}</p>
-                ) : null}
-                <p className="text-muted-foreground text-xs break-words tabular-nums">
-                  {line.quantity === null
-                    ? 'Cantidad pendiente'
-                    : quantityFormat.format(line.quantity)}
-                  {unit ? ` ${unit}` : ' · unidad pendiente'}
-                  {price === null
-                    ? ' · Precio pendiente'
-                    : `${line.quantity === null ? ' · ' : ' × '}${price} / ${unit ?? 'unidad'}`}
-                  {amount !== null && Number.isSafeInteger(amount) ? (
-                    <strong className="text-foreground">
-                      {' = '}
-                      {formatEuros(amount)}
-                    </strong>
+              <li
+                key={index}
+                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3"
+              >
+                <div className="min-w-0 flex-[1_1_10rem] space-y-0.5">
+                  <p className="font-medium wrap-anywhere">
+                    {line.description ?? 'Partida sin descripción'}
+                  </p>
+                  {line.details ? (
+                    <p className="text-muted-foreground text-xs wrap-anywhere">{line.details}</p>
                   ) : null}
-                  {!line.kind ? ' · tipo pendiente' : ''}
-                </p>
+                  <p className="text-muted-foreground text-xs wrap-anywhere tabular-nums">
+                    {quantity !== null ? `${quantity}${unit ? ` ${unit}` : ''}` : null}
+                    {price !== null
+                      ? `${quantity === null ? '' : ' × '}${price}${unit ? ` / ${unit}` : ''}`
+                      : null}
+                  </p>
+                  {fields.length ? (
+                    <p className="text-muted-foreground text-xs wrap-anywhere">
+                      Pendiente: {fields.join(', ').toLocaleLowerCase('es')}.
+                    </p>
+                  ) : null}
+                </div>
+                {amount !== null && Number.isSafeInteger(amount) ? (
+                  <span className="ml-auto shrink-0 font-semibold tabular-nums">
+                    {formatEuros(amount)}
+                  </span>
+                ) : null}
               </li>
             )
           })}
         </ul>
-      ) : null}
+      ) : (
+        <p className="text-muted-foreground px-3 py-3 text-xs sm:px-4">Sin partidas todavía.</p>
+      )}
 
-      {priced ? <p className="text-muted-foreground text-xs">Importes sin IVA.</p> : null}
-      {incomplete ? (
-        <p className="text-muted-foreground text-xs">
-          {incomplete === 1 ? 'Una partida necesita' : `${incomplete} partidas necesitan`} más
-          datos.{' '}
-          {onApply
-            ? complete
-              ? 'Solo se añadirán las partidas completas.'
-              : 'Completa los datos antes de añadirlas.'
-            : review?.onOpen
-              ? 'Puedes completar los datos en el borrador.'
-              : ''}
-        </p>
-      ) : null}
-      {review?.savedId ? (
-        <Link
-          to="/presupuestos/$estimateId"
-          params={{ estimateId: review.savedId }}
-          className="text-primary inline-flex min-h-11 items-center text-sm font-medium underline"
-          onClick={review.onOpen}
-        >
-          Abrir borrador guardado
-        </Link>
-      ) : review?.onOpen ? (
-        <div className="space-y-2">
+      <footer className="border-border space-y-2.5 border-t px-3 py-3 sm:px-4">
+        {priced.length && !invalidAmounts ? (
+          <dl className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <dt className="font-medium">
+              {partial ? 'Subtotal parcial' : 'Subtotal de las partidas'}{' '}
+              <span className="text-muted-foreground font-normal">· sin IVA</span>
+            </dt>
+            <dd className="ml-auto text-base font-semibold tabular-nums">
+              {formatEuros(subtotal)}
+            </dd>
+          </dl>
+        ) : null}
+        {partial && priced.length > 0 && !invalidAmounts ? (
           <p className="text-muted-foreground text-xs">
-            {review.client
-              ? 'Revisa los datos antes de guardar el borrador.'
-              : 'Elige el cliente y revisa las partidas antes de guardar.'}{' '}
-            No se enviará al cliente.
+            Solo incluye {priced.length} de {items.length} partidas con cantidad y precio.
           </p>
-          <Button type="button" onPress={review.onOpen} className="min-h-11 max-sm:w-full">
-            {review.actionLabel ?? 'Revisar presupuesto'}
-          </Button>
-        </div>
-      ) : applied ? (
-        <div className="space-y-2">
-          <output className="text-primary block text-sm">
+        ) : null}
+        {invalidAmounts ? (
+          <p role="alert" className="text-destructive text-sm">
+            No se puede calcular el subtotal con estos importes. Revisa las cantidades y los
+            precios.
+          </p>
+        ) : null}
+        {blockedReason ? <p className="text-muted-foreground text-sm">{blockedReason}</p> : null}
+        {applied ? (
+          <output className="text-primary block text-xs">
             {complete === 1 ? 'Partida añadida al editor.' : 'Partidas añadidas al editor.'}{' '}
-            {applied.isNew
-              ? 'Revisa y guarda el borrador.'
-              : 'Revisa las partidas y el estado de guardado.'}
+            {applied.isNew ? 'Aún no has guardado el borrador.' : 'Revisa su estado de guardado.'}
           </output>
-          <Button
-            type="button"
-            variant="outline"
-            onPress={applied.onReview}
-            className="min-h-11 max-sm:w-full"
-          >
-            Revisar presupuesto
-          </Button>
-        </div>
-      ) : onApply && complete ? (
-        <div className="space-y-2">
+        ) : null}
+        {incomplete ? (
           <p className="text-muted-foreground text-xs">
-            Las partidas nuevas no sustituyen las que ya tienes.
+            {incomplete === 1
+              ? '1 partida por completar.'
+              : `${incomplete} partidas por completar.`}{' '}
+            {applied
+              ? incomplete === 1
+                ? 'No se añadió al borrador.'
+                : 'No se añadieron al borrador.'
+              : onApply && complete && !invalidAmounts
+                ? 'Solo se añadirán las completas.'
+                : null}
           </p>
-          <Button type="button" onPress={onApply} className="min-h-11 max-sm:w-full">
-            Añadir al presupuesto
-          </Button>
-        </div>
-      ) : blockedReason ? (
-        <p className="text-muted-foreground text-sm">{blockedReason}</p>
-      ) : null}
-    </ChatProposal>
+        ) : null}
+        {action}
+        {review?.onOpen && !review.savedId ? (
+          <p className="text-muted-foreground text-center text-xs">
+            No se guardará ni se enviará todavía.
+          </p>
+        ) : null}
+      </footer>
+    </article>
   )
 }
