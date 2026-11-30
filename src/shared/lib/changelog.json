@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.65",
+      "date": "2026-11-30",
+      "title": "v0.0.65",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Desbloquea planear desde presupuestos aceptados (#129)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d1c02cb2f0a108b08b74ba2875157e7f2e83cbf3",
+          "type": "fix",
+          "scope": "DEV-145",
+          "breaking": false,
+          "description": "Desbloquea planear desde presupuestos aceptados (#129)"
+        }
+      ]
+    },
+    {
       "version": "0.0.64",
       "date": "2026-11-30",
       "title": "v0.0.64",

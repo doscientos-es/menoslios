@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-11-30 — v0.0.65
+
+### Correcciones
+
+- Desbloquea planear desde presupuestos aceptados (#129)
+
 ## 2026-11-30 — v0.0.64
 
 ### Nuevas funciones
