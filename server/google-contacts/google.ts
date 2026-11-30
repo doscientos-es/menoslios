@@ -5,6 +5,7 @@ import {
   type GoogleContact,
 } from '../../src/features/clients/domain/google-contacts'
 import { formLimits } from '../../src/shared/domain/form-limits'
+import { contactsFetch } from './safe-fetch'
 
 export const contactsScope = 'https://www.googleapis.com/auth/contacts.readonly'
 const peopleApi = 'https://people.googleapis.com'
@@ -81,10 +82,8 @@ export function createGoogleContacts(fetcher: typeof fetch, accessToken: string)
   async function get(path: string, params: URLSearchParams) {
     const url = new URL(path, peopleApi)
     url.search = params.toString()
-    const response = await fetcher(url, {
+    const response = await contactsFetch(fetcher, url, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store',
-      redirect: 'error',
       signal: AbortSignal.timeout(8_000),
     })
     if (!response.ok) throw new ContactsUpstreamError(response.status)

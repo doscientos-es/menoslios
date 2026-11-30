@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { contactsScope } from './google'
+import { contactsFetch } from './safe-fetch'
 
 export const contactsApiPath = '/api/google-contacts/'
 export const contactsCallbackPath = `${contactsApiPath}callback`
@@ -194,7 +195,7 @@ export async function finishContactsSession(
   const code = params.get('code')
   if (params.has('error') || params.getAll('code').length !== 1 || !code || code.length > 4096)
     return false
-  const response = await fetcher('https://oauth2.googleapis.com/token', {
+  const response = await contactsFetch(fetcher, 'https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -206,7 +207,6 @@ export async function finishContactsSession(
       redirect_uri: config.origin + contactsCallbackPath,
     }),
     cache: 'no-store',
-    redirect: 'error',
     signal: AbortSignal.timeout(8_000),
   })
   if (!response.ok) return false

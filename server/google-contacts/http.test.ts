@@ -53,9 +53,11 @@ function fixture() {
     emailPhone: [{ email: '', phone: '0034 644555666' }],
     writes: [] as unknown[],
     incomingOAuthCode: false,
+    authUnavailable: false,
   }
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
     const request = new Request(input, init)
+    expect(request.redirect).toBe('manual')
     const { hostname, pathname, searchParams } = new URL(request.url)
     if (hostname === 'oauth2.googleapis.com') {
       if (state.incomingOAuthCode) return Response.json({}, { status: 400 })
@@ -101,6 +103,8 @@ function fixture() {
     expect(request.headers.get('apikey')).toBe('fake-publishable')
     const auth = request.headers.get('authorization')
     expect(['Bearer fake-jwt', 'Bearer other-jwt']).toContain(auth)
+    if (pathname === '/auth/v1/user' && state.authUnavailable)
+      return Response.json({ message: 'unavailable' }, { status: 503 })
     if (pathname === '/auth/v1/user')
       return Response.json({ id: auth === 'Bearer fake-jwt' ? userId : otherUser })
     if (pathname.endsWith('/has_role')) {
@@ -188,6 +192,13 @@ function cookieValue(response: Response, name: string) {
 }
 
 describe('Google Contacts worker import', () => {
+  it('does not report an expired session when the authentication service is unavailable', async () => {
+    const { state, action } = fixture()
+    state.authUnavailable = true
+    const response = await action({ action: 'status' })
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: 'unavailable' })
+  })
   it('fails closed when disabled and does no upstream work for wrong origins', async () => {
     const { fetcher, action } = fixture()
     const status = await googleContactsApi(

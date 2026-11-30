@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { GoogleContactsPreview } from '../../src/features/clients/domain/google-contacts'
 import { fetchAllPages } from '../../src/shared/lib/supabase/fetch-all-pages'
 import type { ContactsEnv } from './oauth'
+import { contactsFetch } from './safe-fetch'
 
 export function contactsDatabase(env: ContactsEnv, accessToken: string, fetcher: typeof fetch) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
@@ -12,13 +13,15 @@ export function contactsDatabase(env: ContactsEnv, accessToken: string, fetcher:
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: {
       headers: { Authorization: `Bearer ${accessToken}` },
-      fetch: (input, init) => fetcher(input, { ...init, cache: 'no-store', redirect: 'error' }),
+      fetch: (input, init) => contactsFetch(fetcher, input, init),
     },
   })
 
   return {
     async user() {
       const { data, error } = await db.auth.getUser(accessToken)
+      if (error && error.status !== 401 && error.status !== 403)
+        throw new Error('Authentication unavailable')
       return error ? null : (data.user?.id ?? null)
     },
     async canImport(tenantId: string) {
