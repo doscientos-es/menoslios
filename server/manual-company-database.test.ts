@@ -13,10 +13,14 @@ const getMigration = (name: string) =>
 async function loadFunctions(db: PGlite, migration: string, ...names: string[]) {
   const source = await getMigration(migration)
   for (const name of names) {
-    const start = source.indexOf(`function ${name}(`)
+    const header = [`create function ${name}(`, `create or replace function ${name}(`].find(
+      (value) => source.includes(value),
+    )
+    if (!header) throw new Error(`SQL function not found: ${name}`)
+    const start = source.indexOf(header)
     const end = source.indexOf('$$;', source.indexOf('as $$', start) + 5)
-    if (start < 0 || end < 0) throw new Error(`SQL function not found: ${name}`)
-    await db.exec(`create or replace ${source.slice(start, end + 3)}`)
+    if (end < 0) throw new Error(`SQL function body not found: ${name}`)
+    await db.exec(source.slice(start, end + 3))
   }
 }
 
@@ -41,7 +45,13 @@ describe('manual company provisioning in PostgreSQL', () => {
 
   beforeAll(async () => {
     await db.exec(`
-      create role anon; create role authenticated; create schema app_private; create schema auth;
+      create role anon; create role authenticated; create role service_role;
+      create schema app_private; create schema auth; create schema cron; create schema vault;
+      create table cron.job(jobname text, active boolean);
+      insert into cron.job values ('subscription-invoice-handoffs',true);
+      create table vault.secrets(name text);
+      insert into vault.secrets values ('abaco_project_url'),('cron_secret');
+      create table app_private.referral_rewards_config(singleton boolean,enabled boolean);
       grant usage on schema app_private to authenticated;
       create function auth.uid() returns uuid language sql stable
         return nullif(current_setting('request.jwt.claim.sub',true),'')::uuid;
@@ -64,7 +74,7 @@ describe('manual company provisioning in PostgreSQL', () => {
         trial_ends_at timestamptz, past_due_since timestamptz, billing_seats integer, billing_net_cents integer,
         billing_vat_percent integer default 21, billing_paid_vat_percent integer default 21,
         billing_fixed_net_cents integer, next_plan text, next_interval text, next_billing_net_cents integer,
-        next_billing_seats integer
+        next_billing_seats integer, next_billing_managed boolean default false
       );
       create table public.memberships(tenant_id uuid references tenants(id),user_id uuid references profiles(id),
         role text,primary key(tenant_id,user_id));
@@ -74,19 +84,21 @@ describe('manual company provisioning in PostgreSQL', () => {
       create table app_private.platform_archived_companies(tenant_id uuid,archived_at timestamptz,restored_at timestamptz);
       create table public.billing_catalog(plan text,seats integer,monthly_cents integer,yearly_cents integer,seat_monthly_cents integer);
       insert into public.billing_catalog values ('standard',1,3480,34800,500),('team',5,5980,59800,0);
-      create table public.billing_module_catalog(code text primary key,status text);
-      insert into public.billing_module_catalog values ('procurement','pilot');
+      create table public.billing_module_catalog(code text primary key,status text,monthly_cents integer,yearly_cents integer);
+      insert into public.billing_module_catalog values
+        ('procurement','pilot',2300,23000),('workers','pilot',600,6000),('mcp','planned',9900,99000);
       create table public.tenant_modules (
         tenant_id uuid references tenants(id), module_code text references billing_module_catalog(code),
         enabled boolean, gifted boolean, updated_by uuid references auth.users(id), next_enabled boolean,
-        monthly_cents integer, yearly_cents integer, primary key(tenant_id,module_code)
+        monthly_cents integer, yearly_cents integer, updated_at timestamptz default now(), primary key(tenant_id,module_code)
       );
       create table public.billing_payments (
-        tenant_id uuid references tenants(id),merchant_order text,kind text,plan text,period text,seats integer,
+        id uuid primary key default gen_random_uuid(), tenant_id uuid references tenants(id),merchant_order text,kind text,plan text,period text,seats integer,
         net_cents integer,module_net_cents integer,vat_percent integer,amount_cents integer,
         status text default 'pending',created_at timestamptz default now()
       );
-      create table public.billing_methods(tenant_id uuid references tenants(id),redsys_reference text);
+      create table app_private.subscription_invoice_handoffs(payment_id uuid,recipient jsonb);
+      create table public.billing_methods(tenant_id uuid primary key references tenants(id),redsys_reference text);
       create table public.billing_agreement_log (
         tenant_id uuid references tenants(id), actor_id uuid, previous_terms jsonb, scheduled_terms jsonb
       );
@@ -103,6 +115,7 @@ describe('manual company provisioning in PostgreSQL', () => {
       'app_private.billing_terms',
       'app_private.billing_module_net',
       'public.billing_reserve_renewal',
+      'public.billing_manage',
     )
     await loadFunctions(
       db,
@@ -119,6 +132,23 @@ describe('manual company provisioning in PostgreSQL', () => {
       'public.prevent_complimentary_payment',
     )
     await loadFunctions(db, '20261126185711_guided_company_onboarding', 'public.create_company')
+    await loadFunctions(
+      db,
+      '20261118213552_subscription_invoice_handoff',
+      'public.reserve_subscription_invoice_payment',
+    )
+    await db.exec(`alter function public.reserve_subscription_invoice_payment(uuid,jsonb,text,uuid,text,text,text,integer,integer)
+      rename to reserve_subscription_invoice_payment_undiscounted`)
+    await loadFunctions(
+      db,
+      '20261123203427_referral_invoice_reservations',
+      'public.reserve_subscription_invoice_payment',
+    )
+    await loadFunctions(
+      db,
+      '20261127164726_platform_pricing_catalog',
+      'public.reserve_onboarding_payment',
+    )
     await loadFunctions(
       db,
       '20261127164315_platform_overview',
@@ -397,5 +427,103 @@ describe('manual company provisioning in PostgreSQL', () => {
       (await db.query('select actor_id from billing_agreement_log where tenant_id=$1', [guarded]))
         .rows,
     ).toEqual([])
+  })
+
+  it('rejects the shipped checkout, onboarding and new method paths after courtesy is granted', async () => {
+    const trial = '20000000-0000-4000-8000-000000000031'
+    const lateCheckout = (tenant: string, total = 42108) =>
+      db.query(
+        `select public.reserve_subscription_invoice_payment(
+      $1,'{}','late-checkout',$2,'checkout','standard','year',1,$3)`,
+        [tenant, owner, total],
+      )
+    await db.exec('reset role')
+    await db.query(`insert into tenants(id,name) values($1,'Alta detenida')`, [trial])
+    await db.query("insert into memberships values($1,$2,'admin')", [trial, owner])
+    await db.query('insert into app_private.company_onboarding(tenant_id,owner_id) values($1,$2)', [
+      trial,
+      owner,
+    ])
+    await db.query("insert into billing_methods values($1,'historical-reference')", [trial])
+    await login(admin)
+    await db.query('select public.superadmin_grant_company_courtesy($1)', [trial])
+    const test = await provision('test')
+    const external = await provision('external')
+    if (!test || !external) throw new Error('Fixture provision failed')
+    await db.exec('reset role; set role service_role')
+    await expect(lateCheckout(trial)).rejects.toThrow('acceso de cortesía')
+    await expect(lateCheckout(test)).rejects.toThrow('acceso de cortesía')
+    await expect(
+      db.query(
+        `select public.reserve_onboarding_payment(
+      $1,'{}','late-onboarding',$2,'year',1,42108,array[]::text[])`,
+        [trial, owner],
+      ),
+    ).rejects.toThrow('La empresa no admite este alta')
+    await db.exec('reset role')
+    await db.query(
+      "update tenants set subscription_status='canceled', current_period_end=now()-interval '1 second' where id=$1",
+      [external],
+    )
+    await db.exec('set role service_role')
+    await expect(lateCheckout(external, 34800)).rejects.toThrow('externamente')
+    await db.exec('reset role')
+    for (const id of [trial, test]) {
+      await expect(
+        db.query("insert into billing_methods values($1,'new-reference')", [id]),
+      ).rejects.toThrow('acceso de cortesía')
+      await expect(
+        db.query(
+          "insert into billing_payments(tenant_id,merchant_order) values($1,'direct-payment')",
+          [id],
+        ),
+      ).rejects.toThrow('acceso de cortesía')
+    }
+    await expect(
+      db.query("update billing_methods set redsys_reference='new-reference' where tenant_id=$1", [
+        trial,
+      ]),
+    ).rejects.toThrow('acceso de cortesía')
+    expect(
+      (await db.query('select redsys_reference from billing_methods where tenant_id=$1', [trial]))
+        .rows,
+    ).toEqual([{ redsys_reference: 'historical-reference' }])
+    expect(
+      (
+        await db.query('select tenant_id from billing_payments where tenant_id in ($1,$2,$3)', [
+          trial,
+          test,
+          external,
+        ])
+      ).rows,
+    ).toEqual([])
+  })
+
+  it('the normal billing path charges contracted enabled pilot modules separately from an agreed base', async () => {
+    const trial = '20000000-0000-4000-8000-000000000032'
+    await db.exec('reset role')
+    await db.query(
+      `insert into tenants(id,name,billing_fixed_net_cents,next_plan,next_interval,next_billing_seats)
+      values($1,'Alta ordinaria',29750,'standard','year',3)`,
+      [trial],
+    )
+    await db.query("insert into memberships values($1,$2,'admin')", [trial, owner])
+    await db.query(
+      `insert into tenant_modules(tenant_id,module_code,enabled,gifted,monthly_cents,yearly_cents)
+      values ($1,'procurement',true,false,1900,19000),
+        ($1,'mcp',true,false,5000,50000),($1,'workers',false,true,5000,50000)`,
+      [trial],
+    )
+    const total = await db.query(
+      `select public.billing_manage($1,$2,'checkout','standard','year',3,58988,'ordinary-checkout') as total`,
+      [trial, owner],
+    )
+    expect(total.rows).toEqual([{ total: 58988 }])
+    expect(
+      (
+        await db.query(`select net_cents,module_net_cents from billing_payments
+      where merchant_order='ordinary-checkout'`)
+      ).rows,
+    ).toEqual([{ net_cents: 48750, module_net_cents: 19000 }])
   })
 })

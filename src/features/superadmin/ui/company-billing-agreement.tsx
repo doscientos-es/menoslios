@@ -18,6 +18,7 @@ import {
 import {
   isModuleCode,
   isModuleIncludedInPlan,
+  moduleCatalogQuery,
   moduleNetForPlan,
   modules,
   moduleSubscriptionsQuery,
@@ -59,7 +60,17 @@ export function CompanyBillingAgreement({
   const catalog = useQuery(billingCatalogQuery)
   const previewOptions = billingPreviewQuery(tenantId)
   const preview = useQuery(previewOptions)
-  const moduleSubscriptions = useQuery(moduleSubscriptionsQuery(tenantId))
+  const editingPrice = search.edicion === 'cuota'
+  const moduleSubscriptions = useQuery({
+    ...moduleSubscriptionsQuery(tenantId),
+    enabled: editingPrice,
+  })
+  const moduleRates = useQuery({ ...moduleCatalogQuery, enabled: editingPrice })
+  const modulesPending = moduleSubscriptions.isPending || moduleRates.isPending
+  const modulesFailed = moduleSubscriptions.isError || moduleRates.isError
+  const billableSubscriptions = (moduleSubscriptions.data ?? []).filter((subscription) =>
+    moduleRates.data?.some((rate) => rate.code === subscription.module_code),
+  )
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: (agreement: BillingAgreement | { restoreCatalog: number }) =>
@@ -205,19 +216,23 @@ export function CompanyBillingAgreement({
           <AlertTitle>{blockMessage}</AlertTitle>
         </Alert>
       ) : null}
-      {editing === 'cuota' && !blocked && moduleSubscriptions.isPending ? (
+      {editingPrice && !blocked && modulesPending && !modulesFailed ? (
         <PlatformLoading>Cargando módulos para calcular el precio…</PlatformLoading>
       ) : null}
-      {editing === 'cuota' && !blocked && moduleSubscriptions.isError ? (
+      {editingPrice && !blocked && modulesFailed ? (
         <PlatformMessage
           title="No se pudieron consultar los módulos para calcular el precio."
-          onRetry={() => void moduleSubscriptions.refetch()}
+          onRetry={() => {
+            if (moduleSubscriptions.isError) void moduleSubscriptions.refetch()
+            if (moduleRates.isError) void moduleRates.refetch()
+          }}
         />
       ) : null}
       {editing === 'cuota' &&
       preview.isSuccess &&
       catalog.isSuccess &&
       moduleSubscriptions.isSuccess &&
+      moduleRates.isSuccess &&
       !blocked ? (
         <AgreementForm
           key={
@@ -229,7 +244,7 @@ export function CompanyBillingAgreement({
           members={members}
           terms={next}
           fixedNet={fixedNet}
-          moduleSubscriptions={moduleSubscriptions.data}
+          moduleSubscriptions={billableSubscriptions}
           vatPercent={preview.data.vat_percent}
           saving={mutation.isPending}
           feedback={

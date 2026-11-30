@@ -85,6 +85,9 @@ beforeEach(() => {
     { plan: 'business', seats: 15, monthly_cents: 5400, yearly_cents: 54000, vat_percent: 21 },
   ])
   client.setQueryData(billingPreviewQuery(tenantId).queryKey, preview)
+  client.setQueryData(moduleCatalogQuery.queryKey, [
+    { code: 'procurement', monthly_cents: 9999, yearly_cents: 99999 },
+  ])
   client.setQueryData(moduleSubscriptionsQuery(tenantId).queryKey, [
     {
       module_code: 'procurement',
@@ -114,6 +117,36 @@ describe('company billing controls', () => {
     expect(html).toMatch(/data-slot="select-value"[^>]*>Base pactada sin IVA<\/span>/)
     expect(html).toContain('value="297,50"')
     expect(html).toMatch(/<button\b(?![^>]*\bdisabled=)[^>]*>Guardar condiciones<\/button>/)
+  })
+
+  it('uses contracted live add-ons only, excluding planned or gifted modules', () => {
+    client.setQueryData(moduleCatalogQuery.queryKey, [
+      { code: 'procurement', monthly_cents: 9999, yearly_cents: 99999 },
+      { code: 'workers', monthly_cents: 1, yearly_cents: 10 },
+    ])
+    const options = moduleSubscriptionsQuery(tenantId)
+    client.setQueryData(options.queryKey, [
+      ...(client.getQueryData(options.queryKey) ?? []),
+      {
+        module_code: 'mcp',
+        enabled: true,
+        next_enabled: null,
+        gifted: false,
+        monthly_cents: 5000,
+        yearly_cents: 50000,
+      },
+      {
+        module_code: 'workers',
+        enabled: false,
+        next_enabled: null,
+        gifted: true,
+        monthly_cents: 5000,
+        yearly_cents: 50000,
+      },
+    ])
+    const html = renderBilling(3, 'cuota')
+    expect(html).toMatch(/Módulos: 190,00\s*€/)
+    expect(html).toMatch(/Total previsto: 589,88\s*€/)
   })
 
   it('explains when modules cannot be loaded instead of showing an incomplete price', async () => {

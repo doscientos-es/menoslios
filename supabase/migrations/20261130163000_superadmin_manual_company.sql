@@ -55,24 +55,28 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Defense in depth: external rows are excluded from scheduled renewals by
--- cancel_at_period_end, and even a direct checkout/reservation cannot insert
--- either a Redsys method or a payment for a manually managed company.
-create function app_private.reject_external_payment() returns trigger
+-- cancel_at_period_end. Even a direct reservation or method write takes the
+-- same tenant lock as the courtesy grant and verifies the newly committed mode.
+-- Keep historical methods intact; a new reference may not be added or rotated.
+create function app_private.reject_unbillable_company() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_mode text;
+declare v_mode text; v_courtesy boolean;
 begin
-  select t.platform_access_mode into v_mode from public.tenants t
+  select t.platform_access_mode,t.is_complimentary into v_mode,v_courtesy from public.tenants t
     where t.id = new.tenant_id for update;
   if v_mode = 'external' then
     raise exception 'La facturación de esta empresa se gestiona externamente.' using errcode = 'P0001';
   end if;
+  if v_courtesy then
+    raise exception 'La empresa tiene acceso de cortesía.' using errcode = 'P0001';
+  end if;
   return new;
 end;
 $$;
-create trigger billing_payments_no_external before insert or update of tenant_id on public.billing_payments
-for each row execute function app_private.reject_external_payment();
-create trigger billing_methods_no_external before insert or update of tenant_id on public.billing_methods
-for each row execute function app_private.reject_external_payment();
+create trigger billing_payments_no_manual before insert or update of tenant_id on public.billing_payments
+for each row execute function app_private.reject_unbillable_company();
+create trigger billing_methods_no_manual before insert or update of tenant_id,redsys_reference on public.billing_methods
+for each row execute function app_private.reject_unbillable_company();
 
 create function app_private.validate_manual_company_plan(
   p_mode text,p_plan text,p_period text,p_seats integer,p_until date,p_vat integer
@@ -229,7 +233,7 @@ begin atomic
   select app_private.update_manual_company(p_tenant,p_expected,p_plan,p_period,p_seats,p_until,p_vat);
 end;
 
-revoke all on function app_private.protect_platform_access_mode(),app_private.reject_external_payment(),
+revoke all on function app_private.protect_platform_access_mode(),app_private.reject_unbillable_company(),
   app_private.validate_manual_company_plan(text,text,text,integer,date,integer),
   app_private.create_manual_company(uuid,text,text,text,text,text,integer,date,integer,text[]),
   app_private.read_manual_company(uuid),
