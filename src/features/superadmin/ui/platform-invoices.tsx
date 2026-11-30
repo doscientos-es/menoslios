@@ -21,6 +21,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 
 import { formatEuros } from '@/shared/domain/money'
+import { OrdinarySubscriptionInvoiceButton } from '@/shared/ui/ordinary-subscription-invoice-button'
 
 import {
   platformInvoiceQuery,
@@ -36,6 +37,7 @@ import {
   type PlatformSearch,
 } from '../domain/platform-navigation'
 import { PlatformField, PlatformSelect } from './platform-form-field'
+import { PlatformInvoiceQuarter } from './platform-invoice-quarter'
 import { PlatformIssuer } from './platform-issuer'
 import {
   formatPlatformDate,
@@ -94,7 +96,7 @@ function PlatformInvoiceList({ search, userId }: { search: PlatformSearch; userI
           <PageHeaderDescription>
             {isScoped
               ? 'Solo se muestran las facturas vinculadas a esta empresa.'
-              : 'Consulta las facturas de Menos Líos y su envío. Backoffice emite las nuevas suscripciones en la serie ML-SUS.'}
+              : 'Consulta las nuevas facturas ordinarias de Menos Líos (ML-ORD) y las históricas de Backoffice.'}
           </PageHeaderDescription>
         </PageHeaderHeading>
         {isScoped ? (
@@ -104,6 +106,7 @@ function PlatformInvoiceList({ search, userId }: { search: PlatformSearch; userI
         ) : null}
       </PageHeader>
       {isScoped ? null : <PlatformIssuer userId={userId} />}
+      {isScoped ? null : <PlatformInvoiceQuarter />}
       <section aria-label="Buscador de facturas" className={platformPanelClass}>
         <div className="border-border flex flex-wrap items-end gap-2 border-b p-3">
           <PlatformSearchForm
@@ -165,7 +168,7 @@ function PlatformInvoiceList({ search, userId }: { search: PlatformSearch; userI
                   ? 'Vuelve a la página anterior.'
                   : q || filter
                     ? 'Prueba con otra búsqueda o cambia el filtro.'
-                    : 'Aparecerán aquí cuando Backoffice reciba un cobro para facturar.'}
+                    : 'Aparecerán aquí cuando se procese un cobro para facturar.'}
               </PlatformMessage>
             )}
             <PlatformPagination
@@ -281,7 +284,7 @@ function InvoiceTable({
 
 function InvoiceStatus({ status, label }: { status: string | null; label: string }) {
   const variant =
-    status === 'sent'
+    status === 'sent' || status === 'issued'
       ? 'success'
       : status?.endsWith('_review') || status === 'retrying'
         ? 'danger'
@@ -315,10 +318,17 @@ function PlatformInvoiceDetail({
         <PageHeaderHeading>
           <PageHeaderTitle>{invoice?.invoice_number ?? 'Detalle de factura'}</PageHeaderTitle>
           <PageHeaderDescription>
-            Las facturas de suscripción se emiten y gestionan en Backoffice.
+            {invoice?.invoice_status === 'issued'
+              ? 'Factura ordinaria emitida en Menos Líos.'
+              : 'Consulta el detalle de la factura de suscripción.'}
           </PageHeaderDescription>
         </PageHeaderHeading>
-        {url && !query.isError ? (
+        {invoice?.invoice_status === 'issued' && invoice.invoice_number && !query.isError ? (
+          <OrdinarySubscriptionInvoiceButton
+            paymentId={invoice.id}
+            number={invoice.invoice_number}
+          />
+        ) : url && !query.isError ? (
           <a
             href={url}
             target="_blank"

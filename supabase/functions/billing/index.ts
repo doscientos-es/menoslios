@@ -104,15 +104,15 @@ Deno.serve(async (request) => {
   }
   const config = readRedsysConfig()
   if (!config) return reply(503, { error: 'El TPV no está configurado.' })
-  let profile = null
+  let chargePreparation = null
   if (isCharge) {
     if (config.environment !== 'prod' || config.currency !== '978') {
       return reply(409, { error: 'El cobro de suscripciones no está habilitado.' })
     }
     // RLS restricts the preflight (which can create a CRM client) to this company's admins.
-    const prepared = await prepareCharge(asCaller, tenantId)
+    const prepared = await prepareCharge(asCaller, tenantId, admin)
     if (!prepared.profile) return reply(409, { error: prepared.message })
-    profile = prepared.profile
+    chargePreparation = prepared
   }
   const args = {
     p_tenant: tenantId,
@@ -126,11 +126,12 @@ Deno.serve(async (request) => {
       typeof input?.total === 'number' && Number.isSafeInteger(input.total) ? input.total : null,
     p_order: order,
   }
-  const { data: amount, error } = profile
+  const { data: amount, error } = chargePreparation
     ? isOnboarding
-      ? await admin.rpc('reserve_onboarding_payment', {
+      ? await admin.rpc('reserve_onboarding_payment_in_mode', {
           p_tenant: tenantId,
-          p_recipient: profile,
+          p_recipient: chargePreparation.profile,
+          p_invoice_mode: chargePreparation.invoiceMode,
           p_order: order,
           p_actor: caller.user.id,
           p_period: args.p_period,
@@ -138,7 +139,11 @@ Deno.serve(async (request) => {
           p_expected_total: args.p_expected_total,
           p_modules: [...new Set(modules as string[])],
         })
-      : await admin.rpc('reserve_subscription_invoice_payment', { ...args, p_recipient: profile })
+      : await admin.rpc('reserve_subscription_payment_in_mode', {
+          ...args,
+          p_recipient: chargePreparation.profile,
+          p_invoice_mode: chargePreparation.invoiceMode,
+        })
     : await admin.rpc('billing_manage', args)
   if (error) {
     if (error.code === '42501')

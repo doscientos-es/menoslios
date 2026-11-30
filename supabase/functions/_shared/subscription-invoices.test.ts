@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { handoffResult } from './subscription-invoices'
+import { handoffResult, prepareCharge } from './subscription-invoices'
 
 describe('subscription invoice handoff', () => {
   it('keeps the invoice link when the response includes a number and HTTPS link', () => {
@@ -35,6 +35,53 @@ describe('subscription invoice handoff', () => {
       status: 'fiscal_review',
       number: null,
       url: null,
+    })
+  })
+})
+
+describe('ordinary invoice payment preflight', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const profile = {
+    legal_name: 'Empresa de prueba',
+    tax_id: 'B12345678',
+    street: 'Calle de prueba',
+    postal_code: '08001',
+    city: 'Barcelona',
+    province: 'Barcelona',
+    email: 'test@example.test',
+  }
+
+  const preflight = (mode: string, status = 'ready') => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: profile })
+    const client = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
+      rpc: vi.fn().mockResolvedValue({ data: { status } }),
+    } as unknown as Parameters<typeof prepareCharge>[0]
+    const admin = { rpc: vi.fn().mockResolvedValue({ data: mode }) } as unknown as typeof client
+    return { client, admin }
+  }
+
+  it('avoids Backoffice only with ordinary mode ready and an eligible customer', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { client, admin } = preflight('ready')
+    await expect(prepareCharge(client, 'tenant', admin)).resolves.toEqual({
+      profile,
+      invoiceMode: 'ready',
+    })
+    expect(admin.rpc).toHaveBeenCalledWith('ordinary_subscription_mode')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('never opens a payment if independent issuance or territorial tax is unconfigured', async () => {
+    const badIssuer = preflight('unconfigured')
+    await expect(prepareCharge(badIssuer.client, 'tenant', badIssuer.admin)).resolves.toEqual({
+      message: expect.stringContaining('No se ha iniciado ningún cobro'),
+    })
+    const outsideTax = preflight('ready', 'outside_iva')
+    await expect(prepareCharge(outsideTax.client, 'tenant', outsideTax.admin)).resolves.toEqual({
+      message: expect.stringContaining('No se ha iniciado ningún cobro'),
     })
   })
 })
