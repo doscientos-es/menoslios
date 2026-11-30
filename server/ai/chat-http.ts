@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import {
+  createUIMessageStream,
   pipeUIMessageStreamToResponse,
   toUIMessageStream,
   validateUIMessages,
@@ -9,14 +10,21 @@ import {
 import { z } from 'zod'
 
 import { maxChatRequestBytes } from '../../src/features/ai/domain/chat-attachment-limits.js'
+import {
+  applyChatTranscripts,
+  chatTranscriptSchema,
+  type ChatTranscript,
+} from '../../src/features/ai/domain/chat-transcript.js'
 import { incidentReferenceHeader, newIncidentReference } from '../incident-reference.js'
 import { readJson, reply } from '../visit-report-pdf/http.js'
 import { validateChatAttachments } from './chat-attachments.js'
 import { chatTools, type streamChat } from './chat-provider.js'
+import { ChatTranscriptionError } from './chat-transcription.js'
 
 type Dependencies = {
   origin: string
   audioAllowed?: boolean
+  transcribe?: (recording: Buffer, signal: AbortSignal) => Promise<string>
   authenticate: (token: string) => Promise<string | null>
   reserve: (tenantId: string, userId: string) => Promise<'allowed' | 'forbidden' | 'limit'>
   stream: (
@@ -84,6 +92,7 @@ export function createChatHandler(dependencies: Dependencies) {
     let tenantId: string
     let messages: UIMessage[]
     let context: ChatContext
+    let audio: Awaited<ReturnType<typeof validateChatAttachments>>
     try {
       const parsed = envelope.parse(await readJson(request, maxChatRequestBytes))
       tenantId = parsed.tenantId
@@ -119,7 +128,7 @@ export function createChatHandler(dependencies: Dependencies) {
         )
       )
         throw new Error('invalid message')
-      await validateChatAttachments(messages, dependencies.audioAllowed === true)
+      audio = await validateChatAttachments(messages, dependencies.audioAllowed === true)
     } catch {
       return reply(response, 400, { error: 'invalid_input' })
     }
@@ -141,16 +150,39 @@ export function createChatHandler(dependencies: Dependencies) {
     }
     response.on('close', onClose)
     try {
-      const result = await dependencies.stream(messages, context, abort.signal)
+      let transcript: ChatTranscript | undefined
+      if (audio && dependencies.transcribe) {
+        const parsed = chatTranscriptSchema.safeParse({
+          messageId: audio.messageId,
+          text: await dependencies.transcribe(audio.data, abort.signal),
+        })
+        if (!parsed.success) throw new ChatTranscriptionError()
+        transcript = parsed.data
+      }
+      const input = transcript
+        ? applyChatTranscripts(messages, new Map([[transcript.messageId, transcript.text]]))
+        : messages
+      const result = await dependencies.stream(input, context, abort.signal)
+      const output = toUIMessageStream({
+        stream: result.stream,
+        onError: () => 'No se pudo completar la respuesta.',
+      })
       await pipeUIMessageStreamToResponse({
         response,
         headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
-        stream: toUIMessageStream({
-          stream: result.stream,
-          onError: () => 'No se pudo completar la respuesta.',
-        }),
+        stream: transcript
+          ? createUIMessageStream({
+              execute: ({ writer }) => {
+                writer.write({ type: 'data-transcription', data: transcript, transient: true })
+                writer.merge(output)
+              },
+            })
+          : output,
       })
-    } catch {
+    } catch (cause) {
+      if (response.destroyed) return
+      if (cause instanceof ChatTranscriptionError && !response.headersSent)
+        return reply(response, 422, { error: 'audio_transcription_failed' })
       if (!response.headersSent) {
         response.setHeader(
           incidentReferenceHeader,

@@ -1,11 +1,83 @@
 import { AttachmentPrimitive, ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
-import { Image, Microphone, Paperclip, Stop, X } from '@phosphor-icons/react'
+import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@doscientos/ui'
+import { Camera, Image, Microphone, Paperclip, Stop, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import { prepareChatAudio, prepareChatImage } from '../application/prepare-chat-attachment'
 import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-limits'
+
+const imageTypes = 'image/jpeg,image/png,image/webp'
+const recordingTime = maxChatAudioSeconds * 1000 - 400
+
+type Recording = {
+  media?: MediaStream
+  recorder?: MediaRecorder
+  deadline?: ReturnType<typeof setTimeout>
+  ticker?: ReturnType<typeof setInterval>
+}
+
+function releaseRecording(recording: Recording) {
+  clearTimeout(recording.deadline)
+  clearInterval(recording.ticker)
+  if (recording.recorder) {
+    recording.recorder.onstop = null
+    recording.recorder.ondataavailable = null
+    recording.recorder.onerror = null
+    if (recording.recorder.state !== 'inactive') recording.recorder.stop()
+  }
+  recording.media?.getTracks().forEach((track) => track.stop())
+}
+
+function AttachmentPreview() {
+  const type = useAuiState((state) => state.attachment.contentType)
+  const file = useAuiState((state) => state.attachment.file)
+  const [preview, setPreview] = useState('')
+  const image = type === 'image/jpeg'
+  const label = image ? 'Foto' : 'Audio'
+
+  useEffect(() => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setPreview(reader.result)
+    }
+    reader.readAsDataURL(file)
+    return () => {
+      reader.onload = null
+      if (reader.readyState === FileReader.LOADING) reader.abort()
+    }
+  }, [file])
+
+  return (
+    <AttachmentPrimitive.Root className="bg-muted flex min-w-0 items-center gap-2 rounded-lg px-2 py-1">
+      {image && preview ? (
+        <img src={preview} alt="Vista previa de la foto" className="size-9 rounded object-cover" />
+      ) : !image && preview ? (
+        // oxlint-disable-next-line jsx-a11y/media-has-caption
+        <audio
+          controls
+          preload="metadata"
+          src={preview}
+          aria-label="Escuchar audio antes de enviar"
+          className="h-9 w-40 max-w-full"
+        />
+      ) : image ? (
+        <Image aria-hidden="true" className="size-4" />
+      ) : (
+        <Microphone aria-hidden="true" className="size-4" />
+      )}
+      <AttachmentPrimitive.Remove
+        aria-label={`Quitar ${label.toLowerCase()}`}
+        title={`Quitar ${label.toLowerCase()}`}
+        className="hover:bg-background focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <X aria-hidden="true" className="size-4" />
+      </AttachmentPrimitive.Remove>
+    </AttachmentPrimitive.Root>
+  )
+}
 
 export function ChatAttachments({
   busy,
@@ -15,42 +87,47 @@ export function ChatAttachments({
   onProcessingChange: (processing: boolean) => void
 }) {
   const aui = useAui()
-  const hasAttachments = useAuiState((state) => state.composer.attachments.length > 0)
+  const count = useAuiState((state) => state.composer.attachments.length)
   const [audioAllowed, setAudioAllowed] = useState<boolean | null>(null)
   const [processing, setProcessing] = useState(false)
-  const [recording, setRecording] = useState(false)
+  const [recording, setRecording] = useState<'idle' | 'starting' | 'active'>('idle')
+  const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
   const imageInput = useRef<HTMLInputElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
   const audioInput = useRef<HTMLInputElement>(null)
   const locked = useRef(false)
-  const recorder = useRef<MediaRecorder | null>(null)
-  const stream = useRef<MediaStream | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const capture = useRef<Recording | null>(null)
   const mounted = useRef(true)
+  const canRecord = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
   useEffect(() => {
     mounted.current = true
+    const abort = new AbortController()
     void (async () => {
       try {
         const { data } = await createBrowserSupabaseClient().auth.getSession()
+        if (abort.signal.aborted) return
         if (!data.session) {
-          if (mounted.current) setAudioAllowed(false)
+          setAudioAllowed(false)
           return
         }
         const response = await fetch('/api/ai_chat', {
           headers: { Authorization: `Bearer ${data.session.access_token}` },
+          signal: abort.signal,
         })
         const result = response.ok ? ((await response.json()) as { audioAllowed?: boolean }) : null
-        if (mounted.current) setAudioAllowed(result?.audioAllowed === true)
+        if (!abort.signal.aborted) setAudioAllowed(result?.audioAllowed === true)
       } catch {
-        if (mounted.current) setAudioAllowed(false)
+        if (!abort.signal.aborted) setAudioAllowed(false)
       }
     })()
     return () => {
       mounted.current = false
-      if (timer.current) clearTimeout(timer.current)
-      if (recorder.current?.state === 'recording') recorder.current.stop()
-      stream.current?.getTracks().forEach((track) => track.stop())
+      abort.abort()
+      const current = capture.current
+      capture.current = null
+      if (current) releaseRecording(current)
       onProcessingChange(false)
     }
   }, [onProcessingChange])
@@ -63,25 +140,30 @@ export function ChatAttachments({
     }
   }
 
-  const addFiles = async (files: File[], kind: 'image' | 'audio') => {
-    if (locked.current || busy || !files.length) return
+  const addFiles = async (files: Blob[], kind: 'image' | 'audio') => {
+    if (locked.current || !files.length) return
     setWorking(true)
     setError('')
     try {
-      const existing = aui.composer.getState().attachments
-      const count = existing.filter((item) =>
-        kind === 'image' ? item.contentType === 'image/jpeg' : item.contentType === 'audio/wav',
-      ).length
-      if (count + files.length > (kind === 'image' ? maxChatImages : 1))
+      const mime = kind === 'image' ? 'image/jpeg' : 'audio/wav'
+      const currentCount = aui.composer
+        .getState()
+        .attachments.filter((item) => item.contentType === mime).length
+      if (currentCount + files.length > (kind === 'image' ? maxChatImages : 1))
         throw new Error(
-          kind === 'image' ? 'Puedes adjuntar hasta 5 imágenes.' : 'Puedes adjuntar un audio.',
+          kind === 'image'
+            ? `Puedes adjuntar hasta ${maxChatImages} fotos.`
+            : 'Quita el audio adjunto antes de añadir otro.',
         )
+
+      const prepared: File[] = []
       for (const file of files) {
-        const prepared =
-          kind === 'image' ? await prepareChatImage(file) : await prepareChatAudio(file)
+        prepared.push(
+          kind === 'image' ? await prepareChatImage(file) : await prepareChatAudio(file),
+        )
         if (!mounted.current) return
-        await aui.composer.addAttachment(prepared)
       }
+      for (const file of prepared) await aui.composer.addAttachment(file)
     } catch (cause) {
       if (mounted.current)
         setError(cause instanceof Error ? cause.message : 'No se pudo preparar el adjunto.')
@@ -90,161 +172,201 @@ export function ChatAttachments({
     }
   }
 
+  const cancelRecording = () => {
+    const current = capture.current
+    capture.current = null
+    if (current) releaseRecording(current)
+    setRecording('idle')
+    setWorking(false)
+  }
+
   const startRecording = async () => {
-    if (locked.current || busy) return
+    if (locked.current || busy || !canRecord) return
     if (aui.composer.getState().attachments.some((item) => item.contentType === 'audio/wav')) {
-      setError('Puedes adjuntar un audio.')
+      setError('Quita el audio adjunto antes de grabar otro.')
       return
     }
+    const current: Recording = {}
+    capture.current = current
+    setSeconds(0)
+    setRecording('starting')
     setWorking(true)
     setError('')
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (!mounted.current) {
-        media.getTracks().forEach((track) => track.stop())
+      current.media = media
+      if (capture.current !== current) {
+        releaseRecording(current)
         return
       }
-      stream.current = media
-      const current = new MediaRecorder(media)
-      recorder.current = current
+      const recorder = new MediaRecorder(media)
+      current.recorder = recorder
       const chunks: Blob[] = []
-      current.ondataavailable = (event) => {
+      recorder.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data)
       }
-      current.onstop = () => {
-        if (timer.current) clearTimeout(timer.current)
-        media.getTracks().forEach((track) => track.stop())
-        stream.current = null
-        recorder.current = null
-        if (!mounted.current) return
-        setRecording(false)
-        setWorking(false)
-        void addFiles([new File(chunks, 'grabacion', { type: current.mimeType })], 'audio')
+      recorder.onstop = () => {
+        if (capture.current !== current) return
+        cancelRecording()
+        void addFiles([new Blob(chunks, { type: recorder.mimeType })], 'audio')
       }
-      current.onerror = () => {
-        if (timer.current) clearTimeout(timer.current)
-        media.getTracks().forEach((track) => track.stop())
-        current.onstop = null
-        recorder.current = null
-        stream.current = null
-        if (mounted.current) {
-          setRecording(false)
-          setError('No se pudo grabar el audio.')
-        }
-        setWorking(false)
+      recorder.onerror = () => {
+        if (capture.current !== current) return
+        cancelRecording()
+        setError('No se pudo grabar. Puedes escribir el mensaje o adjuntar un audio.')
       }
-      current.start()
-      setRecording(true)
-      timer.current = setTimeout(
-        () => {
-          if (current.state === 'recording') current.stop()
-        },
-        (maxChatAudioSeconds - 1) * 1000,
+      recorder.start()
+      setRecording('active')
+      const startedAt = Date.now()
+      current.ticker = setInterval(
+        () => setSeconds(Math.floor((Date.now() - startedAt) / 1000)),
+        250,
       )
-    } catch {
-      stream.current?.getTracks().forEach((track) => track.stop())
-      stream.current = null
-      if (mounted.current) setError('No se pudo acceder al micrófono.')
-      setWorking(false)
+      current.deadline = setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop()
+      }, recordingTime)
+    } catch (cause) {
+      if (capture.current !== current) return
+      cancelRecording()
+      setError(
+        cause instanceof DOMException && cause.name === 'NotAllowedError'
+          ? 'Permite el micrófono en el navegador para grabar o escribe el mensaje.'
+          : 'No se pudo abrir el micrófono. Puedes escribir el mensaje o adjuntar un audio.',
+      )
     }
   }
 
+  function pick(input: HTMLInputElement, kind: 'audio' | 'image') {
+    const files = Array.from(input.files ?? [])
+    input.value = ''
+    if (!busy) void addFiles(files, kind)
+  }
+
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <ComposerPrimitive.Attachments>
-          {() => (
-            <AttachmentPrimitive.Root className="bg-muted flex max-w-full items-center gap-1 rounded-lg px-2 py-1 text-xs">
-              <Paperclip aria-hidden="true" className="size-3" />
-              <span className="max-w-32 truncate">
-                <AttachmentPrimitive.Name />
-              </span>
-              <AttachmentPrimitive.Remove
-                aria-label="Quitar adjunto"
-                className="hover:bg-background rounded p-1"
-              >
-                <X aria-hidden="true" className="size-3" />
-              </AttachmentPrimitive.Remove>
-            </AttachmentPrimitive.Root>
-          )}
-        </ComposerPrimitive.Attachments>
-      </div>
-      {hasAttachments ? (
-        <p className="text-muted-foreground text-xs">
-          Los adjuntos no se incluyen en los mensajes posteriores.
-        </p>
+    <div className="space-y-1">
+      {count > 0 ? (
+        <div className="flex min-w-0 flex-wrap gap-1.5" aria-label="Adjuntos de este mensaje">
+          <ComposerPrimitive.Attachments>
+            {() => <AttachmentPreview />}
+          </ComposerPrimitive.Attachments>
+        </div>
       ) : null}
-      <div className="flex items-center gap-1">
+      <input
+        ref={imageInput}
+        type="file"
+        accept={imageTypes}
+        multiple
+        hidden
+        onChange={(event) => pick(event.target, 'image')}
+      />
+      <input
+        ref={cameraInput}
+        type="file"
+        accept={imageTypes}
+        capture="environment"
+        hidden
+        onChange={(event) => pick(event.target, 'image')}
+      />
+      {audioAllowed ? (
         <input
-          ref={imageInput}
+          ref={audioInput}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
+          accept="audio/*"
           hidden
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? [])
-            event.target.value = ''
-            void addFiles(files, 'image')
-          }}
+          onChange={(event) => pick(event.target, 'audio')}
         />
-        <button
-          type="button"
-          aria-label="Adjuntar imágenes"
-          title="Hasta 5 imágenes"
-          disabled={busy || processing}
-          onClick={() => imageInput.current?.click()}
-          className="text-muted-foreground hover:bg-muted rounded-lg p-2 disabled:opacity-40"
-        >
-          <Image aria-hidden="true" className="size-4" />
-        </button>
-        {audioAllowed ? (
+      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {recording === 'idle' ? (
           <>
-            <input
-              ref={audioInput}
-              type="file"
-              accept="audio/*"
-              hidden
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? [])
-                event.target.value = ''
-                void addFiles(files, 'audio')
-              }}
-            />
-            <button
-              type="button"
-              aria-label="Adjuntar audio"
-              title="Audio de hasta 15 segundos"
-              disabled={busy || processing}
-              onClick={() => audioInput.current?.click()}
-              className="text-muted-foreground hover:bg-muted rounded-lg p-2 disabled:opacity-40"
-            >
-              <Paperclip aria-hidden="true" className="size-4" />
-            </button>
-            <button
-              type="button"
-              aria-label={recording ? 'Terminar grabación' : 'Grabar audio'}
-              disabled={busy || (processing && !recording)}
-              onClick={() => (recording ? recorder.current?.stop() : void startRecording())}
-              className="text-muted-foreground hover:bg-muted rounded-lg p-2 disabled:opacity-40"
-            >
-              {recording ? (
-                <Stop aria-hidden="true" className="text-destructive size-4" />
-              ) : (
-                <Microphone aria-hidden="true" className="size-4" />
-              )}
-            </button>
+            <DropdownMenuTrigger>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11"
+                aria-label="Adjuntar"
+                isDisabled={busy || processing}
+              >
+                <Paperclip aria-hidden="true" className="size-5" />
+              </Button>
+              <DropdownMenuContent placement="top start">
+                <DropdownMenuItem onAction={() => imageInput.current?.click()}>
+                  <Image aria-hidden="true" className="size-4" /> Elegir fotos
+                </DropdownMenuItem>
+                <DropdownMenuItem onAction={() => cameraInput.current?.click()}>
+                  <Camera aria-hidden="true" className="size-4" /> Hacer una foto
+                </DropdownMenuItem>
+                {audioAllowed ? (
+                  <DropdownMenuItem onAction={() => audioInput.current?.click()}>
+                    <Microphone aria-hidden="true" className="size-4" /> Adjuntar audio
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenuTrigger>
+            {audioAllowed && canRecord ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11"
+                aria-label="Grabar audio"
+                isDisabled={busy || processing}
+                onPress={() => void startRecording()}
+              >
+                <Microphone aria-hidden="true" className="size-5" />
+              </Button>
+            ) : audioAllowed === false ? (
+              <span className="text-muted-foreground text-xs">
+                Voz no disponible; puedes escribir.
+              </span>
+            ) : null}
+            {processing ? (
+              <output className="text-muted-foreground text-xs">Preparando adjunto…</output>
+            ) : null}
           </>
-        ) : null}
-        <span className="text-muted-foreground text-xs">
-          {recording ? 'Grabando · máx. 15 s' : processing ? 'Preparando…' : 'Hasta 5 imágenes'}
-        </span>
+        ) : (
+          <>
+            <output className="text-destructive flex-1 text-sm" aria-live="polite">
+              {recording === 'starting' ? 'Abriendo micrófono…' : 'Grabando…'}
+            </output>
+            {recording === 'active' ? (
+              <>
+                <span
+                  className="text-muted-foreground text-xs tabular-nums"
+                  aria-label="Tiempo de grabación"
+                >
+                  0:{String(seconds).padStart(2, '0')} / 0:{maxChatAudioSeconds}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="min-h-11 min-w-11"
+                  aria-label="Terminar grabación"
+                  onPress={() => capture.current?.recorder?.stop()}
+                >
+                  <Stop aria-hidden="true" weight="fill" className="size-4" />
+                </Button>
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label="Cancelar grabación"
+              onPress={cancelRecording}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </>
+        )}
       </div>
       {error ? (
-        <p role="alert" className="text-destructive text-xs">
+        <p role="alert" className="text-destructive px-1 text-xs">
           {error}
         </p>
-      ) : audioAllowed === false ? (
-        <p className="text-muted-foreground text-xs">Audio no disponible en este momento.</p>
       ) : null}
     </div>
   )

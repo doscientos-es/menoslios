@@ -30,6 +30,7 @@ import {
   searchRecordsSchema,
   type ClientProposal,
 } from '../domain/chat-tools'
+import { applyChatTranscripts, chatTranscriptSchema } from '../domain/chat-transcript'
 import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
 import { CatalogBatchProposal } from './catalog-batch-proposal'
 import { ChatAttachments } from './chat-attachments'
@@ -80,6 +81,7 @@ export function AiChatPanel({
   const latest = useRef(data)
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
+  const transcripts = useRef(new Map<string, string>())
   const clientProgress = useRef(
     new Map<string, { fingerprint: string; values: ClientProgress['values'] }>(),
   )
@@ -95,7 +97,10 @@ export function AiChatPanel({
         prepareSendMessagesRequest: async ({ messages }) => {
           const { data: session } = await createBrowserSupabaseClient().auth.getSession()
           if (!session.session) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.')
-          const bounded = chatContextWindow(messages, completedProposals.current)
+          const bounded = chatContextWindow(
+            applyChatTranscripts(messages, transcripts.current),
+            completedProposals.current,
+          )
           const estimate = targetRef.current?.estimate
           const context = estimate
             ? {
@@ -130,6 +135,15 @@ export function AiChatPanel({
   )
   const chat = useChat({
     transport,
+    onData: (part) => {
+      if (part.type !== 'data-transcription') return
+      const transcript = chatTranscriptSchema.safeParse(part.data)
+      if (!transcript.success) return
+      const cache = transcripts.current
+      cache.set(transcript.data.messageId, transcript.data.text)
+      const oldest = cache.keys().next().value
+      if (cache.size > 20 && oldest) cache.delete(oldest)
+    },
     onFinish: () => {
       void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
     },
@@ -319,6 +333,7 @@ export function AiChatPanel({
                   setApplied(new Set())
                   clientProgress.current.clear()
                   completedProposals.current.clear()
+                  transcripts.current.clear()
                   setApplyError('')
                 }}
               >

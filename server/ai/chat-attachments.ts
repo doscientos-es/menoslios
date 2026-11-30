@@ -47,6 +47,7 @@ function validateAudio(data: Buffer) {
 
 /** Only the latest user turn may carry bounded, inline files. */
 export async function validateChatAttachments(messages: UIMessage[], audioAllowed: boolean) {
+  let recording: { messageId: string; data: Buffer } | undefined
   const lastUser =
     messages.length - 1 - [...messages].reverse().findIndex((message) => message.role === 'user')
   let images = 0
@@ -73,8 +74,12 @@ export async function validateChatAttachments(messages: UIMessage[], audioAllowe
           .toBuffer()
       } else if (part.mediaType === 'audio/wav' && audioAllowed) {
         if (++audio > 1) throw new Error('too many audio files')
-        validateAudio(decodeDataUrl(part.url, part.mediaType, maxChatAudioBytes))
+        const data = decodeDataUrl(part.url, part.mediaType, maxChatAudioBytes)
+        validateAudio(data)
+        if (!message.id || message.id.length > 128) throw new Error('invalid message id')
+        recording = { messageId: message.id, data }
       } else throw new Error('unsupported attachment')
     }
   }
+  return recording
 }
