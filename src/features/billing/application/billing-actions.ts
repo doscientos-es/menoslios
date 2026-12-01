@@ -402,10 +402,11 @@ export const startOnboardingCheckout = (
   tenantId: string,
   terms: BillingTerms,
   modules: readonly string[],
-  bookingUrl: string,
+  bookingUrl: string | null,
+  sandbox = false,
 ) =>
   call({
-    action: 'onboarding-checkout',
+    action: sandbox ? 'onboarding-sandbox-checkout' : 'onboarding-checkout',
     tenantId,
     interval: terms.period,
     seats: terms.seats,
