@@ -129,6 +129,8 @@ const products = [
       }
       if (url.hostname !== 'localhost') return route.abort()
       if (request.method() === 'OPTIONS') return json({})
+      // The stub returns its short fixture page only once, like PostgREST.
+      if (Number(url.searchParams.get('offset') ?? 0) > 0) return json([])
       if (path.startsWith('/auth/v1/user')) return json(user)
       if (path.endsWith('/create_company')) {
         tenant = await value('select public.create_company($1)', [request.postDataJSON().p_name])
@@ -243,8 +245,6 @@ const products = [
       }
       if (path.endsWith('/tenants')) {
         businessRequests++
-        // Match PostgREST: the one-row fixture must end on the next offset.
-        if (Number(url.searchParams.get('offset') ?? 0) > 0) return json([])
         const row = {
           id: tenant,
           name: courtesy ? 'Empresa de cortesía' : 'Empresa de pruebas',
@@ -466,7 +466,9 @@ const products = [
     assert.equal(await confirm(confirmation.p_attendee_emails), true)
     assert.equal(await confirm(confirmation.p_attendee_emails), false)
     assert.equal(await value('select public.tenant_can_write($1)', [tenant]), true)
-    await page.getByRole('heading', { name: 'Tus primeros pasos' }).waitFor({ timeout: 20000 })
+    await page
+      .getByRole('heading', { name: 'Pon tu primer trabajo en marcha' })
+      .waitFor({ timeout: 20000 })
     assert.ok(businessRequests > 0)
     await page.setViewportSize({ width: 1100, height: 640 })
     await page.goto(origin + '/trabajadores')
@@ -478,7 +480,7 @@ const products = [
     showcase = true // Separate visual fixture for a module not purchased in this scenario.
     await page.goto(origin + '/proveedores')
     await page.getByRole('heading', { name: 'Proveedores', exact: true }).waitFor()
-    await page.getByText('Materials Montseny').waitFor()
+    await page.getByRole('cell', { name: 'Materials Montseny', exact: true }).waitFor()
     await page.screenshot({ path: join(tmpdir(), 'abaco-module-procurement.png') })
     await page.goto(origin + '/')
     await page.getByRole('button', { name: 'Lía', exact: true }).click()
@@ -494,7 +496,8 @@ const products = [
       'complete',
     )
     await page.goto(origin + '/')
-    await page.getByRole('heading', { name: /Hola, Empresa de cortesía/ }).waitFor()
+    await page.getByRole('heading', { name: 'Pon tu primer trabajo en marcha' }).waitFor()
+    await page.getByText('Empresa de cortesía', { exact: true }).first().waitFor()
     assert.equal(paymentAttempts, 2)
     process.stdout.write(
       'PASS: create company → choose modules → seats + annual price → pay on mocked hosted page → fail + retry → confirmed payment with deep-link gate → booking confirmation → workspace, and courtesy account without checkout; desktop + 390px mobile\n',
