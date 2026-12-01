@@ -19,10 +19,11 @@ Configura esos valores solo en los secretos de Edge Functions
 también `REDSYS_REFERENCE_KEY`, separada de la clave de firma, para cifrar las
 referencias (genera al menos 32 bytes aleatorios y usa su Base64). No rotarla sin un plan de migración para tarjetas ya vinculadas.
 Durante la preapertura, solo un superadmin propietario de un alta nueva sin
-condiciones pactadas puede iniciar un pago de prueba. Si no hay datos bancarios
-configurados, usa el comercio genérico documentado por Redsys; si se configuran,
-deben estar completos y corresponder a `REDSYS_ENVIRONMENT=test`. Se desactiva
-con `MENOSLIOS_ONBOARDING_SANDBOX=false`, en entorno `prod` o al habilitar
+condiciones pactadas puede iniciar un pago de prueba. Usa el comercio genérico
+documentado por Redsys o el juego completo de `REDSYS_SANDBOX_MERCHANT_CODE`,
+`REDSYS_SANDBOX_TERMINAL` y `REDSYS_SANDBOX_SECRET_KEY` de un TPV de prueba
+propio. No lee los datos del TPV real. Se desactiva con
+`MENOSLIOS_ONBOARDING_SANDBOX=false` o al habilitar
 `MENOSLIOS_ONBOARDING_PAYMENTS_LIVE=true`.
 
 Las notificaciones de prueba van a `redsys-webhook?mode=test` y solo actualizan

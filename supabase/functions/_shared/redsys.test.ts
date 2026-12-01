@@ -68,11 +68,16 @@ it('uses the public Redsys fixture only before real launch and requests no token
   expect(parameters).not.toHaveProperty('DS_MERCHANT_IDENTIFIER')
   expect(parameters).not.toHaveProperty('DS_MERCHANT_COF_INI')
   env.set('REDSYS_MERCHANT_CODE', '123456789')
-  expect(readOnboardingSandboxConfig()).toBeNull()
-  env.delete('REDSYS_MERCHANT_CODE')
   env.set('REDSYS_ENVIRONMENT', 'prod')
+  expect(readOnboardingSandboxConfig()).toBe(sandbox)
+  env.set('REDSYS_SANDBOX_MERCHANT_CODE', '123456789')
   expect(readOnboardingSandboxConfig()).toBeNull()
-  env.set('REDSYS_ENVIRONMENT', 'test')
+  env.set('REDSYS_SANDBOX_TERMINAL', '01')
+  env.set('REDSYS_SANDBOX_SECRET_KEY', 'bank-sandbox-only-fixture')
+  expect(readOnboardingSandboxConfig()).toMatchObject({
+    environment: 'test',
+    merchantCode: '123456789',
+  })
   env.set('MENOSLIOS_ONBOARDING_PAYMENTS_LIVE', 'true')
   expect(readOnboardingSandboxConfig()).toBeNull()
 })
