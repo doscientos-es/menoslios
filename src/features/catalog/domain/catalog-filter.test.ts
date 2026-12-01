@@ -15,7 +15,7 @@ const filters: CatalogFilters = { query: '', kind: 'all', category: 'all', zeroP
 
 describe('catalog price review', () => {
   it('defaults to the intact catalogue and counts exact zero prices', () => {
-    expect(findCatalogItems(items, filters)).toEqual({ items, zeroPriceCount: 3 })
+    expect(findCatalogItems(items, filters)).toEqual({ items, zeroPriceCount: 3, unpricedCount: 0 })
   })
 
   it('combines price with text, type and category without mutating the catalogue', () => {
@@ -32,6 +32,20 @@ describe('catalog price review', () => {
 
   it('does not conflate a matching priced item with a zero price', () => {
     const matches = findCatalogItems(items, { ...filters, query: 'C02', zeroPriceOnly: true })
-    expect(matches).toEqual({ items: [], zeroPriceCount: 0 })
+    expect(matches).toEqual({ items: [], zeroPriceCount: 0, unpricedCount: 0 })
+  })
+
+  it('distinguishes an unknown price from an explicit zero', () => {
+    const unknown: CatalogItem = {
+      ...sample,
+      id: 'E',
+      sku: 'C05',
+      name: 'Referencia de histórico',
+      unitPriceCents: null,
+    }
+    const matches = findCatalogItems([...items, unknown], { ...filters, unpricedOnly: true })
+    expect(matches.items).toEqual([unknown])
+    expect(matches.unpricedCount).toBe(1)
+    expect(matches.zeroPriceCount).toBe(3)
   })
 })
