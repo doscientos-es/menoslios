@@ -18,7 +18,7 @@ import { useRef, useState } from 'react'
 
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
-import { centsToInput, formatEuros, parseEuros } from '@/shared/domain/money'
+import { centsToInput, formatEuros, parseOptionalUnitPrice } from '@/shared/domain/money'
 import type { CatalogItem, CatalogKind } from '@/shared/domain/types'
 import { newId, updateTenantData, useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
@@ -81,6 +81,7 @@ export function CatalogPage() {
   const search = useSearch({ from: '/catalogo' })
   const query = search.q ?? ''
   const zeroPriceOnly = search.precio === 'cero'
+  const unpricedOnly = search.precio === 'sin-precio'
   const setQuery = (q: string) =>
     void navigate({
       search: (current) => ({
@@ -89,11 +90,11 @@ export function CatalogPage() {
       }),
       replace: true,
     })
-  const setZeroPriceOnly = (checked: boolean) =>
+  const setPriceFilter = (value: string) =>
     void navigate({
       search: (current) => ({
         ...(current.q ? { q: current.q } : {}),
-        ...(checked ? { precio: 'cero' as const } : {}),
+        ...(value === 'cero' || value === 'sin-precio' ? { precio: value } : {}),
       }),
       replace: true,
     })
@@ -110,6 +111,7 @@ export function CatalogPage() {
     values: CatalogInput[]
     items: CatalogItem[]
   } | null>(null)
+  const price = parseOptionalUnitPrice(form.price, Math.round(formLimits.monetaryAmount * 100))
   const editing = catalog.find((item) => item.id === editingId)
   const referenceError = catalogReferenceError(form.sku, catalog, editing)
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
@@ -118,14 +120,19 @@ export function CatalogPage() {
   const [categoryFilter, setCategoryFilter] = useState('all')
   const categories = [...new Set(catalog.map((item) => item.category).filter(Boolean))].sort()
 
-  const { items: visible, zeroPriceCount } = findCatalogItems(catalog, {
+  const { items: visible, unpricedCount } = findCatalogItems(catalog, {
     query,
     kind: kindFilter,
     category: categoryFilter,
     zeroPriceOnly,
+    unpricedOnly,
   })
-  const pager = usePagination(visible, `${query}|${kindFilter}|${categoryFilter}|${zeroPriceOnly}`)
-  const filtered = query || kindFilter !== 'all' || categoryFilter !== 'all' || zeroPriceOnly
+  const pager = usePagination(
+    visible,
+    `${query}|${kindFilter}|${categoryFilter}|${search.precio ?? ''}`,
+  )
+  const filtered =
+    query || kindFilter !== 'all' || categoryFilter !== 'all' || zeroPriceOnly || unpricedOnly
 
   function clearFilters() {
     void navigate({ search: {}, replace: true })
@@ -158,15 +165,13 @@ export function CatalogPage() {
       setSaveError('El artículo ya no está en el catálogo.')
       return
     }
-    const priceCents = parseEuros(form.price)
     if (
       !form.name.trim() ||
       form.name.trim().length > formLimits.catalogName ||
       referenceError !== null ||
       form.category.trim().length > formLimits.category ||
       form.unit.trim().length > formLimits.unit ||
-      priceCents < 0 ||
-      priceCents > formLimits.monetaryAmount * 100
+      !price.ok
     )
       return
     const values = {
@@ -175,7 +180,7 @@ export function CatalogPage() {
       kind: form.kind,
       category: form.category.trim(),
       unit: form.unit.trim() || 'ud',
-      unitPriceCents: priceCents,
+      unitPriceCents: price.cents,
     }
     saveRunning.current = true
     setSaving(true)
@@ -216,7 +221,7 @@ export function CatalogPage() {
       kind: item.kind,
       category: item.category,
       unit: item.unit,
-      price: centsToInput(item.unitPriceCents),
+      price: item.unitPriceCents === null ? '' : centsToInput(item.unitPriceCents),
     })
   }
 
@@ -272,8 +277,7 @@ export function CatalogPage() {
           !form.name.trim() ||
           form.name.trim().length > formLimits.catalogName ||
           referenceError !== null ||
-          parseEuros(form.price) < 0 ||
-          parseEuros(form.price) > formLimits.monetaryAmount * 100
+          !price.ok
         }
         isSubmitting={saving}
         onSubmit={() => void save()}
@@ -329,12 +333,16 @@ export function CatalogPage() {
           onChange={(v) => set('unit', v)}
         />
         <TextField
-          label="Precio unitario (€, sin IVA)"
+          label="Precio unitario (€, sin IVA, opcional)"
           maxLength={18}
           className="sm:col-span-2"
-          placeholder="0,00"
+          placeholder="Sin precio"
           icon={fieldIcons.euro}
-          helper="El IVA se añade al crear el presupuesto."
+          helper={
+            !price.ok
+              ? 'Introduce un importe válido en euros.'
+              : 'Si lo dejas vacío, lo indicarás al añadir una partida.'
+          }
           value={form.price}
           onChange={(v) => set('price', v)}
         />
@@ -363,15 +371,18 @@ export function CatalogPage() {
             options={[{ value: 'all', label: 'Todos los tipos' }, ...kindOptions]}
             onChange={(v) => setKindFilter(v as 'all' | CatalogKind)}
           />
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              className="accent-primary size-4"
-              checked={zeroPriceOnly}
-              onChange={(event) => setZeroPriceOnly(event.target.checked)}
-            />
-            Solo precio cero
-          </label>
+          <SelectField
+            label="Filtrar por precio"
+            hideLabel
+            className="sm:w-44"
+            value={search.precio ?? 'all'}
+            options={[
+              { value: 'all', label: 'Todos los precios' },
+              { value: 'sin-precio', label: 'Sin precio' },
+              { value: 'cero', label: 'Precio 0 €' },
+            ]}
+            onChange={setPriceFilter}
+          />
           <FilterDisclosure activeCount={Number(categoryFilter !== 'all')}>
             <SelectField
               label="Filtrar por categoría"
@@ -391,10 +402,9 @@ export function CatalogPage() {
           ) : null}
         </FilterBar>
 
-        {catalog.length ? (
+        {unpricedCount > 0 ? (
           <output className="text-muted-foreground block text-sm">
-            {zeroPriceCount}{' '}
-            {zeroPriceCount === 1 ? 'artículo con precio cero' : 'artículos con precio cero'}
+            {unpricedCount} {unpricedCount === 1 ? 'artículo sin precio' : 'artículos sin precio'}
             {query || kindFilter !== 'all' || categoryFilter !== 'all' ? ' con estos filtros' : ''}
           </output>
         ) : null}
@@ -405,7 +415,7 @@ export function CatalogPage() {
           <EmptyPanel
             icon={fieldIcons.tag}
             title="Tu catálogo está vacío"
-            description="Guarda aquí tus materiales y tu mano de obra con su precio. Así los añades a un presupuesto en un clic."
+            description="Guarda tus materiales y tu mano de obra. Puedes fijar el precio al añadirlos a un presupuesto."
           >
             <Button onPress={create}>+ Añadir el primer artículo</Button>
           </EmptyPanel>
@@ -440,7 +450,7 @@ export function CatalogPage() {
                     </p>
                   </div>
                   <p className="shrink-0 text-right font-semibold tabular-nums">
-                    {formatEuros(item.unitPriceCents)}
+                    {item.unitPriceCents === null ? 'Sin precio' : formatEuros(item.unitPriceCents)}
                     <span className="text-muted-foreground block text-xs font-normal">
                       / {item.unit}
                     </span>
@@ -511,7 +521,9 @@ export function CatalogPage() {
                       ),
                       price: (
                         <TableCell className="text-right tabular-nums">
-                          {formatEuros(item.unitPriceCents)} / {item.unit}
+                          {item.unitPriceCents === null
+                            ? 'Sin precio'
+                            : `${formatEuros(item.unitPriceCents)} / ${item.unit}`}
                         </TableCell>
                       ),
                     }}

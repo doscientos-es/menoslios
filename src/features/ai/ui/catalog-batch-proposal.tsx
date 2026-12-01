@@ -89,7 +89,7 @@ export function CatalogBatchProposal({
   }
 
   const parsedPrices = prices.map(parseMaterialPrice)
-  const validPrices = parsedPrices.every((price) => price !== null)
+  const validPrices = prices.every((raw, index) => !raw.trim() || parsedPrices[index] !== null)
   async function save() {
     if (!permitted || running.current || (proposal.type === 'create' && !validPrices)) return
     running.current = true
@@ -128,7 +128,7 @@ export function CatalogBatchProposal({
           `Se han creado ${created.length} materiales. ${shown}${created.length > 5 ? ' · Consulta el resto de referencias en el catálogo.' : ''}`,
         )
       } else {
-        if (!changes.length) throw new Error('No hay artículos que coincidan con el alcance.')
+        if (!changes.length) throw new Error('No hay artículos con precio en el alcance elegido.')
         attempted = true
         const result = await applyPriceChanges(db, tenantId, changes)
         setMessage(
@@ -178,8 +178,8 @@ export function CatalogBatchProposal({
         title={proposal.type === 'create' ? 'Revisar materiales' : 'Revisar precios'}
         description={
           proposal.type === 'create'
-            ? 'Comprueba los datos y completa los precios. Si dejas una referencia vacía, se asignará al guardar.'
-            : 'Se actualizarán solo los artículos revisados. Si alguno ha cambiado, la operación se detendrá; los anteriores ya estarán guardados.'
+            ? 'Puedes dejar el precio vacío. Si falta la referencia, se asignará al guardar.'
+            : 'Solo se actualizarán los artículos con precio. Si alguno ha cambiado, la operación se detendrá; los anteriores ya estarán guardados.'
         }
         submitLabel={proposal.type === 'create' ? 'Crear materiales' : 'Actualizar precios'}
         submitDisabled={
@@ -209,8 +209,8 @@ export function CatalogBatchProposal({
                   }
                 />
                 <TextField
-                  label="Precio unitario (€)"
-                  placeholder="0,00"
+                  label="Precio unitario (€ sin IVA, opcional)"
+                  placeholder="Sin precio"
                   value={prices[index] ?? ''}
                   onChange={(value) =>
                     setPrices((previous) =>
@@ -228,8 +228,9 @@ export function CatalogBatchProposal({
               </p>
               {changes.map(({ item, newPrice }) => (
                 <p key={item.id}>
-                  {item.name} {item.sku ? `(${item.sku})` : ''}: {formatEuros(item.unitPriceCents)}{' '}
-                  → {formatEuros(newPrice)}
+                  {item.name} {item.sku ? `(${item.sku})` : ''}:{' '}
+                  {item.unitPriceCents === null ? 'Sin precio' : formatEuros(item.unitPriceCents)} →{' '}
+                  {formatEuros(newPrice)}
                 </p>
               ))}
             </>

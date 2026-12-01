@@ -64,14 +64,15 @@ export function planPriceChanges(items: CatalogRow[], proposal: PriceProposal): 
         (proposal.category === null ||
           item.category.toLocaleLowerCase('es') === proposal.category.toLocaleLowerCase('es')),
     )
-    .map((item) => {
+    .flatMap((item) => {
+      if (item.unitPriceCents === null) return []
       if (!Number.isSafeInteger(item.unitPriceCents) || item.unitPriceCents < 0)
         throw new Error('El catálogo contiene un precio no válido.')
       const cents =
         (BigInt(item.unitPriceCents) * BigInt(10000 + proposal.basisPoints) + 5000n) / 10000n
       if (cents > BigInt(Math.round(formLimits.monetaryAmount * 100)))
         throw new Error(`El precio de ${item.name} supera el máximo permitido.`)
-      return { item, newPrice: Number(cents) }
+      return [{ item, newPrice: Number(cents) }]
     })
 }
 
@@ -96,7 +97,6 @@ export async function createMaterials(
   items: Material[],
   existing: CatalogRow[],
 ) {
-  if (items.some((item) => item.unitPriceCents === null)) throw new Error('Faltan precios.')
   const used = new Set([...existing, ...items].map(({ sku }) => catalogReferenceKey(sku ?? '')))
   const rows = items.map((item) => ({
     tenant_id: tenantId,
