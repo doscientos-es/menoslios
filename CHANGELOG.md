@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.76
+
+### Nuevas funciones
+
+- Prepara partes con voz y fotos con Lía (DEV-162)
+
 ## 2026-12-01 — v0.0.75
 
 ### Correcciones

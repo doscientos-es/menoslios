@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.76",
+      "date": "2026-12-01",
+      "title": "v0.0.76",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Prepara partes con voz y fotos con Lía (DEV-162)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "29742efe71cdd09f895157185a150307a8d41b8f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prepara partes con voz y fotos con Lía (DEV-162)"
+        }
+      ]
+    },
+    {
       "version": "0.0.75",
       "date": "2026-12-01",
       "title": "v0.0.75",
