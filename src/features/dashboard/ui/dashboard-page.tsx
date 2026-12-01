@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { can, useSession } from '@/features/auth'
 import { saveDashboardConfig } from '@/features/dashboard/application/dashboard-actions'
 import { isCollectionOverdue } from '@/features/invoices'
+import { FirstWorkGuide } from '@/features/onboarding'
 import { estimateTotalCents, paidForEstimate } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import { monthlySeries } from '@/shared/domain/stats'
@@ -109,34 +110,19 @@ function DashboardContent({
         <OfficeTodayPanel
           key={session.userId}
           tenantId={tenant.id}
+          userId={session.userId}
           today={today}
+          estimatesWaiting={open.length}
+          overdueCount={overdue.length}
           overdueTotal={overdueTotal}
         />
       ) : null}
 
-      {!clients.length || !estimates.length ? (
-        <section className="border-primary/20 bg-primary/5 space-y-2 rounded-xl border p-4">
-          <h2 className="font-semibold">Tus primeros pasos</h2>
-          <p className="text-muted-foreground text-sm">
-            Avanza a tu ritmo. En la puesta en marcha podemos ayudarte a importar tu Excel.
-          </p>
-          <ol className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {!clients.length ? (
-              <li>
-                <Link className="text-primary font-semibold underline" to="/clientes">
-                  1. Añade o importa tus clientes
-                </Link>
-              </li>
-            ) : null}
-            {!estimates.length ? (
-              <li>
-                <Link className="text-primary font-semibold underline" to="/presupuestos">
-                  2. Prepara tu primer presupuesto
-                </Link>
-              </li>
-            ) : null}
-          </ol>
-        </section>
+      {session?.role === 'admin' &&
+      session.tenantId === tenant.id &&
+      session.userId &&
+      (!clients.length || !estimates.length) ? (
+        <FirstWorkGuide tenantId={tenant.id} userId={session.userId} />
       ) : null}
 
       <DashboardLayoutEditor

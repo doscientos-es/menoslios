@@ -69,6 +69,7 @@ import { VisitOccurrenceReference } from './visit-occurrence-scope'
 import { VisitOccurrenceSkipForm } from './visit-occurrence-skip-form'
 import { VisitReplanForm } from './visit-replan-form'
 import { VisitReportEditor } from './visit-report-editor'
+import { VisitSubstitutionPanel } from './visit-substitution-panel'
 import { VisitSwapsPanel } from './visit-swaps-panel'
 
 import './planning-calendar.css'
@@ -276,6 +277,21 @@ export function AgendaPage() {
     Number.isInteger(durationMinutes) &&
     durationMinutes >= 15 &&
     durationMinutes <= 720
+  const availabilityDraft: VisitSummary = {
+    id: `new-visit:${tenant.id}`,
+    title: title.trim() || 'Nueva visita',
+    client_name: clients.find((client) => client.id === clientId)?.name ?? '',
+    location_name: selectedLocation?.name ?? '',
+    address: selectedLocation?.address ?? '',
+    timezone,
+    assigned_user_id: assignedUserId || null,
+    scheduled_start_at: '2000-01-01T00:00:00Z',
+    scheduled_end_at: '2000-01-01T01:00:00Z',
+    status: 'scheduled',
+    priority,
+    notes,
+    updated_at: 'new-visit-draft',
+  }
   const isDirty = Boolean(
     clientId !== (repeating?.draft.clientId ?? '') ||
     locationId !== (repeating?.draft.locationId ?? '') ||
@@ -665,6 +681,7 @@ export function AgendaPage() {
             tenantId={tenant.id}
             visit={visit}
             technicians={technicians.data ?? []}
+            showAvailabilitySuggestions
             onDone={async () => {
               setReplanning(null)
               await refreshReplannedVisits()
@@ -805,7 +822,22 @@ export function AgendaPage() {
             />
           ) : null}
         </div>
-        {!repeating ? technicianField : null}
+        {!repeating ? (
+          <>
+            {technicianField}
+            <VisitSubstitutionPanel
+              tenantId={tenant.id}
+              visit={availabilityDraft}
+              technicians={technicians.data ?? []}
+              isNewVisit
+              localStart={localStart}
+              durationMinutes={durationMinutes}
+              selectedId={assignedUserId}
+              saving={busy}
+              onChoose={setAssignedUserId}
+            />
+          </>
+        ) : null}
         <TextField
           label="Asunto"
           value={title}

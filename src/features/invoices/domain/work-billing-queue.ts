@@ -16,7 +16,84 @@ export type WorkBillingCandidate = {
   title: string
   clientName: string | null
   completedAt: string | null
+  evidence: WorkBillingEvidence
   items: WorkBillingItem[]
+}
+
+export type WorkBillingEvidence = {
+  budgetLines: Array<{ description: string; quantity: number; unit: string }> | null
+  laborMinutes: number
+  materials: Array<{ description: string; quantity: number; unit: string }>
+  materialsPendingReview: number
+  completedVisits: number
+  incompleteVisits: number
+  missingReports: number
+  unreviewedReports: number
+  pendingBillingDecisions: number
+}
+
+export type WorkFieldEntryEvidence = {
+  id: string
+  kind: string
+  description: string
+  quantity: number
+  unit: string
+  supersedes_id: string | null
+  office_review_requested: boolean
+}
+
+/** Uses only current field entries: a correction replaces, rather than adds to, its predecessor. */
+export function summarizeWorkFieldEntries(entries: readonly WorkFieldEntryEvidence[]) {
+  const superseded = new Set(
+    entries.flatMap(({ supersedes_id }) => (supersedes_id ? [supersedes_id] : [])),
+  )
+  let laborMinutes = 0
+  let materialsPendingReview = 0
+  const materials = new Map<string, { description: string; quantity: number; unit: string }>()
+  for (const entry of entries) {
+    if (superseded.has(entry.id)) continue
+    if (entry.office_review_requested) materialsPendingReview += 1
+    if (entry.kind === 'labor' && entry.unit === 'min') {
+      if (Number.isFinite(entry.quantity) && entry.quantity > 0) laborMinutes += entry.quantity
+      continue
+    }
+    if (!['material', 'spare', 'product'].includes(entry.kind)) continue
+    const description = entry.description.trim()
+    const unit = entry.unit.trim()
+    if (!description || !unit || !Number.isFinite(entry.quantity) || entry.quantity <= 0) continue
+    const key = `${description.toLocaleLowerCase()}\u0000${unit.toLocaleLowerCase()}`
+    const prior = materials.get(key)
+    materials.set(key, {
+      description: prior?.description ?? description,
+      quantity: (prior?.quantity ?? 0) + entry.quantity,
+      unit: prior?.unit ?? unit,
+    })
+  }
+  return { laborMinutes, materialsPendingReview, materials: [...materials.values()] }
+}
+
+/** Reads the immutable accepted estimate snapshot; malformed/legacy snapshots stay explicitly unknown. */
+export function publishedEstimateLineItems(snapshot: unknown) {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null
+  const estimate = (snapshot as { estimate?: unknown }).estimate
+  if (!estimate || typeof estimate !== 'object' || Array.isArray(estimate)) return null
+  const lines = (estimate as { estimate_lines?: unknown }).estimate_lines
+  if (!Array.isArray(lines)) return null
+  return lines.flatMap((line) => {
+    if (!line || typeof line !== 'object' || Array.isArray(line)) return []
+    const row = line as Record<string, unknown>
+    const description = typeof row.description === 'string' ? row.description.trim() : ''
+    const unit = typeof row.unit === 'string' ? row.unit.trim() : ''
+    const quantity =
+      typeof row.quantity === 'number'
+        ? row.quantity
+        : typeof row.quantity === 'string'
+          ? Number(row.quantity)
+          : Number.NaN
+    return description && unit && Number.isFinite(quantity) && quantity > 0
+      ? [{ description, quantity, unit }]
+      : []
+  })
 }
 
 type Draft = { id: string; total_cents: number }

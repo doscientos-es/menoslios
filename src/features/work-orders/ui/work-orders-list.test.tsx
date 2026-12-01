@@ -95,7 +95,7 @@ describe('WorkOrdersList', () => {
   })
 
   it.each([
-    ['ready', 'Pendiente de preparar'],
+    ['ready', 'Pendiente de programar'],
     ['in_progress', 'En curso'],
     ['completed', 'Completado'],
     ['canceled', 'Cancelado'],

@@ -1,26 +1,83 @@
 import {
+  Badge,
   Button,
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
+  FilterBar,
+  IconButton,
   Input,
   Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
   toast,
 } from '@doscientos/ui'
-import { Buildings, EnvelopeSimple, MagnifyingGlass, Phone, Plus } from '@phosphor-icons/react'
+import {
+  Buildings,
+  EnvelopeSimple,
+  MagnifyingGlass,
+  PencilSimple,
+  Phone,
+  Plus,
+} from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
+import { formLimits } from '@/shared/domain/form-limits'
 import { useTenantData } from '@/shared/store/store'
-import { TextField } from '@/shared/ui/form'
+import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
+import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
+import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { listSuppliers, saveSupplier, type Supplier } from '../application/inventory-actions'
+import { filterSuppliers } from '../domain/supplier-directory'
 import { isSupplierEmail, supplierPhoneHref } from '../domain/supplier-order'
+
+const supplierColumnDefinitions = [
+  { id: 'name', label: 'Proveedor', required: true },
+  { id: 'email', label: 'Correo' },
+  { id: 'phone', label: 'Teléfono' },
+  { id: 'status', label: 'Estado' },
+] as const
+
+function SupplierEmail({ email }: { email: string }) {
+  const trimmed = email.trim()
+  if (isSupplierEmail(trimmed)) {
+    return (
+      <a href={`mailto:${encodeURIComponent(trimmed)}`} className="break-all hover:underline">
+        {email}
+      </a>
+    )
+  }
+  return (
+    <span className="text-muted-foreground break-all">
+      {trimmed ? `${trimmed} · Correo no válido` : 'Sin correo de contacto'}
+    </span>
+  )
+}
+
+function SupplierPhone({ phone }: { phone: string }) {
+  const href = supplierPhoneHref(phone)
+  return href ? (
+    <a href={href} className="break-all hover:underline">
+      {phone}
+    </a>
+  ) : (
+    <span className="text-muted-foreground">{phone || 'Sin teléfono de contacto'}</span>
+  )
+}
+
+function SupplierStatus({ email }: { email: string }) {
+  const status = isSupplierEmail(email.trim())
+    ? 'Correo válido'
+    : email.trim()
+      ? 'Correo por revisar'
+      : 'Sin correo'
+  return <Badge variant="neutral">{status}</Badge>
+}
 
 export function SuppliersPage() {
   const { tenant } = useTenantData()
@@ -31,18 +88,26 @@ export function SuppliersPage() {
   })
   const [form, setForm] = useState<Supplier | null>(null)
   const [query, setQuery] = useState('')
-  const searchId = useId()
+  const [emailFilter, setEmailFilter] = useState<'all' | 'valid' | 'needs-review'>('all')
+  const [phoneFilter, setPhoneFilter] = useState<'all' | 'present' | 'missing'>('all')
+  const [sort, setSort] = useState<'name-asc' | 'name-desc'>('name-asc')
   const [saving, setSaving] = useState(false)
   const valid = Boolean(form?.name.trim() && (!form.email.trim() || isSupplierEmail(form.email)))
   const items = suppliers.data ?? []
-  const search = query.trim().toLocaleLowerCase('es')
-  const visible = items.filter((supplier) =>
-    [supplier.name, supplier.email, supplier.phone].some((value) =>
-      value.toLocaleLowerCase('es').includes(search),
-    ),
-  )
+  const visible = filterSuppliers(items, { query, email: emailFilter, phone: phoneFilter, sort })
+  const pager = usePagination(visible, `${query}|${emailFilter}|${phoneFilter}|${sort}`)
+  const columns = useTableColumns('proveedores', supplierColumnDefinitions)
   const editing = form !== null && items.some((supplier) => supplier.id === form.id)
   const suppliersWithEmail = items.filter((supplier) => isSupplierEmail(supplier.email)).length
+  const suppliersWithPhone = items.filter((supplier) => Boolean(supplier.phone.trim())).length
+  const filtersActive = Boolean(query.trim()) || emailFilter !== 'all' || phoneFilter !== 'all'
+
+  function clearFilters() {
+    setQuery('')
+    setEmailFilter('all')
+    setPhoneFilter('all')
+    setSort('name-asc')
+  }
 
   function create() {
     setForm({
@@ -105,21 +170,23 @@ export function SuppliersPage() {
               <output className="font-semibold tabular-nums">{suppliersWithEmail}</output>
               <span className="text-muted-foreground">con correo válido</span>
             </span>
+            <span className="bg-background inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <Phone aria-hidden="true" className="text-primary size-4" />
+              <output className="font-semibold tabular-nums">{suppliersWithPhone}</output>
+              <span className="text-muted-foreground">con teléfono</span>
+            </span>
           </div>
         ) : null}
       </section>
 
       {suppliers.isPending ? (
-        <section
-          aria-label="Cargando proveedores"
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-        >
+        <section aria-label="Cargando proveedores" className="space-y-3 rounded-xl border p-4">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="space-y-4 rounded-xl border p-5" aria-hidden="true">
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-9 w-28 justify-self-end" />
+            <div key={item} className="flex items-center gap-4 py-2" aria-hidden="true">
+              <Skeleton className="h-5 w-1/4" />
+              <Skeleton className="h-4 flex-1" />
+              <Skeleton className="h-4 w-1/5" />
+              <Skeleton className="h-9 w-9" />
             </div>
           ))}
           <output className="sr-only">Cargando proveedores…</output>
@@ -148,120 +215,153 @@ export function SuppliersPage() {
       ) : null}
       {suppliers.isSuccess && items.length > 0 ? (
         <section aria-label="Directorio de proveedores" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-semibold">Tus proveedores</h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {visible.length === items.length
-                  ? `${items.length} ${items.length === 1 ? 'contacto' : 'contactos'} disponibles`
-                  : `${visible.length} de ${items.length} contactos`}
-              </p>
-            </div>
-            <div className="w-full sm:max-w-xs">
-              <label htmlFor={searchId} className="sr-only">
-                Buscar proveedores
-              </label>
-              <div className="relative">
-                <MagnifyingGlass
-                  aria-hidden="true"
-                  className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                />
-                <Input
-                  id={searchId}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Nombre, correo o teléfono"
-                  className="pl-9"
-                />
-              </div>
-            </div>
+          <div>
+            <h2 className="font-semibold">Tus proveedores</h2>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {visible.length} de {items.length} contactos
+            </p>
           </div>
-          {visible.length ? (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {visible.map((supplier) => {
-                const email = supplier.email.trim()
-                const validEmail = isSupplierEmail(email)
-                const phoneHref = supplierPhoneHref(supplier.phone)
-                return (
-                  <li key={supplier.id} className="min-w-0">
-                    <Card className="border-l-primary/50 flex h-full flex-col overflow-hidden border-l-4">
-                      <CardHeader className="flex flex-row items-start gap-3 pb-3">
-                        <span
-                          aria-hidden="true"
-                          className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-xl"
-                        >
-                          <Buildings className="size-5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <CardTitle className="text-base break-words">{supplier.name}</CardTitle>
-                          <p className="text-muted-foreground mt-1 text-xs">
-                            {validEmail
-                              ? 'Correo de compra disponible'
-                              : email
-                                ? 'Revisa el correo de compra'
-                                : 'Añade un correo de compra'}
-                          </p>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="flex-1 space-y-3 text-sm">
-                        <div className="flex min-w-0 items-start gap-2.5">
-                          <EnvelopeSimple
-                            aria-hidden="true"
-                            className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                          />
-                          {validEmail ? (
-                            <a
-                              href={`mailto:${encodeURIComponent(email)}`}
-                              className="min-w-0 break-all hover:underline"
-                            >
-                              {supplier.email}
-                            </a>
-                          ) : (
-                            <span className="text-muted-foreground min-w-0 break-all">
-                              {email ? `${email} · Correo no válido` : 'Sin correo de contacto'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex min-w-0 items-start gap-2.5">
-                          <Phone
-                            aria-hidden="true"
-                            className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                          />
-                          {phoneHref ? (
-                            <a href={phoneHref} className="break-all hover:underline">
-                              {supplier.phone}
-                            </a>
-                          ) : (
-                            <span className="text-muted-foreground">
-                              {supplier.phone || 'Sin teléfono de contacto'}
-                            </span>
-                          )}
-                        </div>
-                      </CardContent>
-                      <CardFooter className="mt-auto justify-end border-t pt-3">
-                        <Button
-                          variant="outline"
-                          aria-label={`Editar proveedor ${supplier.name}`}
-                          onPress={() => setForm(supplier)}
-                        >
-                          Editar datos
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
+          <FilterBar>
+            <Input
+              aria-label="Buscar proveedores"
+              maxLength={formLimits.searchQuery}
+              placeholder="Nombre, correo o teléfono"
+              className="sm:min-w-64 sm:flex-1"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <SelectField
+              label="Filtrar por correo"
+              hideLabel
+              className="sm:w-48"
+              value={emailFilter}
+              options={[
+                { value: 'all', label: 'Todos los correos' },
+                { value: 'valid', label: 'Correo válido' },
+                { value: 'needs-review', label: 'Correo por revisar' },
+              ]}
+              onChange={(value) => setEmailFilter(value as typeof emailFilter)}
+            />
+            <SelectField
+              label="Filtrar por teléfono"
+              hideLabel
+              className="sm:w-48"
+              value={phoneFilter}
+              options={[
+                { value: 'all', label: 'Todos los teléfonos' },
+                { value: 'present', label: 'Con teléfono' },
+                { value: 'missing', label: 'Sin teléfono' },
+              ]}
+              onChange={(value) => setPhoneFilter(value as typeof phoneFilter)}
+            />
+            <SelectField
+              label="Ordenar proveedores"
+              hideLabel
+              className="sm:w-44"
+              value={sort}
+              options={[
+                { value: 'name-asc', label: 'Nombre: A–Z' },
+                { value: 'name-desc', label: 'Nombre: Z–A' },
+              ]}
+              onChange={(value) => setSort(value as typeof sort)}
+            />
+            {filtersActive || sort !== 'name-asc' ? (
+              <Button variant="ghost" onPress={clearFilters}>
+                Limpiar filtros
+              </Button>
+            ) : null}
+          </FilterBar>
+          {visible.length === 0 ? (
             <EmptyPanel
               icon={<MagnifyingGlass />}
-              title="No encontramos proveedores"
-              description="Prueba con otro nombre, correo o teléfono."
+              title="Sin resultados"
+              description="Ningún proveedor coincide con la búsqueda y los filtros seleccionados."
             >
-              <Button variant="outline" onPress={() => setQuery('')}>
-                Limpiar búsqueda
+              <Button variant="outline" onPress={clearFilters}>
+                Limpiar filtros
               </Button>
             </EmptyPanel>
+          ) : (
+            <>
+              <ul className="space-y-3 md:hidden">
+                {pager.pageItems.map((supplier) => (
+                  <li
+                    key={supplier.id}
+                    className="bg-card space-y-3 rounded-lg border p-4 shadow-(--ui-shadow-hairline)"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <Buildings
+                          aria-hidden="true"
+                          className="text-primary mt-0.5 size-5 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium break-words">{supplier.name}</p>
+                          <div className="mt-1 text-sm">
+                            <SupplierEmail email={supplier.email} />
+                          </div>
+                          <div className="mt-1 text-sm">
+                            <SupplierPhone phone={supplier.phone} />
+                          </div>
+                        </div>
+                      </div>
+                      <IconButton
+                        label={`Editar proveedor ${supplier.name}`}
+                        variant="outline"
+                        onPress={() => setForm(supplier)}
+                      >
+                        <PencilSimple aria-hidden="true" className="size-4" />
+                      </IconButton>
+                    </div>
+                    <SupplierStatus email={supplier.email} />
+                  </li>
+                ))}
+              </ul>
+              <Table containerClassName="max-md:hidden">
+                <TableHeader>
+                  <TableRow>
+                    <TableColumnsHeader columns={columns} tableName="proveedores" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pager.pageItems.map((supplier) => (
+                    <TableRow key={supplier.id}>
+                      <TableColumnsCells
+                        columns={columns}
+                        cells={{
+                          name: <TableCell className="font-medium">{supplier.name}</TableCell>,
+                          email: (
+                            <TableCell>
+                              <SupplierEmail email={supplier.email} />
+                            </TableCell>
+                          ),
+                          phone: (
+                            <TableCell>
+                              <SupplierPhone phone={supplier.phone} />
+                            </TableCell>
+                          ),
+                          status: (
+                            <TableCell>
+                              <SupplierStatus email={supplier.email} />
+                            </TableCell>
+                          ),
+                        }}
+                      />
+                      <TableCell className="text-right whitespace-nowrap">
+                        <IconButton
+                          label={`Editar proveedor ${supplier.name}`}
+                          variant="outline"
+                          onPress={() => setForm(supplier)}
+                        >
+                          <PencilSimple aria-hidden="true" className="size-4" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <TablePagination controller={pager} noun="proveedores" />
+            </>
           )}
         </section>
       ) : null}

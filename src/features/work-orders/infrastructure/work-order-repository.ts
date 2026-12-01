@@ -47,6 +47,7 @@ export type WorkOrderDetail = WorkOrder & {
   originIncidentId: string | null
   scope: Estimate | null
   customerName: string
+  customerAddress: string | null
   locationName: string | null
   acceptance: {
     mode: 'public_link' | 'office_manual' | 'legacy_unverified'
@@ -74,12 +75,25 @@ export async function listWorkOrders(
   if (filters.equipo === 'unassigned') query = query.is('work_team_id', null)
   else if (filters.equipo) query = query.eq('work_team_id', filters.equipo)
   if (filters.estado) query = query.eq('status', filters.estado)
+  if (filters.sinProgramar === 'si') query = query.is('planned_start_at', null)
   const { data, count, error } = await query
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(page * pageSize, (page + 1) * pageSize - 1)
   if (error) throw new Error(error.message)
   return { items: (data ?? []) as WorkOrder[], count: count ?? 0, pageSize }
+}
+
+export async function countWorkOrdersPendingScheduling(tenantId: string) {
+  const { count, error } = await createBrowserSupabaseClient()
+    .from('work_orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .eq('status', 'ready')
+    .is('planned_start_at', null)
+    .range(0, 0)
+  if (error) throw new Error(error.message)
+  return count ?? 0
 }
 
 export async function findWorkOrderForEstimate(tenantId: string, estimateId: string) {
@@ -104,7 +118,7 @@ export async function loadWorkOrder(tenantId: string, workOrderId: string) {
   if (error || !data) throw new Error(error?.message ?? 'Trabajo no encontrado.')
   const snapshot = data.source_snapshot as {
     estimate?: EstimateRow
-    client?: { name?: string }
+    client?: { name?: string; address?: string }
     location?: { name?: string } | null
     origin_kind?: 'manual' | 'incident'
     incident_id?: string
@@ -132,6 +146,7 @@ export async function loadWorkOrder(tenantId: string, workOrderId: string) {
     originIncidentId: snapshot.origin_kind === 'incident' ? (snapshot.incident_id ?? null) : null,
     scope: snapshot.estimate ? estimateFromRow(snapshot.estimate) : null,
     customerName: snapshot.client?.name ?? '',
+    customerAddress: snapshot.client?.address ?? null,
     locationName: snapshot.location?.name ?? null,
     acceptance: snapshot.acceptance ?? null,
     publicationSource: snapshot.estimate ? (snapshot.publication_source ?? 'migration') : null,
@@ -154,6 +169,7 @@ export async function loadWorkTargetOptions(
     .eq('tenant_id', tenantId)
     .eq('client_id', clientId)
     .eq('active', true)
+    .in('kind', ['service', 'both'])
     .order('name')
   if (locationError) throw new Error(locationError.message)
   return { locations: locations ?? [] }
@@ -199,6 +215,27 @@ export async function updateWorkOrderPlan(input: {
     p_operation_id: input.operationId,
   })
   if (error) throw new Error(error.message)
+}
+
+export async function setWorkOrderServiceLocation(input: {
+  tenantId: string
+  workOrder: WorkOrder
+  locationId: string
+  operationId: string
+}): Promise<string> {
+  const { data, error } = await createBrowserSupabaseClient().rpc(
+    'set_work_order_service_location',
+    {
+      p_tenant_id: input.tenantId,
+      p_work_order_id: input.workOrder.id,
+      p_expected_updated_at: input.workOrder.updated_at,
+      p_location_id: input.locationId,
+      p_operation_id: input.operationId,
+    },
+  )
+  if (error || typeof data !== 'string')
+    throw new Error(error?.message ?? 'No se pudo guardar el centro de servicio.')
+  return data
 }
 
 export async function convertAcceptedEstimate(

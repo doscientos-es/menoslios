@@ -16,7 +16,17 @@ export const loadPublicEstimate = (token: string): Promise<PublicResult> =>
 /** Records the client's answer. Accepting requires the client's name. */
 export const respondToPublicEstimate = (
   token: string,
-  action: Exclude<PublicAction, 'view'>,
+  action: Exclude<PublicAction, 'view' | 'request_changes'>,
   name: string,
   signature?: EstimateSignature,
-): Promise<PublicResult> => callPublicEstimate(token, action, name, signature)
+): Promise<PublicResult> =>
+  callPublicEstimate(token, action, { name, ...(signature ? { signature } : {}) })
+
+/** Persists a customer change request without accepting or rejecting the estimate. */
+export const requestPublicEstimateChanges = (
+  token: string,
+  name: string,
+  message: string,
+  operationId: string,
+): Promise<PublicResult> =>
+  callPublicEstimate(token, 'request_changes', { name, message, operationId })

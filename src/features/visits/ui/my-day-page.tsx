@@ -50,6 +50,14 @@ import {
   saveWorkerOfflinePack,
   updateWorkerOfflinePackOptions,
 } from '../application/worker-offline-pack'
+import {
+  readPendingWorkerVisitCompletion,
+  removePendingWorkerVisitCompletion,
+  retryPendingWorkerVisitCompletion,
+  savePendingWorkerVisitCompletion,
+  type PendingWorkerVisitCompletion,
+  workerVisitCompletionKey,
+} from '../application/worker-visit-completion-queue'
 import type { CalendarVisitLink } from '../domain/calendar-visit-link'
 import {
   activeAssignedVisit,
@@ -63,6 +71,7 @@ import {
 } from '../domain/visit-report-close-review'
 import { MyVisitsCalendar } from './my-visits-calendar'
 import { useWorkerOfflineOutbox } from './use-worker-offline-outbox'
+import { useWorkerVisitCompletionOutbox } from './use-worker-visit-completion-outbox'
 import { groupVisitsByContractDay } from './visit-calendar-groups'
 import { VisitReportCloseReview } from './visit-report-close-review'
 import { VisitReportEditor } from './visit-report-editor'
@@ -74,6 +83,7 @@ import { WorkerDayHighlight } from './worker-next-visit'
 import { WorkerPaperReport } from './worker-paper-report'
 import { WorkerPendingEvidence } from './worker-pending-evidence'
 import { WorkerPendingReports } from './worker-pending-reports'
+import { WorkerPendingVisitCompletions } from './worker-pending-visit-completions'
 import { WorkerVisitArrival } from './worker-visit-arrival'
 import { WorkerVisitDelayNotice } from './worker-visit-delay-notice'
 import { WorkerVisitStatus } from './worker-visit-status'
@@ -88,6 +98,12 @@ const longDay = new Intl.DateTimeFormat('es-ES', {
 const visitAnchor = (id: string) => `worker-visit-${id}`
 const reportAnchor = (id: string) => `worker-report-${id}`
 type ReportSection = EvidenceKind | VisitReportReviewSection
+
+function isTransientVisitTransitionFailure(error: unknown) {
+  return /failed to fetch|network error|network request failed|load failed|connection|timed out|timeout|networkerror/i.test(
+    error instanceof Error ? error.message : String(error),
+  )
+}
 
 function sectionAnchor(id: string, section?: ReportSection) {
   if (section === 'checklist' || section === 'notes') return visitReportReviewAnchor(id, section)
@@ -167,6 +183,7 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   const reportGuard = useRef<'saving' | 'unpersisted' | null>(null)
   const [openReportId, setOpenReportId] = useState<string | null>(null)
   const offlineDelivery = useWorkerOfflineOutbox(userId, tenantId, openReportId, online)
+  const completionOutbox = useWorkerVisitCompletionOutbox(userId, tenantId, openReportId, online)
   const [view, setView] = useState<DayView>('day')
   const dayOpen = view === 'day'
   const calendarOpen = view === 'calendar'
@@ -263,6 +280,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     },
   })
   const tasksByVisit = new Map(tasks.data?.map((entry) => [entry.visitId, entry.tasks]) ?? [])
+  const pendingCompletionsByVisit = new Map(
+    completionOutbox.pending.map((item) => [item.visitId, item]),
+  )
   const linkCompanyMismatch = Boolean(
     calendarVisit && tenantId && calendarVisit.empresa !== tenantId,
   )
@@ -376,7 +396,8 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   }
 
   async function changeStatus(visit: VisitSummary, nextStatus: 'in_progress' | 'completed') {
-    if (!tenantId || !browserOnline() || !statusLock.acquire()) return
+    if (!tenantId || (nextStatus === 'in_progress' && !browserOnline()) || !statusLock.acquire())
+      return
     setBusyId(visit.id)
     setVisitError(null)
     try {
@@ -394,6 +415,51 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   ) {
     if (nextStatus === 'completed' && reportGuard.current && openReportId === visit.id) {
       statusProblem(visit.id, 'Termina de guardar el parte antes de completar la visita.')
+      return
+    }
+    if (
+      nextStatus === 'completed' &&
+      browserOnline() &&
+      session?.userId &&
+      readPendingWorkerVisitCompletion(workerVisitCompletionKey(session.userId, tenantId, visit.id))
+    ) {
+      statusProblem(
+        visit.id,
+        'Ya hay un cierre pendiente. Espera la sincronización o revísalo antes de continuar.',
+      )
+      return
+    }
+    const key = `${visit.id}:${nextStatus}:${visit.updated_at}`
+    let operationId = operations.current.get(key)
+    if (!operationId) {
+      operationId = crypto.randomUUID()
+      operations.current.set(key, operationId)
+    }
+    if (nextStatus === 'completed' && !browserOnline()) {
+      if (!session?.userId) {
+        statusProblem(visit.id, 'No se pudo identificar la sesión para guardar el cierre local.')
+        return
+      }
+      try {
+        savePendingWorkerVisitCompletion({
+          userId: session.userId,
+          tenantId,
+          visitId: visit.id,
+          visitDay: localVisitDay(visit),
+          expectedUpdatedAt: visit.updated_at,
+          operationId,
+        })
+        operations.current.delete(key)
+        setVisitError(null)
+        toast.success('Finalización guardada. Se sincronizará al recuperar conexión.')
+      } catch (error) {
+        statusProblem(
+          visit.id,
+          error instanceof Error
+            ? error.message
+            : 'No se pudo guardar la finalización en este dispositivo.',
+        )
+      }
       return
     }
     let startLocation: { latitude: number; longitude: number } | null = null
@@ -480,12 +546,6 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
       )
       return
     }
-    const key = `${visit.id}:${nextStatus}:${visit.updated_at}`
-    let operationId = operations.current.get(key)
-    if (!operationId) {
-      operationId = crypto.randomUUID()
-      operations.current.set(key, operationId)
-    }
     try {
       await transitionServiceVisit({
         tenantId,
@@ -500,6 +560,33 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
       await queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
       toast.success(nextStatus === 'completed' ? 'Visita completada' : 'Visita iniciada')
     } catch (error) {
+      if (
+        nextStatus === 'completed' &&
+        session?.userId &&
+        isTransientVisitTransitionFailure(error)
+      ) {
+        try {
+          savePendingWorkerVisitCompletion({
+            userId: session.userId,
+            tenantId,
+            visitId: visit.id,
+            visitDay: localVisitDay(visit),
+            expectedUpdatedAt: visit.updated_at,
+            operationId,
+          })
+          operations.current.delete(key)
+          toast.success('Sin respuesta del servidor. El cierre se reintentará al sincronizar.')
+          return
+        } catch (saveError) {
+          statusProblem(
+            visit.id,
+            saveError instanceof Error
+              ? saveError.message
+              : 'No se pudo conservar la finalización en este dispositivo.',
+          )
+          return
+        }
+      }
       statusProblem(
         visit.id,
         error instanceof Error
@@ -508,6 +595,32 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
       )
       await queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
     }
+  }
+
+  function openPendingCompletion(day: string, visitId: string) {
+    openVisit(day, null, visitId)
+  }
+
+  function retryPendingCompletion(item: PendingWorkerVisitCompletion) {
+    if (!retryPendingWorkerVisitCompletion(item)) {
+      toast.error('La finalización pendiente cambió. Actualiza la jornada e inténtalo de nuevo.')
+    }
+  }
+
+  function discardPendingCompletion(item: PendingWorkerVisitCompletion) {
+    if (!allowLeaveReport()) return
+    if (!removePendingWorkerVisitCompletion(item)) {
+      toast.error('La finalización pendiente cambió. Actualiza la jornada e inténtalo de nuevo.')
+      return
+    }
+    setDate(item.visitDay)
+    setSelectedContractId(null)
+    setOpenReportId(null)
+    setFocusTarget(visitAnchor(item.visitId))
+    setView('day')
+    setLinkedGroupDismissed(false)
+    void queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
+    toast.success('Cierre pendiente retirado. Comprueba el estado actualizado antes de cerrarla.')
   }
 
   return (
@@ -621,7 +734,7 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                 : offlineDay
                   ? 'Mostrando la copia preparada de la jornada.'
                   : 'No hay una agenda disponible para este día.'}{' '}
-              No se pueden iniciar ni completar visitas.
+              No se pueden iniciar visitas. Puedes guardar el cierre para sincronizarlo después.
             </p>
           ) : null}
           {offlineDelivery ? (
@@ -636,6 +749,14 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           ) : null}
         </section>
       ) : null}
+      <WorkerPendingVisitCompletions
+        pending={completionOutbox.pending}
+        delivery={completionOutbox.delivery}
+        online={online}
+        onOpen={openPendingCompletion}
+        onRetry={retryPendingCompletion}
+        onDiscard={discardPendingCompletion}
+      />
       {session?.role === 'user' && tenantId && userId ? (
         <WorkerAgendaChangeNotices
           key={`${tenantId}:${userId}`}
@@ -805,6 +926,13 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                     </CardTitle>
                     <WorkerVisitStatus status={visit.status} />
                   </div>
+                  {pendingCompletionsByVisit.get(visit.id) ? (
+                    <output className="text-warning text-sm">
+                      {pendingCompletionsByVisit.get(visit.id)?.issue === 'review'
+                        ? 'El cierre requiere revisión.'
+                        : 'Cierre guardado, pendiente de sincronizar.'}
+                    </output>
+                  ) : null}
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   <p className="flex flex-wrap items-center gap-1 font-medium tabular-nums">
@@ -937,8 +1065,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         visitId={visit.id}
                         tenantId={tenantId}
                         userId={userId}
-                        disabled={!online || Boolean(busyId)}
+                        disabled={Boolean(busyId) || pendingCompletionsByVisit.has(visit.id)}
                         completing={busyId === visit.id}
+                        online={online}
                         onReview={(section) => openReport(visit.id, section)}
                         onConfirm={() => void changeStatus(visit, 'completed')}
                       />

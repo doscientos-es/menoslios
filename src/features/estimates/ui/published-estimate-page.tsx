@@ -25,6 +25,7 @@ import {
   loadPublishedEstimate,
 } from '../application/estimate-publication-actions'
 import { estimateCanBeReminded } from '../domain/estimate-reminder'
+import { EstimateChangeRequestInbox } from './estimate-change-request-inbox'
 import { EstimateContractConversion } from './estimate-contract-conversion'
 import { EstimateDesignWorkspace } from './estimate-design-workspace'
 import { EstimateOptionsMenu } from './estimate-options-menu'
@@ -51,6 +52,7 @@ export function PublishedEstimatePage({
   const estimateId = estimate.id
   const accepted = estimate.status === 'accepted'
   const role = useSession()?.role
+  const canEdit = can(role, 'estimates:write')
   const navigate = useNavigate()
   const { documentRef, print } = useEstimatePrint()
   const [converting, setConverting] = useState(false)
@@ -89,7 +91,8 @@ export function PublishedEstimatePage({
       if (!browserOnline()) {
         setPlanningError({
           estimateKey,
-          message: 'No tienes conexión. Cuando vuelvas a estar en línea, pulsa «Planear trabajo».',
+          message:
+            'No tienes conexión. Cuando vuelvas a estar en línea, pulsa «Programar trabajo».',
         })
         return
       }
@@ -114,7 +117,7 @@ export function PublishedEstimatePage({
         message:
           error instanceof Error
             ? error.message
-            : 'Vuelve a pulsar «Planear trabajo». Si el trabajo ya existe, se abrirá sin duplicarlo.',
+            : 'Vuelve a pulsar «Programar trabajo». Si el trabajo ya existe, se abrirá sin duplicarlo.',
       })
     } finally {
       setConverting(false)
@@ -144,7 +147,6 @@ export function PublishedEstimatePage({
   const contractId = accepted ? existingContract.data : null
   const { automaticContract, conversionDestination } = snapshot.estimate
   const canPlanWork = accepted && conversionDestination !== 'contract' && can(role, 'work:write')
-  const canEdit = can(role, 'estimates:write')
   const canRemind = canEdit && estimateCanBeReminded(estimate)
 
   const manualApproval = accepted ? manualAcceptance.data : null
@@ -177,11 +179,11 @@ export function PublishedEstimatePage({
               {...(canPlanWork ? { hash: 'planificacion', hashScrollIntoView: false } : {})}
               className={buttonVariants()}
             >
-              {canPlanWork ? 'Planear trabajo' : 'Abrir trabajo'}
+              {canPlanWork ? 'Programar trabajo' : 'Abrir trabajo'}
             </Link>
           ) : canPlanWork ? (
             <Button isDisabled={converting} onPress={() => void openWorkPlanning()}>
-              {converting ? 'Preparando trabajo…' : 'Planear trabajo'}
+              {converting ? 'Preparando trabajo…' : 'Programar trabajo'}
             </Button>
           ) : null}
           {contractId ? (
@@ -212,6 +214,9 @@ export function PublishedEstimatePage({
             Tu presupuesto sigue aceptado. {planningError.message}
           </p>
         </div>
+      ) : null}
+      {canEdit ? (
+        <EstimateChangeRequestInbox tenantId={tenantId} estimateId={estimateId} client={client} />
       ) : null}
       {accepted && can(role, 'catalog:read') ? <MaterialShortages estimateId={estimateId} /> : null}
       {manualApproval || estimate.emailSentAt ? (

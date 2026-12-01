@@ -109,8 +109,8 @@ export function ChatWelcome({
     ...(workBilling
       ? [
           {
-            label: 'Ver trabajos por facturar',
-            prompt: '¿Qué trabajos terminados quedan por facturar?',
+            label: 'Dime qué falta para facturar',
+            prompt: 'Dime qué falta para facturar los trabajos terminados.',
             icon: FileText,
           },
         ]

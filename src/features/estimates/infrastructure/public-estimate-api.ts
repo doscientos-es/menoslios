@@ -12,8 +12,9 @@ export type PublicEstimate = {
   tenant: Tenant
   client: Client | undefined
   publicationSource: 'publication' | 'migration'
+  changeRequest?: 'received'
 }
-export type PublicAction = 'view' | 'accept' | 'reject'
+export type PublicAction = 'view' | 'accept' | 'reject' | 'request_changes'
 export type PublicResult =
   | { ok: true; data: PublicEstimate }
   | { ok: false; error: string; status?: string }
@@ -24,14 +25,19 @@ type Payload = {
   tenant: Record<string, unknown>
   client: Record<string, unknown> | null
   publicationSource: 'publication' | 'migration'
+  changeRequest?: 'received'
 }
 
 /** Calls the public-estimate Edge Function: the link token is the only credential. */
 export async function callPublicEstimate(
   token: string,
   action: PublicAction,
-  name?: string,
-  signature?: EstimateSignature,
+  options: {
+    name?: string
+    signature?: EstimateSignature
+    message?: string
+    operationId?: string
+  } = {},
 ): Promise<PublicResult> {
   const { data, error } = await createBrowserSupabaseClient().functions.invoke<Payload>(
     'public-estimate',
@@ -39,8 +45,7 @@ export async function callPublicEstimate(
       body: {
         token,
         action,
-        ...(name ? { name } : {}),
-        ...(signature ? { signature } : {}),
+        ...options,
       },
     },
   )
@@ -61,6 +66,7 @@ export async function callPublicEstimate(
       tenant: tenantFromRow(data.tenant),
       client: data.client ? clientFromRow(data.client) : undefined,
       publicationSource: data.publicationSource,
+      ...(data.changeRequest ? { changeRequest: data.changeRequest } : {}),
     },
   }
 }

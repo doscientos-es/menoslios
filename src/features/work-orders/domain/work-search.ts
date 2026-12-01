@@ -17,6 +17,7 @@ const workSearch = z.object({
     .enum(['ready', 'scheduled', 'in_progress', 'completed', 'canceled'])
     .optional()
     .catch(undefined),
+  sinProgramar: z.literal('si').optional().catch(undefined),
   pagina: z.coerce.number().int().min(0).max(100000).optional().catch(undefined),
 })
 
@@ -24,8 +25,10 @@ export type WorkSearch = z.infer<typeof workSearch> & WorkPlanningSearch & { tab
 
 export function parseWorkSearch(search: Record<string, unknown>): WorkSearch {
   const tab = workTabs.find((candidate) => candidate === search.tab)
+  const parsed = workSearch.parse(search)
   return {
-    ...workSearch.parse(search),
+    ...parsed,
+    ...(parsed.sinProgramar === 'si' ? { estado: 'ready', sinProgramar: 'si' } : {}),
     ...validateWorkPlanningSearch(search),
     ...(tab ? { tab } : {}),
   }

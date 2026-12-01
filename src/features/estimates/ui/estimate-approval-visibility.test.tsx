@@ -47,12 +47,14 @@ vi.mock('@doscientos/ui', async (original) => {
     ...ui,
     toast: Object.assign(vi.fn(), ui.toast, { success: approval.success, error: approval.error }),
     Button: (props: ComponentProps<typeof UI.Button>) => {
-      if (props.children === 'Planear trabajo') planning.button = props
+      if (props.children === 'Programar trabajo') planning.button = props
       return <ui.Button {...props} />
     },
     DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    DropdownMenuContent: ({ children }: { children: ReactNode }) => (
-      <div data-menu-content>{children}</div>
+    DropdownMenuContent: ({ children, className }: { children: ReactNode; className?: string }) => (
+      <div className={className} data-menu-content>
+        {children}
+      </div>
     ),
     DropdownMenuItem: (props: ComponentProps<typeof UI.DropdownMenuItem>) => {
       const children = props.children
@@ -125,7 +127,9 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
               ? { locations: [], assets: [] }
               : queryKey[0] === 'estimate-work'
                 ? state.workId || null
-                : null,
+                : queryKey[0] === 'estimate-change-requests'
+                  ? []
+                  : null,
     isPending: queryKey[0] === 'estimate-work' && state.workQueryPending,
     isError: queryKey[0] === 'estimate-work' && state.workQueryError,
   }),
@@ -212,6 +216,9 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(
       email.match(/<button[^>]*>[^<]*(?:<svg[\s\S]*?<\/svg>)?Enviar por email<\/button>/),
     ).not.toBeNull()
+    expect(email).toContain('min-h-10')
+    expect(email).toContain('min-w-56')
+    expect(email).toContain('max-w-[calc(100vw-2rem)]')
     expect(email).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
     state.clientEmail = ''
     state.clientPhone = '612345678'
@@ -232,7 +239,7 @@ describe('acceso a la aprobación del presupuesto', () => {
     state.purpose = 'work'
     const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
     expect(html).toContain('>Instalación<')
-    expect(html).toContain('Planear trabajo')
+    expect(html).toContain('Programar trabajo')
     expect(html).not.toContain('Crear contrato')
   })
 

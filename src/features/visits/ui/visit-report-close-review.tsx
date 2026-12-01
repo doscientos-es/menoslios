@@ -24,6 +24,7 @@ type Props = {
   userId: string
   disabled: boolean
   completing: boolean
+  online: boolean
   onReview: (section: VisitReportReviewSection) => void
   onConfirm: () => void
 }
@@ -34,6 +35,7 @@ export function VisitReportCloseReview({
   userId,
   disabled,
   completing,
+  online,
   onReview,
   onConfirm,
 }: Props) {
@@ -57,8 +59,9 @@ export function VisitReportCloseReview({
         <DialogHeader>
           <DialogTitle>Antes de completar la visita</DialogTitle>
           <DialogDescription>
-            Revisa el parte guardado. Los avisos son opcionales; al confirmar se comprobarán los
-            envíos pendientes.
+            {online
+              ? 'Revisa el parte guardado. Los avisos son opcionales; al confirmar se comprobarán los envíos pendientes.'
+              : 'Sin conexión, el cierre se guardará en este dispositivo. La visita se completará al sincronizar el parte y las evidencias pendientes.'}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -67,6 +70,7 @@ export function VisitReportCloseReview({
             tenantId={tenantId}
             userId={userId}
             disabled={disabled}
+            online={online}
             onReview={review}
             onConfirm={() => {
               setOpen(false)
@@ -84,6 +88,7 @@ function ReviewBody({
   tenantId,
   userId,
   disabled,
+  online,
   onReview,
   onConfirm,
 }: Omit<Props, 'completing'>) {
@@ -92,13 +97,16 @@ function ReviewBody({
     queryFn: () => loadVisitReport(tenantId, visitId),
     refetchOnMount: 'always',
     retry: false,
-    enabled: !disabled,
+    enabled: online && !disabled,
   })
-  const fresh = !disabled && report.isSuccess && report.isFetchedAfterMount && !report.isFetching
+  const fresh =
+    online && !disabled && report.isSuccess && report.isFetchedAfterMount && !report.isFetching
   const review = fresh ? reviewSavedVisitReport(report.data?.data ?? null) : null
   const warningCount = review ? Number(review.missingNotes) + Number(review.pendingChecks > 0) : 0
   let summary = 'Comprobando el parte guardado…'
   if (disabled) summary = 'Ahora mismo no se puede completar la visita.'
+  else if (!online)
+    summary = 'Sin conexión. La finalización queda guardada en el dispositivo hasta sincronizar.'
   else if (report.isError)
     summary = 'No se pudo consultar el parte guardado. Puedes abrirlo o continuar sin revisarlo.'
   else if (review)
@@ -136,7 +144,7 @@ function ReviewBody({
           ) : null}
         </ul>
       ) : null}
-      {!disabled && report.isError ? (
+      {online && !disabled && report.isError ? (
         <Button variant="outline" className="min-h-11 self-start" onPress={() => onReview('notes')}>
           Abrir el parte
         </Button>
@@ -146,11 +154,13 @@ function ReviewBody({
           Volver
         </DialogClose>
         <Button className="min-h-11" isDisabled={disabled} onPress={onConfirm}>
-          {!review
-            ? 'Completar sin revisar'
-            : warningCount > 0
-              ? 'Completar de todos modos'
-              : 'Confirmar y completar'}
+          {!online
+            ? 'Guardar cierre para sincronizar'
+            : !review
+              ? 'Completar sin revisar'
+              : warningCount > 0
+                ? 'Completar de todos modos'
+                : 'Confirmar y completar'}
         </Button>
       </DialogFooter>
     </>

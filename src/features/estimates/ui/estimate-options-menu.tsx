@@ -47,12 +47,12 @@ export function EstimateOptionsMenu({
       <IconButton
         variant="outline"
         {...(!draft ? { size: 'icon-lg' } : {})}
-        className="min-h-11 min-w-11"
+        className="min-h-10 min-w-10"
         label="Más opciones del presupuesto"
       >
         <DotsThree aria-hidden="true" weight="bold" className="size-4" />
       </IconButton>
-      <DropdownMenuContent placement="bottom end">
+      <DropdownMenuContent placement="bottom end" className="max-w-[calc(100vw-2rem)] min-w-56">
         {onPreview ? (
           <DropdownMenuItem onAction={onPreview}>
             <Eye aria-hidden="true" className="size-4" />

@@ -25,16 +25,25 @@ import {
   saveWorkDays,
   type WorkDayVisit,
 } from '../application/work-days-actions'
-import { loadWorkTargetOptions, type WorkOrder } from '../application/work-order-actions'
+import {
+  loadWorkTargetOptions,
+  setWorkOrderServiceLocation,
+  type WorkOrder,
+} from '../application/work-order-actions'
+import { matchServiceLocation } from '../domain/match-service-location'
 import { workDayChanges, workVisitDay } from '../domain/work-days'
 
 export function WorkDaysPlanner({
   tenantId,
   order,
+  clientAddress = '',
+  onOrderChanged,
   focusOnOpen = false,
 }: {
   tenantId: string
   order: WorkOrder
+  clientAddress?: string
+  onOrderChanged?: () => Promise<void>
   focusOnOpen?: boolean
 }) {
   const queryClient = useQueryClient()
@@ -59,7 +68,15 @@ export function WorkDaysPlanner({
   const [reloadRequired, setReloadRequired] = useState(false)
   const [message, setMessage] = useState('')
   const operations = useRef(new Map<string, string>())
-  const location = locations.data?.locations.find((item) => item.id === order.location_id)
+  const suggestedLocationId = locations.data
+    ? matchServiceLocation(locations.data.locations, clientAddress)
+    : null
+  const [chosenLocationId, setChosenLocationId] = useState<string | null>(null)
+  const locationId = chosenLocationId ?? order.location_id ?? suggestedLocationId ?? ''
+  const location = locations.data?.locations.find((item) => item.id === locationId)
+  const locationDirty = Boolean(locationId && locationId !== order.location_id)
+  const locationMissing = Boolean(locationId && !location)
+  const requiresLocation = Boolean(order.origin_estimate_id)
 
   async function reload() {
     const current = await listWorkDayVisits(tenantId, order.id)
@@ -87,10 +104,26 @@ export function WorkDaysPlanner({
         JSON.stringify(items.map((visit) => [visit.id, visit.updated_at]))
       if (version(current) !== version(baseVisits))
         throw new Error('La planificación ha cambiado en otra sesión.')
+      const changes = workDayChanges(baseVisits, selectedDays)
+      if (requiresLocation && changes.add.length > 0 && !locationId)
+        throw new Error('Selecciona el centro de servicio del trabajo antes de añadir días.')
+      if (locationDirty) {
+        const key = JSON.stringify(['location', locationId])
+        const operationId = operations.current.get(key) ?? crypto.randomUUID()
+        operations.current.set(key, operationId)
+        await setWorkOrderServiceLocation({
+          tenantId,
+          workOrder: order,
+          locationId,
+          operationId,
+        })
+        operations.current.delete(key)
+        await onOrderChanged?.()
+      }
       await saveWorkDays(
         {
           tenantId,
-          order,
+          order: locationDirty ? { ...order, location_id: locationId } : order,
           visits: baseVisits,
           selectedDays,
           localTime,
@@ -109,7 +142,10 @@ export function WorkDaysPlanner({
         setMessage(
           `Algunos cambios podrían haberse guardado. Revisa los días y vuelve a intentarlo: ${failure instanceof Error ? failure.message : 'Error de conexión.'}`,
         )
-      else toast.success('Días de trabajo guardados en la agenda')
+      else
+        toast.success(
+          locationDirty ? 'Centro y planificación guardados' : 'Días guardados en la agenda',
+        )
     } catch {
       setReloadRequired(true)
       setMessage(
@@ -130,7 +166,7 @@ export function WorkDaysPlanner({
     >
       <Card>
         <CardHeader>
-          <CardTitle id="work-planning-title">Planear trabajo</CardTitle>
+          <CardTitle id="work-planning-title">Programar trabajo</CardTitle>
           <CardDescription>
             Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o quitar
             días después.
@@ -181,7 +217,12 @@ export function WorkDaysPlanner({
               visits={visits.data}
               technicians={technicians.data}
               disabled={busy || reloadRequired || order.status === 'canceled'}
-              locationMissing={Boolean(order.location_id && !location)}
+              locationId={locationId}
+              locationDirty={locationDirty}
+              locations={locations.data.locations}
+              requiresLocation={requiresLocation}
+              locationMissing={locationMissing}
+              onLocationChange={setChosenLocationId}
               onSave={save}
             />
           ) : null}
@@ -207,13 +248,23 @@ function WorkDaysEditor({
   visits,
   technicians,
   disabled,
+  locationId,
+  locationDirty,
+  locations,
+  requiresLocation,
   locationMissing,
+  onLocationChange,
   onSave,
 }: {
   visits: WorkDayVisit[]
   technicians: { id: string; label: string }[]
   disabled: boolean
+  locationId: string
+  locationDirty: boolean
+  locations: Array<{ id: string; name: string; address: string; timezone: string }>
+  requiresLocation: boolean
   locationMissing: boolean
+  onLocationChange: (id: string | null) => void
   onSave: (
     visits: WorkDayVisit[],
     days: string[],
@@ -232,7 +283,7 @@ function WorkDaysEditor({
   const [duration, setDuration] = useState('60')
   const [technician, setTechnician] = useState('')
   const changes = workDayChanges(baseVisits, days)
-  const dirty = changes.add.length > 0 || changes.remove.length > 0
+  const dirty = changes.add.length > 0 || changes.remove.length > 0 || locationDirty
   const minutes = Number(duration)
   const valid =
     /^\d{2}:\d{2}$/.test(time) && Number.isInteger(minutes) && minutes >= 15 && minutes <= 720
@@ -241,7 +292,12 @@ function WorkDaysEditor({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!disabled && dirty && (changes.add.length === 0 || (valid && !locationMissing)))
+        if (
+          !disabled &&
+          dirty &&
+          (changes.add.length === 0 ||
+            (valid && !locationMissing && (!requiresLocation || Boolean(locationId))))
+        )
           void onSave(baseVisits, days, time, minutes, technician)
       }}
     >
@@ -260,6 +316,36 @@ function WorkDaysEditor({
           aria-label="Seleccionar días de trabajo"
         />
       </fieldset>
+      <div className="max-w-xl space-y-2">
+        <SelectField
+          label="Centro de servicio"
+          isDisabled={disabled}
+          value={locationId}
+          onChange={(value) => onLocationChange(value || '')}
+          options={[
+            {
+              value: '',
+              label: requiresLocation ? 'Selecciona un centro de servicio' : 'Sin centro asignado',
+            },
+            ...(locations.length === 0 && requiresLocation
+              ? []
+              : locations.map((item) => ({
+                  value: item.id,
+                  label: `${item.name} · ${item.address}`,
+                }))),
+          ]}
+        />
+        {locations.length === 0 && requiresLocation ? (
+          <p className="text-muted-foreground text-xs">
+            Añade primero un centro de servicio en la ficha del cliente para programar visitas.
+          </p>
+        ) : null}
+        {locationDirty ? (
+          <p className="text-muted-foreground text-xs">
+            El nuevo centro se guardará con el trabajo antes de añadir los días a la agenda.
+          </p>
+        ) : null}
+      </div>
       <p className="text-muted-foreground text-sm" aria-live="polite">
         {days.length
           ? `Días seleccionados: ${days.join(', ')}`
@@ -312,9 +398,20 @@ function WorkDaysEditor({
       ) : null}
       <Button
         type="submit"
-        isDisabled={disabled || !dirty || (changes.add.length > 0 && (!valid || locationMissing))}
+        isDisabled={
+          disabled ||
+          !dirty ||
+          (changes.add.length > 0 &&
+            (!valid || locationMissing || (requiresLocation && !locationId)))
+        }
       >
-        {disabled ? 'Planificación no disponible' : 'Guardar días'}
+        {disabled
+          ? 'Planificación no disponible'
+          : locationDirty && !changes.add.length && !changes.remove.length
+            ? 'Guardar centro'
+            : locationDirty
+              ? 'Guardar centro y días'
+              : 'Guardar días'}
       </Button>
     </form>
   )

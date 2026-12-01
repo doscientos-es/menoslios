@@ -1,7 +1,13 @@
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
 
-import { classifyWorkBilling, type WorkBillingCandidate } from '../domain/work-billing-queue'
+import {
+  classifyWorkBilling,
+  publishedEstimateLineItems,
+  summarizeWorkFieldEntries,
+  type WorkBillingCandidate,
+  type WorkFieldEntryEvidence,
+} from '../domain/work-billing-queue'
 
 const pageSize = 20
 
@@ -18,6 +24,9 @@ type MilestoneRow = Input['milestones'][number] & { estimate_id: string }
 type ExtraRow = Scoped<Input['extras'][number]>
 type OriginRow = NonNullable<Input['origin']>
 type DraftRow = { id: string; total_cents: number }
+type VisitRow = { id: string; work_order_id: string; status: string }
+type VisitReportVersionRow = { id: string; visit_id: string; version: number }
+type VisitBillingRow = { visit_id: string; status: string }
 
 function byParent<K extends string, T extends Record<K, string>>(rows: readonly T[], key: K) {
   const groups = new Map<string, T[]>()
@@ -52,7 +61,13 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
   const workIds = work.map(({ id }) => id)
   const estimates = [...new Set(work.flatMap(({ origin_estimate_id: id }) => (id ? [id] : [])))]
   const clientIds = [...new Set(work.map(({ client_id }) => client_id))]
-  async function scopedRows<T>(table: string, columns: string, field: string, ids: string[]) {
+  async function scopedRows<T>(
+    table: string,
+    columns: string,
+    field: string,
+    ids: string[],
+    orderBy = table === 'estimate_publications' ? 'estimate_id' : 'id',
+  ) {
     const all: T[] = []
     // An unusually large list of extras must not overflow PostgREST's request URL.
     for (let offset = 0; offset < ids.length; offset += 60) {
@@ -63,7 +78,7 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
           .select(columns)
           .eq('tenant_id', tenantId)
           .in(field, batch)
-          .order(table === 'estimate_publications' ? 'estimate_id' : 'id')
+          .order(orderBy)
           .range(from, to),
       )
       all.push(...rows)
@@ -80,6 +95,8 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
     extras,
     extraEvidence,
     extraDrafts,
+    visits,
+    fieldEntries,
   ] = await Promise.all([
     scopedRows<{ id: string; name: string }>('clients', 'id,name', 'id', clientIds),
     scopedRows<OriginRow>(
@@ -94,9 +111,9 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
       'estimate_id',
       estimates,
     ),
-    scopedRows<{ estimate_id: string; total: number | null }>(
+    scopedRows<{ estimate_id: string; total: number | null; snapshot: unknown }>(
       'estimate_publications',
-      'estimate_id,total:snapshot->agreement->price->totalCents',
+      'estimate_id,total:snapshot->agreement->price->totalCents,snapshot',
       'estimate_id',
       estimates,
     ),
@@ -130,7 +147,50 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
       'work_order_id',
       workIds,
     ),
+    scopedRows<VisitRow>('service_visits', 'id,work_order_id,status', 'work_order_id', workIds),
+    scopedRows<WorkFieldEntryEvidence & { work_order_id: string }>(
+      'service_visit_field_entries',
+      'id,work_order_id,kind,description,quantity,unit,supersedes_id,office_review_requested',
+      'work_order_id',
+      workIds,
+    ),
   ])
+  const completedVisitIds = visits
+    .filter(({ status }) => status === 'completed')
+    .map(({ id }) => id)
+  const [reportVersions, billingReviews] = await Promise.all([
+    scopedRows<VisitReportVersionRow>(
+      'service_visit_report_versions',
+      'id,visit_id,version',
+      'visit_id',
+      completedVisitIds,
+      'visit_id',
+    ),
+    scopedRows<VisitBillingRow>(
+      'service_visit_billing_reviews',
+      'visit_id,status',
+      'visit_id',
+      completedVisitIds,
+      'visit_id',
+    ),
+  ])
+  const latestReports = new Map<string, VisitReportVersionRow>()
+  for (const report of reportVersions) {
+    const current = latestReports.get(report.visit_id)
+    if (!current || current.version < report.version) latestReports.set(report.visit_id, report)
+  }
+  const reviewedReportIds = new Set(
+    await scopedRows<{ report_version_id: string }>(
+      'service_visit_report_reviews',
+      'report_version_id',
+      'report_version_id',
+      [...latestReports.values()].map(({ id }) => id),
+      'report_version_id',
+    ).then((rows) => rows.map(({ report_version_id }) => report_version_id)),
+  )
+  const billingReviewsByVisit = new Map(
+    billingReviews.map(({ visit_id, status }) => [visit_id, status]),
+  )
   const extraInvoices = await scopedRows<{ work_extra_id: string }>(
     'invoices',
     'id,work_extra_id',
@@ -176,6 +236,9 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
   const approvals = new Set(
     extraEvidence.filter(({ decision }) => decision === 'approved').map(({ extra_id }) => extra_id),
   )
+  const publicationsByEstimate = new Map(publications.map((row) => [row.estimate_id, row]))
+  const visitsByWork = byParent(visits, 'work_order_id')
+  const entriesByWork = byParent(fieldEntries, 'work_order_id')
   const items = work.flatMap(({ id, title, client_id, actual_end_at, origin_estimate_id }) => {
     const parts = classifyWorkBilling({
       clientId: client_id,
@@ -198,6 +261,33 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
             title,
             clientName: clients.get(client_id) ?? null,
             completedAt: actual_end_at,
+            evidence: (() => {
+              const workVisits = visitsByWork.get(id) ?? []
+              const completedVisits = workVisits.filter(({ status }) => status === 'completed')
+              const reportIds = completedVisits.flatMap((visit) => {
+                const report = latestReports.get(visit.id)
+                return report ? [report.id] : []
+              })
+              const actual = summarizeWorkFieldEntries(entriesByWork.get(id) ?? [])
+              return {
+                budgetLines: publishedEstimateLineItems(
+                  publicationsByEstimate.get(origin_estimate_id ?? '')?.snapshot,
+                ),
+                ...actual,
+                completedVisits: completedVisits.length,
+                incompleteVisits: workVisits.filter(
+                  ({ status }) => status !== 'completed' && status !== 'canceled',
+                ).length,
+                missingReports: completedVisits.filter((visit) => !latestReports.has(visit.id))
+                  .length,
+                unreviewedReports: reportIds.filter((reportId) => !reviewedReportIds.has(reportId))
+                  .length,
+                pendingBillingDecisions: completedVisits.filter((visit) => {
+                  const status = billingReviewsByVisit.get(visit.id)
+                  return status !== 'included' && status !== 'bill_separately'
+                }).length,
+              }
+            })(),
             items: parts,
           },
         ]

@@ -19,6 +19,17 @@ import {
 } from '../application/work-billing-queue-actions'
 import type { WorkDraftTarget } from '../domain/work-billing-queue'
 
+const quantityFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 })
+
+function formatMinutes(minutes: number) {
+  const wholeMinutes = Math.round(minutes)
+  const hours = Math.floor(wholeMinutes / 60)
+  const remainingMinutes = wholeMinutes % 60
+  if (hours && remainingMinutes) return `${hours} h ${remainingMinutes} min`
+  if (hours) return `${hours} h`
+  return `${remainingMinutes} min`
+}
+
 export function WorkBillingQueue({
   tenantId,
   userId,
@@ -132,6 +143,98 @@ export function WorkBillingQueue({
                   Ver trabajo
                 </Link>
               </div>
+              <details className="border-border rounded-lg border px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Datos del cierre y comprobaciones
+                </summary>
+                <div className="mt-3 grid gap-4 text-sm md:grid-cols-2">
+                  <section aria-label="Partidas del presupuesto aceptado">
+                    <h4 className="font-medium">Partidas del presupuesto aceptado</h4>
+                    {work.evidence.budgetLines?.length ? (
+                      <ul className="mt-1 list-inside list-disc">
+                        {work.evidence.budgetLines.map((line, index) => (
+                          <li key={`${line.description}:${line.unit}:${index}`}>
+                            {line.description} · {quantityFormat.format(line.quantity)} {line.unit}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground mt-1">
+                        No se pudo recuperar el desglose publicado; comprueba el presupuesto de
+                        origen.
+                      </p>
+                    )}
+                  </section>
+                  <section aria-label="Horas y materiales registrados">
+                    <h4 className="font-medium">Horas y materiales registrados</h4>
+                    <p className="text-muted-foreground mt-1">
+                      Tiempo:{' '}
+                      {work.evidence.laborMinutes
+                        ? formatMinutes(work.evidence.laborMinutes)
+                        : 'sin registrar'}
+                    </p>
+                    {work.evidence.materials.length ? (
+                      <ul className="mt-1 list-inside list-disc">
+                        {work.evidence.materials.map((entry) => (
+                          <li key={`${entry.description}:${entry.unit}`}>
+                            {entry.description} · {quantityFormat.format(entry.quantity)}{' '}
+                            {entry.unit}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground mt-1">No hay consumos registrados.</p>
+                    )}
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      Son cantidades del parte, no precios de venta. No se añaden importes por horas
+                      o materiales automáticamente.
+                    </p>
+                  </section>
+                  <section aria-label="Comprobaciones previas a emitir" className="md:col-span-2">
+                    <h4 className="font-medium">Comprobaciones previas a emitir</h4>
+                    <ul className="text-muted-foreground mt-1 list-inside list-disc">
+                      {work.evidence.incompleteVisits ? (
+                        <li>
+                          {work.evidence.incompleteVisits} visita(s) asociada(s) sin completar.
+                        </li>
+                      ) : null}
+                      {work.evidence.missingReports ? (
+                        <li>{work.evidence.missingReports} parte(s) cerrado(s) sin informe.</li>
+                      ) : null}
+                      {work.evidence.unreviewedReports ? (
+                        <li>
+                          {work.evidence.unreviewedReports} parte(s) pendiente(s) de revisión.
+                        </li>
+                      ) : null}
+                      {work.evidence.pendingBillingDecisions ? (
+                        <li>
+                          {work.evidence.pendingBillingDecisions} visita(s) aún sin decisión de
+                          facturación.
+                        </li>
+                      ) : null}
+                      {work.evidence.materialsPendingReview ? (
+                        <li>
+                          {work.evidence.materialsPendingReview} consumo(s) solicitado(s) para
+                          revisión de oficina.
+                        </li>
+                      ) : null}
+                      {!work.evidence.laborMinutes && !work.evidence.materials.length ? (
+                        <li>Confirma si faltan horas o materiales por registrar.</li>
+                      ) : null}
+                      {!work.evidence.incompleteVisits &&
+                      !work.evidence.missingReports &&
+                      !work.evidence.unreviewedReports &&
+                      !work.evidence.pendingBillingDecisions &&
+                      !work.evidence.materialsPendingReview &&
+                      (work.evidence.laborMinutes || work.evidence.materials.length) ? (
+                        <li>
+                          Sin incidencias de cierre conocidas; revisa el borrador y su importe.
+                        </li>
+                      ) : null}
+                    </ul>
+                  </section>
+                </div>
+              </details>
               <ul className="border-border divide-border divide-y rounded-lg border">
                 {work.items.map(({ key, label, action }) => (
                   <li

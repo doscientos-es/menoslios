@@ -247,7 +247,7 @@ export function VisitReportAiDraft({
           }}
         >
           <SparkleIcon size={18} aria-hidden="true" />
-          {open ? 'Cerrar Lía' : 'Preparar parte con Lía'}
+          {open ? 'Cerrar Lía' : 'Preparar parte con audio o fotos'}
         </Button>
       ) : null}
       <output className={announcement ? 'text-muted-foreground block text-sm' : 'sr-only'}>

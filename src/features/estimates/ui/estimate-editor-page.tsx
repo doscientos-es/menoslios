@@ -167,25 +167,30 @@ function EstimateEditor({
             <Button
               type="button"
               variant="outline"
-              onPress={() => chat?.open('Ayúdame a preparar las partidas de este presupuesto. ')}
+              className="min-h-10"
+              onPress={() =>
+                chat?.open(
+                  'Prepara un presupuesto con estas fotos. Voy a adjuntarlas para que propongas las partidas y me indiques qué información falta. No inventes medidas ni precios.',
+                )
+              }
             >
-              <Sparkle aria-hidden="true" className="size-4" /> Generar con IA
+              <Sparkle aria-hidden="true" className="size-4" /> Preparar con fotos
             </Button>
           ) : null}
           {primaryEmail ? (
-            <Button className="min-h-11" onPress={() => void sendByEmail()}>
+            <Button className="min-h-10" onPress={() => void sendByEmail()}>
               {fieldIcons.mail}
               Enviar por email
             </Button>
           ) : primaryWhatsapp ? (
-            <Button className="min-h-11" onPress={() => void sendByWhatsapp()}>
+            <Button className="min-h-10" onPress={() => void sendByWhatsapp()}>
               <WhatsappLogo aria-hidden="true" className="size-4 shrink-0" />
               Preparar por WhatsApp
             </Button>
           ) : (
             <Button
               variant={creation ? 'outline' : 'default'}
-              className="min-h-11"
+              className="min-h-10"
               onPress={() => setPreview(true)}
             >
               <Eye aria-hidden="true" className="size-4 shrink-0" />

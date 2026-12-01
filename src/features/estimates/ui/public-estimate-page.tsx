@@ -1,5 +1,5 @@
 import { Button, Card, CardContent } from '@doscientos/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { estimateTotals, milestoneAmounts } from '@/shared/domain/estimate'
 import { isEstimateSignature } from '@/shared/domain/estimate-signature'
@@ -10,6 +10,7 @@ import { TextField } from '@/shared/ui/form'
 
 import {
   loadPublicEstimate,
+  requestPublicEstimateChanges,
   respondToPublicEstimate,
   type PublicEstimate,
 } from '../application/public-estimate-actions'
@@ -25,6 +26,9 @@ const errorTexts: Record<string, string> = {
   name_too_long: 'El nombre no puede superar 120 caracteres.',
   signature_required: 'Dibuja tu firma antes de aceptar el presupuesto.',
   signature_invalid: 'No se pudo validar la firma. Vuelve a dibujarla.',
+  change_request_invalid: 'Escribe tu nombre y explica los cambios (entre 2 y 1000 caracteres).',
+  change_request_pending:
+    'La empresa ya tiene una solicitud de cambios pendiente para este presupuesto.',
 }
 
 /** Page the client opens from the emailed link: no account, the token in the URL is the credential. */
@@ -40,6 +44,9 @@ export function PublicEstimatePage({ token }: { token: string }) {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
+  const [requestingChanges, setRequestingChanges] = useState(false)
+  const [changeMessage, setChangeMessage] = useState('')
+  const changeOperation = useRef<{ payload: string; id: string } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -84,6 +91,47 @@ export function PublicEstimatePage({ token }: { token: string }) {
         )
     } catch {
       setMessage('No se pudo registrar tu respuesta. Inténtalo de nuevo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function requestChanges() {
+    const trimmedName = name.trim()
+    const trimmedMessage = changeMessage.trim()
+    if (trimmedName.length < 2 || trimmedName.length > formLimits.respondentName) {
+      setMessage(
+        trimmedName.length > formLimits.respondentName
+          ? errorTexts.name_too_long
+          : errorTexts.name_required,
+      )
+      return
+    }
+    if (trimmedMessage.length < 2 || trimmedMessage.length > 1000) {
+      setMessage(errorTexts.change_request_invalid)
+      return
+    }
+    const payload = JSON.stringify([trimmedName, trimmedMessage])
+    if (changeOperation.current?.payload !== payload)
+      changeOperation.current = { payload, id: crypto.randomUUID() }
+    setBusy(true)
+    setMessage(undefined)
+    try {
+      const result = await requestPublicEstimateChanges(
+        token,
+        trimmedName,
+        trimmedMessage,
+        changeOperation.current.id,
+      )
+      if (result.ok) {
+        setState({ loading: false, data: result.data })
+        setRequestingChanges(false)
+      } else
+        setMessage(
+          errorTexts[result.error] ?? 'No se pudo enviar la solicitud. Inténtalo de nuevo.',
+        )
+    } catch {
+      setMessage('No se pudo enviar la solicitud. Puedes reintentar sin duplicarla.')
     } finally {
       setBusy(false)
     }
@@ -134,6 +182,12 @@ export function PublicEstimatePage({ token }: { token: string }) {
       />
       <Card className="mx-auto max-w-3xl print:hidden">
         <CardContent className="space-y-4 pt-6">
+          {estimate.status === 'sent' && state.data.changeRequest === 'received' ? (
+            <output className="bg-muted rounded-lg p-3 text-sm">
+              Tu solicitud de cambios se ha enviado. La empresa la revisará antes de que puedas
+              responder al presupuesto.
+            </output>
+          ) : null}
           {estimate.status === 'accepted' || estimate.status === 'rejected' ? (
             <p className="text-sm font-medium">
               {estimate.status === 'accepted' ? 'Presupuesto aceptado' : 'Presupuesto rechazado'}
@@ -187,7 +241,51 @@ export function PublicEstimatePage({ token }: { token: string }) {
                 <Button variant="outline" isDisabled={busy} onPress={() => void respond('reject')}>
                   Rechazar
                 </Button>
+                <Button
+                  variant="outline"
+                  isDisabled={busy}
+                  onPress={() => {
+                    setRequestingChanges(true)
+                    setMessage(undefined)
+                  }}
+                >
+                  Pedir cambios
+                </Button>
               </div>
+              {requestingChanges ? (
+                <div className="space-y-3 rounded-lg border p-3">
+                  <label className="grid gap-1 text-sm font-medium">
+                    ¿Qué habría que cambiar?
+                    <textarea
+                      value={changeMessage}
+                      maxLength={1000}
+                      rows={4}
+                      disabled={busy}
+                      className="border-input bg-background min-h-24 rounded-md border px-3 py-2 font-normal"
+                      onChange={(event) => setChangeMessage(event.currentTarget.value)}
+                    />
+                  </label>
+                  <p className="text-muted-foreground text-xs">
+                    La solicitud no acepta ni rechaza el presupuesto. La empresa la revisará y podrá
+                    enviarte una nueva versión.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      isDisabled={busy || name.trim().length < 2 || changeMessage.trim().length < 2}
+                      onPress={() => void requestChanges()}
+                    >
+                      {busy ? 'Enviando…' : 'Enviar solicitud'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      isDisabled={busy}
+                      onPress={() => setRequestingChanges(false)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </>
           )}
           <Button variant="outline" onPress={print}>
@@ -243,9 +341,7 @@ function TransferCopyButtons({ iban, reference }: { iban: string; reference: str
       <Button variant="outline" onPress={() => void copy(reference, 'Concepto')}>
         Copiar concepto
       </Button>
-      <span className="text-muted-foreground text-xs" role="status" aria-live="polite">
-        {copied}
-      </span>
+      <output className="text-muted-foreground text-xs">{copied}</output>
     </div>
   )
 }

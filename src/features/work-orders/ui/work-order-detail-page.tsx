@@ -214,7 +214,33 @@ export function WorkOrderDetailPage({
       {order.origin_estimate_id &&
       order.kind === 'installation' &&
       can(session?.role, 'visits:write') ? (
-        <WorkDaysPlanner tenantId={tenant.id} order={order} focusOnOpen={focusPlanning} />
+        <WorkDaysPlanner
+          tenantId={tenant.id}
+          order={order}
+          clientAddress={order.customerAddress ?? ''}
+          focusOnOpen={focusPlanning}
+          onOrderChanged={async () => {
+            await queryClient.invalidateQueries({ queryKey })
+            await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
+          }}
+        />
+      ) : null}
+
+      {order.origin_estimate_id && order.status === 'ready' && !order.planned_start_at ? (
+        <output className="border-border bg-muted/30 block rounded-lg border p-4 text-sm">
+          <p className="font-medium">Pendiente de programar</p>
+          <p className="text-muted-foreground mt-1">
+            El cliente y el alcance aceptado ya están cargados; falta indicar cuándo se realizará.
+          </p>
+          {order.kind === 'installation' && can(session?.role, 'visits:write') ? (
+            <a
+              href="#planificacion"
+              className="text-primary mt-2 inline-block font-medium underline"
+            >
+              Elegir días de trabajo
+            </a>
+          ) : null}
+        </output>
       ) : null}
 
       {order.scope && order.acceptance && totals ? (
@@ -240,6 +266,11 @@ export function WorkOrderDetailPage({
               </p>
               <p className="font-semibold">Total acordado: {formatEuros(totals.totalCents)}</p>
             </div>
+            {order.customerAddress ? (
+              <p className="text-muted-foreground">
+                Dirección indicada en el presupuesto: {order.customerAddress}
+              </p>
+            ) : null}
             <p className="text-muted-foreground">
               {order.acceptance.mode === 'office_manual'
                 ? `Aceptación registrada por oficina a nombre de ${order.acceptance.responded_by ?? 'cliente no identificado'}`

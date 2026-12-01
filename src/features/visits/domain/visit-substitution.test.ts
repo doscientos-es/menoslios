@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import type { StaffSchedule } from '@/features/staff-schedules/domain/staff-schedule'
 
 import type { VisitSummary } from '../application/visit-actions'
-import { substitutionPeriod, visitSubstitutions } from './visit-substitution'
+import {
+  localDateTimeToInstant,
+  substitutionPeriod,
+  visitSubstitutions,
+} from './visit-substitution'
 
 const visit: VisitSummary = {
   id: 'visit',
@@ -29,6 +33,17 @@ const target = {
   work_order_id: null,
   work_orders: null,
 }
+const booking = (id: string, assignedUserId: string | null, workTeamId: string | null = null) => ({
+  ...target,
+  id,
+  title: 'Visita próxima',
+  status: 'scheduled',
+  scheduled_start_at: visit.scheduled_start_at,
+  scheduled_end_at: visit.scheduled_end_at,
+  assigned_user_id: assignedUserId,
+  work_team_id: workTeamId,
+  service_locations: { name: 'Taller', address: 'Calle 1' },
+})
 const schedule = (userId: string, slots?: StaffSchedule['slots']): StaffSchedule => ({
   userId,
   updatedAt: 'schedule',
@@ -51,7 +66,7 @@ const defaultInput: Parameters<typeof visitSubstitutions>[0] = {
 
 describe('substitution candidates', () => {
   it('requires the whole slot, treats adjacent shifts as continuous, and labels missing schedules', () => {
-    expect(visitSubstitutions(defaultInput)).toEqual({
+    expect(visitSubstitutions(defaultInput)).toMatchObject({
       verified: true,
       candidates: [person('working')],
       unknown: 1,
@@ -67,7 +82,7 @@ describe('substitution candidates', () => {
           schedule('unknown', []),
         ],
       }),
-    ).toEqual({ verified: true, candidates: [], unknown: 1 })
+    ).toMatchObject({ verified: true, candidates: [], unknown: 2 })
   })
 
   it('excludes assigned visits, team members attending another visit, approved absences, and incompatible functions', () => {
@@ -96,11 +111,11 @@ describe('substitution candidates', () => {
         ],
         slots: [
           target,
-          { ...target, id: 'direct-booking', assigned_user_id: 'directly-booked' },
-          { ...target, id: 'team-booking', assigned_user_id: null, work_team_id: 'team' },
+          booking('direct-booking', 'directly-booked'),
+          booking('team-booking', null, 'team'),
         ],
       }),
-    ).toEqual({ verified: true, candidates: [person('clear')], unknown: 0 })
+    ).toMatchObject({ verified: true, candidates: [person('clear')], unknown: 0 })
   })
 
   it('respects the underlying work order team, even for a directly assigned visit', () => {
@@ -117,18 +132,74 @@ describe('substitution candidates', () => {
       teams: [team],
       slots: [{ ...target, work_order_id: 'work', work_orders: { work_team_id: team.id } }],
     }
-    expect(visitSubstitutions(input)).toEqual({
+    expect(visitSubstitutions(input)).toMatchObject({
       verified: true,
       candidates: [person('working')],
-      unknown: 0,
     })
-    expect(visitSubstitutions({ ...input, teams: [{ ...team, archived: true }] })).toEqual({
+    expect(visitSubstitutions({ ...input, teams: [{ ...team, archived: true }] })).toMatchObject({
       verified: false,
     })
   })
 
-  it('refuses an unverified work order, unknown team, changed visit or unconfirmed absence', () => {
-    expect(visitSubstitutions({ ...defaultInput, absences: [] })).toEqual({ verified: false })
+  it('checks the proposed time and reports overlapping visits without suggesting that technician', () => {
+    const proposedVisit = {
+      ...visit,
+      scheduled_start_at: '2026-11-16T10:00:00Z',
+      scheduled_end_at: '2026-11-16T11:00:00Z',
+    }
+    const result = visitSubstitutions({
+      ...defaultInput,
+      proposedVisit,
+      schedules: [schedule('working', [{ weekday: 1, start: 540, end: 720 }])],
+      slots: [
+        target,
+        {
+          ...booking('busy', 'working'),
+          scheduled_start_at: '2026-11-16T10:30:00Z',
+          scheduled_end_at: '2026-11-16T11:30:00Z',
+        },
+      ],
+    })
+
+    expect(result).toMatchObject({ verified: true, candidates: [] })
+    expect(result.verified).toBe(true)
+    if (result.verified)
+      expect(
+        result.assessments.find(({ technician }) => technician.id === 'working'),
+      ).toMatchObject({
+        issues: ['conflict'],
+        nearbyVisit: { title: 'Visita próxima', location: 'Taller' },
+      })
+  })
+
+  it('keeps a technician available when their next visit is nearby but non-overlapping', () => {
+    const nearby = {
+      ...booking('next', 'working'),
+      scheduled_start_at: '2026-11-16T11:00:00Z',
+      scheduled_end_at: '2026-11-16T11:30:00Z',
+    }
+    const result = visitSubstitutions({ ...defaultInput, slots: [target, nearby] })
+
+    expect(result).toMatchObject({ verified: true, candidates: [person('working')] })
+    expect(result.verified).toBe(true)
+    if (result.verified)
+      expect(
+        result.assessments.find(({ technician }) => technician.id === 'working'),
+      ).toMatchObject({
+        issues: [],
+        nearbyVisit: {
+          title: 'Visita próxima',
+          startsAt: '2026-11-16T11:00:00Z',
+          location: 'Taller',
+        },
+      })
+  })
+
+  it('offers availability without requiring an absence and refuses stale or unknown assignment data', () => {
+    expect(visitSubstitutions({ ...defaultInput, absences: [] })).toMatchObject({
+      verified: true,
+      candidates: [person('absent'), person('working')],
+    })
     expect(
       visitSubstitutions({ ...defaultInput, slots: [{ ...target, updated_at: 'newer' }] }),
     ).toEqual({
@@ -142,9 +213,16 @@ describe('substitution candidates', () => {
     expect(
       visitSubstitutions({
         ...defaultInput,
-        slots: [target, { ...target, id: 'booking', work_team_id: 'hidden' }],
+        slots: [target, booking('booking', null, 'hidden')],
       }),
     ).toEqual({ verified: false })
+  })
+
+  it('checks new visits without requiring an existing visit row', () => {
+    expect(visitSubstitutions({ ...defaultInput, isNewVisit: true, slots: [] })).toMatchObject({
+      verified: true,
+      candidates: [person('working')],
+    })
   })
 
   it('supports midnight carry-over with full shifts and uses an exclusive end', () => {
@@ -199,5 +277,14 @@ describe('substitution candidates', () => {
       }),
     ).toBeNull()
     expect(substitutionPeriod({ ...visit, scheduled_start_at: '2026-11-16T08:00:30Z' })).toBeNull()
+  })
+
+  it('converts wall time in the visit timezone and rejects invalid or ambiguous DST times', () => {
+    expect(localDateTimeToInstant('2026-11-16T09:00', 'Europe/Madrid')).toBe(
+      '2026-11-16T08:00:00.000Z',
+    )
+    expect(localDateTimeToInstant('2026-03-29T02:30', 'Europe/Madrid')).toBeNull()
+    expect(localDateTimeToInstant('2026-10-25T02:30', 'Europe/Madrid')).toBeNull()
+    expect(localDateTimeToInstant('2026-02-31T09:00', 'Europe/Madrid')).toBeNull()
   })
 })

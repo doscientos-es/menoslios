@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { classifyWorkBilling } from './work-billing-queue'
+import {
+  classifyWorkBilling,
+  publishedEstimateLineItems,
+  summarizeWorkFieldEntries,
+} from './work-billing-queue'
 
 const fixture = {
   clientId: 'client',
@@ -101,5 +105,68 @@ describe('evidencia de facturación por trabajo', () => {
         extras: [],
       })[0]?.action,
     ).toMatchObject({ kind: 'blocked', reason: expect.stringContaining('importe acordado') })
+  })
+})
+
+describe('evidencia del cierre para facturación', () => {
+  it('uses accepted estimate lines and keeps malformed or unavailable snapshots explicit', () => {
+    expect(
+      publishedEstimateLineItems({
+        estimate: {
+          estimate_lines: [
+            { description: '  Cambio de bomba ', quantity: '1.5', unit: 'ud' },
+            { description: '', quantity: 2, unit: 'ud' },
+          ],
+        },
+      }),
+    ).toEqual([{ description: 'Cambio de bomba', quantity: 1.5, unit: 'ud' }])
+    expect(publishedEstimateLineItems({ estimate: {} })).toBeNull()
+  })
+
+  it('replaces corrected entries, totals labor and groups material quantities without prices', () => {
+    expect(
+      summarizeWorkFieldEntries([
+        {
+          id: 'old',
+          kind: 'labor',
+          description: 'Ajuste',
+          quantity: 60,
+          unit: 'min',
+          supersedes_id: null,
+          office_review_requested: false,
+        },
+        {
+          id: 'new',
+          kind: 'labor',
+          description: 'Ajuste',
+          quantity: 45,
+          unit: 'min',
+          supersedes_id: 'old',
+          office_review_requested: false,
+        },
+        {
+          id: 'material-1',
+          kind: 'material',
+          description: 'Junta',
+          quantity: 2,
+          unit: 'ud',
+          supersedes_id: null,
+          office_review_requested: true,
+        },
+        {
+          id: 'material-2',
+          kind: 'spare',
+          description: 'junta',
+          quantity: 1,
+          unit: 'UD',
+          supersedes_id: null,
+          office_review_requested: false,
+        },
+      ]),
+    ).toEqual({
+      laborMinutes: 45,
+      materialsPendingReview: 1,
+      materials: [{ description: 'Junta', quantity: 3, unit: 'ud' }],
+    })
   })
 })

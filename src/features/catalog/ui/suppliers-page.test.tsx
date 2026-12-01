@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -22,6 +22,7 @@ vi.mock('@doscientos/ui', () => {
     <div className={className}>{children}</div>
   )
   return {
+    Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
     Button: ({
       children,
       onPress,
@@ -35,13 +36,37 @@ vi.mock('@doscientos/ui', () => {
         {children}
       </button>
     ),
-    Card: Container,
-    CardContent: Container,
-    CardFooter: Container,
-    CardHeader: Container,
-    CardTitle: ({ children }: { children?: ReactNode }) => <h3>{children}</h3>,
+    FilterBar: Container,
+    IconButton: ({
+      children,
+      onPress,
+      label,
+    }: {
+      children?: ReactNode
+      onPress?: () => void
+      label: string
+    }) => (
+      <button aria-label={label} onClick={onPress}>
+        {children}
+      </button>
+    ),
     Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
     Skeleton: Container,
+    Table: ({
+      children,
+      containerClassName,
+    }: {
+      children?: ReactNode
+      containerClassName?: string
+    }) => (
+      <div className={containerClassName}>
+        <table>{children}</table>
+      </div>
+    ),
+    TableBody: ({ children }: { children?: ReactNode }) => <tbody>{children}</tbody>,
+    TableCell: ({ children }: { children?: ReactNode }) => <td>{children}</td>,
+    TableHeader: ({ children }: { children?: ReactNode }) => <thead>{children}</thead>,
+    TableRow: ({ children }: { children?: ReactNode }) => <tr>{children}</tr>,
     toast: { success: vi.fn(), error: vi.fn() },
   }
 })
@@ -63,6 +88,23 @@ vi.mock('@/shared/ui/form', () => ({
       <span>{label}</span>
       {helper ? <span>{helper}</span> : null}
     </div>
+  ),
+  SelectField: ({
+    label,
+    value,
+    options,
+  }: {
+    label: string
+    value: string
+    options: Array<{ value: string; label: string }>
+  }) => (
+    <select aria-label={label} value={value} onChange={() => {}}>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   ),
 }))
 vi.mock('@/shared/ui/form-dialog', () => ({ FormDialog: () => null }))
@@ -94,6 +136,58 @@ vi.mock('@/shared/ui/workspace-page-chrome', () => ({
     </header>
   ),
 }))
+vi.mock('@/shared/ui/table-columns', () => ({
+  useTableColumns: () => ({
+    visible: [
+      { id: 'name', label: 'Proveedor' },
+      { id: 'email', label: 'Correo' },
+      { id: 'phone', label: 'Teléfono' },
+      { id: 'status', label: 'Estado' },
+    ],
+  }),
+  TableColumnsHeader: ({
+    columns,
+  }: {
+    columns: { visible: Array<{ id: string; label: string }> }
+  }) => (
+    <>
+      {columns.visible.map((column) => (
+        <th key={column.id}>{column.label}</th>
+      ))}
+      <th>Acciones</th>
+    </>
+  ),
+  TableColumnsCells: ({
+    columns,
+    cells,
+  }: {
+    columns: { visible: Array<{ id: string }> }
+    cells: Record<string, ReactNode>
+  }) => (
+    <>
+      {columns.visible.map((column) => (
+        <Fragment key={column.id}>{cells[column.id]}</Fragment>
+      ))}
+    </>
+  ),
+}))
+vi.mock('@/shared/ui/use-pagination', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>()
+  return {
+    ...actual,
+    TablePagination: ({
+      controller,
+      noun,
+    }: {
+      controller: { from: number; to: number; total: number }
+      noun: string
+    }) => (
+      <p>
+        {controller.from}–{controller.to} de {controller.total} {noun}
+      </p>
+    ),
+  }
+})
 vi.mock('../application/inventory-actions', () => ({
   listSuppliers: vi.fn(),
   saveSupplier: mocks.save,
@@ -116,7 +210,7 @@ describe('suppliers page', () => {
     expect(html).not.toContain('Tus proveedores')
   })
 
-  it('shows suppliers as contact cards with valid email and phone actions', () => {
+  it('shows a searchable, filterable supplier table with contact actions and status', () => {
     mocks.suppliers = [
       {
         id: 'one',
@@ -144,15 +238,40 @@ describe('suppliers page', () => {
     const html = renderToStaticMarkup(<SuppliersPage />)
 
     expect(html).toContain('3')
-    expect(html).toContain('1')
+    expect(html).toContain('2')
     expect(html).toContain('Suministros Norte')
     expect(html).toContain('Materiales Centro')
     expect(html).toContain('Materiales Sur')
+    expect(html).toContain('<table>')
+    expect(html).toContain('aria-label="Buscar proveedores"')
+    expect(html).toContain('aria-label="Filtrar por correo"')
+    expect(html).toContain('aria-label="Filtrar por teléfono"')
+    expect(html).toContain('aria-label="Ordenar proveedores"')
+    expect(html).toContain('Correo válido')
+    expect(html).toContain('Correo por revisar')
     expect(html).toContain('mailto:compras%40example.com')
     expect(html).toContain('tel:+34612345678')
     expect(html).toContain('Sin correo de contacto')
     expect(html).toContain('correo-invalido · Correo no válido')
     expect(html).toContain('aria-label="Editar proveedor Suministros Norte"')
+    expect(html).toContain('1–3 de 3 proveedores')
+  })
+
+  it('limits the visible responsive rows to the current pagination page', () => {
+    mocks.suppliers = Array.from({ length: 12 }, (_, index) => ({
+      id: String(index),
+      tenant_id: 'tenant',
+      name: `Proveedor ${String(index + 1).padStart(2, '0')}`,
+      email: '',
+      phone: '',
+    }))
+
+    const html = renderToStaticMarkup(<SuppliersPage />)
+
+    expect(html).toContain('1–10 de 12 proveedores')
+    expect(html).toContain('Proveedor 10')
+    expect(html).not.toContain('Proveedor 11')
+    expect(html).not.toContain('Proveedor 12')
   })
 
   it('provides a visible loading state', () => {

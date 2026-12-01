@@ -299,7 +299,7 @@ it('does not offer inventory suggestions when the module is unavailable', () => 
 
 it('offers the billing review to office users without sending the queue to the model', () => {
   const { html } = render()
-  expect(html).toContain('Ver trabajos por facturar')
+  expect(html).toContain('Dime qué falta para facturar')
   mocks.onToolCall?.({
     toolCall: { toolName: 'mostrar_trabajos_por_facturar', toolCallId: 'billing', input: {} },
   })
@@ -309,7 +309,7 @@ it('offers the billing review to office users without sending the queue to the m
     output: { estado: 'La tarjeta consulta los datos en la app; no se ha modificado nada.' },
   })
   mocks.role = 'user'
-  expect(render().html).not.toContain('Ver trabajos por facturar')
+  expect(render().html).not.toContain('Dime qué falta para facturar')
   mocks.onToolCall?.({
     toolCall: {
       toolName: 'mostrar_trabajos_por_facturar',

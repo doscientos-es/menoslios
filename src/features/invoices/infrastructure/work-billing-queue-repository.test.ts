@@ -36,10 +36,63 @@ describe('completed-work billing adapter', () => {
         estimate_milestones: [
           { id: 'stage', estimate_id: 'quote', label: 'Pago final', percent: 100, position: 1 },
         ],
-        estimate_publications: [{ estimate_id: 'quote', total: 13000 }],
+        estimate_publications: [
+          {
+            estimate_id: 'quote',
+            total: 13000,
+            snapshot: {
+              estimate: {
+                estimate_lines: [{ description: 'Instalación', quantity: 1, unit: 'ud' }],
+              },
+            },
+          },
+        ],
         invoice_milestone_drafts: [
           { id: 'draft', milestone_id: 'stage', total_cents: 13000, status: 'draft' },
         ],
+        service_visits: [
+          { id: 'visit-a', work_order_id: 'work', status: 'completed' },
+          { id: 'visit-b', work_order_id: 'work', status: 'completed' },
+          { id: 'visit-c', work_order_id: 'work', status: 'scheduled' },
+        ],
+        service_visit_field_entries: [
+          {
+            id: 'labor-old',
+            work_order_id: 'work',
+            kind: 'labor',
+            description: 'Ajuste',
+            quantity: 60,
+            unit: 'min',
+            supersedes_id: null,
+            office_review_requested: false,
+          },
+          {
+            id: 'labor-new',
+            work_order_id: 'work',
+            kind: 'labor',
+            description: 'Ajuste',
+            quantity: 45,
+            unit: 'min',
+            supersedes_id: 'labor-old',
+            office_review_requested: false,
+          },
+          {
+            id: 'material',
+            work_order_id: 'work',
+            kind: 'material',
+            description: 'Junta',
+            quantity: 2,
+            unit: 'ud',
+            supersedes_id: null,
+            office_review_requested: true,
+          },
+        ],
+        service_visit_report_versions: [
+          { id: 'report-1', visit_id: 'visit-a', version: 1 },
+          { id: 'report-2', visit_id: 'visit-a', version: 2 },
+        ],
+        service_visit_report_reviews: [{ report_version_id: 'report-2' }],
+        service_visit_billing_reviews: [{ visit_id: 'visit-a', status: 'included' }],
       }
       return Response.json(rows[url.pathname.split('/').at(-1) ?? ''] ?? [])
     })
@@ -51,6 +104,17 @@ describe('completed-work billing adapter', () => {
           title: 'Reparación',
           clientName: 'Cliente de prueba',
           completedAt: '2026-12-01',
+          evidence: {
+            budgetLines: [{ description: 'Instalación', quantity: 1, unit: 'ud' }],
+            laborMinutes: 45,
+            materials: [{ description: 'Junta', quantity: 2, unit: 'ud' }],
+            materialsPendingReview: 1,
+            completedVisits: 2,
+            incompleteVisits: 1,
+            missingReports: 1,
+            unreviewedReports: 0,
+            pendingBillingDecisions: 1,
+          },
           items: [
             {
               key: 'stage',
@@ -74,7 +138,7 @@ describe('completed-work billing adapter', () => {
       urls
         .find(({ pathname }) => pathname.endsWith('/estimate_publications'))
         ?.searchParams.get('select'),
-    ).toBe('estimate_id,total:snapshot->agreement->price->totalCents')
+    ).toBe('estimate_id,total:snapshot->agreement->price->totalCents,snapshot')
   })
 
   it('does not infer an empty queue when the source evidence fails', async () => {

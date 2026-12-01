@@ -18,6 +18,7 @@ import { newId, useTenantData } from '@/shared/store/store'
 import { useAiAccess, useAiCredits } from '../application/ai-access'
 import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
+import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
@@ -126,6 +127,8 @@ export function AiChatPanel({
   const completedProposals = useRef(new Set<string>())
   const transcripts = useRef(new Map<string, string>())
   const dismissedFailedTurns = useRef(new Set<string>())
+  const historyScope = `${tenantId}:${userId}`
+  const [restoredMessages] = useState(() => readChatHistory(historyScope))
   const clientProgress = useRef(
     new Map<string, { fingerprint: string; values: ClientProgress['values'] }>(),
   )
@@ -181,6 +184,7 @@ export function AiChatPanel({
     [tenantId],
   )
   const chat = useChat({
+    messages: restoredMessages,
     transport,
     onData: (part) => {
       if (part.type !== 'data-transcription') return
@@ -352,6 +356,9 @@ export function AiChatPanel({
   useEffect(() => {
     if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
   }, [completedClientProposalId])
+  useEffect(() => {
+    persistChatHistory(historyScope, chat.messages)
+  }, [chat.messages, historyScope])
   const completedEstimateToolIds = estimateReviews?.completedToolIds
   useEffect(() => {
     for (const id of completedEstimateToolIds ?? []) completedProposals.current.add(id)
@@ -699,6 +706,7 @@ export function AiChatPanel({
                   onPress={() => {
                     chat.clearError()
                     chat.setMessages([])
+                    clearChatHistory(historyScope)
                     setApplied(new Set())
                     clientProgress.current.clear()
                     completedProposals.current.clear()

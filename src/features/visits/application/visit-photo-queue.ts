@@ -2,6 +2,11 @@ import type { VisitPhotoPhase } from '../infrastructure/visit-photo-repository'
 
 const databaseName = 'abaco-visit-evidence'
 const storeName = 'pending-photos'
+const visitPhotosChanged = 'menoslios:visit-photo-queue-changed'
+
+function changed() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(visitPhotosChanged))
+}
 
 export type PendingVisitPhoto = {
   key: string
@@ -94,15 +99,18 @@ export async function listPendingVisitPhotos(userId: string, tenantId: string, v
 
 export async function savePendingVisitPhoto(photo: PendingVisitPhoto) {
   await withStore<IDBValidKey>('readwrite', (store) => store.put(photo))
+  changed()
 }
 
 export async function removePendingVisitPhoto(key: string) {
   await withStore<undefined>('readwrite', (store) => store.delete(key))
+  changed()
 }
 
 export async function clearPendingVisitPhotos() {
   if (typeof indexedDB === 'undefined') return
   await withStore<undefined>('readwrite', (store) => store.clear())
+  changed()
 }
 
 export async function countPendingVisitPhotos(userId: string, tenantId: string) {
@@ -123,8 +131,6 @@ export async function countPendingVisitPhotos(userId: string, tenantId: string) 
   return counts
 }
 
-const visitPhotosChanged = 'menoslios:visit-photo-queue-changed'
-
 export function listenForPendingVisitPhotoChanges(callback: () => void) {
   window.addEventListener(visitPhotosChanged, callback)
   return () => window.removeEventListener(visitPhotosChanged, callback)
@@ -137,5 +143,5 @@ export async function savePendingVisitPhotoBatch(photos: readonly PendingVisitPh
   await withStore<IDBValidKey>('readwrite', (store) => {
     return rest.reduce((_, photo) => store.add(photo), store.add(first))
   })
-  window.dispatchEvent(new Event(visitPhotosChanged))
+  changed()
 }
