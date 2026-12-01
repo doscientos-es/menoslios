@@ -19,6 +19,12 @@ const requestInput = z.discriminatedUnion('task', [
   z.object({ task: z.literal('receipt'), document: documentInput }).strict(),
   z
     .object({
+      task: z.literal('supplier-catalog'),
+      document: documentInput.extend({ mimeType: z.literal('application/pdf') }),
+    })
+    .strict(),
+  z
+    .object({
       task: z.literal('visit-report'),
       visitId: z.string().uuid(),
       note: z.string().max(visitReportSourceLimit).trim(),

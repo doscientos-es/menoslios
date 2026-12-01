@@ -16,11 +16,7 @@ export const visitReportReservation = z.discriminatedUnion('status', [
 type Dependencies = {
   origin: string
   authenticate: (token: string) => Promise<string | null>
-  reserve: (
-    tenantId: string,
-    userId: string,
-    task: Exclude<AiRequest['task'], 'visit-report'>,
-  ) => Promise<Reservation>
+  reserve: (tenantId: string, userId: string, task: 'estimate' | 'receipt') => Promise<Reservation>
   reserveVisitReport?: (
     tenantId: string,
     userId: string,
@@ -66,7 +62,12 @@ export function createAiHandler(dependencies: Dependencies) {
         reservation = result.status
         if (result.status === 'allowed') visitTitle = result.title
       } else {
-        reservation = await dependencies.reserve(tenantId, userId, input.task)
+        // Both document extraction tools require office access and consume the same AI credits.
+        reservation = await dependencies.reserve(
+          tenantId,
+          userId,
+          input.task === 'supplier-catalog' ? 'receipt' : input.task,
+        )
       }
     } catch {
       return reply(response, 503, { error: 'unavailable' })
