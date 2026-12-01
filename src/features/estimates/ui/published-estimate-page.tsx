@@ -5,18 +5,18 @@ import {
   PageHeaderActions,
   PageHeaderHeading,
   PageHeaderTitle,
-  toast,
 } from '@doscientos/ui'
-import { EnvelopeSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { MaterialShortages } from '@/features/catalog'
 import { findContractForEstimate } from '@/features/contracts/application/contract-actions'
 import { convertAcceptedEstimate, findWorkOrderForEstimate } from '@/features/work-orders'
 import type { Client, Estimate, TenantData } from '@/shared/domain/types'
+import { useActionLock } from '@/shared/lib/use-action-lock'
+import { browserOnline } from '@/shared/lib/use-browser-online'
 import { StatusBadge } from '@/shared/ui/status-badge'
 
 import {
@@ -25,6 +25,7 @@ import {
   loadPublishedEstimate,
 } from '../application/estimate-publication-actions'
 import { estimateCanBeReminded } from '../domain/estimate-reminder'
+import { EstimateChangeRequestInbox } from './estimate-change-request-inbox'
 import { EstimateContractConversion } from './estimate-contract-conversion'
 import { EstimateDesignWorkspace } from './estimate-design-workspace'
 import { EstimateOptionsMenu } from './estimate-options-menu'
@@ -39,22 +40,29 @@ export function PublishedEstimatePage({
   tenantId,
   ledger,
   actions,
-  approvalButton,
+  approval,
 }: {
   estimate: Estimate
   client: Client | undefined
   tenantId: string
   ledger: TenantData['ledger']
   actions: Pick<EstimateDocumentActions, 'copyPublicLink' | 'sendByEmail' | 'sendByWhatsapp'>
-  approvalButton: ReactNode
+  approval?: { pending: boolean; run: () => Promise<void> } | undefined
 }) {
   const estimateId = estimate.id
   const accepted = estimate.status === 'accepted'
   const role = useSession()?.role
+  const canEdit = can(role, 'estimates:write')
   const navigate = useNavigate()
   const { documentRef, print } = useEstimatePrint()
   const [converting, setConverting] = useState(false)
-  const conversionOperationId = useRef<string | null>(null)
+  const planningLock = useActionLock()
+  const conversionOperation = useRef<{ estimateKey: string; id: string } | null>(null)
+  const estimateKey = `${tenantId}:${estimateId}`
+  const [planningError, setPlanningError] = useState<{
+    estimateKey: string
+    message: string
+  } | null>(null)
   const publication = useQuery({
     queryKey: ['estimate-publication', tenantId, estimateId],
     queryFn: () => loadPublishedEstimate(tenantId, estimateId),
@@ -75,29 +83,45 @@ export function PublishedEstimatePage({
     enabled: accepted && can(role, 'estimates:write'),
   })
 
-  async function convertToWork() {
-    if (converting) return
+  async function openWorkPlanning() {
+    if (!canPlanWork || !planningLock.acquire()) return
     setConverting(true)
-    conversionOperationId.current ??= crypto.randomUUID()
+    setPlanningError(null)
     try {
+      if (!browserOnline()) {
+        setPlanningError({
+          estimateKey,
+          message:
+            'No tienes conexión. Cuando vuelvas a estar en línea, pulsa «Programar trabajo».',
+        })
+        return
+      }
+      // The RPC returns the existing job atomically, even if the separate read failed.
+      if (conversionOperation.current?.estimateKey !== estimateKey) {
+        conversionOperation.current = { estimateKey, id: crypto.randomUUID() }
+      }
       const workOrderId = await convertAcceptedEstimate(
         tenantId,
         estimateId,
-        conversionOperationId.current,
+        conversionOperation.current.id,
       )
-      toast.success('Trabajo creado desde el presupuesto aceptado')
-      void navigate({
+      await navigate({
         to: '/trabajos/$workOrderId',
         params: { workOrderId },
         hash: 'planificacion',
+        hashScrollIntoView: false,
       })
     } catch (error) {
-      toast.error('No se pudo crear el trabajo', {
-        description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
+      setPlanningError({
+        estimateKey,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Vuelve a pulsar «Programar trabajo». Si el trabajo ya existe, se abrirá sin duplicarlo.',
       })
-      await existingWork.refetch()
     } finally {
       setConverting(false)
+      planningLock.release()
     }
   }
 
@@ -123,7 +147,7 @@ export function PublishedEstimatePage({
   const contractId = accepted ? existingContract.data : null
   const { automaticContract, conversionDestination } = snapshot.estimate
   const canPlanWork = accepted && conversionDestination !== 'contract' && can(role, 'work:write')
-  const emailIsPrimary = !workId && !contractId && !canPlanWork
+  const canRemind = canEdit && estimateCanBeReminded(estimate)
 
   const manualApproval = accepted ? manualAcceptance.data : null
 
@@ -139,8 +163,7 @@ export function PublishedEstimatePage({
           </p>
         </PageHeaderHeading>
         <PageHeaderActions>
-          {approvalButton}
-          {can(role, 'estimates:write') && estimateCanBeReminded(estimate) ? (
+          {canRemind ? (
             <EstimateReminderDialog
               key={`${tenantId}:${estimateId}`}
               estimateId={estimateId}
@@ -153,17 +176,14 @@ export function PublishedEstimatePage({
             <Link
               to="/trabajos/$workOrderId"
               params={{ workOrderId: workId }}
-              {...(conversionDestination !== 'contract' ? { hash: 'planificacion' } : {})}
+              {...(canPlanWork ? { hash: 'planificacion', hashScrollIntoView: false } : {})}
               className={buttonVariants()}
             >
-              {conversionDestination !== 'contract' ? 'Planear trabajo' : 'Abrir trabajo'}
+              {canPlanWork ? 'Programar trabajo' : 'Abrir trabajo'}
             </Link>
           ) : canPlanWork ? (
-            <Button
-              isDisabled={converting || existingWork.isPending || existingWork.isError}
-              onPress={() => void convertToWork()}
-            >
-              {converting ? 'Preparando trabajo…' : 'Planear trabajo'}
+            <Button isDisabled={converting} onPress={() => void openWorkPlanning()}>
+              {converting ? 'Preparando trabajo…' : 'Programar trabajo'}
             </Button>
           ) : null}
           {contractId ? (
@@ -171,33 +191,32 @@ export function PublishedEstimatePage({
               Abrir contrato
             </Link>
           ) : null}
-          {emailIsPrimary ? (
-            <Button
-              aria-label="Enviar por email"
-              className="max-sm:min-h-11"
-              onPress={() => void actions.sendByEmail()}
-            >
-              <EnvelopeSimple aria-hidden="true" className="size-4" />
-              Enviar por email
-            </Button>
-          ) : null}
           <EstimateOptionsMenu
             estimateId={estimateId}
             draft={false}
-            onCopyLink={actions.copyPublicLink}
-            onSendWhatsapp={actions.sendByWhatsapp}
-            {...(!emailIsPrimary ? { onSendEmail: actions.sendByEmail } : {})}
+            canEdit={canEdit}
+            approval={approval}
+            {...(canEdit
+              ? {
+                  onCopyLink: actions.copyPublicLink,
+                  onSendWhatsapp: actions.sendByWhatsapp,
+                  ...(client?.email?.trim() ? { onSendEmail: actions.sendByEmail } : {}),
+                }
+              : {})}
             onPrint={print}
           />
         </PageHeaderActions>
       </PageHeader>
-      {accepted && conversionDestination !== 'contract' && existingWork.isError ? (
-        <div role="alert" className="space-y-2 text-sm">
-          <p>No se pudo comprobar si el presupuesto ya tiene un trabajo.</p>
-          <Button variant="outline" onPress={() => void existingWork.refetch()}>
-            Reintentar
-          </Button>
+      {canPlanWork && planningError?.estimateKey === estimateKey ? (
+        <div role="alert" className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
+          <p className="font-medium">No se pudo abrir la planificación.</p>
+          <p className="text-muted-foreground mt-1">
+            Tu presupuesto sigue aceptado. {planningError.message}
+          </p>
         </div>
+      ) : null}
+      {canEdit ? (
+        <EstimateChangeRequestInbox tenantId={tenantId} estimateId={estimateId} client={client} />
       ) : null}
       {accepted && can(role, 'catalog:read') ? <MaterialShortages estimateId={estimateId} /> : null}
       {manualApproval || estimate.emailSentAt ? (
@@ -271,7 +290,12 @@ export function PublishedEstimatePage({
         tenant={snapshot.tenant}
         documentRef={documentRef}
       />
-      <EstimatePaymentMilestones estimate={snapshot.estimate} ledger={ledger} readOnly />
+      <EstimatePaymentMilestones
+        estimate={snapshot.estimate}
+        ledger={ledger}
+        readOnly
+        accepted={accepted}
+      />
     </div>
   )
 }

@@ -159,7 +159,15 @@ describe('TeamSection', () => {
     const html = renderToStaticMarkup(<TeamSection tenantId="company" />)
     expect(html).toContain('Electricidad · Fontanería')
     expect(html).toContain('Sin funciones asignadas')
-    const profile = renderToStaticMarkup(<TeamSection tenantId="company" personId="ana" />)
+    const profile = renderToStaticMarkup(
+      <TeamSection
+        tenantId="company"
+        personId="ana"
+        personTeams={[{ id: 'north', name: 'Equipo norte' }]}
+      />,
+    )
+    expect(profile).toContain('aria-label="Organización del equipo"')
+    expect(profile).toContain('/trabajadores?equipo=north')
     expect(profile).toContain('Electricidad · Fontanería')
     expect(profile).toContain('Editar funciones de Ana')
     expect(profile).toContain('Rol en la empresa')

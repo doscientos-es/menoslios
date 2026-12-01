@@ -14,7 +14,7 @@ export {
   catalogQuote,
   formatEuros,
   withModulePrice,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   paidPlans,
   planCatalog,
   planInfo,
@@ -24,6 +24,7 @@ export {
   SCALE_PLAN_MIN_MEMBERS,
 } from './domain/plans'
 export type { BillingTerms, CatalogRate, Interval, PaidPlan } from './domain/plans'
+export { standardOffer, standardOfferModules, type OfferModule } from './domain/standard-offer'
 export { BillingSection } from './ui/billing-section'
 export { PlanBanner } from './ui/plan-banner'
 export { PricingCatalog } from './ui/pricing-catalog'

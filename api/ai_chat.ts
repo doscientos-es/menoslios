@@ -4,7 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 
 import { createChatHandler } from '../server/ai/chat-http.js'
 import { streamChat } from '../server/ai/chat-provider.js'
-import { transcribeChatAudio } from '../server/ai/chat-transcription.js'
+import { transcribeChatAudio, transcribeChatDictation } from '../server/ai/chat-transcription.js'
+import { visitReportReservation } from '../server/ai/http.js'
 import { aiAppOrigin, aiConfig } from '../server/ai/provider-config.js'
 import { reply } from '../server/visit-report-pdf/http.js'
 
@@ -22,6 +23,7 @@ export default async function handler(request: IncomingMessage, response: Server
   return createChatHandler({
     origin,
     audioAllowed: true,
+    transcribeDictation: (data, signal) => transcribeChatDictation(data, ai, signal),
     ...(ai.provider === 'openai' && {
       transcribe: (data, signal) => transcribeChatAudio(data, ai.apiKey, signal),
     }),
@@ -38,6 +40,16 @@ export default async function handler(request: IncomingMessage, response: Server
       if (error || (data !== 'allowed' && data !== 'forbidden' && data !== 'limit'))
         throw new Error('reservation_unavailable')
       return data
+    },
+    reserveVisitDictation: async (tenantId, userId, visitId) => {
+      const { data, error } = await admin.rpc('reserve_ai_visit_report', {
+        p_tenant: tenantId,
+        p_user: userId,
+        p_visit: visitId,
+      })
+      const parsed = visitReportReservation.safeParse(data)
+      if (error || !parsed.success) throw new Error('reservation_unavailable')
+      return parsed.data.status
     },
     stream: (messages, context, signal) => streamChat(messages, ai, context, signal),
   })(request, response)

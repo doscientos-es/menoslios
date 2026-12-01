@@ -12,7 +12,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: vi.fn(),
   queryOptions: (value: unknown) => value,
 }))
-vi.mock('@tanstack/react-router', () => ({ useSearch: search }))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: vi.fn(), useSearch: search }))
 vi.mock('@/features/auth', () => ({ useSession: () => ({ tenantId: 'tenant-a' }) }))
 vi.mock('@doscientos/ui', async (importOriginal) => {
   const ui = await importOriginal<typeof UI>()
@@ -26,11 +26,44 @@ vi.mock('@doscientos/ui', async (importOriginal) => {
 
 import { GoogleCalendarPermissionError } from '../application/google-calendar-actions'
 import { GoogleCalendarSettings } from './google-calendar-settings'
+import { GoogleContactsSettings } from './google-contacts-settings'
 import { StripeConnectSettings } from './stripe-connect-settings'
 
 beforeEach(() => {
   dialog.open = false
   search.mockReturnValue({})
+})
+
+describe('Google Contacts settings', () => {
+  const render = () => renderToStaticMarkup(<GoogleContactsSettings tenantId="tenant-a" />)
+
+  it('shows the integration while in testing, without offering an unavailable connection', () => {
+    query.mockReturnValue({ data: { enabled: false, connected: false } })
+    const card = render()
+    expect(card).toContain('Contactos de Google')
+    expect(card).toContain('/integraciones/google-contacts-logo.png')
+    expect(card).toContain('Conexión pendiente')
+    expect(card).not.toContain('Importar desde Google')
+    expect(card).not.toContain('Continuar con Google')
+  })
+
+  it('offers the same import flow from the integration card and from the Clients link', () => {
+    query.mockReturnValue({ data: { enabled: true, connected: false } })
+    const card = render()
+    expect(card.slice(card.indexOf('data-slot="card-footer"'))).toContain('Importar desde Google')
+    search.mockReturnValue({ tab: 'integraciones', contacts: 'importar' })
+    dialog.open = true
+    const importView = render()
+    expect(importView).toContain('Continuar con Google')
+    expect(importView).toContain('No se copia nada hasta que confirmes')
+  })
+
+  it('offers a retry instead of connecting with a stale status', () => {
+    query.mockReturnValue({ data: { enabled: true, connected: false }, isError: true })
+    const card = render()
+    expect(card.slice(card.indexOf('data-slot="card-footer"'))).toContain('Reintentar')
+    expect(card).not.toContain('Importar desde Google')
+  })
 })
 
 describe('Stripe settings', () => {

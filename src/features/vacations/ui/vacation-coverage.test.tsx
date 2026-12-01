@@ -40,4 +40,13 @@ describe('vacation coverage', () => {
     expect(html).toContain('Revisa su cobertura en la agenda')
     expect(html).not.toContain('Asignar y registrar cambio')
   })
+
+  it('clearly confirms when no future visits need coverage', () => {
+    mocks.visits = []
+    const html = renderToStaticMarkup(
+      <VacationCoverage tenantId="tenant" requestId="request" approved={false} />,
+    )
+    expect(html).toContain('Agenda libre')
+    expect(html).toContain('No hay visitas futuras afectadas.')
+  })
 })

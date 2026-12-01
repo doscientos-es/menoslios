@@ -156,7 +156,7 @@ export function catalogFromRow(row: Row): CatalogItem {
     kind: str(row.kind) as CatalogItem['kind'],
     category: str(row.category),
     unit: str(row.unit),
-    unitPriceCents: num(row.unit_price_cents),
+    unitPriceCents: row.unit_price_cents == null ? null : num(row.unit_price_cents),
   }
 }
 

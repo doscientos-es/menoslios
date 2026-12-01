@@ -71,7 +71,11 @@ function LegacyWorkOrdersPage() {
   const search = useSearch({ from: '/trabajos' })
   const navigate = useNavigate({ from: '/trabajos' })
   const page = search.pagina ?? 0
-  const legacyFilters = { equipo: search.equipo, estado: search.estado }
+  const legacyFilters = {
+    equipo: search.equipo,
+    estado: search.estado,
+    ...(search.sinProgramar ? { sinProgramar: search.sinProgramar } : {}),
+  }
   const teams = useQuery(workTeamsQuery(tenant.id))
   const orders = useQuery({
     queryKey: ['work-orders', tenant.id, page, legacyFilters],
@@ -79,7 +83,7 @@ function LegacyWorkOrdersPage() {
   })
   const teamLabelById = new Map((teams.data ?? []).map((team) => [team.id, workTeamLabel(team)]))
   const clientById = new Map(clients.map((client) => [client.id, client.name]))
-  const filtered = Boolean(search.equipo || search.estado)
+  const filtered = Boolean(search.equipo || search.estado || search.sinProgramar)
   const setSearch = (next: WorkSearch) =>
     void navigate({
       to: '/trabajos',
@@ -87,6 +91,7 @@ function LegacyWorkOrdersPage() {
         ...previous,
         equipo: next.equipo,
         estado: next.estado,
+        sinProgramar: next.sinProgramar,
         pagina: next.pagina,
       }),
     })
@@ -126,11 +131,15 @@ function LegacyWorkOrdersPage() {
               setSearch({
                 ...search,
                 estado: (value || undefined) as WorkSearch['estado'],
+                sinProgramar: undefined,
                 pagina: undefined,
               })
             }
           />
         </div>
+        {search.sinProgramar === 'si' ? (
+          <p className="text-muted-foreground text-sm">Solo trabajos sin fecha de inicio.</p>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <output aria-live="polite" className="text-muted-foreground">
             {orders.isError

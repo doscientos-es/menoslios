@@ -8,7 +8,7 @@ import { billingCatalogQuery } from '../application/billing-actions'
 import {
   catalogQuote,
   formatEuros,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   planInfo,
   smallestRateFor,
   type BillingTerms,
@@ -74,7 +74,8 @@ export function PricingCatalog({
             id={headcountId}
             className="w-36"
             type="number"
-            min={actualMembers}
+            min={Math.min(actualMembers, MAX_BILLING_SEATS)}
+            max={MAX_BILLING_SEATS}
             step={1}
             value={headcount ?? String(actualMembers)}
             onChange={(event) => setHeadcount(event.currentTarget.value)}
@@ -97,7 +98,7 @@ export function PricingCatalog({
           </Tabs>
         )}
       </div>
-      {members > MAX_SCALE_PLAN_MEMBERS ? (
+      {members > MAX_BILLING_SEATS ? (
         <CustomPlanCard />
       ) : rate && plan && terms ? (
         <PlanOptionCard

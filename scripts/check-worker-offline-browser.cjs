@@ -16,12 +16,19 @@ async function run() {
   const browser = await chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
     ...(process.env.CHROMIUM_RESTRICTED === '1'
-      ? { args: ['--no-zygote', '--single-process', '--disable-gpu'] }
+      ? {
+          args: [
+            '--no-zygote',
+            '--single-process',
+            '--disable-gpu',
+            '--disable-software-rasterizer',
+          ],
+        }
       : {}),
   })
   try {
     const context = await browser.newContext({
-      viewport: { width: 320, height: 740 },
+      viewport: { width: 390, height: 740 },
       serviceWorkers: 'block',
     })
     const user = {
@@ -172,6 +179,7 @@ async function run() {
       page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), draftKey)
     await page.goto(`${origin}/mi-jornada`)
     const preparation = page.getByRole('region', { name: 'Jornada sin conexión' })
+    await preparation.locator('summary').click()
     await preparation.getByText(/mantén Mi jornada abierta/i).waitFor()
     assert.equal(
       await preparation.getByRole('checkbox', { name: /Guardar en este dispositivo/ }).isChecked(),
@@ -183,12 +191,22 @@ async function run() {
     const card = page.getByRole('article', { name: 'Inspección sin cobertura' })
     await setOffline(true)
     assert.equal(await card.getByRole('button', { name: 'Completar visita' }).isDisabled(), true)
-    await card.getByRole('button', { name: 'Abrir parte' }).click()
+    await page
+      .getByRole('region', { name: 'Visita en curso' })
+      .getByRole('button', { name: 'Abrir parte' })
+      .click()
+    await page.getByText('No se pueden iniciar ni completar visitas.', { exact: false }).waitFor()
+    await card
+      .getByText('Copia del dispositivo · no se puede comprobar en la empresa sin conexión.', {
+        exact: true,
+      })
+      .waitFor()
+    assert.equal(await card.getByText(/Guardado en la empresa/).count(), 0)
     const note = card.getByRole('textbox', { name: 'Notas del técnico' })
     await note.fill('Trabajo guardado sin conexión')
     await card.getByRole('button', { name: 'Guardar para enviar' }).click()
     await card
-      .getByText('Pendiente de enviar · todavía no recibido por la empresa.', { exact: true })
+      .getByText('Esperando conexión · el parte sigue en este dispositivo.', { exact: true })
       .waitFor()
     const first = await readDraft()
     assert.equal(first.delivery, 'queued')
@@ -251,6 +269,7 @@ async function run() {
     await page.getByRole('button', { name: 'Cambiar a Segunda empresa' }).click()
     await page.getByRole('button', { name: 'Cambiar a Primera empresa' }).waitFor()
     await page.getByRole('link', { name: 'Mi jornada', exact: true }).click()
+    await preparation.locator('summary').click()
     await preparation.getByRole('button', { name: 'Preparar jornada sin conexión' }).waitFor()
     assert.equal(await page.getByText('Segundo cambio que aún no se envía').count(), 0)
     assert.equal(await preparation.getByText(/Copia preparada/).count(), 0)

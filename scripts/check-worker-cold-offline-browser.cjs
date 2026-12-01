@@ -193,6 +193,7 @@ async function run() {
 
     await page.goto(`${origin}/mi-jornada`)
     const settings = page.getByRole('region', { name: 'Jornada sin conexión' })
+    await settings.locator('summary').click()
     await settings.getByRole('checkbox', { name: /Guardar en este dispositivo/ }).press('Space')
     await settings
       .getByRole('checkbox', { name: /Enviar los partes pendientes al volver/ })

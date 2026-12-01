@@ -46,9 +46,15 @@ vi.mock('@doscientos/ui', () => ({
   ConfirmDialog: confirm,
 }))
 vi.mock('@phosphor-icons/react', () => ({
+  ArrowUpRight: () => null,
+  Camera: () => null,
+  Check: () => null,
+  PencilSimple: () => null,
+  ShieldCheck: () => null,
   TrashIcon: () => null,
   UploadSimple: () => null,
   UserPlusIcon: () => null,
+  UsersThree: () => null,
   UsersThreeIcon: () => null,
 }))
 vi.mock('@/features/auth', async (importOriginal) => ({
@@ -132,7 +138,9 @@ describe('team invitation dialog', () => {
     field.mock.calls.find(([props]) => props.label === 'Correo')?.[0].onChange('ana@example.com')
     render()
     expect(dialogProps().submitDisabled).toBe(true)
-    field.mock.calls.find(([props]) => props.label === 'DNI')?.[0].onChange('12345678Z')
+    field.mock.calls
+      .find(([props]) => props.label === 'DNI u otro documento')?.[0]
+      .onChange('12345678Z')
     render()
     expect(dialogProps().submitDisabled).toBe(false)
     expect(dialogProps().isDirty).toBe(true)
@@ -184,11 +192,11 @@ describe('team invitation dialog', () => {
     const removeButton = button.mock.calls.find(
       ([props]) => props['aria-label'] === 'Quitar a Ana del equipo',
     )?.[0]
-    expect(removeButton).toMatchObject({ variant: 'destructive' })
+    expect(removeButton).toBeDefined()
     expect(remove).not.toHaveBeenCalled()
     removeButton.onPress()
     render('manage', 'ana')
-    expect(confirm.mock.calls[0]?.[0].open).toBe(true)
+    expect(confirm.mock.calls[0]?.[0]).toMatchObject({ open: true, destructive: true })
     confirm.mock.calls[0]?.[0].onConfirm()
     await vi.waitFor(() =>
       expect(render('manage', 'ana')).toContain('No se pudo quitar a la persona.'),

@@ -3,7 +3,7 @@ import { Badge } from '@doscientos/ui'
 import type { WorkOrderStatus } from '../application/work-order-actions'
 
 export const workStatusLabels: Record<WorkOrderStatus, string> = {
-  ready: 'Pendiente de preparar',
+  ready: 'Pendiente de programar',
   scheduled: 'Programado',
   in_progress: 'En curso',
   completed: 'Completado',

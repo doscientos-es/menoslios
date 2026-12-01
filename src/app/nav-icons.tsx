@@ -14,6 +14,9 @@ import {
   Wallet,
   Wrench,
 } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
+
+import type { NavigationIcon } from './navigation-model'
 
 const cls = 'size-[18px] shrink-0'
 
@@ -33,4 +36,4 @@ export const navIcons = {
   contracts: <Handshake aria-hidden="true" className={cls} />,
   settings: <GearSix aria-hidden="true" className={cls} />,
   personalize: <Palette aria-hidden="true" className={cls} />,
-} as const
+} satisfies Record<NavigationIcon, ReactNode>

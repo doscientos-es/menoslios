@@ -2,17 +2,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadWorkTargetOptions } from './work-order-repository'
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), select: vi.fn(), eq: vi.fn(), order: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  from: vi.fn(),
+  select: vi.fn(),
+  eq: vi.fn(),
+  in: vi.fn(),
+  order: vi.fn(),
+}))
 vi.mock('@/shared/lib/supabase/client', () => ({
   createBrowserSupabaseClient: () => ({ from: mocks.from }),
 }))
 
 beforeEach(() => {
   vi.clearAllMocks()
-  const query = { select: mocks.select, eq: mocks.eq, order: mocks.order }
+  const query = { select: mocks.select, eq: mocks.eq, in: mocks.in, order: mocks.order }
   mocks.from.mockReturnValue(query)
   mocks.select.mockReturnValue(query)
   mocks.eq.mockReturnValue(query)
+  mocks.in.mockReturnValue(query)
 })
 
 describe('work centre options', () => {
@@ -28,6 +35,7 @@ describe('work centre options', () => {
       ['client_id', 'client'],
       ['active', true],
     ])
+    expect(mocks.in).toHaveBeenCalledExactlyOnceWith('kind', ['service', 'both'])
   })
 
   it('returns an empty centre list without inventing a target', async () => {

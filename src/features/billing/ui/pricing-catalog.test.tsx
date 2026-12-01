@@ -57,6 +57,32 @@ it('shows the annual base and additional-person prices for the requested capacit
   expect(html).not.toContain('tramos')
 })
 
+it.each([
+  [201, 1_954_800],
+  [1000, 9_625_200],
+])('offers annual billing in settings for %s people', (actualMembers, net) => {
+  const action = vi.fn(() => null)
+  renderToStaticMarkup(
+    <QueryClientProvider client={catalogClient()}>
+      <PricingCatalog actualMembers={actualMembers} renderAction={action} />
+    </QueryClientProvider>,
+  )
+  expect(action).toHaveBeenCalledWith(
+    expect.objectContaining({ seats: actualMembers, net_cents: net }),
+    expect.objectContaining({ id: 'standard' }),
+  )
+})
+
+it('does not expose checkout when a company exceeds 1000 people', () => {
+  const action = vi.fn(() => null)
+  renderToStaticMarkup(
+    <QueryClientProvider client={catalogClient()}>
+      <PricingCatalog actualMembers={1001} renderAction={action} />
+    </QueryClientProvider>,
+  )
+  expect(action).not.toHaveBeenCalled()
+})
+
 it('lists the pilot surcharge separately from the amount sent to plan checkout', () => {
   const queryClient = catalogClient()
   const action = vi.fn(() => null)

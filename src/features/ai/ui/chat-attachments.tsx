@@ -1,14 +1,25 @@
 import { AttachmentPrimitive, ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react'
-import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@doscientos/ui'
-import { Camera, Image, Microphone, Paperclip, Stop, X } from '@phosphor-icons/react'
+import {
+  Button,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@doscientos/ui'
+import { Camera, Image, Microphone, Paperclip, Stop, Waveform, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import { prepareChatAudio, prepareChatImage } from '../application/prepare-chat-attachment'
 import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-limits'
+import { ChatCamera } from './chat-camera'
+import { ChatDictation } from './chat-dictation'
+import { useChatDictation } from './use-chat-dictation'
+import { useCloudChatDictation } from './use-cloud-chat-dictation'
 
 const imageTypes = 'image/jpeg,image/png,image/webp'
+const attachmentActionClass = 'min-h-11 gap-2.5 px-2.5 py-2 md:min-h-10'
 const recordingTime = maxChatAudioSeconds * 1000 - 400
 
 type Recording = {
@@ -80,28 +91,45 @@ function AttachmentPreview() {
 }
 
 export function ChatAttachments({
+  tenantId,
   busy,
   onProcessingChange,
+  onDictationChange,
+  onTranscript,
+  onCloudRequest,
   action,
 }: {
+  tenantId: string
   busy: boolean
   onProcessingChange: (processing: boolean) => void
+  onDictationChange: (active: boolean) => void
+  onTranscript: (text: string) => void
+  onCloudRequest: () => void
   action?: ReactNode
 }) {
   const aui = useAui()
+  const dictation = useChatDictation({ onActiveChange: onDictationChange, onTranscript })
+  const cloud = useCloudChatDictation({
+    tenantId,
+    onActiveChange: onDictationChange,
+    onTranscript,
+    onRequest: onCloudRequest,
+  })
   const count = useAuiState((state) => state.composer.attachments.length)
-  const [audioAllowed, setAudioAllowed] = useState<boolean | null>(null)
+  const [audioAllowed, setAudioAllowed] = useState(false)
+  const [dictationAllowed, setDictationAllowed] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [recording, setRecording] = useState<'idle' | 'starting' | 'active'>('idle')
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
   const imageInput = useRef<HTMLInputElement>(null)
-  const cameraInput = useRef<HTMLInputElement>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const audioInput = useRef<HTMLInputElement>(null)
   const locked = useRef(false)
   const capture = useRef<Recording | null>(null)
   const mounted = useRef(true)
   const canRecord = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+  const canDictateInCloud = canRecord && dictationAllowed
 
   useEffect(() => {
     mounted.current = true
@@ -118,8 +146,13 @@ export function ChatAttachments({
           headers: { Authorization: `Bearer ${data.session.access_token}` },
           signal: abort.signal,
         })
-        const result = response.ok ? ((await response.json()) as { audioAllowed?: boolean }) : null
-        if (!abort.signal.aborted) setAudioAllowed(result?.audioAllowed === true)
+        const result = response.ok
+          ? ((await response.json()) as { audioAllowed?: boolean; dictationAllowed?: boolean })
+          : null
+        if (!abort.signal.aborted) {
+          setAudioAllowed(result?.audioAllowed === true)
+          setDictationAllowed(result?.dictationAllowed === true)
+        }
       } catch {
         if (!abort.signal.aborted) setAudioAllowed(false)
       }
@@ -244,6 +277,22 @@ export function ChatAttachments({
     if (!busy) void addFiles(files, kind)
   }
 
+  function openCloudDictation() {
+    if (busy || processing || !canDictateInCloud) return
+    if (dictation.phase !== 'idle') dictation.cancel()
+    dictation.dismissNotice()
+    cloud.open()
+  }
+
+  if (cloud.phase !== 'idle') return <ChatDictation mode="cloud" dictation={cloud} />
+  if (dictation.phase !== 'idle')
+    return (
+      <ChatDictation
+        dictation={dictation}
+        onCloudFallback={canDictateInCloud ? openCloudDictation : undefined}
+      />
+    )
+
   return (
     <div className="space-y-1">
       {count > 0 ? (
@@ -261,14 +310,19 @@ export function ChatAttachments({
         hidden
         onChange={(event) => pick(event.target, 'image')}
       />
-      <input
-        ref={cameraInput}
-        type="file"
-        accept={imageTypes}
-        capture="environment"
-        hidden
-        onChange={(event) => pick(event.target, 'image')}
-      />
+      {cameraOpen ? (
+        <ChatCamera
+          onClose={() => setCameraOpen(false)}
+          onChooseFiles={() => {
+            imageInput.current?.click()
+            setCameraOpen(false)
+          }}
+          onPhoto={(photo) => {
+            setCameraOpen(false)
+            if (!busy) void addFiles([photo], 'image')
+          }}
+        />
+      ) : null}
       {audioAllowed ? (
         <input
           ref={audioInput}
@@ -292,37 +346,67 @@ export function ChatAttachments({
               >
                 <Paperclip aria-hidden="true" className="size-5" />
               </Button>
-              <DropdownMenuContent placement="top start">
-                <DropdownMenuItem onAction={() => imageInput.current?.click()}>
-                  <Image aria-hidden="true" className="size-4" /> Elegir fotos
+              <DropdownMenuContent
+                placement="top start"
+                offset={8}
+                className="w-56 max-w-[calc(100vw-2rem)] min-w-0 p-1.5"
+                aria-label="Adjuntos de Lía"
+              >
+                <DropdownMenuItem
+                  className={attachmentActionClass}
+                  textValue="Elegir fotos"
+                  onAction={() => imageInput.current?.click()}
+                >
+                  <Image aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Elegir fotos</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onAction={() => cameraInput.current?.click()}>
-                  <Camera aria-hidden="true" className="size-4" /> Hacer una foto
+                <DropdownMenuItem
+                  className={attachmentActionClass}
+                  textValue="Hacer una foto"
+                  onAction={() => setCameraOpen(true)}
+                >
+                  <Camera aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Hacer una foto</span>
                 </DropdownMenuItem>
                 {audioAllowed ? (
-                  <DropdownMenuItem onAction={() => audioInput.current?.click()}>
-                    <Microphone aria-hidden="true" className="size-4" /> Adjuntar audio
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className={attachmentActionClass}
+                      textValue="Adjuntar audio"
+                      onAction={() => audioInput.current?.click()}
+                    >
+                      <Waveform aria-hidden="true" className="size-4 shrink-0" />
+                      <span>Adjuntar audio</span>
+                    </DropdownMenuItem>
+                    {canRecord ? (
+                      <DropdownMenuItem
+                        className={attachmentActionClass}
+                        textValue="Grabar nota de voz"
+                        onAction={() => void startRecording()}
+                      >
+                        <Microphone aria-hidden="true" className="size-4 shrink-0" />
+                        <span>Grabar nota de voz</span>
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
                 ) : null}
               </DropdownMenuContent>
             </DropdownMenuTrigger>
-            {audioAllowed && canRecord ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="min-h-11 min-w-11"
-                aria-label="Grabar audio"
-                isDisabled={busy || processing}
-                onPress={() => void startRecording()}
-              >
-                <Microphone aria-hidden="true" className="size-5" />
-              </Button>
-            ) : audioAllowed === false ? (
-              <span className="text-muted-foreground text-xs">
-                Voz no disponible; puedes escribir.
-              </span>
-            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label="Dictar mensaje"
+              isDisabled={busy || processing}
+              onPress={() => {
+                cloud.dismissNotice()
+                void dictation.start()
+              }}
+            >
+              <Microphone aria-hidden="true" className="size-5" />
+            </Button>
             {processing ? (
               <output className="text-muted-foreground text-xs">Preparando adjunto…</output>
             ) : null}
@@ -369,6 +453,35 @@ export function ChatAttachments({
         )}
         {action ? <div className="ml-auto shrink-0">{action}</div> : null}
       </div>
+      {dictation.notice || cloud.notice ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 pl-2 text-sm">
+          <output className="min-w-40 flex-1">{dictation.notice || cloud.notice}</output>
+          {canDictateInCloud ? (
+            <Button
+              type="button"
+              className="min-h-11"
+              variant="outline"
+              isDisabled={busy || processing}
+              onPress={openCloudDictation}
+            >
+              Dictar con IA
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label="Cerrar aviso de dictado"
+            onPress={() => {
+              dictation.dismissNotice()
+              cloud.dismissNotice()
+            }}
+          >
+            <X aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-destructive px-1 text-xs">
           {error}

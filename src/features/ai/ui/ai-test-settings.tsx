@@ -1,4 +1,14 @@
-import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@doscientos/ui'
+import { Sparkle } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -39,30 +49,34 @@ export function AiTestSettings({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Prueba de inteligencia artificial</CardTitle>
+    <Card variant="flat">
+      <CardHeader className="gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="bg-muted/60 flex size-11 shrink-0 items-center justify-center rounded-lg">
+            <Sparkle aria-hidden="true" className="text-primary size-6" />
+          </span>
+          {credits.data ? (
+            <Badge variant="neutral">
+              {credits.data.monthly_limit - credits.data.monthly_used} de{' '}
+              {credits.data.monthly_limit} créditos · {credits.data.extra_remaining} extra
+            </Badge>
+          ) : null}
+        </div>
+        <div className="space-y-1">
+          <CardTitle>
+            <h3>Prueba de IA</h3>
+          </CardTitle>
+          <CardDescription>Consulta de ejemplo · 1 crédito, incluso si falla.</CardDescription>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        {credits.data ? (
-          <p className="text-sm">
-            Créditos mensuales disponibles: {credits.data.monthly_limit - credits.data.monthly_used}{' '}
-            de {credits.data.monthly_limit}. Créditos extra: {credits.data.extra_remaining}.
-          </p>
-        ) : credits.isError ? (
+        {credits.isError ? (
           <p role="alert" className="text-destructive text-sm">
-            No se pudieron consultar tus créditos de IA.
+            No se pudo consultar el saldo.
           </p>
         ) : credits.data === null ? (
-          <p className="text-muted-foreground text-sm">La IA no está activa para tu usuario.</p>
+          <p className="text-muted-foreground text-sm">IA no activa para tu usuario.</p>
         ) : null}
-        <p className="text-muted-foreground text-sm">
-          Envía una pregunta de ejemplo sin datos reales. La prueba requiere acceso a IA y consume
-          una solicitud de tu cuota, incluso si falla después de reservarla.
-        </p>
-        <Button variant="outline" isDisabled={busy} onPress={() => void test()}>
-          {busy ? 'Probando…' : 'Probar IA'}
-        </Button>
         {message ? <output className="block text-sm">{message}</output> : null}
         {error ? (
           <p role="alert" className="text-destructive text-sm">
@@ -70,6 +84,11 @@ export function AiTestSettings({
           </p>
         ) : null}
       </CardContent>
+      <CardFooter className="mt-auto justify-end">
+        <Button variant="outline" isDisabled={busy} onPress={() => void test()}>
+          {busy ? 'Probando…' : 'Probar IA'}
+        </Button>
+      </CardFooter>
     </Card>
   )
 }

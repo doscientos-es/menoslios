@@ -28,6 +28,9 @@ describe('VacationRequestCard', () => {
     expect(html).toContain('9 de noviembre de 2026')
     expect(html).toContain('10 de noviembre de 2026')
     expect(html).toContain('Aprobada')
+    expect(html).toContain('2 días')
+    expect(html).toContain('Desde: 9 de noviembre de 2026')
+    expect(html).toContain('Hasta: 10 de noviembre de 2026')
     expect(html).toContain('Pol Administración')
     expect(html).toContain('Aprobada por el equipo.')
   })
@@ -48,5 +51,24 @@ describe('VacationRequestCard', () => {
     expect(html).not.toContain('<script>')
     expect(html).toContain('Pendiente')
     expect(html).not.toContain('Decisión de')
+  })
+
+  it('makes an open-ended request explicit without inventing its duration', () => {
+    const html = renderToStaticMarkup(
+      <VacationRequestCard
+        request={{
+          ...request,
+          endDate: null,
+          comment: '',
+          status: 'pending',
+          decidedAt: null,
+          decisionComment: '',
+        }}
+      />,
+    )
+    expect(html).toContain('Sin confirmar')
+    expect(html).toContain('Duración')
+    expect(html).toContain('pendiente')
+    expect(html).not.toContain('días')
   })
 })

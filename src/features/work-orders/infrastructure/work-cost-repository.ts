@@ -104,3 +104,16 @@ export async function reverseWorkCost(
     throw new Error(error?.message ?? 'No se pudo anular el coste.')
   return data
 }
+
+export async function reviewWorkCosts(
+  tenantId: string,
+  workOrderId: string,
+  expectedRevision: number,
+): Promise<void> {
+  const { error } = await createBrowserSupabaseClient().rpc('review_work_costs', {
+    p_tenant_id: tenantId,
+    p_work_order_id: workOrderId,
+    p_expected_revision: expectedRevision,
+  })
+  if (error) throw new Error(error.message)
+}

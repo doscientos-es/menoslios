@@ -61,25 +61,27 @@ describe('worker personal data', () => {
     invalidate.mockResolvedValue(undefined)
   })
 
-  it('warns only after successfully loading an existing worker without DNI', () => {
+  it('warns only after successfully loading an existing worker without a document', () => {
     query.mockReturnValue({ isPending: true })
-    expect(render()).not.toContain('Falta el DNI')
+    expect(render()).not.toContain('Falta el documento de identidad')
     query.mockReturnValue({ isError: true })
     expect(render()).toContain('No se pudieron cargar')
     query.mockReturnValue({ data: { dni: '', phone: '' } })
-    expect(render()).toContain('Falta el DNI')
+    expect(render()).toContain('Falta el documento de identidad')
     query.mockReturnValue({ data: { dni: '12345678Z', phone: '' } })
-    expect(render()).not.toContain('Falta el DNI')
+    expect(render()).not.toContain('Falta el documento de identidad')
   })
 
-  it('requires DNI and saves with an optional phone', async () => {
+  it('requires a document and saves with an optional phone', async () => {
     query.mockReturnValue({ data: { dni: '', phone: '' } })
     save.mockResolvedValue(undefined)
     render()
     button.mock.calls[0]?.[0].onPress()
     render()
     expect(dialog.mock.calls[0]?.[0].submitDisabled).toBe(true)
-    field.mock.calls.find(([props]) => props.label === 'DNI')?.[0].onChange('12345678Z')
+    field.mock.calls
+      .find(([props]) => props.label === 'DNI u otro documento')?.[0]
+      .onChange('12345678Z')
     render()
     expect(dialog.mock.calls[0]?.[0].submitDisabled).toBe(false)
     dialog.mock.calls[0]?.[0].onSubmit()

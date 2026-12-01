@@ -52,4 +52,18 @@ describe('settings sections', () => {
     })
     expect(defaultsSettingsValid({ ...form, defaultVatRate: '101' })).toBe(false)
   })
+
+  it('uses shared contact validation and accepts generic foreign tax identifiers', () => {
+    const valid = {
+      ...toForm(tenant),
+      taxId: ' DE-123 456 ',
+      email: 'facturas@empresa.museum',
+      phone: '+49 (30) 1234-5678',
+    }
+    expect(companySettingsValid(valid)).toBe(true)
+    expect(companySettingsValid({ ...valid, taxId: 'ID/123' })).toBe(false)
+    expect(companySettingsValid({ ...valid, email: 'facturas@empresa.c' })).toBe(false)
+    expect(companySettingsValid({ ...valid, phone: '600-ABC-456' })).toBe(false)
+    expect(companySettingsValid({ ...valid, phone: '1'.repeat(33) })).toBe(false)
+  })
 })

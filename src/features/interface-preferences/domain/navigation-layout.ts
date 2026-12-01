@@ -9,6 +9,7 @@ export type NavigationPreferences = {
   mobile: string[]
   desktopGroups: string[]
   desktopItems: string[]
+  desktopHidden: string[]
 }
 
 const mobileShortcutLimit = 4
@@ -17,6 +18,7 @@ export const defaultNavigationPreferences: NavigationPreferences = {
   mobile: [],
   desktopGroups: [],
   desktopItems: [],
+  desktopHidden: [],
 }
 
 function readOrder(value: unknown): string[] {
@@ -30,6 +32,7 @@ export function parseNavigationPreferences(value: unknown): NavigationPreference
     mobile: readOrder(prefs.mobile).slice(0, mobileShortcutLimit),
     desktopGroups: readOrder(prefs.desktopGroups),
     desktopItems: readOrder(prefs.desktopItems),
+    desktopHidden: readOrder(prefs.desktopHidden),
   }
 }
 
@@ -50,15 +53,22 @@ export function resolveNavigationLayout<T extends Destination>(
   mobileDefaults: readonly string[],
   prefs: NavigationPreferences,
 ) {
+  const desktop = orderBy(groups, prefs.desktopGroups, (group) => group.id).map((group) => ({
+    ...group,
+    items: orderBy(group.items, prefs.desktopItems, (item) => item.to),
+  }))
+  const hidden = new Set(prefs.desktopHidden)
+
   return {
     mobile: orderBy(choices, [...prefs.mobile, ...mobileDefaults], (item) => item.to).slice(
       0,
       mobileShortcutLimit,
     ),
-    desktop: orderBy(groups, prefs.desktopGroups, (group) => group.id).map((group) => ({
-      ...group,
-      items: orderBy(group.items, prefs.desktopItems, (item) => item.to),
-    })),
+    desktop,
+    desktopVisible: desktop
+      .map((group) => ({ ...group, items: group.items.filter((item) => !hidden.has(item.to)) }))
+      .filter((group) => group.items.length > 0),
+    desktopHidden: desktop.flatMap((group) => group.items.filter((item) => hidden.has(item.to))),
   }
 }
 

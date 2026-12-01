@@ -26,7 +26,7 @@ La aceptación registrada no se presenta como firma electrónica certificada. No
 
 ## 2. Oferta vigente
 
-Una cuota base incluye el núcleo y una persona. Cada plaza adicional cuesta 8 €/mes, tanto con pago mensual como anual. Las plazas cubren a las personas con acceso, incluida la persona administradora y las invitaciones pendientes; los trabajadores registrados sin acceso no ocupan plaza. Los importes son sin IVA.
+Una cuota base incluye el núcleo y una persona. Cada plaza adicional para una persona con acceso cuesta 8 €/mes, tanto con pago mensual como anual; es distinta del módulo opcional Trabajadores, que cuesta +9 €/mes por empresa (véase la tabla). Las plazas cubren a las personas con acceso, incluida la persona administradora y las invitaciones pendientes; los trabajadores registrados sin acceso no ocupan plaza. Los importes son sin IVA.
 
 | Concepto                   | Pago mensual |                        Pago anual |
 | -------------------------- | -----------: | --------------------------------: |
@@ -37,7 +37,7 @@ Por ejemplo, tres personas cuestan 50,80 €/mes o 540 €/año (45 €/mes equi
 
 - El alta guiada nueva no tiene días de prueba. Tras elegir módulos y licencias, requiere confirmar la primera cuota y reservar la puesta en marcha. No se modifican las condiciones de empresas previas.
 - El pago anual se cobra de una vez; su equivalente mensual no es una cuota mensual.
-- Más de 200 personas o necesidades especiales: conversación y alcance evaluado, no una integración prometida.
+- Más de 1.000 personas o necesidades especiales: conversación y alcance evaluado, no una integración prometida.
 - Los planes anteriores se mantienen para clientes existentes; no se cambian sus condiciones automáticamente. El paso a la nueva tarifa es voluntario y sus módulos incluidos deben contratarse aparte si se quieren conservar.
 
 ### Módulos opcionales

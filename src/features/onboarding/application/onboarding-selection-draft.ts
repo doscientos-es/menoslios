@@ -1,4 +1,4 @@
-import { MAX_SCALE_PLAN_MEMBERS, type Interval } from '@/features/billing'
+import { MAX_BILLING_SEATS, type Interval } from '@/features/billing'
 
 import { offerModules, type OfferModule } from '../domain/offer'
 import { clearOnboardingDraft } from './onboarding-draft-storage'
@@ -18,7 +18,7 @@ function normalize(value: Record<string, unknown>): SelectionDraft {
       typeof seats === 'number' &&
       Number.isInteger(seats) &&
       seats >= 1 &&
-      seats <= MAX_SCALE_PLAN_MEMBERS
+      seats <= MAX_BILLING_SEATS
         ? seats
         : 1,
     period: value.period === 'year' ? 'year' : 'month',
@@ -46,7 +46,7 @@ export function saveOnboardingDraft(
 ): void {
   try {
     const seats = /^\d+$/.test(seatsInput) ? Number(seatsInput) : 0
-    const seatsValid = Number.isSafeInteger(seats) && seats >= 1 && seats <= MAX_SCALE_PLAN_MEMBERS
+    const seatsValid = Number.isSafeInteger(seats) && seats >= 1 && seats <= MAX_BILLING_SEATS
     const draft = normalize({
       modules: selected,
       seats: seatsValid ? seats : (loadOnboardingDraft(key)?.seats ?? 1),

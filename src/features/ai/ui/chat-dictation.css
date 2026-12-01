@@ -1,0 +1,124 @@
+.ai-dictation {
+  background: color-mix(in srgb, var(--muted) 65%, var(--background));
+}
+
+.ai-dictation[data-listening]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 10% -15% -18%;
+  pointer-events: none;
+  content: '';
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--primary) 19%, transparent) 0%,
+    color-mix(in srgb, var(--primary) 8%, transparent) 37%,
+    transparent 73%
+  );
+  animation: ai-dictation-halo 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes ai-dictation-halo {
+  from {
+    opacity: 0.55;
+    transform: translateY(9%) scaleX(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(-9%) scaleX(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-dictation[data-listening]::before {
+    animation: none;
+  }
+}
+
+.ai-dictation-indicator {
+  display: flex;
+  height: 1rem;
+  align-items: center;
+  gap: 3px;
+  color: var(--primary);
+}
+
+.ai-dictation-indicator i {
+  display: block;
+  width: 3px;
+  height: 4px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.38;
+  transform-origin: center;
+}
+
+.ai-dictation[data-phase='opening'] .ai-dictation-indicator i,
+.ai-dictation[data-phase='finishing'] .ai-dictation-indicator i {
+  animation: ai-dictation-pending 900ms ease-in-out infinite alternate;
+}
+
+.ai-dictation[data-listening]::before {
+  transition: opacity 140ms ease-out;
+}
+
+.ai-dictation[data-hearing]::before {
+  opacity: 1;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--primary) 30%, transparent) 0%,
+    color-mix(in srgb, var(--primary) 12%, transparent) 37%,
+    transparent 74%
+  );
+}
+
+.ai-dictation[data-hearing] .ai-dictation-indicator i {
+  opacity: 0.9;
+  animation: ai-dictation-speaking 440ms ease-in-out infinite alternate;
+}
+
+.ai-dictation .ai-dictation-indicator i:nth-child(2) {
+  animation-delay: 100ms;
+}
+
+.ai-dictation .ai-dictation-indicator i:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.ai-dictation-current {
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-decoration-break: clone;
+}
+
+@keyframes ai-dictation-pending {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+
+@keyframes ai-dictation-speaking {
+  from {
+    transform: scaleY(0.8);
+  }
+  to {
+    transform: scaleY(3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-dictation-indicator i {
+    animation: none !important;
+  }
+
+  .ai-dictation[data-hearing] .ai-dictation-indicator i {
+    height: 8px;
+  }
+
+  .ai-dictation[data-listening]::before {
+    transition: none;
+  }
+}

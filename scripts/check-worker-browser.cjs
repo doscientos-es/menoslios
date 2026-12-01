@@ -22,9 +22,10 @@ const session = {
   expires_at: exp,
   user,
 }
+const fixtureDay = Date.parse('2026-11-16T12:00:00Z')
 const dayAt = (offset) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(
-    new Date(Date.now() + offset * 86_400_000),
+    new Date(fixtureDay + offset * 86_400_000),
   )
 const today = dayAt(0)
 const tomorrow = dayAt(1)
@@ -77,12 +78,19 @@ async function run() {
   const browser = await chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
     ...(process.env.CHROMIUM_RESTRICTED === '1'
-      ? { args: ['--no-zygote', '--single-process', '--disable-gpu'] }
+      ? {
+          args: [
+            '--no-zygote',
+            '--single-process',
+            '--disable-gpu',
+            '--disable-software-rasterizer',
+          ],
+        }
       : {}),
   })
   try {
     const context = await browser.newContext({
-      viewport: { width: 320, height: 740 },
+      viewport: { width: 390, height: 740 },
       permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
       geolocation: { latitude: 41.35, longitude: 2.1 },
       serviceWorkers: 'block',
@@ -246,6 +254,8 @@ async function run() {
         return json([
           { visit_id: visitId, contract_id: contractId, contract_title: 'Local ficticio' },
         ])
+      if (name === 'visit_measurement_context')
+        return json({ supported: false, parameters: [], readings: [] })
       if (name === 'service_visit_reports') {
         if (reportReadGate) await reportReadGate
         return json(createdReport)
@@ -278,6 +288,7 @@ async function run() {
     })
 
     const page = await context.newPage()
+    page.setDefaultTimeout(12_000)
     await page.clock.setFixedTime(new Date(`${today}T07:45:00Z`))
     await page.goto(`${origin}/mi-jornada`)
     await page.getByRole('heading', { name: 'Visitas del día' }).waitFor()
@@ -296,8 +307,12 @@ async function run() {
     await oldText.waitFor()
     assert.equal(await oldText.inputValue(), 'Borrador de ayer (ficticio).')
     await page.getByRole('button', { name: 'Hoy', exact: true }).click()
-    await nextVisit.getByRole('button', { name: 'Ver visita' }).click()
-    await page.waitForFunction((id) => document.activeElement?.id === `worker-visit-${id}`, visitId)
+    const start = nextVisit.getByRole('button', { name: 'Iniciar visita' })
+    await start.waitFor()
+    await nextVisit.getByText('Calle ficticia 15', { exact: true }).waitFor()
+    const startBox = await start.boundingBox()
+    assert.ok(startBox.y >= 0 && startBox.y + startBox.height < 740)
+    assert.equal(await nextVisit.getByRole('button').count(), 1)
     await assertNoHorizontalOverflow(page)
     await page.getByRole('button', { name: 'Calendario', exact: true }).click()
     await page.getByRole('region', { name: 'Agenda de la semana' }).waitFor()
@@ -339,10 +354,23 @@ async function run() {
       .getByText(/No se pudo copiar automáticamente/)
       .waitFor()
     await assertNoHorizontalOverflow(page)
-    await visitCard.getByRole('button', { name: 'Iniciar visita' }).click()
+    await start.click()
     await visitCard.getByText('En curso', { exact: true }).waitFor()
     assert.equal(visitStarts, 1)
-    await visitCard.getByRole('button', { name: 'Abrir parte' }).click()
+    const active = page.getByRole('region', { name: 'Visita en curso' })
+    await active.getByText('Calle ficticia 15', { exact: true }).waitFor()
+    assert.equal(await nextVisit.count(), 0)
+    await active.getByRole('button', { name: 'Fotos' }).click()
+    await page.waitForFunction(
+      (id) => document.activeElement?.id === `worker-evidence-photos-${id}`,
+      visitId,
+    )
+    await active.getByRole('button', { name: 'Notas' }).click()
+    await page.waitForFunction(
+      (id) => document.activeElement?.id === `worker-report-review-notes-${id}`,
+      visitId,
+    )
+    await active.getByRole('button', { name: 'Abrir parte' }).click()
     await page.waitForFunction(
       (id) => document.activeElement?.id === `worker-report-${id}`,
       visitId,
@@ -475,6 +503,8 @@ async function run() {
     )
     await visitCard.getByRole('button', { name: 'Descartar cambios locales' }).click()
     assert.equal(await visitCard.getByLabel('Notas del técnico').inputValue(), newerReportNotes)
+    visitStatus = 'completed'
+    await page.reload()
     await nextVisit.getByText('Visita del día siguiente', { exact: true }).waitFor()
     await nextVisit.getByRole('button', { name: 'Ver visita' }).click()
     await page.waitForFunction(
@@ -488,7 +518,8 @@ async function run() {
     await emptyArrival.getByText(/Sin dirección de visita/).waitFor()
     assert.equal(await emptyArrival.getByRole('link').count(), 0)
     assert.equal(await emptyArrival.getByRole('button', { name: 'Copiar dirección' }).count(), 0)
-    await page.getByRole('button', { name: 'Hoy', exact: true }).click()
+    visitStatus = 'in_progress'
+    await page.reload()
     await assertNoHorizontalOverflow(page)
     await page.getByRole('button', { name: 'Calendario', exact: true }).click()
     await page.getByRole('button', { name: /Visita al local de pruebas.*En curso/ }).waitFor()
@@ -651,7 +682,7 @@ async function run() {
     await assertNoHorizontalOverflow(page)
     assert.deepEqual(officeRequests, [])
     process.stdout.write(
-      'Worker smoke: 320px + desktop, week/month, exact focus, geolocation, failed save/retry, arrival/maps/copy, history search/read-only, and scoped evidence with safe photo retry.\n',
+      'Worker smoke: 390px + 320px + desktop, week/month, exact focus, geolocation, failed save/retry, arrival/maps/copy, history search/read-only, and scoped evidence with safe photo retry.\n',
     )
   } finally {
     await browser.close()

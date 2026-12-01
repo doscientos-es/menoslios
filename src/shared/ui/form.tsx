@@ -75,6 +75,7 @@ export function TextField({
   className,
   name,
   autoComplete,
+  inputMode,
   maxLength,
   minLength,
   required = false,
@@ -82,6 +83,7 @@ export function TextField({
   min,
   max,
   step,
+  error,
 }: {
   label: string
   value: string
@@ -94,6 +96,7 @@ export function TextField({
   className?: string
   name?: string
   autoComplete?: string
+  inputMode?: 'email' | 'numeric' | 'search' | 'tel' | 'text' | 'url'
   maxLength?: number
   minLength?: number
   required?: boolean
@@ -101,12 +104,16 @@ export function TextField({
   min?: number | string
   max?: number | string
   step?: number | string
+  error?: string | undefined
 }) {
   const helperId = useId()
   const countId = useId()
+  const errorId = useId()
   const hasCount = showCount && maxLength !== undefined
   const describedBy =
-    [helper ? helperId : null, hasCount ? countId : null].filter(Boolean).join(' ') || undefined
+    [helper ? helperId : null, hasCount ? countId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   return (
     <FormField
@@ -126,9 +133,11 @@ export function TextField({
           type={type}
           aria-label={label}
           aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           name={name}
           autoComplete={autoComplete}
+          inputMode={inputMode}
           value={value}
           placeholder={placeholder}
           {...(maxLength === undefined ? {} : { maxLength })}
@@ -136,11 +145,21 @@ export function TextField({
           {...(min === undefined ? {} : { min })}
           {...(max === undefined ? {} : { max })}
           {...(step === undefined ? {} : { step })}
-          className={icon ? 'pl-9' : ''}
+          className={[
+            icon ? 'pl-9' : '',
+            error ? 'border-destructive focus-visible:ring-destructive' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           {...(hasCount ? { style: { paddingRight: '5rem' } } : {})}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
         />
+        {error ? (
+          <span id={errorId} role="alert" className="text-destructive mt-1 block text-xs">
+            {error}
+          </span>
+        ) : null}
         {hasCount ? (
           <>
             <span

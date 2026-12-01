@@ -50,6 +50,16 @@ Quedan pendientes, entre otros, la firma digital del cliente y partes del circui
 operativo. Consulta el [flujo operativo](docs/FLUJO_OPERATIVO.md) y comprueba su fecha y sus referencias
 a ramas antes de usarlo como estado actual.
 
+### Del dictado al parte
+
+En **Mi jornada → Abrir parte → Preparar parte con Lía** puedes dictar o escribir una nota
+y elegir hasta dos fotos. Si el navegador no ofrece dictado local en español, puedes grabar
+y decidir si envías el audio al proveedor de IA para transcribirlo. La propuesta separa
+trabajo, tiempo, material, incidencias y próximos pasos; no registra consumos ni tiempos
+por su cuenta. Al añadirla, el texto queda en el borrador local y las fotos en la cola de
+**Fotografías**, pendientes de envío manual. Pide la propuesta, revísala y guarda el parte
+con su acción habitual. Lía no lo guarda, cierra ni envía al cliente.
+
 ### Materiales de una visita
 
 En **Mi jornada → Parte de visita → Añadir material rápido**, el técnico puede elegir un material

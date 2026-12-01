@@ -1,4 +1,10 @@
 export { useAiAccess } from './application/ai-access'
+export { readSupplierCatalogPdf } from './application/supplier-catalog-ai'
+export {
+  supplierCatalogSources,
+  type SupplierCatalogSource,
+  type SupplierCatalogSuggestion,
+} from './domain/supplier-catalog-suggestion'
 export type { ClientProposal, EstimateDraftProposal } from './domain/chat-tools'
 export type { ClientProgress } from './ui/chat-context'
 export {
@@ -15,6 +21,8 @@ export { useEstimateReviews } from './ui/estimate-reviews-context'
 export { ReceiptAiReview } from './ui/receipt-ai-review'
 export { requestVisitReportSuggestion, useAiVisitReportAccess } from './application/visit-report-ai'
 export {
+  visitReportDetailLimit,
+  visitReportPhotoLimit,
   visitReportSourceLimit,
   visitReportSuggestionLimit,
   type VisitReportSuggestion,
@@ -28,3 +36,5 @@ export async function suggestReminderTone(
   const { requestReminderTone } = await import('./infrastructure/request-reminder-tone')
   return requestReminderTone(tenantId, instruction, signal)
 }
+
+export { VisitReportVoice } from './ui/visit-report-voice'
