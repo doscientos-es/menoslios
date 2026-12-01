@@ -78,7 +78,7 @@ export function renderEmail(kind: EmailKind, link: string, code: string) {
   // Email clients block SVG, so the logo is a PNG served from the app's public folder.
   const appUrl = (Deno.env.get('APP_URL') ?? 'https://abaco.doscientos.es').replace(/\/$/, '')
   const logoUrl = `${appUrl}/doscientos-logo.png`
-  const markUrl = `${appUrl}/abaco-mark.png`
+  const markUrl = `${appUrl}/iso.png`
   const font = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
   const action =
     kind === 'reauthentication'

@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import type { Plugin } from 'vite'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const iconPath = `${root}/public/iso.svg`
 
 /** Precache only build-owned static assets; API responses and private data never enter Cache Storage. */
 export function pwaPlugin(): Plugin {
@@ -13,15 +14,15 @@ export function pwaPlugin(): Plugin {
     name: 'menoslios-pwa',
     apply: 'build',
     async buildStart() {
-      const icon = await readFile(`${root}/public/menoslios-mark.svg`)
+      const icon = await readFile(iconPath)
       for (const size of [192, 512]) {
         const source = await sharp(icon).resize(size, size).png().toBuffer()
         this.emitFile({ type: 'asset', fileName: `menoslios-pwa-icon-${size}.png`, source })
       }
-      // The centered glyph in the 128px source fits within the maskable safe circle at 512px.
-      const mark = await sharp(icon).resize(512, 512).png().toBuffer()
+      // Keep the mark inside the maskable safe circle, with a light ground behind its dark strokes.
+      const mark = await sharp(icon).resize(410, 410).png().toBuffer()
       const maskable = await sharp({
-        create: { width: 512, height: 512, channels: 4, background: '#2a4227' },
+        create: { width: 512, height: 512, channels: 4, background: '#f8f9f7' },
       })
         .composite([{ input: mark, gravity: 'centre' }])
         .png()
@@ -45,7 +46,7 @@ export function pwaPlugin(): Plugin {
         const essentials = [
           '/index.html',
           '/manifest.webmanifest',
-          '/menoslios-mark.svg',
+          '/iso.svg',
           ...shellUrls,
           ...Object.keys(bundle)
             .filter((name) => name.startsWith('menoslios-pwa-'))
@@ -63,7 +64,7 @@ export function pwaPlugin(): Plugin {
         const hash = createHash('sha256')
           .update(worker)
           .update(manifest)
-          .update(await readFile(`${root}/public/menoslios-mark.svg`))
+          .update(await readFile(iconPath))
         for (const asset of assets) {
           hash.update(asset)
           const file = bundle[asset.slice(1)]
