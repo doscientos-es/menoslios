@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   cursor: 0,
   effects: [] as Array<() => void>,
   fields: new Map<string, (value: string) => void>(),
+  fieldErrors: new Map<string, string>(),
+  focus: vi.fn(),
+  focusQuery: vi.fn(),
   submit: null as null | (() => void),
   blocker: null as null | { shouldBlockFn: () => boolean; enableBeforeUnload: () => boolean },
   create: vi.fn(),
@@ -38,7 +41,18 @@ vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof React>()),
   useRef: (initial: unknown) => {
     const index = mocks.cursor++
-    if (!(index in mocks.states)) mocks.states[index] = { current: initial }
+    if (!(index in mocks.states)) {
+      const current =
+        initial === null
+          ? {
+              querySelector: (selector: string) => {
+                mocks.focusQuery(selector)
+                return { focus: mocks.focus }
+              },
+            }
+          : initial
+      mocks.states[index] = { current }
+    }
     return mocks.states[index]
   },
   useEffect: (effect: () => void) => {
@@ -109,14 +123,22 @@ vi.mock('@/shared/ui/form', () => {
     label,
     onChange,
     options,
+    error,
   }: {
     label: string
     onChange: (value: string) => void
     options?: Array<{ value: string; label: string }>
+    error?: string
   }) => {
     mocks.fields.set(label, onChange)
+    if (error) mocks.fieldErrors.set(label, error)
     if (options) mocks.options.set(label, options)
-    return <span>{label}</span>
+    return (
+      <span>
+        {label}
+        {error}
+      </span>
+    )
   }
   return { SelectField: Field, TextField: Field, TextareaField: Field }
 })
@@ -185,6 +207,7 @@ function render(
 beforeEach(() => {
   mocks.states = []
   mocks.fields.clear()
+  mocks.fieldErrors.clear()
   mocks.options.clear()
   mocks.submit = null
   mocks.blocker = null
@@ -253,6 +276,19 @@ describe('client form', () => {
       expect.objectContaining({ name: 'Marta', email: 'marta@example.test' }),
     )
     await vi.waitFor(() => expect(mocks.saved).toHaveBeenCalledWith('new-client'))
+  })
+  it('shows contact validation beside the field and blocks saving an invalid client', async () => {
+    render('dialog')
+    mocks.fields.get('Nombre')?.('Marta')
+    mocks.fields.get('Email')?.('marta@empresa.c')
+    render('dialog')
+    mocks.submit?.()
+    expect(mocks.create).not.toHaveBeenCalled()
+    render('dialog')
+    expect(mocks.fieldErrors.get('Email')).toBe('Escribe un correo válido con un dominio completo.')
+    mocks.effects.forEach((effect) => effect())
+    expect(mocks.focusQuery).toHaveBeenCalledWith('[name="email"]')
+    expect(mocks.focus).toHaveBeenCalledOnce()
   })
   it('uses the company options and saves the chosen type', async () => {
     render('dialog')

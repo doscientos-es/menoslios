@@ -45,6 +45,7 @@ import {
   listenForWorkerPackChange,
   preparedDayFromPack,
   readWorkerOfflinePack,
+  readWorkerOfflinePackOptions,
   removeWorkerOfflinePack,
   requestWorkerNotificationPermission,
   saveWorkerOfflinePack,
@@ -151,16 +152,25 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     return saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null
   }
   const [stored, setStored] = useState(loadStored)
+  const storedOptions = userId && tenantId ? readWorkerOfflinePackOptions(userId, tenantId) : null
   const [retainCopy, setRetainCopy] = useState(Boolean(stored))
-  const [autoSend, setAutoSend] = useState(stored?.autoSend ?? false)
-  const [notifyOnReceipt, setNotifyOnReceipt] = useState(stored?.notifyOnReceipt ?? false)
+  const [autoSend, setAutoSend] = useState(stored?.autoSend ?? storedOptions?.autoSend ?? false)
+  const [notifyOnReceipt, setNotifyOnReceipt] = useState(
+    stored?.notifyOnReceipt ?? storedOptions?.notifyOnReceipt ?? false,
+  )
   const [notificationMessage, setNotificationMessage] = useState('')
   const [prepared, setPrepared] = useState<PreparedWorkerDay | null>(null)
   useEffect(
     () =>
       listenForWorkerPackChange(() => {
         const saved = readWorkerOfflinePack()
-        setStored(saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null)
+        const matchingPack =
+          saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null
+        const preferences =
+          tenantId && userId ? readWorkerOfflinePackOptions(userId, tenantId) : null
+        setStored(matchingPack)
+        setAutoSend(matchingPack?.autoSend ?? preferences?.autoSend ?? false)
+        setNotifyOnReceipt(matchingPack?.notifyOnReceipt ?? preferences?.notifyOnReceipt ?? false)
       }),
     [tenantId, userId],
   )
@@ -1232,12 +1242,24 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         disabled={preparing}
                         onChange={(event) => {
                           const value = event.target.checked
+                          const saved =
+                            tenantId && userId
+                              ? updateWorkerOfflinePackOptions(userId, tenantId, {
+                                  autoSend: value,
+                                  notifyOnReceipt: value && notifyOnReceipt,
+                                })
+                              : false
+                          if (!saved) {
+                            setNotificationMessage(
+                              'No se pudo guardar la preferencia en este dispositivo.',
+                            )
+                            return
+                          }
                           setAutoSend(value)
-                          if (tenantId && userId)
-                            updateWorkerOfflinePackOptions(userId, tenantId, {
-                              autoSend: value,
-                              notifyOnReceipt: value && notifyOnReceipt,
-                            })
+                          if (!value) setNotifyOnReceipt(false)
+                          setNotificationMessage(
+                            'Preferencia guardada para este usuario y esta empresa.',
+                          )
                         }}
                       />
                       Enviar los partes pendientes al volver, con Mi jornada abierta
@@ -1249,25 +1271,37 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         className="min-h-11"
                         onPress={() => {
                           if (notifyOnReceipt) {
+                            const saved =
+                              tenantId && userId
+                                ? updateWorkerOfflinePackOptions(userId, tenantId, {
+                                    notifyOnReceipt: false,
+                                  })
+                                : false
+                            if (!saved) {
+                              setNotificationMessage(
+                                'No se pudo guardar la preferencia en este dispositivo.',
+                              )
+                              return
+                            }
                             setNotifyOnReceipt(false)
                             setNotificationMessage('Avisos desactivados en la aplicación.')
-                            if (tenantId && userId)
-                              updateWorkerOfflinePackOptions(userId, tenantId, {
-                                notifyOnReceipt: false,
-                              })
                             return
                           }
                           void requestWorkerNotificationPermission().then((granted) => {
-                            setNotifyOnReceipt(granted)
+                            const saved =
+                              granted && tenantId && userId
+                                ? updateWorkerOfflinePackOptions(userId, tenantId, {
+                                    notifyOnReceipt: true,
+                                  })
+                                : !granted
+                            setNotifyOnReceipt(granted && saved)
                             setNotificationMessage(
                               granted
-                                ? 'Avisos activados para partes recibidos con la app abierta.'
+                                ? saved
+                                  ? 'Avisos activados para partes recibidos con la app abierta.'
+                                  : 'No se pudo guardar la preferencia en este dispositivo.'
                                 : 'No se permiten avisos del dispositivo. Verás el resultado aquí.',
                             )
-                            if (tenantId && userId)
-                              updateWorkerOfflinePackOptions(userId, tenantId, {
-                                notifyOnReceipt: granted,
-                              })
                           })
                         }}
                       >

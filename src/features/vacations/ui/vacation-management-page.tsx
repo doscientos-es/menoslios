@@ -360,6 +360,12 @@ export function VacationManagementPage({
             {visibleRequests.map((request) => (
               <li key={request.id}>
                 <VacationRequestCard request={request} showRequester>
+                  {request.status === 'approved' ? (
+                    <p className="text-muted-foreground border-border border-t pt-3 text-sm">
+                      Administración puede editar las fechas o cancelar este periodo. El trabajador
+                      debe solicitar cualquier cambio; no puede modificarlo por su cuenta.
+                    </p>
+                  ) : null}
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       variant="outline"

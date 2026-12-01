@@ -23,6 +23,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { isValidContactPhone } from '@/shared/domain/contact-validation'
 import { formLimits } from '@/shared/domain/form-limits'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
@@ -34,7 +35,11 @@ import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { listSuppliers, saveSupplier, type Supplier } from '../application/inventory-actions'
 import { filterSuppliers } from '../domain/supplier-directory'
-import { isSupplierEmail, supplierPhoneHref } from '../domain/supplier-order'
+import {
+  isSupplierEmail,
+  isValidSupplierContact,
+  supplierPhoneHref,
+} from '../domain/supplier-order'
 
 const supplierColumnDefinitions = [
   { id: 'name', label: 'Proveedor', required: true },
@@ -92,7 +97,7 @@ export function SuppliersPage() {
   const [phoneFilter, setPhoneFilter] = useState<'all' | 'present' | 'missing'>('all')
   const [sort, setSort] = useState<'name-asc' | 'name-desc'>('name-asc')
   const [saving, setSaving] = useState(false)
-  const valid = Boolean(form?.name.trim() && (!form.email.trim() || isSupplierEmail(form.email)))
+  const valid = Boolean(form?.name.trim() && isValidSupplierContact(form))
   const items = suppliers.data ?? []
   const visible = filterSuppliers(items, { query, email: emailFilter, phone: phoneFilter, sort })
   const pager = usePagination(visible, `${query}|${emailFilter}|${phoneFilter}|${sort}`)
@@ -411,9 +416,13 @@ export function SuppliersPage() {
         <TextField
           label="Teléfono"
           placeholder="Ej. +34 600 000 000"
-          maxLength={50}
+          maxLength={formLimits.phone}
           icon={<Phone aria-hidden="true" className="size-4" />}
-          helper="Opcional. Si el número es válido, podrás llamar desde aquí."
+          helper={
+            form?.phone.trim() && !isValidContactPhone(form.phone)
+              ? 'Escribe de 9 a 15 dígitos; se permiten prefijo +, espacios, paréntesis y guiones, pero no letras.'
+              : 'Opcional. Si el número es válido, podrás llamar desde aquí.'
+          }
           value={form?.phone ?? ''}
           onChange={(phone) => setForm((old) => (old ? { ...old, phone } : old))}
         />

@@ -50,6 +50,8 @@ it('shows exact category amounts and radial shares outside the SVG', () => {
   expect(html).toContain(formatEuros(7500))
   expect(html).toContain('75 %')
   expect(html).toContain('25 %')
+  expect(html).toContain('Ver importes por categoría')
+  expect(html).toMatch(/<details\b[^>]*\bopen=""/)
 })
 
 it('preserves themed bar fills while showing the monthly axis tooltip', () => {

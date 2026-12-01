@@ -166,6 +166,43 @@ describe('Solicitud de vacaciones', () => {
     expect(mocks.mutate).toHaveBeenCalledOnce()
   })
 
+  it('shows a reversed end-date error without clearing the entered dates', () => {
+    mocks.open = true
+    mocks.start = '2026-11-12'
+    mocks.end = '2026-11-09'
+    const html = render()
+    expect(html).toContain('Fin: La fecha de fin debe ser igual o posterior al inicio.')
+    mocks.dialog?.onSubmit()
+    expect(mocks.mutate).not.toHaveBeenCalled()
+    expect(mocks.start).toBe('2026-11-12')
+    expect(mocks.end).toBe('2026-11-09')
+  })
+
+  it('explains that workers must request changes to approved absences instead of editing them', () => {
+    mocks.requests = [
+      {
+        id: 'approved-absence',
+        requesterId: 'person-1',
+        requesterName: 'Ana',
+        absenceType: 'vacation',
+        startDate: '2026-11-10',
+        endDate: '2026-11-12',
+        comment: '',
+        status: 'approved',
+        submittedAt: '2026-11-09T10:00:00Z',
+        decisionComment: '',
+        decidedAt: '2026-11-09T11:00:00Z',
+        decidedByName: 'Pol',
+        informationRequestComment: '',
+        requesterResponseComment: '',
+      },
+    ]
+    const html = render()
+    expect(html).toContain('no se puede editar ni cancelar desde tu cuenta')
+    expect(html).toContain('solicita el cambio a administración')
+    expect(html).not.toContain('Editar / cancelar')
+  })
+
   it('lets the worker answer an admin information request', () => {
     mocks.requests = [
       {

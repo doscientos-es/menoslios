@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -305,6 +307,21 @@ describe('personalization sections', () => {
         showFooter: true,
       },
     })
+  })
+
+  it('uses dynamic viewport scrolling and puts document controls before the preview on small screens', () => {
+    const css = readFileSync(new URL('./personalization-workspace.css', import.meta.url), 'utf8')
+    expect(css).toContain(
+      '@media screen and (max-width: 47.999rem), screen and (max-height: 44rem)',
+    )
+    expect(css).toMatch(
+      /\.admin-frame:has\(\.personalization-preview-page\)\s*\{[^}]*height: 100dvh;/,
+    )
+    expect(css).toMatch(
+      /\.admin-frame \[data-slot='app-shell-main'\]:has\(\.personalization-preview-page\)\s*\{[^}]*overflow-y: auto;/,
+    )
+    expect(css).toMatch(/\.personalization-workspace > aside\s*\{[^}]*order: -1;/)
+    expect(css).toMatch(/\.personalization-workspace__scroll\s*\{[^}]*overflow: visible;/)
   })
 
   it('previews the draft footer only when it is enabled', () => {

@@ -132,7 +132,12 @@ export function categoryChartOption(
     }
   }
 
-  const pie = { type: 'pie', label: { show: false }, emphasis: { scale: false } } as const
+  const pie = {
+    type: 'pie',
+    label: { show: false },
+    emphasis: { scale: false, focus: 'self', itemStyle: { opacity: 1 } },
+    blur: { itemStyle: { opacity: 1 } },
+  } as const
   if (format !== 'radial') {
     return {
       ...shared,

@@ -2,8 +2,11 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { roleFromMembership, type Role } from '@/features/auth'
 import type { CalendarColor } from '@/shared/domain/calendar-color'
+import { isValidContactEmail } from '@/shared/domain/contact-validation'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
+
+import { validWorkerDocumentId, validWorkerPhone } from '../domain/worker-personal-data'
 
 export type TeamMember = {
   userId: string
@@ -100,6 +103,37 @@ export const pendingTeamActivationsQuery = (tenantId: string) =>
     },
   })
 
+export async function revokePendingInvitation(
+  tenantId: string,
+  userId: string,
+): Promise<TeamResult> {
+  const { data, error } = await createBrowserSupabaseClient().functions.invoke<{
+    status?: string
+  }>('revoke-member-invitation', { body: { tenantId, userId } })
+  if (!error && data?.status === 'revoked') return { ok: true }
+
+  const context = error?.context
+  if (context instanceof Response) {
+    if (context.status === 401)
+      return { ok: false, message: 'Tu sesión ha caducado. Inicia sesión de nuevo.' }
+    if (context.status === 403)
+      return { ok: false, message: 'No tienes permiso para revocar esta invitación.' }
+    if (context.status === 404) return { ok: false, message: 'La invitación ya no está pendiente.' }
+    if (context.status === 409) {
+      const body: unknown = await context.json().catch(() => null)
+      const reason = body && typeof body === 'object' && 'error' in body ? body.error : null
+      if (reason === 'invitation_not_pending')
+        return { ok: false, message: 'La cuenta ya se activó. No se ha cambiado su acceso.' }
+      if (reason === 'multiple_memberships')
+        return {
+          ok: false,
+          message: 'La cuenta tiene invitaciones en otra empresa; no se ha revocado ninguna.',
+        }
+    }
+  }
+  return { ok: false, message: 'No se pudo revocar la invitación. Inténtalo de nuevo.' }
+}
+
 export async function setMemberCalendarColor(
   tenantId: string,
   userId: string,
@@ -128,7 +162,7 @@ async function inviteErrorMessage(context: unknown): Promise<string> {
     const code = body && typeof body === 'object' && 'error' in body ? body.error : null
     if (context.status === 400) {
       return code === 'worker_data_invalid'
-        ? 'Revisa el DNI y el teléfono de la persona.'
+        ? 'Revisa el documento identificativo y el teléfono de la persona.'
         : 'Revisa el correo y el rol de la persona.'
     }
     if (code === 'plan_limit') return 'Has alcanzado el límite de personas de tu plan.'
@@ -146,6 +180,10 @@ export async function inviteMember(input: {
   dni?: string
   phone?: string
 }): Promise<TeamResult> {
+  if (!input.email.trim() || !isValidContactEmail(input.email))
+    return { ok: false, message: 'Revisa el correo y el rol de la persona.' }
+  if (!validWorkerDocumentId(input.dni ?? '') || !validWorkerPhone(input.phone ?? ''))
+    return { ok: false, message: 'Revisa el documento identificativo y el teléfono de la persona.' }
   const { data, error } = await createBrowserSupabaseClient().functions.invoke<{
     status?: 'invited' | 'added'
   }>('invite-member', { body: input })

@@ -13,7 +13,8 @@ import {
 } from '../application/worker-personal-data-actions'
 import {
   MAX_WORKER_FIELD_LENGTH,
-  validWorkerDni,
+  MAX_WORKER_PHONE_LENGTH,
+  validWorkerDocumentId,
   validWorkerPhone,
 } from '../domain/worker-personal-data'
 
@@ -32,7 +33,7 @@ export function WorkerPersonalDataSection({
   const [error, setError] = useState('')
 
   async function save() {
-    if (!validWorkerDni(draft.dni) || !validWorkerPhone(draft.phone) || busy) return
+    if (!validWorkerDocumentId(draft.dni) || !validWorkerPhone(draft.phone) || busy) return
     setBusy(true)
     setError('')
     try {
@@ -96,12 +97,12 @@ export function WorkerPersonalDataSection({
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0 space-y-1">
-          <dt className="text-muted-foreground text-xs font-medium">DNI</dt>
+          <dt className="text-muted-foreground text-xs font-medium">Documento de identidad</dt>
           <dd className="text-sm wrap-anywhere">
             {dni || (
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <WarningCircle size={16} aria-hidden="true" className="shrink-0" />
-                Falta el DNI
+                Falta el documento de identidad
               </span>
             )}
           </dd>
@@ -119,14 +120,15 @@ export function WorkerPersonalDataSection({
         title="Datos personales"
         description="Completa los datos del trabajador."
         submitLabel="Guardar"
-        submitDisabled={!validWorkerDni(draft.dni) || !validWorkerPhone(draft.phone)}
+        submitDisabled={!validWorkerDocumentId(draft.dni) || !validWorkerPhone(draft.phone)}
         isSubmitting={busy}
         isDirty={draft.dni !== data.dni || draft.phone !== data.phone}
         onSubmit={() => void save()}
       >
         <TextField
-          label="DNI"
-          placeholder="12345678Z"
+          label="DNI u otro documento"
+          placeholder="12345678Z o AB-1234567"
+          helper="Se admite el formato del país de origen; no se comprueba con reglas españolas."
           value={draft.dni}
           onChange={(dni) => setDraft({ ...draft, dni })}
           maxLength={MAX_WORKER_FIELD_LENGTH}
@@ -138,7 +140,12 @@ export function WorkerPersonalDataSection({
           placeholder="600 123 456"
           value={draft.phone}
           onChange={(phone) => setDraft({ ...draft, phone })}
-          maxLength={MAX_WORKER_FIELD_LENGTH}
+          maxLength={MAX_WORKER_PHONE_LENGTH}
+          helper={
+            draft.phone.trim() && !validWorkerPhone(draft.phone)
+              ? 'Escribe de 9 a 15 dígitos; se permiten prefijo +, espacios, paréntesis y guiones, pero no letras.'
+              : 'Opcional. Admite prefijo internacional y separadores habituales.'
+          }
         />
         {error ? (
           <p role="alert" className="text-destructive text-sm">

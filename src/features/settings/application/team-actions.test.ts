@@ -5,6 +5,7 @@ import {
   inviteMember,
   loadTeamMembershipEmails,
   pendingTeamActivationsQuery,
+  revokePendingInvitation,
   removeMember,
   teamQuery,
 } from './team-actions'
@@ -137,6 +138,17 @@ describe('inviteMember', () => {
   })
 
   it.each([
+    { email: 'ana@empresa.c' },
+    { dni: 'ID/123' },
+    { dni: 'DE-123 456', phone: '600-ABC-456' },
+    { dni: 'DE-123 456', phone: '1'.repeat(33) },
+  ])('rejects malformed contact data before inviting: %j', async (override) => {
+    const result = await inviteMember({ ...input, ...override })
+    expect(result.ok).toBe(false)
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it.each([
     [400, 'Revisa el correo y el rol de la persona.'],
     [401, 'Tu sesión ha caducado. Inicia sesión de nuevo.'],
     [403, 'No tienes permiso para invitar a esta persona.'],
@@ -165,7 +177,7 @@ describe('inviteMember', () => {
   })
 
   it.each([
-    [400, 'worker_data_invalid', 'Revisa el DNI y el teléfono de la persona.'],
+    [400, 'worker_data_invalid', 'Revisa el documento identificativo y el teléfono de la persona.'],
     [409, 'member_exists', 'La persona ya pertenece al equipo. Edita sus datos en su ficha.'],
   ])('explains invitation-specific validation (%i %s)', async (status, error, message) => {
     invoke.mockResolvedValue({
@@ -183,6 +195,32 @@ describe('inviteMember', () => {
         message: 'No se pudo confirmar la invitación. Revisa el equipo antes de reintentar.',
       })
     }
+  })
+})
+
+describe('revokePendingInvitation', () => {
+  beforeEach(() => invoke.mockReset())
+
+  it('revokes a pending invitation through the protected edge function', async () => {
+    invoke.mockResolvedValue({ data: { status: 'revoked' }, error: null })
+    expect(await revokePendingInvitation('tenant', 'member')).toEqual({ ok: true })
+    expect(invoke).toHaveBeenCalledWith('revoke-member-invitation', {
+      body: { tenantId: 'tenant', userId: 'member' },
+    })
+  })
+
+  it.each([
+    ['invitation_not_pending', 'La cuenta ya se activó. No se ha cambiado su acceso.'],
+    [
+      'multiple_memberships',
+      'La cuenta tiene invitaciones en otra empresa; no se ha revocado ninguna.',
+    ],
+  ])('explains why revocation was refused (%s)', async (error, message) => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { context: Response.json({ error }, { status: 409 }) },
+    })
+    expect(await revokePendingInvitation('tenant', 'member')).toEqual({ ok: false, message })
   })
 })
 

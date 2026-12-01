@@ -16,6 +16,7 @@ import { overlappingEmployeeAbsences } from '../domain/absence-occupancy'
 import {
   absenceTypes,
   absenceTypeLabels,
+  absenceEndDateError,
   isValidAbsencePeriod,
   vacationRequestStatusLabels,
   type VacationRequest,
@@ -59,6 +60,7 @@ export function AdminAbsenceForm({
     form.end_date,
     request?.id,
   )
+  const endDateError = absenceEndDateError(form.start_date, form.end_date ?? '')
   async function save() {
     if (
       busy ||
@@ -157,6 +159,7 @@ export function AdminAbsenceForm({
         value={form.end_date ?? ''}
         onChange={(v) => set('end_date', v)}
         placeholder="Sin fecha de fin confirmada"
+        error={endDateError ?? undefined}
       />
       <SelectField
         label="Estado"

@@ -18,6 +18,7 @@ import {
   staffFunctionsQuery,
   staffSchedulesQuery,
 } from '@/features/staff-schedules'
+import { isValidContactEmail } from '@/shared/domain/contact-validation'
 import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { fieldIcons } from '@/shared/ui/field-icons'
@@ -38,7 +39,8 @@ import {
 } from '../application/team-actions'
 import {
   MAX_WORKER_FIELD_LENGTH,
-  validWorkerDni,
+  MAX_WORKER_PHONE_LENGTH,
+  validWorkerDocumentId,
   validWorkerPhone,
 } from '../domain/worker-personal-data'
 import { PendingTeamActivations } from './pending-team-activations'
@@ -402,8 +404,9 @@ export function TeamSection({
         submitLabel={busy ? 'Enviando…' : 'Enviar invitación'}
         submitDisabled={
           email.trim().length > 254 ||
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-          !validWorkerDni(dni) ||
+          !email.trim() ||
+          !isValidContactEmail(email) ||
+          !validWorkerDocumentId(dni) ||
           !validWorkerPhone(phone) ||
           (fullName.trim() !== '' && (fullName.trim().length < 2 || fullName.trim().length > 120))
         }
@@ -430,8 +433,9 @@ export function TeamSection({
           onChange={setEmail}
         />
         <TextField
-          label="DNI"
-          placeholder="12345678Z"
+          label="DNI u otro documento"
+          placeholder="12345678Z o AB-1234567"
+          helper="Se admite el formato del país de origen; no se comprueba con reglas españolas."
           value={dni}
           onChange={setDni}
           maxLength={MAX_WORKER_FIELD_LENGTH}
@@ -443,7 +447,7 @@ export function TeamSection({
           placeholder="600 123 456"
           value={phone}
           onChange={setPhone}
-          maxLength={MAX_WORKER_FIELD_LENGTH}
+          maxLength={MAX_WORKER_PHONE_LENGTH}
         />
         <SelectField
           label="Rol"

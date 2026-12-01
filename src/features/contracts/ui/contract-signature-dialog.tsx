@@ -53,6 +53,15 @@ export function ContractSignatureDialog({
       ? contractAssignmentError(setup.data, currentDrafts)
       : 'Carga los trabajos y las tareas antes de firmar.'
     : null
+  const submitHelp = signed
+    ? file
+      ? undefined
+      : 'Adjunta el PDF firmado para continuar.'
+    : setup.isPending
+      ? 'Espera a que se carguen los trabajos y las tareas para poder firmar.'
+      : setup.isError
+        ? 'No se pudieron cargar los trabajos y las tareas. Reintenta antes de firmar.'
+        : assignmentError
 
   async function submit() {
     if (!allowed || saving.current || (signed && !file) || assignmentError) return
@@ -100,6 +109,7 @@ export function ContractSignatureDialog({
       description={contract.title}
       wide={!signed}
       submitLabel={busy ? 'Guardando…' : signed ? 'Adjuntar PDF' : 'Marcar como firmado'}
+      submitHelp={submitHelp ?? undefined}
       submitDisabled={!allowed || (signed && !file) || Boolean(assignmentError)}
       isSubmitting={busy}
       isDirty={Boolean(file) || Boolean(drafts)}
@@ -132,9 +142,6 @@ export function ContractSignatureDialog({
               setError(null)
             }}
           />
-        ) : null}
-        {!signed && setup.data && assignmentError ? (
-          <p className="text-muted-foreground text-sm">{assignmentError}</p>
         ) : null}
         <label htmlFor={inputId} className="block text-sm font-medium">
           PDF firmado{signed ? '' : ' (opcional)'}

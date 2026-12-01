@@ -77,7 +77,12 @@ export function ExpenseCategoryPlot({
               </div>
             ) : null}
           </div>
-          {legend}
+          <details open className="w-full min-w-0 flex-1">
+            <summary className="text-muted-foreground mb-2 w-fit cursor-pointer text-xs">
+              Ver importes por categoría
+            </summary>
+            {legend}
+          </details>
         </div>
       )}
     </figure>
