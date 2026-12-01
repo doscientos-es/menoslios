@@ -37,6 +37,7 @@ import {
   type PlatformSearch,
 } from '../domain/platform-navigation'
 import { CompanyDirectoryMenu } from './company-directory-menu'
+import { CreateManualCompanyDialog } from './manual-company-form'
 import { PlatformField, PlatformSelect } from './platform-form-field'
 import {
   billingPeriodLabel,
@@ -52,6 +53,10 @@ import {
 } from './platform-ui'
 
 const number = new Intl.NumberFormat('es-ES')
+const madridDate = new Intl.DateTimeFormat('es-ES', {
+  dateStyle: 'medium',
+  timeZone: 'Europe/Madrid',
+})
 const allFilters = [{ id: undefined, label: 'Todas' }, ...companyFilters] as const
 const actionLabels = {
   pause: 'Pausar renovación',
@@ -146,6 +151,7 @@ export function CompanyDirectory({
             Gestiona suscripciones, renovaciones y facturas de las empresas de Menoslios.
           </PageHeaderDescription>
         </PageHeaderHeading>
+        <CreateManualCompanyDialog />
       </PageHeader>
       <section
         className={`${platformPanelClass} space-y-3 p-3 sm:p-4`}
@@ -340,8 +346,12 @@ function parseCompanyUpdates(
 function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {company.is_complimentary ? (
-        <Badge variant="outline">Cortesía</Badge>
+      {company.platform_access_mode === 'external' ? (
+        <Badge variant="outline">Facturación externa</Badge>
+      ) : company.is_complimentary ? (
+        <Badge variant="outline">
+          {company.platform_access_mode === 'test' ? 'Prueba' : 'Cortesía'}
+        </Badge>
       ) : company.billing_bucket === 'attention' &&
         !company.archived_at &&
         company.subscription_status === 'active' ? (
@@ -351,10 +361,16 @@ function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
       )}
       {company.cancel_at_period_end &&
       ['active', 'past_due'].includes(company.subscription_status) &&
-      !company.is_complimentary ? (
+      !company.is_complimentary &&
+      company.platform_access_mode !== 'external' ? (
         <Badge variant="warning" icon={false}>
           No renueva
         </Badge>
+      ) : null}
+      {company.platform_access_mode === 'external' &&
+      !company.archived_at &&
+      (company.billing_bucket === 'canceled' || company.billing_bucket === 'attention') ? (
+        <Badge variant="warning">Acceso vencido</Badge>
       ) : null}
       {company.archived_at ? <Badge variant="outline">Archivada</Badge> : null}
       {company.archived_at && company.billing_bucket === 'attention' ? (
@@ -402,7 +418,11 @@ function CompanyTable({
           const plan = planLabel(company.plan, rates)
           const period = billingPeriodLabel(company.billing_interval)
           const members = number.format(company.member_count)
-          const ends = formatPlatformDate(company.current_period_end)
+          const external = company.platform_access_mode === 'external'
+          const ends =
+            external && company.current_period_end
+              ? madridDate.format(new Date(company.current_period_end).getTime() - 1)
+              : formatPlatformDate(company.current_period_end)
           return (
             <TableRow key={company.id} className="align-top">
               <TableCell className="min-w-0 py-3 whitespace-normal">
@@ -419,7 +439,9 @@ function CompanyTable({
                     {company.member_count === 1 ? 'persona' : 'personas'}
                   </p>
                   {company.current_period_end ? (
-                    <p className="text-muted-foreground text-xs">Fin de periodo: {ends}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {external ? 'Acceso hasta' : 'Fin de periodo'}: {ends}
+                    </p>
                   ) : null}
                 </div>
               </TableCell>

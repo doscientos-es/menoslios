@@ -32,7 +32,7 @@ export function VisitReplanForm({
   onDone,
   onCancel,
   onPendingChange,
-  suggestSubstitute = false,
+  showAvailabilitySuggestions = false,
 }: {
   tenantId: string
   visit: VisitSummary
@@ -40,7 +40,7 @@ export function VisitReplanForm({
   onDone: () => Promise<void>
   onCancel: () => void
   onPendingChange?: (pending: boolean) => void
-  suggestSubstitute?: boolean
+  showAvailabilitySuggestions?: boolean
 }) {
   const [localStart, setLocalStart] = useState(() =>
     localDateTime(visit.scheduled_start_at, visit.timezone),
@@ -155,18 +155,15 @@ export function VisitReplanForm({
           placeholder="Ejemplo: petición del cliente"
         />
       </div>
-      {suggestSubstitute ? (
+      {showAvailabilitySuggestions ? (
         <VisitSubstitutionPanel
           tenantId={tenantId}
           visit={visit}
           technicians={technicians}
+          localStart={localStart}
+          durationMinutes={durationMinutes}
           selectedId={assignedUserId}
           saving={busy}
-          unchanged={
-            localStart === localDateTime(visit.scheduled_start_at, visit.timezone) &&
-            durationMinutes * 60_000 ===
-              Date.parse(visit.scheduled_end_at) - Date.parse(visit.scheduled_start_at)
-          }
           onChoose={setAssignedUserId}
         />
       ) : null}

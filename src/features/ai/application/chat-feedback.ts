@@ -10,18 +10,29 @@ export function chatFailure(error: Error, offline: boolean) {
   if (message.includes('limit_reached'))
     return { message: 'Has agotado las solicitudes de IA disponibles.', retry: false }
   if (message.includes('forbidden'))
-    return { message: 'No tienes acceso al asistente en esta empresa.', retry: false }
+    return { message: 'No tienes acceso a Lía en esta empresa.', retry: false }
   if (message.includes('audio_transcription_failed'))
     return {
       message: 'No se pudo entender el audio. Prueba con otra grabación o escribe el mensaje.',
       retry: false,
     }
-  if (message.includes('invalid_input'))
+  if (message.includes('invalid_attachment'))
     return {
-      message: 'No se pudo leer el mensaje. Prueba con menos texto o sin adjuntos.',
+      message: 'No se pudo procesar un adjunto. Sustitúyelo o envía el texto sin él.',
       retry: false,
     }
-  return { message: 'El asistente no ha podido responder. Puedes reintentar.', retry: true }
+  if (message === 'ai_input_too_large')
+    return {
+      message:
+        'La conversación es demasiado larga para este mensaje. Recupera el texto y prueba en una conversación nueva.',
+      retry: false,
+    }
+  if (message.includes('invalid_input'))
+    return {
+      message: 'No se pudo leer el mensaje. Puedes recuperar el texto y editarlo.',
+      retry: false,
+    }
+  return { message: 'Lía no ha podido responder. Puedes reintentar.', retry: true }
 }
 
 export function isNearChatEnd(

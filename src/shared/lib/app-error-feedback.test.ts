@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { AppCheckError, describePageFailure } from './app-error-feedback'
+import { AppAssetLoadError, AppCheckError, describePageFailure } from './app-error-feedback'
 
 it('adapts feedback to the failed check and does not mislabel an outage as an access error', () => {
   expect(describePageFailure(new AppCheckError('onboarding', 404), false).title).toMatch(/alta/)
@@ -34,4 +34,8 @@ it('offers a full reload for a missing build chunk but not while offline', () =>
   )
   expect(describePageFailure(error, false)).toMatchObject({ reload: true })
   expect(describePageFailure(error, true)).not.toHaveProperty('reload')
+  expect(describePageFailure(new AppAssetLoadError(error), false)).toMatchObject({ reload: true })
+  expect(describePageFailure(new Error('Module evaluation failed'), false)).not.toHaveProperty(
+    'reload',
+  )
 })

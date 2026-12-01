@@ -15,6 +15,20 @@ export function parseEuros(input: string): Cents {
   return Number.isFinite(value) ? Math.round(value * 100) : 0
 }
 
+/** A blank price is unknown; invalid input must not become an explicit zero. */
+export function parseOptionalUnitPrice(
+  input: string,
+  maxCents: number,
+): { ok: true; cents: Cents | null } | { ok: false } {
+  const raw = input.trim()
+  if (!raw) return { ok: true, cents: null }
+  if (!/^(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+,\d{1,2})$/.test(raw)) return { ok: false }
+  const cents = parseEuros(raw)
+  return Number.isSafeInteger(cents) && cents >= 0 && cents <= maxCents
+    ? { ok: true, cents }
+    : { ok: false }
+}
+
 export function centsToInput(cents: Cents): string {
   return (cents / 100).toFixed(2).replace('.', ',')
 }

@@ -10,6 +10,7 @@ import stripeCallback from '../api/stripe_connect_callback'
 import stripeWebhook from '../api/stripe_connect_webhook'
 import reportPdf from '../api/visit_report_pdf'
 import reportPdfWorker from '../api/visit_report_pdf_worker'
+import { googleContactsApi } from '../server/google-contacts/http.ts'
 import { interventionIntake } from './intervention-intake.js'
 import { recordFinalFailure } from './open-incidents.js'
 import { publicPricing } from './public-pricing.js'
@@ -46,6 +47,8 @@ export default {
     try {
       if (pathname.startsWith('/api/intervention-request/')) {
         response = await interventionIntake(request, env)
+      } else if (pathname.startsWith('/api/google-contacts/')) {
+        response = await googleContactsApi(request, env)
       } else if (pathname === '/api/public-pricing') {
         response = await publicPricing(request, env)
       } else {

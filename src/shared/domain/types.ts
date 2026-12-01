@@ -85,7 +85,7 @@ export type CatalogItem = {
   kind: CatalogKind
   category: string
   unit: string
-  unitPriceCents: Cents
+  unitPriceCents: Cents | null
 }
 
 export type EstimateLine = {

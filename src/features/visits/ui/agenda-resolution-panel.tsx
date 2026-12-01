@@ -212,7 +212,7 @@ export function AgendaResolutionPanel({
             key={`${selected.visit.id}:${selected.visit.updated_at}`}
             tenantId={tenantId}
             visit={selected.visit}
-            suggestSubstitute={selected.confirmedAbsence}
+            showAvailabilitySuggestions
             technicians={technicians}
             onDone={async () => {
               await onSaved()

@@ -69,6 +69,18 @@ antiguas de producción hasta configurar y verificar las nuevas.
 
 ## Verificación
 
+El titular puede confirmar Península, Baleares, Canarias, Ceuta o Melilla al guardar
+los datos fiscales. El código postal ofrece una sugerencia en el formulario y el
+servidor decide qué circuito admite la suscripción. Una discrepancia, un bloqueo
+del superadmin o una dirección fuera del circuito actual requieren revisión y no
+permiten iniciar el cobro. El campo no altera el IVA por sí solo ni la facturación
+que emite la empresa.
+
+- Aplicar `20261201095600_subscription_declared_territory.sql` antes de publicar el
+  formulario. Los perfiles anteriores conservan la detección por código postal
+  hasta que se editen. No cambia el formato de los datos enviados a Backoffice.
+- Referencia de alcance: [AEAT, territorio de aplicación del IVA](https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-iva-2026/capitulo-02-introduccion/territorio-que-se-aplica-impuesto.html).
+
 - `pnpm exec vitest run src/routes/root-session.test.ts src/features/onboarding src/shared/domain/company-onboarding-migration.test.ts supabase/functions/_shared/onboarding-cal.test.ts`
   comprueba selección, cálculo, rutas, RLS de tablas operativas, rechazo de acceso cruzado,
   reserva idempotente y validación del webhook con una clave ficticia.
@@ -86,6 +98,8 @@ antiguas de producción hasta configurar y verificar las nuevas.
   de herramientas separada. El guion abre Chromium, prueba el alta, declina y confirma
   pagos de ficción, verifica la firma de agenda, materializa el resultado en PGlite y
   confirma el acceso de cortesía por separado. No necesita credenciales ni Docker.
+  Con `FISCAL_BROWSER_TEST=1` comprueba solo la elección, el bloqueo y la corrección
+  del territorio hasta el paso de confirmación de pago simulado.
 
 ### Abrir el TPV real de pruebas desde el alta local
 
@@ -95,7 +109,7 @@ Con el mismo Vite y las variables ficticias anteriores, ejecuta:
 REDSYS_ONBOARDING_SANDBOX=1 node scripts/check-onboarding-browser.cjs
 ```
 
-El clic en **Pagar con Redsys** del alta de Menos Líos reserva los 816,75 € de la
+El clic en **Pagar en Redsys de prueba** del alta de Menos Líos reserva los 816,75 € de la
 selección ficticia en PGlite, genera el formulario con el comercio genérico de
 pruebas publicado por Redsys y envía el POST real solo a
 `https://sis-t.redsys.es:25443/sis/realizarPago`. Si la red usa un proxy de
@@ -103,11 +117,12 @@ salida y tu Node lo admite, ejecuta también con `NODE_USE_ENV_PROXY=1`.
 
 La comprobación se detiene en la pantalla de tarjeta: no introduce tarjeta,
 no abre la agenda ni simula en esta modalidad un resultado del proveedor.
-El pago sigue pendiente, los módulos no se activan y no se usa ningún Supabase,
+El intento sigue pendiente en la tabla de pruebas, no se escribe un pago real, los módulos no se activan y no se usa ningún Supabase,
 Backoffice o cuenta real. El aviso del proveedor requiere su propio receptor
 HTTPS aislado; no uses el webhook de producción. Sin
-`REDSYS_ONBOARDING_SANDBOX=1`, permanece la prueba completa simulada, sin conexión
-a Redsys.
+`REDSYS_ONBOARDING_SANDBOX=1`, la prueba no conecta con Redsys. Con `REDSYS_BROWSER_TEST=1` puedes
+simular el resultado del sandbox aislado; sin ninguno de los dos modos se
+prueba el flujo simulado completo de pago y cita.
 
 ## Menoslios: alta CRM y contexto para Gerard
 

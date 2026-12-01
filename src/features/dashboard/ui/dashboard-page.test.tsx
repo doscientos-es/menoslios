@@ -2,9 +2,10 @@ import type * as ReactQuery from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DashboardConfig, Invoice, LedgerEntry } from '@/shared/domain/types'
+import type { DashboardConfig, Estimate, Invoice, LedgerEntry } from '@/shared/domain/types'
 import { moveDays, todayInMadrid } from '@/shared/lib/date-range'
 
+import { dashboardWidgets } from '../domain/dashboard-config'
 import { DashboardExpenseChart, DashboardIncomeChart } from './dashboard-charts'
 import { DashboardPage } from './dashboard-page'
 
@@ -12,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   role: 'admin',
   company: 'office',
   invoices: [] as Invoice[],
+  estimates: [] as Estimate[],
   queue: {} as Record<string, unknown>,
+  scheduling: {} as Record<string, unknown>,
+  billing: {} as Record<string, unknown>,
   queryKeys: [] as unknown[][],
   config: { version: 1, widgets: [] } as DashboardConfig,
   ledger: [] as LedgerEntry[],
@@ -24,7 +28,7 @@ vi.mock('@/features/auth', () => ({
 }))
 vi.mock('@/shared/store/store', () => ({
   useTenantData: () => ({
-    estimates: [],
+    estimates: mocks.estimates,
     ledger: mocks.ledger,
     clients: [],
     invoices: mocks.invoices,
@@ -37,6 +41,8 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof ReactQuery>()),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
     mocks.queryKeys.push(queryKey)
+    if (queryKey[0] === 'work-orders-pending-scheduling') return mocks.scheduling
+    if (queryKey[0] === 'work-billing-queue') return mocks.billing
     return mocks.queue
   },
 }))
@@ -47,16 +53,19 @@ vi.mock('@tanstack/react-router', () => ({
     title,
     search,
     hash,
+    className,
   }: {
     children: React.ReactNode
     to: string
     title?: string
     search?: Record<string, string>
     hash?: string
+    className?: string
   }) => (
     <a
       href={to + (search ? `?${new URLSearchParams(search)}` : '') + (hash ? `#${hash}` : '')}
       title={title}
+      className={className}
     >
       {children}
     </a>
@@ -68,16 +77,33 @@ describe('dashboard customization', () => {
     mocks.role = 'admin'
     mocks.company = 'office'
     mocks.invoices = []
+    mocks.estimates = []
     mocks.queue = { isPending: true, fetchStatus: 'fetching' }
+    mocks.scheduling = { isPending: true, fetchStatus: 'fetching' }
+    mocks.billing = { isPending: true, fetchStatus: 'fetching' }
     mocks.queryKeys = []
     mocks.config = { version: 1, widgets: [] }
     mocks.ledger = []
   })
 
-  it('offers an accessible icon-only customization action', () => {
+  it('keeps only the summary title in the mobile heading and puts customization with the available modules', () => {
     const html = renderToStaticMarkup(<DashboardPage />)
-    expect(html).toMatch(/<button[^>]*aria-label="Personalizar resumen"[^>]*>/)
-    expect(html).toContain('data-slot="icon-button"')
+    expect(html).toContain('<h1>Resumen</h1>')
+    expect(html).toMatch(
+      /<a href="\/presupuestos" class="[^"]*\bhidden\b[^"]*\bmd:inline-flex\b[^"]*">Ver presupuestos/,
+    )
+    expect(html.match(/aria-label="Personalizar resumen"/g)).toHaveLength(1)
+    const modules = html.slice(html.indexOf('aria-label="Módulos disponibles"'))
+    expect(modules).toMatch(/<button[^>]*aria-label="Personalizar resumen"[^>]*>.*?Personalizar/)
+  })
+
+  it('still lets an admin customize when all modules are already active', () => {
+    mocks.config.widgets = dashboardWidgets.map(({ id }) => id)
+    const html = renderToStaticMarkup(<DashboardPage />)
+    expect(html).not.toContain('Módulos disponibles')
+    const layout = html.slice(html.indexOf('aria-label="Diseño del resumen"'))
+    expect(layout).toContain('aria-label="Personalizar resumen"')
+    expect(layout).not.toContain('aria-label="Añadir ')
   })
 
   it('hides customization for people without permission', () => {
@@ -88,23 +114,68 @@ describe('dashboard customization', () => {
     expect(html).not.toContain('Módulos disponibles')
   })
 
-  it('opens the correct three queues only for an admin of the active company', () => {
+  it('opens the office queues only for an admin of the active company', () => {
     const html = renderToStaticMarkup(<DashboardPage />)
-    expect(html).toContain('Qué toca hoy')
+    expect(html).toContain('Bandeja de oficina')
+    expect(html).toContain('/presupuestos?seguimiento=sin-respuesta')
+    expect(html).toContain('/trabajos?tab=anteriores&amp;estado=ready')
+    expect(html).toContain('/facturas?tab=trabajos')
     expect(html).toContain(
       `/trabajos?tab=planificacion&amp;period=day&amp;date=${todayInMadrid()}#agenda-por-resolver`,
     )
     expect(html).toContain('/trabajos?tab=revision')
     expect(html).toContain('/facturas?tab=emitidas&amp;cobro=vencidas')
-    expect(mocks.queryKeys).toEqual([['pending-report-reviews', 'office', 0]])
+    expect(mocks.queryKeys).toEqual([
+      ['pending-report-reviews', 'office', 0],
+      ['work-orders-pending-scheduling', 'office'],
+      ['work-billing-queue', 'office', 'user', 0, null],
+      ['product-modules', 'staff', 'office'],
+    ])
 
     mocks.queryKeys = []
     mocks.company = 'other-office'
-    expect(renderToStaticMarkup(<DashboardPage />)).not.toContain('Qué toca hoy')
+    expect(renderToStaticMarkup(<DashboardPage />)).not.toContain('Bandeja de oficina')
     mocks.company = 'office'
     mocks.role = 'user'
-    expect(renderToStaticMarkup(<DashboardPage />)).not.toContain('Qué toca hoy')
+    expect(renderToStaticMarkup(<DashboardPage />)).not.toContain('Bandeja de oficina')
     expect(mocks.queryKeys).toEqual([])
+  })
+
+  it('shows concrete counts for sent estimates, unscheduled work and invoiceable completions', () => {
+    mocks.estimates = [
+      {
+        id: 'estimate',
+        tenantId: 'office',
+        number: 'P-1',
+        clientId: 'client',
+        title: 'Reparación',
+        status: 'sent',
+        lines: [],
+        discountType: 'none',
+        discountValue: 0,
+        vatRate: 21,
+        milestones: [],
+        clauses: '',
+        validUntil: '',
+        createdAt: '',
+      },
+    ]
+    mocks.scheduling = { fetchStatus: 'idle', data: 2 }
+    mocks.billing = {
+      fetchStatus: 'idle',
+      data: {
+        items: [
+          { items: [{ action: { kind: 'prepare' } }] },
+          { items: [{ action: { kind: 'blocked' } }] },
+        ],
+        hasNext: false,
+      },
+    }
+
+    const html = renderToStaticMarkup(<DashboardPage />)
+    expect(html).toContain('1 presupuesto pendiente')
+    expect(html).toContain('2 trabajos pendientes')
+    expect(html).toContain('1 trabajo con acciones')
   })
 
   it('distinguishes queue loading, error/offline, a known empty queue and partial counts', () => {
@@ -152,7 +223,7 @@ describe('dashboard customization', () => {
       { ...invoice, id: 'three', dueDate: '' },
       { ...invoice, id: 'four', paidCents: 10000 },
     ]
-    expect(view()).toMatch(/80,00(?:\s|&nbsp;)€ pendientes en el resumen/)
+    expect(view()).toMatch(/80,00(?:\s|&nbsp;)€ pendientes/)
   })
 
   it('lists only missing modules below the active grid', () => {

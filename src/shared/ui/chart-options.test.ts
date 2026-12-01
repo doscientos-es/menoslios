@@ -41,9 +41,22 @@ it.each(monthlyChartFormats)('renders monthly %s with signed and zero amounts', 
 })
 
 it.each(categoryChartFormats)('draws %s using the registered ECharts series', (format) => {
-  const svg = renderSvg(categoryChartOption(categories, format))
+  const option = categoryChartOption(categories, format)
+  const svg = renderSvg(option)
   expect(svg).toContain('fill="var(--primary)"')
   expect(svg).toContain('fill="var(--info)"')
+  const seriesList = Array.isArray(option.series)
+    ? option.series
+    : option.series
+      ? [option.series]
+      : []
+  for (const series of seriesList) {
+    if (series.type !== 'pie') continue
+    expect(series).toMatchObject({
+      emphasis: { scale: false, focus: 'self', itemStyle: { opacity: 1 } },
+      blur: { itemStyle: { opacity: 1 } },
+    })
+  }
 })
 
 it('models each radial ring as a share of the same total', () => {

@@ -16,7 +16,7 @@ export type PlanInfo = {
   benefit: string
 }
 
-export const MAX_SCALE_PLAN_MEMBERS = 200
+export const MAX_BILLING_SEATS = 1_000
 export const SCALE_PLAN_MIN_MEMBERS = 16
 
 export const planCatalog: readonly PlanInfo[] = [
@@ -133,10 +133,10 @@ export function smallestRateFor(
   rates: readonly CatalogRate[],
   members: number,
 ): CatalogRate | null {
-  if (!Number.isInteger(members) || members < 1) return null
+  if (!Number.isInteger(members) || members < 1 || members > MAX_BILLING_SEATS) return null
   const standard = rates.find((rate) => rate.plan === 'standard')
-  if (standard && members <= MAX_SCALE_PLAN_MEMBERS) return { ...standard, seats: members }
-  if (members >= SCALE_PLAN_MIN_MEMBERS && members <= MAX_SCALE_PLAN_MEMBERS) {
+  if (standard) return { ...standard, seats: members }
+  if (members >= SCALE_PLAN_MIN_MEMBERS) {
     const enterprise = rates.find((rate) => rate.plan === 'scale')
     if (enterprise) return { ...enterprise, seats: members }
   }
@@ -151,17 +151,14 @@ export function catalogRateForCapacity(
   plan: PaidPlan,
   seats: number,
 ): CatalogRate | null {
+  if (!Number.isInteger(seats) || seats < 1 || seats > MAX_BILLING_SEATS) return null
   if (plan === 'standard') {
     const standard = rates.find((rate) => rate.plan === 'standard')
-    return standard && Number.isInteger(seats) && seats >= 1 && seats <= MAX_SCALE_PLAN_MEMBERS
-      ? { ...standard, seats }
-      : null
+    return standard ? { ...standard, seats } : null
   }
   if (plan === 'scale') {
     const enterprise = rates.find((rate) => rate.plan === 'scale')
-    return enterprise && seats >= SCALE_PLAN_MIN_MEMBERS && seats <= MAX_SCALE_PLAN_MEMBERS
-      ? { ...enterprise, seats }
-      : null
+    return enterprise && seats >= SCALE_PLAN_MIN_MEMBERS ? { ...enterprise, seats } : null
   }
   return rates.find((rate) => rate.plan === plan && rate.seats === seats) ?? null
 }

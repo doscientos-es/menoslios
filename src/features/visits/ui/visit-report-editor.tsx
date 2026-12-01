@@ -94,7 +94,7 @@ export function VisitReportEditor({
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [reviewConflictId, setReviewConflictId] = useState<string | null>(null)
-  const [received, setReceived] = useState<number | null>(null)
+  const [received, setReceived] = useState<{ revision: number; queued: boolean } | null>(null)
   const saveLock = useActionLock()
   const [localStorageFailed, setLocalStorageFailed] = useState(false)
   const [newLabel, setNewLabel] = useState('')
@@ -114,7 +114,9 @@ export function VisitReportEditor({
   // A cached revision can match a draft even though someone changed the report on the
   // server. Only a settled fetch in this editor can confirm the draft is redundant.
   const serverReportConfirmed =
-    report.isSuccess && report.isFetchedAfterMount && report.fetchStatus === 'idle'
+    online && report.isSuccess && report.isFetchedAfterMount && report.fetchStatus === 'idle'
+  const verifiedRevision = serverReportConfirmed ? (report.data?.revision ?? null) : null
+  const hasCompanyConfirmation = received !== null || verifiedRevision !== null
   const matchesServer = Boolean(
     draft &&
     !queued &&
@@ -185,6 +187,7 @@ export function VisitReportEditor({
     setDraft(null)
     setLocalStorageFailed(false)
     setSaveError(null)
+    setReceived(null)
   }
 
   function keepLocalVersion() {
@@ -235,7 +238,7 @@ export function VisitReportEditor({
     )
     setDraft(null)
     setLocalStorageFailed(false)
-    if (current.delivery === 'queued') setReceived(revision)
+    setReceived({ revision, queued: current.delivery === 'queued' })
   }
 
   async function save() {
@@ -300,6 +303,7 @@ export function VisitReportEditor({
         removeVisitReportLocalDraft(key, draft.operationId)
         setDraft(null)
         setLocalStorageFailed(false)
+        setReceived({ revision: fresh.data.revision, queued: false })
         toast.success('Guardado confirmado')
       } else {
         const message =
@@ -434,6 +438,25 @@ export function VisitReportEditor({
             <output className="text-muted-foreground block text-sm empty:sr-only">
               {templateApplied ? 'Plantilla copiada al parte de esta visita.' : ''}
             </output>
+            {!closed ? (
+              <VisitReportAiDraft
+                key={`ai:${key}`}
+                tenantId={tenantId}
+                visitId={visit.id}
+                userId={userId}
+                online={online}
+                hasConfirmedReport={serverReportConfirmed}
+                editable={
+                  canEdit &&
+                  !conflict &&
+                  !queued &&
+                  session?.tenantId === tenantId &&
+                  session.userId === userId
+                }
+                data={data}
+                onApply={change}
+              />
+            ) : null}
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-1">
                 <h3
@@ -568,16 +591,6 @@ export function VisitReportEditor({
                   disabled={!canEdit}
                   onAppend={(notes) => change({ ...data, notes })}
                 />
-                <VisitReportAiDraft
-                  key={`ai:${key}`}
-                  tenantId={tenantId}
-                  visitId={visit.id}
-                  userId={userId}
-                  online={online}
-                  editable={canEdit && !conflict && !queued && serverReportConfirmed}
-                  data={data}
-                  onApply={change}
-                />
                 <TextareaField
                   label="Recomendaciones al cliente"
                   value={data.recommendations ?? ''}
@@ -635,7 +648,9 @@ export function VisitReportEditor({
               className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs"
               aria-live="polite"
             >
-              {!changed && report.data ? <CheckCircleIcon size={16} aria-hidden="true" /> : null}
+              {!busy && !changed && hasCompanyConfirmation ? (
+                <CheckCircleIcon size={16} aria-hidden="true" />
+              ) : null}
               {busy
                 ? 'Guardando en la empresa…'
                 : invalidChecklist
@@ -652,11 +667,19 @@ export function VisitReportEditor({
                               ? 'Sin acuse de la empresa · puedes reintentar el envío.'
                               : 'Pendiente de enviar · todavía no recibido por la empresa.'
                         : 'Borrador en este dispositivo. Guarda el parte para enviarlo a la empresa.'
-                    : received !== null
-                      ? `Recibido por la empresa · revisión ${received}`
-                      : report.data
-                        ? `Guardado en la empresa · revisión ${serverRevision}`
-                        : 'Aún no hay un parte guardado.'}
+                    : received?.queued
+                      ? `Recibido por la empresa · revisión ${received.revision}`
+                      : verifiedRevision !== null || received
+                        ? `Guardado en la empresa · revisión ${verifiedRevision ?? received?.revision}`
+                        : !online
+                          ? localBase || report.data
+                            ? 'Copia del dispositivo · no se puede comprobar en la empresa sin conexión.'
+                            : 'Sin conexión · no hay un parte comprobado.'
+                          : serverReportConfirmed
+                            ? 'Aún no hay un parte guardado.'
+                            : report.isError
+                              ? 'No se pudo comprobar el estado del parte en la empresa.'
+                              : 'Comprobando el estado del parte en la empresa…'}
             </output>
             {saveError ? (
               <p role="alert" className="text-destructive text-sm sm:col-span-2">

@@ -78,10 +78,12 @@ export function WorkProfitabilityPanel({
                 </dd>
               </div>
             </dl>
-            <p className="border-warning/40 bg-warning/5 rounded-lg border p-3">
-              Datos de costes incompletos: se incluyen los costes registrados y gastos imputados a
-              este trabajo. Los gastos generales sin imputación quedan fuera. El margen es
-              provisional hasta completar horas, materiales y demás costes.
+            <p
+              className={`rounded-lg border p-3 ${numbers.costDataIncomplete ? 'border-warning/40 bg-warning/5' : 'border-border'}`}
+            >
+              {numbers.costDataIncomplete
+                ? 'Revisión de costes pendiente: el margen queda oculto hasta confirmar horas, materiales y demás costes. Los gastos generales sin imputación quedan fuera.'
+                : 'Costes revisados por la oficina. Los gastos generales sin imputación quedan fuera del cálculo.'}
             </p>
           </>
         ) : null}

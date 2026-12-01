@@ -2,6 +2,8 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
+import { validWorkerDocumentId, validWorkerPhone } from '../domain/worker-personal-data'
+
 export type WorkerPersonalData = { dni: string; phone: string }
 
 export const workerPersonalDataQuery = (tenantId: string, workerId: string) =>
@@ -24,6 +26,8 @@ export async function saveWorkerPersonalData(
   workerId: string,
   data: WorkerPersonalData,
 ): Promise<void> {
+  if (!validWorkerDocumentId(data.dni) || !validWorkerPhone(data.phone))
+    throw new Error('Revisa el documento identificativo y el teléfono antes de guardar.')
   const { error } = await createBrowserSupabaseClient().rpc('save_worker_personal_data', {
     p_tenant_id: tenantId,
     p_worker_id: workerId,

@@ -15,7 +15,12 @@ it('restores preferences only for the account and company that wrote them', () =
     localStorage: { getItem: (key: string) => values.get(key), setItem: values.set.bind(values) },
   })
   const key = navigationStorageKey('company-one', 'user-one')
-  const prefs = { mobile: ['/facturas'], desktopGroups: ['finance'], desktopItems: [] }
+  const prefs = {
+    ...defaultNavigationPreferences,
+    mobile: ['/facturas'],
+    desktopGroups: ['finance'],
+    desktopHidden: ['/clientes'],
+  }
   writeNavigationPreferences(key, prefs)
   expect(readNavigationPreferences(key)).toEqual(prefs)
   expect(readNavigationPreferences(navigationStorageKey('company-two', 'user-one'))).toEqual(
@@ -46,12 +51,12 @@ it('migrates legacy preferences for the same user and company', () => {
     localStorage: { getItem: (key: string) => values.get(key), setItem: values.set.bind(values) },
   })
   const key = navigationStorageKey('company', 'user')
-  expect(readNavigationPreferences(key)).toEqual(saved)
+  expect(readNavigationPreferences(key)).toEqual({ ...saved, desktopHidden: [] })
   expect(values.get(key)).toBe(JSON.stringify(saved))
   expect(readNavigationPreferences(navigationStorageKey('company', 'other'))).toEqual(
     defaultNavigationPreferences,
   )
-  const updated = { ...saved, mobile: ['/clientes'] }
+  const updated = { ...saved, mobile: ['/clientes'], desktopHidden: ['/facturas'] }
   writeNavigationPreferences(key, updated)
   expect(readNavigationPreferences(key)).toEqual(updated)
 })

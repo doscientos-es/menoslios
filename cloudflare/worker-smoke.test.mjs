@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 
+import sharp from 'sharp'
 import Stripe from 'stripe'
 
 const secret = 'whsec_test_only'
@@ -118,6 +119,10 @@ before(
       const body = Buffer.concat(chunks)
       const json = (data) =>
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data))
+      // Permit validation of chat photos through the real Worker alias without calling a provider.
+      if (path === '/auth/v1/user' && request.headers.authorization === 'Bearer chat-fixture')
+        return json({ id: tenant })
+      if (path === '/rest/v1/rpc/reserve_ai_request') return json('forbidden')
       if (path === '/rest/v1/rpc/platform_record_open_incident') {
         openIncidents.push(JSON.parse(body.toString()))
         return json(true)
@@ -282,6 +287,44 @@ void test('Worker routes protect endpoints and do not serve the SPA for unknown 
   assert.equal(pdf.status, 404)
 })
 
+void test('the Worker validates an actual chat JPEG without calling the AI provider', async () => {
+  const jpeg = await sharp({ create: { width: 32, height: 32, channels: 3, background: 'green' } })
+    .jpeg()
+    .toBuffer()
+  const send = (data) =>
+    fetch(`${workerUrl}/api/ai_chat`, {
+      method: 'POST',
+      headers: {
+        origin: appOrigin,
+        authorization: 'Bearer chat-fixture',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        tenantId: tenant,
+        context: null,
+        messages: [
+          {
+            id: 'u1',
+            role: 'user',
+            parts: [
+              {
+                type: 'file',
+                mediaType: 'image/jpeg',
+                url: `data:image/jpeg;base64,${data.toString('base64')}`,
+              },
+            ],
+          },
+        ],
+      }),
+    })
+  const valid = await send(jpeg)
+  assert.equal(valid.status, 403, JSON.stringify(await valid.json()))
+  assert.ok(requests.includes('POST /rest/v1/rpc/reserve_ai_request'))
+  const invalid = await send(photo)
+  assert.equal(invalid.status, 400)
+  assert.deepEqual(await invalid.json(), { error: 'invalid_attachment' })
+})
+
 void test('Stripe webhook verifies raw bytes and persists before acknowledging', async () => {
   const send = (body) =>
     fetch(`${workerUrl}/api/stripe_connect_webhook`, {
@@ -437,4 +480,43 @@ void test('PDF job retries when the photo cannot be transformed', async () => {
   assert.equal(uploadedPdf, undefined)
   assert.equal(completedJob.p_ready, false)
   assert.equal(completedJob.p_error_code, 'render_failed')
+})
+
+void test('the Worker advertises dictation to authenticated clients, but denied tenants never reach transcription', async () => {
+  const options = { origin: appOrigin, authorization: 'Bearer chat-fixture' }
+  const capability = await fetch(`${workerUrl}/api/ai_chat`, { headers: options })
+  assert.equal(capability.status, 200)
+  assert.deepEqual(await capability.json(), { audioAllowed: true, dictationAllowed: true })
+
+  const send = (data) =>
+    fetch(`${workerUrl}/api/ai_chat`, {
+      method: 'POST',
+      headers: { ...options, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'dictation',
+        tenantId: tenant,
+        audio: `data:audio/wav;base64,${data.toString('base64')}`,
+      }),
+    })
+  const wav = Buffer.from(
+    '524946462600000057415645666d74201000000001000100803e0000007d00000200100064617461020000000000',
+    'hex',
+  )
+  const totalBefore = requests.filter(
+    (entry) => entry === 'POST /rest/v1/rpc/reserve_ai_request',
+  ).length
+  const malformed = await send(Buffer.from('audio ficticio'))
+  assert.equal(malformed.status, 400)
+  assert.deepEqual(await malformed.json(), { error: 'invalid_attachment' })
+  assert.equal(
+    requests.filter((entry) => entry === 'POST /rest/v1/rpc/reserve_ai_request').length,
+    totalBefore,
+  )
+  const denied = await send(wav)
+  assert.equal(denied.status, 403)
+  assert.deepEqual(await denied.json(), { error: 'forbidden' })
+  assert.equal(
+    requests.filter((entry) => entry === 'POST /rest/v1/rpc/reserve_ai_request').length,
+    totalBefore + 1,
+  )
 })

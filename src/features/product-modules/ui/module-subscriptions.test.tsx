@@ -45,7 +45,9 @@ it('lets a trial customer preselect a formerly included module for the new paid 
   )
   expect(html).toContain('Incluido en el plan')
   expect(html).toContain('Contratar para Menos Líos: Trabajadores')
+  expect(html).toContain('El suplemento se añade a la cuota de la empresa.')
   expect(html).toMatch(/\+9,00\s*€\/mes/)
+  expect(html).toMatch(/\+90,00\s*€\/año/)
 })
 
 it('retains the old read-only included-module treatment when no migration is offered', () => {

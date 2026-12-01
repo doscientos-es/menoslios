@@ -11,8 +11,10 @@ import {
   loadWorkStructure,
   recordWorkCost,
   reverseWorkCost,
+  reviewWorkCosts,
   type WorkCostKind,
 } from '../application/work-order-actions'
+import { loadWorkProfitability } from '../application/work-profitability-actions'
 
 const costKinds: Array<{ value: WorkCostKind; label: string; unit: string }> = [
   { value: 'labor', label: 'Horas', unit: 'h' },
@@ -51,6 +53,10 @@ export function WorkCostsPanel({
   const summary = useQuery({
     queryKey: summaryKey,
     queryFn: () => loadWorkCostSummary(tenantId, workOrderId),
+  })
+  const profitability = useQuery({
+    queryKey: ['work-profitability', tenantId, workOrderId],
+    queryFn: () => loadWorkProfitability(tenantId, workOrderId),
   })
   const structure = useQuery({
     queryKey: ['work-structure', tenantId, workOrderId],
@@ -141,6 +147,24 @@ export function WorkCostsPanel({
     }
   }
 
+  async function confirmCostReview() {
+    const revision = profitability.data?.costRevision
+    if (busy || revision === undefined) return
+    setBusy(true)
+    try {
+      await reviewWorkCosts(tenantId, workOrderId, revision)
+      await refresh()
+      toast.success('Revisión de costes confirmada')
+    } catch (error) {
+      toast.error('No se pudo confirmar la revisión', {
+        description: error instanceof Error ? error.message : 'Vuelve a cargar los costes.',
+      })
+      await profitability.refetch()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -159,6 +183,30 @@ export function WorkCostsPanel({
         <p className="text-muted-foreground text-sm">
           Cada tarifa queda guardada con su registro. Una corrección crea una anulación visible.
         </p>
+        {profitability.isPending ? (
+          <output className="text-muted-foreground text-sm">Comprobando revisión de costes…</output>
+        ) : profitability.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            No se pudo comprobar la revisión de costes: {profitability.error.message}
+          </p>
+        ) : profitability.data.costsReviewed ? (
+          <p role="status" className="text-sm">
+            Costes revisados. Si registras o anulas un coste, habrá que confirmar de nuevo.
+          </p>
+        ) : (
+          <div className="border-warning/40 bg-warning/5 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+            <p className="text-sm">
+              Revisión pendiente. El margen no se mostrará hasta confirmar que no faltan costes.
+            </p>
+            <Button isDisabled={busy} onPress={() => void confirmCostReview()}>
+              {busy
+                ? 'Confirmando…'
+                : profitability.data.activeCostCount === 0
+                  ? 'Confirmar que no faltan costes'
+                  : 'Confirmar revisión de costes'}
+            </Button>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField
             label="Tipo de coste"

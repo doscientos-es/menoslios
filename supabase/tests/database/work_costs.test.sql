@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(25);
 
 insert into public.tenants (id, name) values
   ('44000000-0000-4000-8000-000000000001', 'Empresa costes');
@@ -32,6 +32,21 @@ select set_config('test.cost_id', public.record_work_cost(
 )::text, true);
 select is((select count(*) from public.work_cost_entries), 1::bigint,
   'One actual cost is recorded');
+select is((public.work_profitability_summary(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid
+)->>'costsReviewed')::boolean, false,
+  'A new cost starts with profitability review pending');
+select is((public.work_profitability_summary(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid
+)->>'costRevision')::bigint, 1::bigint,
+  'The first cost advances the review revision');
+select is(public.review_work_costs(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid, 1
+), true, 'An owner can confirm the current cost set');
+select is((public.work_profitability_summary(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid
+)->>'costsReviewed')::boolean, true,
+  'A reviewed cost set is reported as complete');
 select is((select signed_total_cost_cents from public.work_cost_entries), 3085::bigint,
   'The server calculates quantity times historical unit cost in cents');
 select is(public.record_work_cost(
@@ -67,6 +82,18 @@ select is((select signed_total_cost_cents from public.work_cost_entries
   'The reversal carries the opposite amount');
 select is((select sum(signed_total_cost_cents) from public.work_cost_entries), 0::numeric,
   'The original and reversal net to zero');
+select is((public.work_profitability_summary(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid
+)->>'costsReviewed')::boolean, false,
+  'A later cost reversal invalidates the previous review');
+select throws_ok(
+  $$select public.review_work_costs(
+    '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid, 1)$$,
+  'P0409', 'Los costes cambiaron desde la última consulta',
+  'A stale review cannot confirm a changed cost set');
+select is(public.review_work_costs(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid, 2
+), true, 'The current revision can be reviewed after a reversal');
 select is(public.work_cost_summary(
   '44000000-0000-4000-8000-000000000001',
   current_setting('test.work_id')::uuid
@@ -78,6 +105,19 @@ select is(public.reverse_work_cost(
   '44000000-0000-4000-8000-000000000007'
 )::text, current_setting('test.reversal_id'),
   'Retrying a reversal returns its original entry');
+select set_config('test.empty_work_id', public.create_manual_work_order(
+  '44000000-0000-4000-8000-000000000001',
+  '44000000-0000-4000-8000-000000000002',
+  'Trabajo sin costes', 'repair', null, null, '',
+  '44000000-0000-4000-8000-00000000000c'
+)::text, true);
+select is(public.review_work_costs(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.empty_work_id')::uuid, 0
+), true, 'An owner can confirm a job legitimately has no costs');
+select is((public.work_profitability_summary(
+  '44000000-0000-4000-8000-000000000001', current_setting('test.empty_work_id')::uuid
+)->>'costsReviewed')::boolean, true,
+  'A reviewed zero-cost job is not treated as incomplete');
 select throws_ok(
   $$select public.reverse_work_cost(
     '44000000-0000-4000-8000-000000000001',
@@ -102,6 +142,11 @@ select throws_ok(
     current_setting('test.work_id')::uuid)$$,
   '42501', 'No tienes permiso para consultar costes',
   'An editor cannot bypass cost RLS through the summary function');
+select throws_ok(
+  $$select public.review_work_costs(
+    '44000000-0000-4000-8000-000000000001', current_setting('test.work_id')::uuid, 2)$$,
+  '42501', 'No tienes permiso para revisar los costes',
+  'An editor cannot confirm internal costs');
 select throws_ok(
   $$select public.record_work_cost(
     '44000000-0000-4000-8000-000000000001',

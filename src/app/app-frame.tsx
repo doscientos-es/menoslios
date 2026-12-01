@@ -1,10 +1,6 @@
 import {
   Button,
   IconButton,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   AppShell,
   AppShellContent,
@@ -26,7 +22,6 @@ import {
   useSession,
   useSignOut,
   UserAvatar,
-  type Permission,
 } from '@/features/auth'
 import { PlanBanner } from '@/features/billing'
 import { ClientFormDialog } from '@/features/clients'
@@ -36,11 +31,7 @@ import {
   type SearchItem,
   type SearchMode,
 } from '@/features/global-search'
-import {
-  NavigationLayoutContext,
-  useNavigationLayout,
-  type NavigationGroup,
-} from '@/features/interface-preferences'
+import { NavigationLayoutContext, useNavigationLayout } from '@/features/interface-preferences'
 import { ContractInvoiceNotifications } from '@/features/invoices'
 import { useModuleEnabled, useStaffModule } from '@/features/product-modules'
 import { platformAccessQuery } from '@/features/superadmin'
@@ -50,95 +41,14 @@ import { retryStoreSaves, useSaveStatus, useTenantData } from '@/shared/store/st
 import { brandThemeStyle } from '@/shared/ui/brand-theme'
 import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
-import { MobileBrandLink, SidebarLink, type NavItem, type NavTo } from './frame-navigation'
+import { AccountMenu } from './account-menu'
+import { MobileBrandLink, OtherSidebarLinks, SidebarLink, type NavItem } from './frame-navigation'
 import { MobileNavigation } from './mobile-navigation'
 import { navIcons } from './nav-icons'
-import { PlatformMenuSection } from './platform-menu-section'
+import { mobileDefaults, resolveNavigation, type NavigationItem } from './navigation-model'
 import { MobileSaveStatus, SaveStatusIndicator, SaveStatusNotice } from './save-status-notice'
 
-const navGroups: NavigationGroup<NavItem>[] = [
-  {
-    id: 'general',
-    label: 'General',
-    items: [
-      { to: '/', label: 'Resumen', icon: navIcons.home },
-      { to: '/mi-jornada', label: 'Mi jornada', icon: navIcons.myDay },
-      { to: '/horarios', label: 'Mi horario', icon: navIcons.mySchedule },
-      { to: '/mis-vacaciones', label: 'Mis ausencias', icon: navIcons.myAbsences },
-    ],
-  },
-  {
-    id: 'sales',
-    label: 'Ventas',
-    items: [
-      {
-        to: '/presupuestos',
-        label: 'Presupuestos',
-        mobileLabel: 'Presup.',
-        icon: navIcons.estimates,
-      },
-      { to: '/contratos', label: 'Contratos', icon: navIcons.contracts },
-      { to: '/clientes', label: 'Clientes', icon: navIcons.clients },
-      { to: '/catalogo', label: 'Catálogo', icon: navIcons.catalog },
-      { to: '/proveedores', label: 'Proveedores', icon: navIcons.clients },
-    ],
-  },
-  {
-    id: 'operations',
-    label: 'Operaciones',
-    items: [
-      { to: '/trabajos', label: 'Planificación', mobileLabel: 'Trabajos', icon: navIcons.work },
-      { to: '/trabajadores', label: 'Trabajadores', icon: navIcons.clients },
-    ],
-  },
-  {
-    id: 'finance',
-    label: 'Finanzas',
-    items: [
-      { to: '/facturas', label: 'Facturas', icon: navIcons.invoices },
-      { to: '/contabilidad', label: 'Contabilidad', icon: navIcons.ledger },
-    ],
-  },
-  {
-    id: 'account',
-    label: 'Cuenta',
-    items: [
-      { to: '/personalizar', label: 'Personalizar', icon: navIcons.personalize },
-      { to: '/superadmin', label: 'Administración de Menos Líos', icon: navIcons.settings },
-    ],
-  },
-]
-
-/** Keep the existing shortcuts as defaults, with fallbacks for restricted accounts. */
-const mobileDefaults: NavTo[] = [
-  '/',
-  '/presupuestos',
-  '/clientes',
-  '/trabajos',
-  '/contratos',
-  '/trabajadores',
-  '/facturas',
-  '/catalogo',
-  '/contabilidad',
-]
-const settingsItem: NavItem = { to: '/ajustes', label: 'Ajustes', icon: navIcons.settings }
-
-/** Pages each item needs; hidden from the menu when the role lacks it. RLS still enforces it. */
-const navPermission: Partial<Record<NavTo, Permission>> = {
-  '/trabajadores': 'team:manage',
-  '/trabajos': 'work:read',
-  '/horarios': 'settings:personal',
-  '/mi-jornada': 'visits:assigned',
-  '/mis-vacaciones': 'vacations:request',
-  '/contratos': 'contracts:read',
-  '/vacaciones': 'vacations:manage',
-  '/facturas': 'invoices:read',
-  '/contabilidad': 'ledger:read',
-  '/catalogo': 'catalog:read',
-  '/proveedores': 'catalog:read',
-  '/ajustes': 'settings:write',
-  '/personalizar': 'settings:write',
-}
+const toNavItem = (item: NavigationItem): NavItem => ({ ...item, icon: navIcons[item.icon] })
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const data = useTenantData()
@@ -170,25 +80,23 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const [headingTarget, setHeadingTarget] = useState<HTMLDivElement | null>(null)
   const [tabsTarget, setTabsTarget] = useState<HTMLDivElement | null>(null)
   const userName = session?.fullName || session?.email || tenant.name
-  const allowed = (item: NavItem) => {
-    if (item.to === '/superadmin') return hasPlatformAccess === true
-    if (item.to === '/proveedores' && !procurement) return false
-    if (item.to === '/trabajadores' && !staff) return false
-    const needed = navPermission[item.to]
-    return !needed || can(session?.role, needed)
-  }
-  const groups = navGroups
-    .map((group) => ({ ...group, items: group.items.filter(allowed) }))
-    .filter((group) => group.items.length > 0)
-  const canSeeSettings = allowed(settingsItem)
+  const navigation = resolveNavigation({
+    role: session?.role,
+    hasPlatformAccess: hasPlatformAccess === true,
+    hasProcurementModule: procurement,
+    hasStaffModule: staff,
+  })
+  const groups = navigation.groups.map((group) => ({
+    ...group,
+    items: group.items.map(toNavItem),
+  }))
+  const choices = navigation.choices.map(toNavItem)
+  const canSeeSettings = navigation.canSeeSettings
   const navigationLayout = useNavigationLayout({
     tenantId: tenant.id,
     userId: session?.userId ?? '',
     groups,
-    choices: [
-      ...groups.flatMap((group) => group.items).filter((item) => item.to !== '/superadmin'),
-      ...(canSeeSettings ? [settingsItem] : []),
-    ],
+    choices,
     mobileDefaults,
   })
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -234,48 +142,20 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   /** Same menu in the sidebar footer (desktop) and the mobile header. */
   const userMenu = (placement: 'top start' | 'bottom end') => (
-    <DropdownMenuContent placement={placement}>
-      <DropdownMenuLabel>{session?.email ?? ''}</DropdownMenuLabel>
-      <DropdownMenuSeparator />
-      {(session?.companies ?? []).map((company) => (
-        <DropdownMenuItem
-          key={company.id}
-          onAction={() => {
-            if (company.id !== session?.tenantId) {
-              void switchTo(company.id).catch(() => toast.error('No se pudo cambiar de empresa.'))
-            }
-          }}
-        >
-          {company.id === session?.tenantId ? '✓ ' : ''}
-          {company.name}
-        </DropdownMenuItem>
-      ))}
-      <DropdownMenuItem onAction={() => setCreatingCompany(true)}>Nueva empresa…</DropdownMenuItem>
-      <DropdownMenuSeparator />
-      {hasPlatformAccess === true ? (
-        <>
-          <PlatformMenuSection
-            onOpen={() => void navigate({ to: '/superadmin', search: { vista: 'resumen' } })}
-          />
-          <DropdownMenuSeparator />
-        </>
-      ) : null}
-      {canSeeSettings ? (
-        <>
-          <DropdownMenuItem onAction={() => void navigate({ to: '/personalizar' })}>
-            Personalizar Menos Líos
-          </DropdownMenuItem>
-          <DropdownMenuItem onAction={() => void navigate({ to: '/ajustes' })}>
-            Ajustes
-          </DropdownMenuItem>
-        </>
-      ) : null}
-      <DropdownMenuItem onAction={() => void navigate({ to: '/nueva-contrasena' })}>
-        Cambiar contraseña
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onAction={() => void signOut()}>Cerrar sesión</DropdownMenuItem>
-    </DropdownMenuContent>
+    <AccountMenu
+      placement={placement}
+      session={session}
+      userName={userName}
+      canSeeSettings={canSeeSettings}
+      hasPlatformAccess={hasPlatformAccess === true}
+      onSwitchCompany={(companyId) => {
+        void switchTo(companyId).catch(() => toast.error('No se pudo cambiar de empresa.'))
+      }}
+      onCreateCompany={() => setCreatingCompany(true)}
+      onOpenPlatform={() => void navigate({ to: '/superadmin', search: { vista: 'resumen' } })}
+      onNavigate={(to) => void navigate({ to })}
+      onSignOut={() => void signOut()}
+    />
   )
 
   return (
@@ -283,6 +163,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       key={`${tenant.id}:${session?.userId ?? ''}`}
       tenantId={tenant.id}
       userId={session?.userId ?? ''}
+      blockingDialogOpen={creatingCompany || activeProposal !== null || searchMode !== null}
       completedClientProposalId={
         completedClientProposal?.scope === proposalScope ? completedClientProposal.id : null
       }
@@ -346,7 +227,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               aria-label="Principal"
               className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-1"
             >
-              {navigationLayout.desktop.map((group) => (
+              {navigationLayout.desktopVisible.map((group) => (
                 <div key={group.id} className="space-y-1">
                   <p className="text-muted-foreground px-3 pt-1 pb-1 text-xs font-medium">
                     {group.label}
@@ -356,6 +237,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
                   ))}
                 </div>
               ))}
+              <OtherSidebarLinks
+                key={`${tenant.id}:${session?.userId ?? ''}`}
+                items={navigationLayout.desktopHidden}
+              />
             </nav>
 
             <PlanBanner placement="sidebar" />

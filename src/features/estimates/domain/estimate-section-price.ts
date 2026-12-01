@@ -34,6 +34,22 @@ export function sectionPriceBeforeDiscount(estimate: Estimate, section: PriceSec
   ).totalCents
 }
 
+export function sectionPriceBreakdown(
+  estimate: Estimate,
+  section: PriceSection,
+): { baseCents: number; vatCents: number; totalCents: number } {
+  const totals = calculateTotals(
+    estimate.lines.filter((line) => section.lineIds.includes(line.id)),
+    estimate.vatRate,
+  )
+  const totalCents = sectionPriceBeforeDiscount(estimate, section)
+  return {
+    baseCents: totals.subtotalCents,
+    vatCents: totalCents - totals.subtotalCents,
+    totalCents,
+  }
+}
+
 /** Allocate discounts and VAT cumulatively so all price paragraphs add up to the payable total. */
 export function sectionPriceTotal(estimate: Estimate, section: PriceSection): number {
   const totals = estimateTotals(estimate)

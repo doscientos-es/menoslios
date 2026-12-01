@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  absenceEndDateError,
   isValidAbsencePeriod,
   isValidVacationPeriod,
   vacationRequestStatusLabels,
@@ -24,6 +25,14 @@ describe('vacation request domain', () => {
     expect(isValidAbsencePeriod('2026-11-09', '2026-11-12')).toBe(true)
     expect(isValidAbsencePeriod('2026-11-12', '2026-11-09')).toBe(false)
     expect(isValidAbsencePeriod('2026-02-29', '')).toBe(false)
+  })
+
+  it('explains a reversed end date without flagging an open or valid period', () => {
+    expect(absenceEndDateError('2026-11-12', '2026-11-09')).toBe(
+      'La fecha de fin debe ser igual o posterior al inicio.',
+    )
+    expect(absenceEndDateError('2026-11-09', '2026-11-09')).toBeNull()
+    expect(absenceEndDateError('2026-11-09', '')).toBeNull()
   })
 
   it('uses clear labels for every persisted decision', () => {

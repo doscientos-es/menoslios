@@ -182,6 +182,21 @@ export function BillingSection({
     !busy,
   )
 
+  if (subscription?.externalBilling) {
+    return (
+      <section className="border-border bg-card space-y-1 rounded-xl border px-5 py-4">
+        <h2 className="text-sm font-semibold">Facturación externa</h2>
+        <p className="text-muted-foreground text-sm">
+          Plan {planLabel(subscription.plan, rates)}. Los pagos y las renovaciones de esta empresa
+          se gestionan fuera de Menos Líos. No introduzcas una tarjeta en la aplicación.
+        </p>
+        {!subscription.canWrite ? (
+          <p className="text-sm">Contacta con soporte para revisar el acceso de la empresa.</p>
+        ) : null}
+      </section>
+    )
+  }
+
   if (referralView) {
     return (
       <div className="space-y-4">

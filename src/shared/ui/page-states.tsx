@@ -13,9 +13,12 @@ import {
   Spinner,
 } from '@doscientos/ui'
 import { Link, useRouter } from '@tanstack/react-router'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { describePageFailure } from '@/shared/lib/app-error-feedback'
+import { describePageFailure, isAppAssetLoadFailure } from '@/shared/lib/app-error-feedback'
+import { browserBuildVersion, tryBrowserPageUpdate } from '@/shared/lib/browser-page-update'
+import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
+import { getSaveStatus } from '@/shared/store/store'
 
 /** Shown while a page is loading: mimics the layout (title, 4 cards, 2 panels) so nothing jumps. */
 export function PageLoading({ layout = 'content' }: { layout?: 'content' | 'workspace' } = {}) {
@@ -27,10 +30,9 @@ export function PageLoading({ layout = 'content' }: { layout?: 'content' | 'work
           : 'min-w-0 space-y-5 sm:space-y-6'
       }
     >
-      <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        <Spinner aria-hidden="true" size="sm" />
-        <output>Preparando tu espacio…</output>
-      </div>
+      <output className="sr-only">
+        {layout === 'workspace' ? 'Preparando tu espacio…' : 'Cargando pantalla…'}
+      </output>
       <div className="space-y-2" aria-hidden="true">
         <Skeleton className="h-7 w-40 max-w-full" />
         <Skeleton className="h-4 w-64 max-w-full" />
@@ -53,8 +55,34 @@ export function PageError({ error }: { error: unknown }) {
   const router = useRouter()
   const retrying = useRef(false)
   const [pending, setPending] = useState(false)
-  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  const offline = !useBrowserOnline()
   const feedback = describePageFailure(error, offline)
+  const [checked, setChecked] = useState<{ error: unknown } | null>(null)
+  const build = browserBuildVersion()
+  const canCheck = !!build && !offline && isAppAssetLoadFailure(error)
+  const checking = canCheck && checked?.error !== error
+
+  useEffect(() => {
+    if (!checking) return
+    const controller = new AbortController()
+    let waitForNavigation: number | undefined
+    const finish = () => {
+      if (!controller.signal.aborted) setChecked({ error })
+    }
+    void tryBrowserPageUpdate(
+      build,
+      controller.signal,
+      () => browserOnline() && getSaveStatus().state === 'saved',
+    ).then((started) => {
+      if (controller.signal.aborted) return
+      if (started) waitForNavigation = window.setTimeout(finish, 2500)
+      else finish()
+    })
+    return () => {
+      controller.abort()
+      window.clearTimeout(waitForNavigation)
+    }
+  }, [build, checking, error])
 
   async function retry() {
     if ('reload' in feedback) {
@@ -70,6 +98,15 @@ export function PageError({ error }: { error: unknown }) {
       retrying.current = false
       setPending(false)
     }
+  }
+
+  if (checking) {
+    return (
+      <div className="text-muted-foreground mx-auto mt-8 flex max-w-lg items-center justify-center gap-2 px-4 py-10 text-sm">
+        <Spinner aria-hidden="true" size="sm" />
+        <output>Comprobando si hay una versión nueva…</output>
+      </div>
+    )
   }
 
   return (

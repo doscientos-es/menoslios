@@ -1,3 +1,7 @@
 export { ClientsPage } from './ui/clients-page'
 export { ClientTypesSection } from './ui/client-types-section'
 export { ClientFormDialog } from './ui/client-form-dialog'
+export { contactsStatusQuery } from './application/google-contacts-status'
+export { beginContacts, GoogleContactsError } from './application/google-contacts-api'
+export { GoogleContactsPicker } from './ui/google-contacts-picker'
+export { GoogleContactsDialog } from './ui/google-contacts-dialog'

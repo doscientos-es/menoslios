@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useLocation } from '@tanstack/react-router'
 
 import { requirePermission } from '@/features/auth'
 import { WorkOrderDetailPage } from '@/features/work-orders'
@@ -10,5 +10,8 @@ export const Route = createFileRoute('/trabajos/$workOrderId')({
 
 function WorkOrderRoute() {
   const { workOrderId } = Route.useParams()
-  return <WorkOrderDetailPage workOrderId={workOrderId} />
+  const focusPlanning = useLocation({
+    select: (location) => location.hash === 'planificacion',
+  })
+  return <WorkOrderDetailPage workOrderId={workOrderId} focusPlanning={focusPlanning} />
 }

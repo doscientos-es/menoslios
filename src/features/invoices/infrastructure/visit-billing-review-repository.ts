@@ -27,6 +27,7 @@ export async function listVisitBillingReviews(
   tenantId: string,
   page = 0,
   mode: 'open' | 'linked' = 'open',
+  visitId?: string,
 ): Promise<{ reviews: VisitBillingReview[]; hasNext: boolean }> {
   const db = createBrowserSupabaseClient()
   const query = db
@@ -34,6 +35,7 @@ export async function listVisitBillingReviews(
     .select('visit_id,client_id,source_kind,status,created_at,coverage_invoice_id')
     .eq('tenant_id', tenantId)
     .in('status', ['pending', 'bill_separately'])
+  if (visitId) query.eq('visit_id', visitId)
   const { data, error } = await (
     mode === 'open'
       ? query.is('coverage_invoice_id', null)

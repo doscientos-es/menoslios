@@ -8,7 +8,7 @@ import {
   Textarea,
   toast,
 } from '@doscientos/ui'
-import { CalendarBlank } from '@phosphor-icons/react'
+import { CalendarBlank, CheckCircle } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 
@@ -200,6 +200,43 @@ export function VacationManagementPage({
           ) : null}
         </TabsContent>
         <TabsContent id="pending" className="mt-4 space-y-4">
+          {requests.isSuccess ? (
+            <section
+              aria-label="Resumen de solicitudes"
+              className="border-primary/20 bg-primary/[0.035] flex flex-wrap items-center gap-3 rounded-xl border p-3 sm:p-4"
+            >
+              <span
+                aria-hidden="true"
+                className={`grid size-10 shrink-0 place-items-center rounded-full ${countFor('pending') ? 'bg-warning/10 text-warning' : countFor('needs_info') ? 'bg-info/10 text-info' : 'bg-success/10 text-success'}`}
+              >
+                {countFor('pending') || countFor('needs_info') ? (
+                  <CalendarBlank size={19} />
+                ) : (
+                  <CheckCircle size={19} />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold">Revisión de ausencias</h2>
+                <p className="text-muted-foreground text-sm">
+                  Revisa las fechas y la agenda antes de tomar una decisión.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-sm">
+                <div className="bg-background/80 flex items-center gap-2 rounded-lg border px-3 py-2">
+                  <span className="text-lg leading-none font-semibold tabular-nums">
+                    {countFor('pending')}
+                  </span>
+                  <span className="text-muted-foreground">por revisar</span>
+                </div>
+                <div className="bg-background/80 flex items-center gap-2 rounded-lg border px-3 py-2">
+                  <span className="text-lg leading-none font-semibold tabular-nums">
+                    {countFor('needs_info')}
+                  </span>
+                  <span className="text-muted-foreground">esperando respuesta</span>
+                </div>
+              </div>
+            </section>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <label className="w-36 max-w-full">
               <span className="sr-only">Estado</span>
@@ -295,64 +332,89 @@ export function VacationManagementPage({
                 </Button>
               ) : null}
             </FilterDisclosure>
+            <output aria-live="polite" className="text-muted-foreground ml-auto text-sm">
+              {visibleRequests.length} {visibleRequests.length === 1 ? 'solicitud' : 'solicitudes'}
+            </output>
           </div>
 
           {!requests.isPending && !requests.isError && visibleRequests.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No hay solicitudes que coincidan con estos filtros.
-            </p>
+            <output
+              aria-live="polite"
+              className="border-border flex items-center gap-3 rounded-xl border border-dashed p-5"
+            >
+              <span
+                aria-hidden="true"
+                className="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-full"
+              >
+                <CalendarBlank aria-hidden="true" size={18} />
+              </span>
+              <span>
+                <span className="block font-medium">No hay solicitudes que coincidan</span>
+                <span className="text-muted-foreground block text-sm">
+                  Prueba a cambiar o limpiar los filtros.
+                </span>
+              </span>
+            </output>
           ) : null}
-          <div className="space-y-3">
+          <ul className="space-y-3" aria-label="Solicitudes de ausencia">
             {visibleRequests.map((request) => (
-              <VacationRequestCard key={request.id} request={request} showRequester>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    onPress={() => {
-                      setCalendarProposal(undefined)
-                      setEditing(request)
-                    }}
-                  >
-                    Editar / cancelar
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onPress={() => setHistoryId(historyId === request.id ? null : request.id)}
-                  >
-                    Historial
-                  </Button>
-                </div>
-                {tenantId && historyId === request.id ? (
-                  <AbsenceHistory tenantId={tenantId} requestId={request.id} />
-                ) : null}
-                {request.status !== 'rejected' &&
-                request.status !== 'canceled' &&
-                (request.absenceType === 'vacation' || request.absenceType === 'sick_leave') &&
-                tenantId ? (
-                  <VacationCoverage
-                    tenantId={tenantId}
-                    requestId={request.id}
-                    approved={request.status === 'approved'}
-                  />
-                ) : null}
-                {request.status === 'pending' || request.status === 'needs_info' ? (
-                  <DecisionForm
-                    tenantId={tenantId}
-                    requestId={request.id}
-                    checkCoverage={request.absenceType === 'vacation'}
-                    awaitingWorkerInformation={request.status === 'needs_info'}
-                    disabled={decide.isPending || requestInfo.isPending}
-                    onDecide={(decision, comment) =>
-                      decide.mutate({ requestId: request.id, decision, comment })
-                    }
-                    onRequestInfo={(comment) =>
-                      requestInfo.mutate({ requestId: request.id, comment })
-                    }
-                  />
-                ) : null}
-              </VacationRequestCard>
+              <li key={request.id}>
+                <VacationRequestCard request={request} showRequester>
+                  {request.status === 'approved' ? (
+                    <p className="text-muted-foreground border-border border-t pt-3 text-sm">
+                      Administración puede editar las fechas o cancelar este periodo. El trabajador
+                      debe solicitar cualquier cambio; no puede modificarlo por su cuenta.
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      onPress={() => {
+                        setCalendarProposal(undefined)
+                        setEditing(request)
+                      }}
+                    >
+                      Editar / cancelar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onPress={() => setHistoryId(historyId === request.id ? null : request.id)}
+                    >
+                      Historial
+                    </Button>
+                  </div>
+                  {tenantId && historyId === request.id ? (
+                    <AbsenceHistory tenantId={tenantId} requestId={request.id} />
+                  ) : null}
+                  {request.status !== 'rejected' &&
+                  request.status !== 'canceled' &&
+                  (request.absenceType === 'vacation' || request.absenceType === 'sick_leave') &&
+                  tenantId ? (
+                    <VacationCoverage
+                      tenantId={tenantId}
+                      requestId={request.id}
+                      approved={request.status === 'approved'}
+                    />
+                  ) : null}
+                  {request.status === 'pending' || request.status === 'needs_info' ? (
+                    <DecisionForm
+                      tenantId={tenantId}
+                      requestId={request.id}
+                      checkCoverage={request.absenceType === 'vacation'}
+                      awaitingWorkerInformation={request.status === 'needs_info'}
+                      disabled={decide.isPending || requestInfo.isPending}
+                      onDecide={(decision, comment) =>
+                        decide.mutate({ requestId: request.id, decision, comment })
+                      }
+                      onRequestInfo={(comment) =>
+                        requestInfo.mutate({ requestId: request.id, comment })
+                      }
+                    />
+                  ) : null}
+                </VacationRequestCard>
+              </li>
             ))}
-          </div>
+          </ul>
         </TabsContent>
       </Tabs>
       {tenantId && editing !== undefined ? (
@@ -400,7 +462,7 @@ function DecisionForm({
   const coverageBlocked =
     checkCoverage && (!coverage.isSuccess || coverage.isFetching || coverage.data.length > 0)
   return (
-    <div className="border-border space-y-3 border-t pt-3">
+    <div className="border-border space-y-3 border-t pt-4">
       <label htmlFor={commentId} className="grid gap-1.5 text-sm font-medium">
         <span>
           {awaitingWorkerInformation
@@ -422,15 +484,15 @@ function DecisionForm({
         </p>
       ) : null}
       {coverageBlocked ? (
-        <p className="text-muted-foreground text-sm" role="status">
+        <output className="text-muted-foreground text-sm">
           {coverage.isError
             ? 'No se pudo comprobar la cobertura. Reinténtalo antes de aprobar.'
             : coverage.isSuccess && coverage.data.length
               ? 'Reasigna las visitas afectadas antes de aprobar las vacaciones.'
               : 'Comprobando visitas afectadas…'}
-        </p>
+        </output>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         {!awaitingWorkerInformation ? (
           <>
             <Button

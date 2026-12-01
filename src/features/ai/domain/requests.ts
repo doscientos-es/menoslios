@@ -1,11 +1,21 @@
+import type { SupplierCatalogSource } from './supplier-catalog-suggestion'
+
 export type AiDocument = {
   mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp'
   data: string
 }
+export type AiImage = Omit<AiDocument, 'mimeType'> & {
+  mimeType: Exclude<AiDocument['mimeType'], 'application/pdf'>
+}
 
 export type AiRequest =
   | { task: 'receipt'; document: AiDocument }
-  | { task: 'visit-report'; visitId: string; note: string }
+  | {
+      task: 'supplier-catalog'
+      supplier?: SupplierCatalogSource | undefined
+      document: AiDocument & { mimeType: 'application/pdf' }
+    }
+  | { task: 'visit-report'; visitId: string; note: string; images?: AiImage[] | undefined }
   | {
       task: 'estimate'
       messages: { role: 'user' | 'model'; text: string }[]

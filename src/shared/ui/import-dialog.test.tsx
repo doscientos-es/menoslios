@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   values: [] as unknown[],
   cursor: 0,
   version: { current: 0 },
+  importing: { current: false },
   input: null as React.ComponentProps<'input'> | null,
   buttons: [] as { onPress?: () => void; isDisabled?: boolean }[],
   close: null as ((open: boolean) => void) | null,
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react', async (original) => ({
   ...(await original<typeof React>()),
-  useRef: () => mocks.version,
+  useRef: (initial: unknown) => (initial === false ? mocks.importing : mocks.version),
   useState: (initial: unknown) => {
     const index = mocks.cursor++
     if (!(index in mocks.values)) mocks.values[index] = initial
@@ -119,6 +120,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.values = []
   mocks.version.current = 0
+  mocks.importing.current = false
   mocks.input = null
   mocks.close = null
 })
@@ -173,6 +175,20 @@ describe('import feedback', () => {
     await Promise.resolve()
     expect(render()).not.toContain('listo para importar')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('waits for an asynchronous import and keeps the file on a confirmed collision', async () => {
+    mocks.read.mockResolvedValue([['Nombre'], ['Ana']])
+    render()
+    choose('archivo.csv')
+    await vi.waitFor(() => expect(render()).toContain('1 registro listo para importar'))
+    const attempt = Promise.reject(new Error('Referencia duplicada'))
+    onImport.mockReturnValueOnce(attempt)
+    mocks.buttons.at(-1)?.onPress?.()
+    expect(render()).toContain('Importando…')
+    await vi.waitFor(() => expect(render()).toContain('Referencia duplicada'))
+    expect(render()).toContain('1 registro listo para importar')
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('keeps the dialog open and shows an error if import cannot start', async () => {

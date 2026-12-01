@@ -25,6 +25,28 @@ describe('onboarding selection', () => {
       module_net_cents: 4500,
     })
   })
+  it('uses the same rates for the public estimate and onboarding, without multiplying Lía by team size', () => {
+    const allRates = [
+      ...modules,
+      { code: 'workers' as const, monthly_cents: 900, yearly_cents: 9000 },
+      { code: 'procurement' as const, monthly_cents: 1200, yearly_cents: 12500 },
+    ]
+    const selection = ['workers', 'procurement', 'ai'] as const
+    for (const [period, baseCents, seatsCents, moduleCents] of [
+      ['year', 34800, 19200, 26000],
+      ['month', 3480, 1600, 2475],
+    ] as const) {
+      expect(onboardingOffer(catalog, allRates, selection, 3, period)).toMatchObject({
+        baseCents,
+        seatsCents,
+        terms: {
+          net_cents: baseCents + seatsCents + moduleCents,
+          module_net_cents: moduleCents,
+        },
+        extras: selection.map((code) => ({ code })),
+      })
+    }
+  })
   it('honors the managed base and does not charge modules already included in the plan', () => {
     const offer = onboardingOffer(
       catalog,
@@ -52,7 +74,7 @@ describe('onboarding selection', () => {
   it('does not allow a legacy plan or an unavailable module', () => {
     expect(onboardingOffer(catalog, modules, ['supplier_logistics'], 1, 'month')).toBeNull()
     expect(onboardingOffer(catalog, modules, ['mcp'], 1, 'month')).toBeNull()
-    expect(onboardingOffer(catalog, modules, [], 201, 'month')).toBeNull()
+    expect(onboardingOffer(catalog, modules, [], 1001, 'month')).toBeNull()
   })
   it('never trusts a browser return to decide whether to enter the workspace', () => {
     for (const stage of ['selection', 'pending', 'booking', 'billing_issue'] as const) {

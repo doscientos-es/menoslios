@@ -43,12 +43,14 @@ vi.mock('@doscientos/ui', () => {
       children,
       isDisabled,
       type,
+      'aria-describedby': ariaDescribedby,
     }: {
       children: ReactNode
       isDisabled?: boolean
       type?: 'button' | 'submit'
+      'aria-describedby'?: string
     }) => (
-      <button disabled={isDisabled} type={type ?? 'button'}>
+      <button aria-describedby={ariaDescribedby} disabled={isDisabled} type={type ?? 'button'}>
         {children}
       </button>
     ),
@@ -72,6 +74,7 @@ describe('FormDialog interaction guards', () => {
       isSubmitting?: boolean
       isDirty?: boolean
       submitDisabled?: boolean
+      submitHelp?: string
       compact?: boolean
       wide?: boolean
     } = {},
@@ -96,6 +99,13 @@ describe('FormDialog interaction guards', () => {
     handlers.submit(event)
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('connects submit guidance to the action that is blocked', () => {
+    const html = render({ submitHelp: 'Completa las tareas del contrato.' })
+    expect(html).toContain('role="status"')
+    expect(html).toContain('Completa las tareas del contrato.')
+    expect(html).toContain('aria-describedby=')
   })
 
   it.each([{ submitDisabled: true }, { isSubmitting: true }])(

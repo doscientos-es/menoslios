@@ -6,6 +6,7 @@ import {
   applyEstimateLineEdit,
   catalogCreateProposalSchema,
   catalogPriceProposalSchema,
+  catalogReferenceProposalSchema,
   estimateLineEditSchema,
   inventoryProposalSchema,
 } from './chat-tools'
@@ -52,6 +53,21 @@ describe('AI edit proposals', () => {
         .success,
     ).toBe(true)
   })
+  it('only proposes renaming a concrete item to a nonblank reference', () => {
+    expect(catalogReferenceProposalSchema.parse({ catalogItemId: id, sku: '  MAT-002  ' })).toEqual(
+      {
+        catalogItemId: id,
+        sku: 'MAT-002',
+      },
+    )
+    expect(
+      catalogReferenceProposalSchema.safeParse({ catalogItemId: id, sku: '   ' }).success,
+    ).toBe(false)
+    expect(
+      catalogReferenceProposalSchema.safeParse({ catalogItemId: 'guess', sku: 'Mat' }).success,
+    ).toBe(false)
+  })
+
   it('only changes requested fields on the matching draft line', () => {
     expect(applyEstimateLineEdit(estimate, proposal)?.lines).toEqual([
       { ...estimate.lines[0], quantity: 3 },

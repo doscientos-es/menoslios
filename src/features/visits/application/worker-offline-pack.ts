@@ -8,6 +8,7 @@ import { validDraftVisitDay } from './visit-report-local-draft'
 import type { OfflineReportBase, PreparedWorkerDay } from './worker-offline-day'
 
 const storageKey = 'menoslios:worker-offline-pack:v1'
+const preferencesKey = 'menoslios:worker-offline-preferences:v1'
 const changeEvent = 'menoslios:worker-offline-pack'
 const maxAge = 24 * 60 * 60 * 1000
 const maxBytes = 520_000
@@ -32,7 +33,7 @@ function changed() {
 
 export function listenForWorkerPackChange(listener: () => void) {
   function onStorage(event: StorageEvent) {
-    if (event.key === storageKey || event.key === null) listener()
+    if (event.key === storageKey || event.key === preferencesKey || event.key === null) listener()
   }
   window.addEventListener('storage', onStorage)
   window.addEventListener(changeEvent, listener)
@@ -124,6 +125,60 @@ export function readWorkerOfflinePack(now = Date.now()): WorkerOfflinePack | nul
   } catch {
     removeWorkerOfflinePack()
     return null
+  }
+}
+
+type WorkerOfflineOptions = { autoSend: boolean; notifyOnReceipt: boolean }
+
+function workerOfflinePreferencesScope(userId: string, tenantId: string) {
+  return JSON.stringify([tenantId, userId])
+}
+
+export function readWorkerOfflinePackOptions(
+  userId: string,
+  tenantId: string,
+): WorkerOfflineOptions | null {
+  try {
+    const raw = localStorage.getItem(preferencesKey)
+    if (!raw || raw.length > 20_000) return null
+    const preferences = JSON.parse(raw) as Record<string, unknown>
+    const entry = preferences[workerOfflinePreferencesScope(userId, tenantId)]
+    if (!entry || typeof entry !== 'object') return null
+    const saved = entry as Record<string, unknown>
+    if (
+      saved.userId !== userId ||
+      saved.tenantId !== tenantId ||
+      typeof saved.autoSend !== 'boolean' ||
+      typeof saved.notifyOnReceipt !== 'boolean'
+    )
+      return null
+    return { autoSend: saved.autoSend, notifyOnReceipt: saved.autoSend && saved.notifyOnReceipt }
+  } catch {
+    return null
+  }
+}
+
+function saveWorkerOfflinePackOptions(
+  userId: string,
+  tenantId: string,
+  options: WorkerOfflineOptions,
+) {
+  try {
+    const raw = localStorage.getItem(preferencesKey)
+    if (raw && raw.length > 20_000) return false
+    const preferences = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
+    if (!preferences || Array.isArray(preferences) || typeof preferences !== 'object') return false
+    const next = {
+      ...preferences,
+      [workerOfflinePreferencesScope(userId, tenantId)]: { userId, tenantId, ...options },
+    }
+    const serialized = JSON.stringify(next)
+    if (serialized.length > 20_000) return false
+    localStorage.setItem(preferencesKey, serialized)
+    changed()
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -234,17 +289,24 @@ export function updateWorkerOfflinePackOptions(
   tenantId: string,
   options: { autoSend?: boolean; notifyOnReceipt?: boolean },
 ) {
+  const current = readWorkerOfflinePackOptions(userId, tenantId) ?? {
+    autoSend: false,
+    notifyOnReceipt: false,
+  }
+  const autoSend = options.autoSend ?? current.autoSend
+  const notifyOnReceipt = autoSend && (options.notifyOnReceipt ?? current.notifyOnReceipt)
+  if (!saveWorkerOfflinePackOptions(userId, tenantId, { autoSend, notifyOnReceipt })) return false
+
   const pack = readWorkerOfflinePack()
-  if (!pack || pack.userId !== userId || pack.tenantId !== tenantId) return
+  if (!pack || pack.userId !== userId || pack.tenantId !== tenantId) return true
   try {
-    const autoSend = options.autoSend ?? pack.autoSend
-    const notifyOnReceipt = autoSend && (options.notifyOnReceipt ?? pack.notifyOnReceipt)
     localStorage.setItem(storageKey, JSON.stringify({ ...pack, autoSend, notifyOnReceipt }))
     changed()
   } catch {
     // If an updated preference cannot be made durable, stop using the copy.
     removeWorkerOfflinePack()
   }
+  return true
 }
 
 export function purgeWorkerOfflinePackForVerifiedScope(

@@ -3,7 +3,7 @@ create extension if not exists pgtap with schema extensions;
 select no_plan();
 
 select is(public.billing_catalog_net('standard', 1, 'month'), 3480, 'Monthly base includes one person');
-select is(public.billing_catalog_net('standard', 1, 'year'), 34800, 'Annual base is 29 euros per month');
+select is(public.billing_catalog_net('standard', 1, 'year'), 34800, 'Annual base is 348 euros');
 select is(public.billing_catalog_net('standard', 3, 'month'), 5080, 'Monthly additional people cost 8 euros');
 select is(public.billing_catalog_net('standard', 3, 'year'), 54000, 'Annual additional people cost 96 euros');
 select is(public.billing_catalog_net('standard', 0, 'year'), null::integer, 'Zero seats is invalid');

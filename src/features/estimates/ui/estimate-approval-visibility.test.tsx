@@ -21,12 +21,25 @@ const state = vi.hoisted(() => ({
   validUntil: '2099-12-01',
   respondedAt: '',
   contractId: '',
+  workId: '',
+  workQueryError: false,
+  workQueryPending: false,
+  clientEmail: 'cliente@example.test',
+  clientPhone: '',
 }))
 const approval = vi.hoisted(() => ({
   run: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
+  item: null as ComponentProps<typeof UI.DropdownMenuItem> | null,
+}))
+const planning = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  navigate: vi.fn(),
   button: null as ComponentProps<typeof UI.Button> | null,
+}))
+vi.mock('@/shared/lib/supabase/client', () => ({
+  createBrowserSupabaseClient: () => ({ rpc: planning.rpc }),
 }))
 vi.mock('@doscientos/ui', async (original) => {
   const ui = await original<typeof UI>()
@@ -34,8 +47,20 @@ vi.mock('@doscientos/ui', async (original) => {
     ...ui,
     toast: Object.assign(vi.fn(), ui.toast, { success: approval.success, error: approval.error }),
     Button: (props: ComponentProps<typeof UI.Button>) => {
-      if (props['aria-label'] === 'Marcar como aprobado') approval.button = props
+      if (props.children === 'Programar trabajo') planning.button = props
       return <ui.Button {...props} />
+    },
+    DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    DropdownMenuContent: ({ children, className }: { children: ReactNode; className?: string }) => (
+      <div className={className} data-menu-content>
+        {children}
+      </div>
+    ),
+    DropdownMenuItem: (props: ComponentProps<typeof UI.DropdownMenuItem>) => {
+      const children = props.children
+      if (Array.isArray(children) && children.includes('Marcar como aprobado'))
+        approval.item = props
+      return typeof children === 'function' ? null : <span>{children}</span>
     },
   }
 })
@@ -62,12 +87,22 @@ const sections: NonNullable<Estimate['sections']> = [
 ]
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, className }: { children: ReactNode; className?: string }) => (
-    <a href="/presupuestos" className={className}>
+  Link: ({
+    children,
+    className,
+    to,
+    hash,
+  }: {
+    children: ReactNode
+    className?: string
+    to?: string
+    hash?: string
+  }) => (
+    <a href={hash ? `${to}#${hash}` : (to ?? '/presupuestos')} className={className}>
       {children}
     </a>
   ),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => planning.navigate,
 }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -90,15 +125,22 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
             ? state.contractId || null
             : queryKey[0] === 'work-target-options'
               ? { locations: [], assets: [] }
-              : null,
-    isPending: false,
+              : queryKey[0] === 'estimate-work'
+                ? state.workId || null
+                : queryKey[0] === 'estimate-change-requests'
+                  ? []
+                  : null,
+    isPending: queryKey[0] === 'estimate-work' && state.workQueryPending,
+    isError: queryKey[0] === 'estimate-work' && state.workQueryError,
   }),
 }))
 vi.mock('@/features/auth', () => ({ can, useSession: () => ({ role: state.role }) }))
 vi.mock('@/shared/store/store', () => ({
   useTenantData: () => ({
     tenant: { id: 'tenant', name: 'Empresa' },
-    clients: [{ id: 'client', name: 'Cliente' }],
+    clients: [
+      { id: 'client', name: 'Cliente', email: state.clientEmail, phone: state.clientPhone },
+    ],
     estimates: [
       {
         ...estimate,
@@ -141,7 +183,10 @@ import { EstimateEditorPage } from './estimate-editor-page'
 beforeEach(() => {
   vi.clearAllMocks()
   approval.run.mockResolvedValue(undefined)
-  approval.button = null
+  approval.item = null
+  planning.rpc.mockReset().mockResolvedValue({ data: 'work-from-rpc', error: null, status: 200 })
+  planning.navigate.mockReset().mockResolvedValue(undefined)
+  planning.button = null
   state.status = 'draft'
   state.role = 'admin'
   state.automaticContract = false
@@ -152,21 +197,113 @@ beforeEach(() => {
   state.validUntil = '2099-12-01'
   state.respondedAt = ''
   state.contractId = ''
+  state.workId = ''
+  state.workQueryError = false
+  state.workQueryPending = false
+  state.clientEmail = 'cliente@example.test'
+  state.clientPhone = ''
 })
 
 describe('acceso a la aprobación del presupuesto', () => {
   function pressApproval() {
-    if (!approval.button?.onPress) throw new Error('Missing approval action')
-    approval.button.onPress({} as never)
+    if (!approval.item?.onAction) throw new Error('Missing approval action')
+    approval.item.onAction()
   }
+
+  it('destaca el canal disponible en un borrador y deja la aprobación en más opciones', () => {
+    const main = () => renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const email = main()
+    expect(
+      email.match(/<button[^>]*>[^<]*(?:<svg[\s\S]*?<\/svg>)?Enviar por email<\/button>/),
+    ).not.toBeNull()
+    expect(email).toContain('min-h-10')
+    expect(email).toContain('min-w-56')
+    expect(email).toContain('max-w-[calc(100vw-2rem)]')
+    expect(email).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
+    state.clientEmail = ''
+    state.clientPhone = '612345678'
+    expect(main()).toContain('Preparar por WhatsApp')
+    state.clientPhone = ''
+    expect(main()).toMatch(/<button[^>]*>[\s\S]*?Diseño y vista previa<\/button>/)
+  })
+
+  it('prioriza el recordatorio, y no reenviar, en un presupuesto vigente ya enviado', () => {
+    state.status = 'sent'
+    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(html).toContain('Preparar recordatorio')
+    expect(html).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
+  })
 
   it('offers a work order instead of a contract for an accepted installation', () => {
     state.status = 'accepted'
     state.purpose = 'work'
     const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
     expect(html).toContain('>Instalación<')
-    expect(html).toContain('Planear trabajo')
+    expect(html).toContain('Programar trabajo')
     expect(html).not.toContain('Crear contrato')
+  })
+
+  it.each(['error', 'pending'])(
+    'permite planear aunque la lectura preliminar esté en %s y evita dos envíos simultáneos',
+    async (condition) => {
+      state.status = 'accepted'
+      state.purpose = 'work'
+      state.workQueryError = condition === 'error'
+      state.workQueryPending = condition === 'pending'
+      const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+      expect(html).not.toContain('No se pudo comprobar si el presupuesto')
+      expect(planning.button?.isDisabled).toBe(false)
+      planning.button?.onPress?.({} as never)
+      planning.button?.onPress?.({} as never)
+      expect(planning.rpc).toHaveBeenCalledExactlyOnceWith('convert_accepted_estimate_to_work', {
+        p_tenant_id: 'tenant',
+        p_estimate_id: 'estimate',
+        p_operation_id: expect.any(String),
+      })
+      await vi.waitFor(() =>
+        expect(planning.navigate).toHaveBeenCalledExactlyOnceWith({
+          to: '/trabajos/$workOrderId',
+          params: { workOrderId: 'work-from-rpc' },
+          hash: 'planificacion',
+          hashScrollIntoView: false,
+        }),
+      )
+    },
+  )
+
+  it('abre el trabajo encontrado sin repetir la conversión', () => {
+    state.status = 'accepted'
+    state.purpose = 'work'
+    state.workId = 'already-planned'
+    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(html).toContain('href="/trabajos/$workOrderId#planificacion"')
+    expect(planning.button).toBeNull()
+    expect(planning.rpc).not.toHaveBeenCalled()
+  })
+
+  it('no permite convertir un presupuesto de mantenimiento en un trabajo', () => {
+    state.status = 'accepted'
+    state.purpose = 'contract'
+    renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(planning.button).toBeNull()
+    expect(planning.rpc).not.toHaveBeenCalled()
+  })
+
+  it('reutiliza la clave de conversión tras perder la respuesta', async () => {
+    state.status = 'accepted'
+    state.purpose = 'work'
+    planning.rpc.mockResolvedValueOnce({ error: { code: '' }, status: 0, data: null })
+    renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const press = planning.button?.onPress
+    expect(press).toBeTypeOf('function')
+    press?.({} as never)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(planning.navigate).not.toHaveBeenCalled()
+    press?.({} as never)
+    await vi.waitFor(() => expect(planning.navigate).toHaveBeenCalledOnce())
+    expect(planning.rpc).toHaveBeenCalledTimes(2)
+    expect(planning.rpc.mock.calls[1]).toEqual(planning.rpc.mock.calls[0])
   })
 
   it.each(['draft', 'sent'])(
@@ -281,7 +418,9 @@ describe('acceso a la aprobación del presupuesto', () => {
       expect(html).not.toContain('Resumen económico')
       expect(html).not.toContain('Descuento global')
       expect(html).not.toContain('Sin descuento')
-      expect(html).not.toContain('Base imponible')
+      expect(html.match(/Base imponible/g)).toHaveLength(1)
+      expect(html.match(/IVA 21%/g)).toHaveLength(1)
+      expect(html.match(/Total calculado/g)).toHaveLength(1)
     },
   )
 
@@ -375,7 +514,8 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(html).toContain('Trabajo')
     expect(html).toContain('Cliente')
     expect(html).toContain('2026-12-01')
-    expect(html).toContain('aria-label="Enviar por email"')
+    expect(html).not.toContain('aria-label="Enviar por email"')
+    expect(html).toMatch(/data-menu-content[\s\S]*Enviar por email/)
     expect(html).toContain('aria-label="Más opciones del presupuesto"')
     expect(html).not.toContain('aria-label="Imprimir o guardar PDF"')
     expect(html).toContain('aria-label="Páginas del presupuesto"')

@@ -105,7 +105,7 @@ export function EstimateReminderDialog({
 
   return (
     <DialogRoot open={open} onOpenChange={changeOpen}>
-      <DialogTrigger variant="outline" className="min-h-11">
+      <DialogTrigger className="min-h-11">
         <Bell aria-hidden="true" className="size-4 shrink-0" />
         Preparar recordatorio
       </DialogTrigger>

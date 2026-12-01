@@ -47,6 +47,20 @@ describe('unified work routes', () => {
     }
   })
 
+  it('leaves the mode unspecified on a date-only agenda link so the viewport can choose it', () => {
+    const loader = AgendaRoute.options.loader as (context: {
+      deps: ReturnType<typeof parseWorkSearch>
+    }) => never
+    try {
+      loader({ deps: parseWorkSearch({ date: '2026-11-13' }) })
+      expect.unreachable('Expected the old agenda to redirect')
+    } catch (error) {
+      const result = error as { options: { search: unknown } }
+      expect(result.options.search).toMatchObject({ date: '2026-11-13' })
+      expect(result.options.search).not.toHaveProperty('view')
+    }
+  })
+
   it('keeps work details reachable instead of rendering the planning list over them', () => {
     expect(WorkRoute.options.component).toBe(Outlet)
     expect(WorkIndexRoute.options.component).toBe(WorkOrdersPage)

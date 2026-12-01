@@ -144,7 +144,7 @@ async function run() {
     )
     assert.equal(await notes.inputValue(), startingNotes)
 
-    const ai = visit.getByRole('button', { name: 'Preparar parte con IA' })
+    const ai = visit.getByRole('button', { name: 'Preparar parte con Lía' })
     await ai.press('Enter')
     assert.equal(generations.length, 0)
     const quick = visit.getByRole('textbox', { name: 'Nota rápida' })
@@ -196,7 +196,7 @@ async function run() {
     )
     await reloaded.getByRole('button', { name: 'Abrir parte' }).press('Enter')
     await check
-    assert.equal(await reloaded.getByRole('button', { name: 'Preparar parte con IA' }).count(), 0)
+    assert.equal(await reloaded.getByRole('button', { name: 'Preparar parte con Lía' }).count(), 0)
     assert.match(
       await reloaded.getByRole('textbox', { name: 'Notas del técnico' }).inputValue(),
       /Nota de seguimiento conservada/,

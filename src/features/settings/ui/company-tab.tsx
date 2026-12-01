@@ -1,3 +1,8 @@
+import {
+  isValidContactEmail,
+  isValidContactPhone,
+  isValidTaxIdentifier,
+} from '@/shared/domain/contact-validation'
 import { formLimits } from '@/shared/domain/form-limits'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextField } from '@/shared/ui/form'
@@ -34,6 +39,13 @@ export function CompanyTab({ form, set }: FormProps) {
           placeholder="B12345678"
           maxLength={formLimits.taxId}
           icon={fieldIcons.id}
+          helper={
+            !form.taxId.trim()
+              ? 'Opcional.'
+              : isValidTaxIdentifier(form.taxId)
+                ? 'Se admiten letras, números, espacios, puntos y guiones; no se comprueba un formato nacional.'
+                : 'Revisa el identificador: máximo 32 caracteres alfanuméricos y separadores habituales.'
+          }
           value={form.taxId}
           onChange={set('taxId')}
         />
@@ -64,9 +76,9 @@ export function CompanyTab({ form, set }: FormProps) {
           placeholder="hola@tuempresa.es"
           icon={fieldIcons.mail}
           helper={
-            form.email === ''
+            !form.email.trim()
               ? 'Opcional.'
-              : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
+              : isValidContactEmail(form.email)
                 ? 'Formato válido.'
                 : 'Escribe un correo válido.'
           }
@@ -79,7 +91,11 @@ export function CompanyTab({ form, set }: FormProps) {
           maxLength={formLimits.phone}
           placeholder="600 000 000"
           icon={fieldIcons.phone}
-          helper="Sin prefijo se asume España (+34)."
+          helper={
+            form.phone.trim() && !isValidContactPhone(form.phone)
+              ? 'Escribe de 9 a 15 dígitos; se permiten prefijo +, espacios, paréntesis y guiones, pero no letras.'
+              : 'Opcional. Sin prefijo se asume España (+34); puedes indicar otro país con +.'
+          }
           value={form.phone}
           onChange={set('phone')}
         />

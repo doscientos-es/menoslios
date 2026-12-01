@@ -23,7 +23,7 @@ export function ServiceProposalAssistant({
     `SERVICIO: ${service.trim()}`,
     areas.trim() && `Zonas: ${areas.trim()}`,
     tasks.trim() && `Trabajos incluidos:\n${tasks.trim()}`,
-    frequency.trim() && `Frecuencia y horario: ${frequency.trim()}`,
+    frequency.trim() && `Frecuencia y horario de las visitas: ${frequency.trim()}`,
     included.trim() && `Materiales y medios: ${included.trim()}`,
     extra.trim() && `Otras condiciones: ${extra.trim()}`,
   ]
@@ -66,10 +66,11 @@ export function ServiceProposalAssistant({
             placeholder="Describe las tareas que se realizarán"
           />
           <TextareaField
-            label="Frecuencia y horario"
+            label="Frecuencia y horario de las visitas"
             value={frequency}
             onChange={setFrequency}
             placeholder="Por ejemplo, portales de lunes a viernes y garaje mensual"
+            helper="Describe cuándo se prestará el servicio, no el horario de apertura del centro."
           />
           <TextareaField
             label="Materiales y medios"

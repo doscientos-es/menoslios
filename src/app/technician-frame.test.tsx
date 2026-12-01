@@ -163,6 +163,11 @@ describe('worker navigation', () => {
     expect(html).toContain('aria-label="Contenido principal"')
     expect(html).toContain('tabindex="0"')
     expect(html).toContain('<div class="user-frame__page">Final de la página</div>')
+    expect(html).toContain('workspace-topbar user-frame__topbar')
+    expect(html.indexOf('workspace-topbar__heading')).toBeLessThan(
+      html.indexOf('id="main-content"'),
+    )
+    expect(html.indexOf('workspace-topbar__tabs')).toBeLessThan(html.indexOf('id="main-content"'))
   })
 
   it('opens personal settings and password change, and signs out from the menu', () => {

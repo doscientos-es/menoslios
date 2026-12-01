@@ -1,9 +1,11 @@
 import type { UIMessage } from 'ai'
 import { z } from 'zod'
 
+export const chatTranscriptTextSchema = z.string().trim().min(1).max(1200)
+
 export const chatTranscriptSchema = z.object({
   messageId: z.string().min(1).max(128),
-  text: z.string().trim().min(1).max(1200),
+  text: chatTranscriptTextSchema,
 })
 
 export type ChatTranscript = z.infer<typeof chatTranscriptSchema>

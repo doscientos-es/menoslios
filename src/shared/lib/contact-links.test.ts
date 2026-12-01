@@ -1,13 +1,32 @@
 import { describe, expect, it } from 'vitest'
 
-import { contactWhatsappLink, contactWhatsappNumber, visitMapsLink } from './contact-links'
+import {
+  contactEmailAddress,
+  contactMailtoLink,
+  contactTelLink,
+  contactWhatsappLink,
+  contactWhatsappNumber,
+  visitMapsLink,
+} from './contact-links'
 
 describe('enlaces de contacto', () => {
+  it('normaliza correos válidos para abrirlos y rechaza espacios o URLs ambiguas', () => {
+    expect(contactEmailAddress('  cliente@example.test  ')).toBe('cliente@example.test')
+    expect(contactMailtoLink('  cliente@example.test  ')).toBe('mailto:cliente@example.test')
+    for (const email of ['', '  ', 'cliente @example.test', 'cliente@example.test?subject=x']) {
+      expect(contactEmailAddress(email)).toBeNull()
+      expect(contactMailtoLink(email)).toBeNull()
+    }
+  })
+
   it('normaliza teléfonos españoles y números internacionales explícitos', () => {
     expect(contactWhatsappNumber(' 612 345 678 ')).toBe('34612345678')
     expect(contactWhatsappNumber('34612345678')).toBe('34612345678')
     expect(contactWhatsappNumber('+44 20 7946 0958')).toBe('442079460958')
     expect(contactWhatsappNumber('0049 (30) 1234-5678')).toBe('493012345678')
+    expect(contactTelLink('612 345 678')).toBe('tel:+34612345678')
+    expect(contactTelLink('+44 20 7946 0958')).toBe('tel:+442079460958')
+    expect(contactTelLink('612345678 ext 1')).toBeNull()
   })
 
   it('exige nueve dígitos españoles válidos también con prefijo internacional', () => {

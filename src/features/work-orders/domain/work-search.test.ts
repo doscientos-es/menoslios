@@ -55,11 +55,20 @@ describe('shareable work filters', () => {
     expect(parseWorkSearch({ equipo: 'unassigned' }).equipo).toBe('unassigned')
   })
 
+  it('filters the office scheduling queue to ready work without a planned start', () => {
+    expect(parseWorkSearch({ sinProgramar: 'si', estado: 'completed' })).toMatchObject({
+      sinProgramar: 'si',
+      estado: 'ready',
+    })
+  })
+
   it.each([-1, 1.5, 'no-page', 100001, Infinity])(
     'discards an invalid page %s while preserving filters',
     (pagina) => {
       expect(parseWorkSearch({ equipo: 'unassigned', pagina })).toEqual({
         equipo: 'unassigned',
+        estado: undefined,
+        sinProgramar: undefined,
         pagina: undefined,
       })
     },
@@ -69,6 +78,7 @@ describe('shareable work filters', () => {
     expect(parseWorkSearch({ equipo: 'not-a-team', estado: 'deleted', other: 'ignored' })).toEqual({
       equipo: undefined,
       estado: undefined,
+      sinProgramar: undefined,
     })
   })
 })

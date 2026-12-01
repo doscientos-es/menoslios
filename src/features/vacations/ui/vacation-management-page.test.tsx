@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   data: [] as Array<Record<string, unknown>>,
   coverage: [] as Array<Record<string, unknown>>,
   filterNeedsInfo: false,
+  filterOverride: undefined as string | undefined,
   stateIndex: 0,
   tab: 'pending' as 'calendar' | 'pending',
   setTab: vi.fn(),
@@ -40,7 +41,11 @@ vi.mock('react', async (importOriginal) => {
     useState: (initial: unknown) => {
       const [value, setValue] = actual.useState(initial)
       const index = mocks.stateIndex++
-      if (index === 0) return [mocks.filterNeedsInfo ? 'needs_info' : value, mocks.setFilter]
+      if (index === 0)
+        return [
+          mocks.filterOverride ?? (mocks.filterNeedsInfo ? 'needs_info' : value),
+          mocks.setFilter,
+        ]
       if (index === 1) return [value, mocks.setType]
       if (index === 2) return [value, mocks.setSearch]
       if (index === 3) return [mocks.from, mocks.setFrom]
@@ -152,6 +157,7 @@ describe('VacationManagementPage', () => {
     mocks.data = []
     mocks.coverage = []
     mocks.filterNeedsInfo = false
+    mocks.filterOverride = undefined
     mocks.stateIndex = 0
     mocks.tab = 'pending'
     mocks.overview = null
@@ -184,6 +190,24 @@ describe('VacationManagementPage', () => {
     expect(html).toContain('<button>Aprobar</button>')
   })
 
+  it('explains admin actions for an approved absence', () => {
+    mocks.filterOverride = 'approved'
+    mocks.data = [
+      {
+        id: 'approved-1',
+        requesterName: 'Ana',
+        status: 'approved',
+        absenceType: 'vacation',
+        startDate: '2026-11-10',
+        endDate: '2026-11-12',
+      },
+    ]
+    const html = renderToStaticMarkup(<VacationManagementPage />)
+    expect(html).toContain('Administración puede editar las fechas o cancelar este periodo.')
+    expect(html).toContain('El trabajador debe solicitar cualquier cambio')
+    expect(html).toContain('Editar / cancelar')
+  })
+
   it('provides status, worker, type and date filters for the absence inbox', () => {
     const html = renderToStaticMarkup(<VacationManagementPage />)
     expect(html).toContain('Necesita información')
@@ -199,6 +223,44 @@ describe('VacationManagementPage', () => {
     mocks.picker?.onChange('2026-11-10', '2026-11-12')
     expect(mocks.setFrom).toHaveBeenCalledWith('2026-11-10')
     expect(mocks.setTo).toHaveBeenCalledWith('2026-11-12')
+  })
+
+  it('summarizes requests to review and those waiting for worker information', () => {
+    mocks.data = [
+      {
+        id: 'pending-1',
+        requesterName: 'Ana',
+        status: 'pending',
+        absenceType: 'vacation',
+        startDate: '2026-11-10',
+        endDate: '2026-11-12',
+      },
+      {
+        id: 'pending-2',
+        requesterName: 'Bea',
+        status: 'pending',
+        absenceType: 'other',
+        startDate: '2026-11-13',
+        endDate: null,
+      },
+      {
+        id: 'needs-info',
+        requesterName: 'Celia',
+        status: 'needs_info',
+        absenceType: 'sick_leave',
+        startDate: '2026-11-14',
+        endDate: null,
+      },
+    ]
+
+    const html = renderToStaticMarkup(<VacationManagementPage />)
+
+    expect(html).toContain('Revisión de ausencias')
+    expect(html).toContain('por revisar')
+    expect(html).toContain('esperando respuesta')
+    expect(html).toMatch(/tabular-nums">2<\/span>/)
+    expect(html).toMatch(/tabular-nums">1<\/span>/)
+    expect(html).toContain('2 solicitudes')
   })
 
   it('scopes both the calendar and absence inbox to the selected people', () => {

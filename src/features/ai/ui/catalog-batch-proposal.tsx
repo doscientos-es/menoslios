@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import type { z } from 'zod'
 
 import { can, useSession } from '@/features/auth'
+import { catalogReferenceTaken } from '@/features/catalog'
+import { formLimits } from '@/shared/domain/form-limits'
 import { centsToInput, formatEuros } from '@/shared/domain/money'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { currentTenantData, refreshStore, synchronizeStoreSaves } from '@/shared/store/store'
@@ -56,6 +58,9 @@ export function CatalogBatchProposal({
         )
       : [],
   )
+  const [references, setReferences] = useState(() =>
+    proposal.type === 'create' ? proposal.value.items.map((item) => item.sku ?? '') : [],
+  )
   const permitted = enabled && can(session?.role, 'catalog:write')
 
   async function review() {
@@ -67,15 +72,13 @@ export function CatalogBatchProposal({
       await synchronizeStoreSaves()
       if (currentTenantData()?.tenant.id !== tenantId)
         throw new Error('La empresa activa ha cambiado.')
-      const catalog = await loadCatalog(createBrowserSupabaseClient(), tenantId)
-      if (proposal.type === 'prices') setChanges(planPriceChanges(catalog, proposal.value))
-      else {
-        const duplicates = duplicateMaterials(proposal.value.items, catalog)
-        if (duplicates.length)
-          throw new Error(
-            `Posibles duplicados: ${duplicates.join(', ')}. Revisa el catálogo y solicita una propuesta nueva.`,
-          )
-      }
+      if (proposal.type === 'prices')
+        setChanges(
+          planPriceChanges(
+            await loadCatalog(createBrowserSupabaseClient(), tenantId),
+            proposal.value,
+          ),
+        )
       setOpen(true)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No se pudo preparar la revisión.')
@@ -86,7 +89,7 @@ export function CatalogBatchProposal({
   }
 
   const parsedPrices = prices.map(parseMaterialPrice)
-  const validPrices = parsedPrices.every((price) => price !== null)
+  const validPrices = prices.every((raw, index) => !raw.trim() || parsedPrices[index] !== null)
   async function save() {
     if (!permitted || running.current || (proposal.type === 'create' && !validPrices)) return
     running.current = true
@@ -102,21 +105,30 @@ export function CatalogBatchProposal({
         const parsed = catalogCreateProposalSchema.safeParse({
           items: proposal.value.items.map((item, index) => ({
             ...item,
+            sku: references[index]?.trim() || null,
             unitPriceCents: parsedPrices[index] ?? null,
           })),
         })
-        if (!parsed.success)
-          throw new Error('Revisa los precios: alguno supera el máximo permitido.')
-        const duplicates = duplicateMaterials(parsed.data.items, await loadCatalog(db, tenantId))
+        if (!parsed.success) throw new Error('Revisa los precios y las referencias.')
+        const catalog = await loadCatalog(db, tenantId)
+        const duplicates = duplicateMaterials(parsed.data.items, catalog)
         if (duplicates.length)
           throw new Error(
             `Posibles duplicados: ${duplicates.join(', ')}. No se ha creado ningún material.`,
           )
+        if (currentTenantData()?.tenant.id !== tenantId)
+          throw new Error('La empresa activa ha cambiado.')
         attempted = true
-        await createMaterials(db, tenantId, parsed.data.items)
-        setMessage(`Se han creado ${parsed.data.items.length} materiales.`)
+        const created = await createMaterials(db, tenantId, parsed.data.items, catalog)
+        const shown = created
+          .slice(0, 5)
+          .map(({ name, sku }) => `${name}: ${sku}`)
+          .join(' · ')
+        setMessage(
+          `Se han creado ${created.length} materiales. ${shown}${created.length > 5 ? ' · Consulta el resto de referencias en el catálogo.' : ''}`,
+        )
       } else {
-        if (!changes.length) throw new Error('No hay artículos que coincidan con el alcance.')
+        if (!changes.length) throw new Error('No hay artículos con precio en el alcance elegido.')
         attempted = true
         const result = await applyPriceChanges(db, tenantId, changes)
         setMessage(
@@ -132,6 +144,7 @@ export function CatalogBatchProposal({
           ? error.message
           : 'No se pudo completar la operación. Comprueba el catálogo.',
       )
+      if (error instanceof Error && error.message === catalogReferenceTaken) attempted = false
       if (attempted) setOpen(false)
     } finally {
       if (attempted) {
@@ -165,8 +178,8 @@ export function CatalogBatchProposal({
         title={proposal.type === 'create' ? 'Revisar materiales' : 'Revisar precios'}
         description={
           proposal.type === 'create'
-            ? 'Comprueba los datos y completa los precios. La comprobación de duplicados no impide creaciones simultáneas.'
-            : 'Se actualizarán solo los artículos revisados. Si alguno ha cambiado, la operación se detendrá; los anteriores ya estarán guardados.'
+            ? 'Puedes dejar el precio vacío. Si falta la referencia, se asignará al guardar.'
+            : 'Solo se actualizarán los artículos con precio. Si alguno ha cambiado, la operación se detendrá; los anteriores ya estarán guardados.'
         }
         submitLabel={proposal.type === 'create' ? 'Crear materiales' : 'Actualizar precios'}
         submitDisabled={
@@ -181,12 +194,23 @@ export function CatalogBatchProposal({
             proposal.value.items.map((item, index) => (
               <div key={index} className="rounded border p-3">
                 <p>
-                  <strong>{item.name}</strong> · {item.sku || 'Sin referencia'} ·{' '}
-                  {item.category || 'Sin categoría'} · {item.unit || 'ud'}
+                  <strong>{item.name}</strong> · {item.category || 'Sin categoría'} ·{' '}
+                  {item.unit || 'ud'}
                 </p>
                 <TextField
-                  label="Precio unitario (€)"
-                  placeholder="0,00"
+                  label="Referencia"
+                  placeholder="Se asignará al guardar"
+                  maxLength={formLimits.sku}
+                  value={references[index] ?? ''}
+                  onChange={(value) =>
+                    setReferences((previous) =>
+                      previous.map((reference, i) => (i === index ? value : reference)),
+                    )
+                  }
+                />
+                <TextField
+                  label="Precio unitario (€ sin IVA, opcional)"
+                  placeholder="Sin precio"
                   value={prices[index] ?? ''}
                   onChange={(value) =>
                     setPrices((previous) =>
@@ -204,8 +228,9 @@ export function CatalogBatchProposal({
               </p>
               {changes.map(({ item, newPrice }) => (
                 <p key={item.id}>
-                  {item.name} {item.sku ? `(${item.sku})` : ''}: {formatEuros(item.unitPriceCents)}{' '}
-                  → {formatEuros(newPrice)}
+                  {item.name} {item.sku ? `(${item.sku})` : ''}:{' '}
+                  {item.unitPriceCents === null ? 'Sin precio' : formatEuros(item.unitPriceCents)} →{' '}
+                  {formatEuros(newPrice)}
                 </p>
               ))}
             </>
