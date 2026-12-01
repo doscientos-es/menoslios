@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.81",
+      "date": "2026-12-01",
+      "title": "v0.0.81",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Guarda el DNI al invitar trabajadores (#149)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "af5b371746f4d619e1512484a865165d4d6a289f",
+          "type": "fix",
+          "scope": "DEV-169",
+          "breaking": false,
+          "description": "Guarda el DNI al invitar trabajadores (#149)"
+        }
+      ]
+    },
+    {
       "version": "0.0.80",
       "date": "2026-12-01",
       "title": "v0.0.80",

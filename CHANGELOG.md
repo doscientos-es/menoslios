@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.81
+
+### Correcciones
+
+- Guarda el DNI al invitar trabajadores (#149)
+
 ## 2026-12-01 — v0.0.80
 
 ### Nuevas funciones
