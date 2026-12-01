@@ -40,7 +40,10 @@ create function public.reserve_redsys_onboarding_test(
 ) returns integer language plpgsql security definer set search_path = '' as $$
 declare v_vat integer; v_base integer; v_modules integer; v_total integer;
 begin
-  -- Same ordering as the live checkout; its lock prevents racing a real reservation.
+  -- Authorize before taking a lock, and re-check eligibility after acquiring it.
+  if not app_private.redsys_test_company(p_tenant,p_actor) then
+    raise exception 'La prueba de pago requiere una empresa nueva a tu nombre.' using errcode = '42501';
+  end if;
   select billing_vat_percent into v_vat from public.tenants where id = p_tenant for update;
   if not app_private.redsys_test_company(p_tenant,p_actor) then
     raise exception 'La prueba de pago requiere una empresa nueva a tu nombre.' using errcode = '42501';
