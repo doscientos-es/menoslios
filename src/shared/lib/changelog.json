@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.83",
+      "date": "2026-12-01",
+      "title": "v0.0.83",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Desglosa y permite configurar el plan en la página de precios (#153)",
+            "DEV-168: permite probar el alta con Redsys sin cobro real (#150)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c40f526c966ade2ca0249db4e28278c88eeb6fac",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Desglosa y permite configurar el plan en la página de precios (#153)"
+        },
+        {
+          "sha": "8aef88af98f953049766a62423fd45274fcbb2a9",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-168: permite probar el alta con Redsys sin cobro real (#150)"
+        }
+      ]
+    },
+    {
       "version": "0.0.82",
       "date": "2026-12-01",
       "title": "v0.0.82",

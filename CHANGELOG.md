@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.83
+
+### Nuevas funciones
+
+- Desglosa y permite configurar el plan en la página de precios (#153)
+- DEV-168: permite probar el alta con Redsys sin cobro real (#150)
+
 ## 2026-12-01 — v0.0.82
 
 ### Nuevas funciones
