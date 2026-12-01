@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.88",
+      "date": "2026-12-01",
+      "title": "v0.0.88",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add validation for client identifiers and improve form handling"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "4877265d8244b2995df505c18055b04d4b84f35d",
+          "type": "feat",
+          "scope": "clients",
+          "breaking": false,
+          "description": "Add validation for client identifiers and improve form handling"
+        }
+      ]
+    },
+    {
       "version": "0.0.87",
       "date": "2026-12-01",
       "title": "v0.0.87",

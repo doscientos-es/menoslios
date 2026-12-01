@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.88
+
+### Nuevas funciones
+
+- Add validation for client identifiers and improve form handling
+
 ## 2026-12-01 — v0.0.87
 
 ### Nuevas funciones
