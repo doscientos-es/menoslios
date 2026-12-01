@@ -2,7 +2,7 @@
  * Invita a una persona a una empresa. Necesita service role, por eso vive aquí y no en el
  * navegador. Valida sesión, pertenencia y rol de quien invita antes de actuar.
  *
- * Body: { tenantId: uuid, email: string, role: 'admin' | 'user', fullName?: string }
+ * Body: { tenantId: uuid, email: string, role: 'admin' | 'user', fullName?: string, dni?: string, phone?: string }
  * El correo lo envía el hook auth-email (Resend) al llamar a inviteUserByEmail.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -11,6 +11,7 @@ import { inviteCorsHeaders } from '../_shared/invite-cors.ts'
 
 type Role = 'admin' | 'user'
 const invitable: Role[] = ['admin', 'user']
+const maxPersonalFieldLength = 40
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -52,6 +53,20 @@ Deno.serve(async (request) => {
   const fullName = typeof input?.fullName === 'string' ? input.fullName.trim().slice(0, 120) : ''
   if (!uuidPattern.test(tenantId) || !emailPattern.test(email) || !invitable.includes(role)) {
     return reply(400, { error: 'Datos no válidos' })
+  }
+
+  const dni = typeof input?.dni === 'string' ? input.dni.trim() : ''
+  const phone = typeof input?.phone === 'string' ? input.phone.trim() : ''
+  // La importación de equipo no envía datos personales. Si se incluyen, no descartarlos en silencio.
+  if (
+    (input?.dni !== undefined && typeof input.dni !== 'string') ||
+    (input?.phone !== undefined && typeof input.phone !== 'string') ||
+    dni.length > maxPersonalFieldLength ||
+    phone.length > maxPersonalFieldLength ||
+    (input?.dni !== undefined && !dni) ||
+    (phone && !dni)
+  ) {
+    return reply(400, { error: 'worker_data_invalid' })
   }
 
   // 3. Cualquier administrador puede invitar administradores o usuarios.
@@ -104,13 +119,24 @@ Deno.serve(async (request) => {
     status = 'added'
   }
 
-  const { error } = await admin
-    .from('memberships')
-    .upsert(
-      { tenant_id: tenantId, user_id: userId, role, invited_by: caller.user.id },
-      { onConflict: 'tenant_id,user_id', ignoreDuplicates: true },
-    )
+  // El RPC de servicio valida permisos y crea la pertenencia y la ficha en una transacción.
+  // El Excel/CSV solo invita: no crea una ficha personal si no hay DNI.
+  const { error } = dni
+    ? await admin.rpc('register_invited_worker', {
+        p_tenant_id: tenantId,
+        p_worker_id: userId,
+        p_inviter_id: caller.user.id,
+        p_role: role,
+        p_dni: dni,
+        p_phone: phone,
+      })
+    : await admin
+        .from('memberships')
+        .insert({ tenant_id: tenantId, user_id: userId, role, invited_by: caller.user.id })
   if (error?.code === 'P0403') return reply(409, { error: 'plan_limit' })
+  if (error?.code === '23505') return reply(409, { error: 'member_exists' })
+  if (error?.code === '42501') return reply(403, { error: 'No tienes permiso para invitar' })
+  if (error?.code === '22023') return reply(400, { error: 'worker_data_invalid' })
   if (error) return reply(500, { error: 'No se pudo añadir a la persona al equipo' })
 
   return reply(200, { status })
