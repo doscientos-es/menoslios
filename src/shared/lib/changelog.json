@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.87",
+      "date": "2026-12-01",
+      "title": "v0.0.87",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Complete Abaco workflow improvements",
+            "Enhance vacation management and coverage UI components"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "1ce9eb5b9f37cc52b2cb85d06ebdb482b857a0fd",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Complete Abaco workflow improvements"
+        },
+        {
+          "sha": "a095678654012b55187889a9b4ec965b836e918a",
+          "type": "feat",
+          "scope": "vacations",
+          "breaking": false,
+          "description": "Enhance vacation management and coverage UI components"
+        }
+      ]
+    },
+    {
       "version": "0.0.86",
       "date": "2026-12-01",
       "title": "v0.0.86",

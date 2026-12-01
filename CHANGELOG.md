@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.87
+
+### Nuevas funciones
+
+- Complete Abaco workflow improvements
+- Enhance vacation management and coverage UI components
+
 ## 2026-12-01 — v0.0.86
 
 ### Nuevas funciones
