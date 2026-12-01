@@ -52,13 +52,20 @@ export function WorkerVacationAllowance({
     query.data.find((item) => item.worker_id === workerId)?.annual_days ??
     DEFAULT_VACATION_ALLOWANCE
   return (
-    <section aria-label="Cupo de vacaciones" className="space-y-3">
-      <h3 className="text-sm font-semibold">Vacaciones</h3>
-      <p className="text-sm">
-        Cupo anual: <strong>{days} días</strong>
-      </p>
+    <section
+      aria-label="Cupo de vacaciones"
+      className="flex flex-wrap items-end justify-between gap-3"
+    >
+      <div className="min-w-0 space-y-1">
+        <h3 className="font-semibold">Vacaciones</h3>
+        <p className="text-muted-foreground text-sm">
+          Cupo anual: <strong className="text-foreground font-medium">{days} días</strong>
+        </p>
+      </div>
       <Button
         variant="outline"
+        size="sm"
+        className="min-h-9"
         onPress={() => {
           setDraft(String(days))
           setError('')

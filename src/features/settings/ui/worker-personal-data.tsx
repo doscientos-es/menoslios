@@ -1,4 +1,5 @@
 import { Button } from '@doscientos/ui'
+import { IdentificationCard, PencilSimple, WarningCircle } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -47,35 +48,71 @@ export function WorkerPersonalDataSection({
     }
   }
 
+  const heading = (
+    <h3 className="flex items-center gap-2 font-semibold">
+      <IdentificationCard aria-hidden="true" size={18} />
+      Datos personales
+    </h3>
+  )
   if (query.isPending)
-    return <p className="text-muted-foreground text-sm">Cargando datos personales…</p>
+    return (
+      <section aria-label="Datos personales" className="space-y-3">
+        {heading}
+        <output className="text-muted-foreground text-sm">Cargando datos personales…</output>
+      </section>
+    )
   if (query.isError)
     return (
-      <p role="alert" className="text-destructive text-sm">
-        No se pudieron cargar los datos personales.
-      </p>
+      <section aria-label="Datos personales" className="space-y-3">
+        {heading}
+        <p role="alert" className="text-destructive text-sm">
+          No se pudieron cargar los datos personales.
+        </p>
+        <Button size="sm" variant="outline" onPress={() => void query.refetch()}>
+          Reintentar
+        </Button>
+      </section>
     )
   const data = query.data
+  const dni = data.dni.trim()
+  const phone = data.phone.trim()
   return (
-    <section aria-label="Datos personales" className="space-y-3">
-      <h3 className="text-sm font-semibold">Datos personales</h3>
-      {!data.dni.trim() ? (
-        <p role="alert" className="text-sm text-amber-700">
-          Falta el DNI de este trabajador. Completa su ficha.
-        </p>
-      ) : null}
-      <p className="text-sm">DNI: {data.dni || 'Sin indicar'}</p>
-      <p className="text-sm">Teléfono: {data.phone || 'Sin indicar'}</p>
-      <Button
-        variant="outline"
-        onPress={() => {
-          setDraft(data)
-          setError('')
-          setEditing(true)
-        }}
-      >
-        Editar datos personales
-      </Button>
+    <section aria-label="Datos personales" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {heading}
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-9"
+          onPress={() => {
+            setDraft(data)
+            setError('')
+            setEditing(true)
+          }}
+        >
+          <PencilSimple aria-hidden="true" />
+          Editar datos personales
+        </Button>
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1">
+          <dt className="text-muted-foreground text-xs font-medium">DNI</dt>
+          <dd className="text-sm wrap-anywhere">
+            {dni || (
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <WarningCircle size={16} aria-hidden="true" className="shrink-0" />
+                Falta el DNI
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="min-w-0 space-y-1">
+          <dt className="text-muted-foreground text-xs font-medium">Teléfono</dt>
+          <dd className="text-sm wrap-anywhere">
+            {phone || <span className="text-muted-foreground">Sin indicar</span>}
+          </dd>
+        </div>
+      </dl>
       <FormDialog
         open={editing}
         onOpenChange={setEditing}

@@ -126,7 +126,7 @@ function WorkersContent({ tenantId }: { tenantId: string }) {
           {team?.archived ? <Badge variant="neutral">Equipo archivado</Badge> : null}
         </div>
       ) : null}
-      {person ? (
+      {person && view !== 'personas' ? (
         <section aria-label="Equipos de la persona" className="space-y-2">
           <h2 className="text-sm font-semibold">Equipos</h2>
           {personTeams.length ? (
@@ -153,6 +153,7 @@ function WorkersContent({ tenantId }: { tenantId: string }) {
           tenantId={tenantId}
           memberIds={memberIds}
           personId={person?.userId}
+          personTeams={personTeams}
           showInviteLink={!scoped}
         />
       ) : null}
