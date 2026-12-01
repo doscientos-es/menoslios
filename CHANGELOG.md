@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.84
+
+### Correcciones
+
+- Renueva los créditos de Lía desde su activación (#154)
+
 ## 2026-12-01 — v0.0.83
 
 ### Nuevas funciones

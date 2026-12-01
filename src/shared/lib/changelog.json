@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.84",
+      "date": "2026-12-01",
+      "title": "v0.0.84",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Renueva los créditos de Lía desde su activación (#154)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2afd8789190c7bc1acabff8ca82ad1cf51c520d1",
+          "type": "fix",
+          "scope": "DEV-172",
+          "breaking": false,
+          "description": "Renueva los créditos de Lía desde su activación (#154)"
+        }
+      ]
+    },
+    {
       "version": "0.0.83",
       "date": "2026-12-01",
       "title": "v0.0.83",
