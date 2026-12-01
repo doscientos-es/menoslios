@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.85",
+      "date": "2026-12-01",
+      "title": "v0.0.85",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-174: permite elegir el territorio fiscal de la suscripción (#155)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "aa40ca7b58f845360c80cdc9810b0410945ff342",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-174: permite elegir el territorio fiscal de la suscripción (#155)"
+        }
+      ]
+    },
+    {
       "version": "0.0.84",
       "date": "2026-12-01",
       "title": "v0.0.84",

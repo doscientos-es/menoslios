@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.85
+
+### Nuevas funciones
+
+- DEV-174: permite elegir el territorio fiscal de la suscripción (#155)
+
 ## 2026-12-01 — v0.0.84
 
 ### Correcciones
