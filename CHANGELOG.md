@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.82
+
+### Nuevas funciones
+
+- DEV-170: ordena la ficha de trabajador (#151)
+
+### Correcciones
+
+- Recupera la apertura de Lía tras una actualización (#152)
+
 ## 2026-12-01 — v0.0.81
 
 ### Correcciones

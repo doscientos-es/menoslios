@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.82",
+      "date": "2026-12-01",
+      "title": "v0.0.82",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-170: ordena la ficha de trabajador (#151)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Recupera la apertura de Lía tras una actualización (#152)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0c1f8bec47f6a5b4f36725fb3d4b141b1415ce84",
+          "type": "fix",
+          "scope": "DEV-171",
+          "breaking": false,
+          "description": "Recupera la apertura de Lía tras una actualización (#152)"
+        },
+        {
+          "sha": "27a4eb88640789617f7e7f56529a48dd94239a1f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-170: ordena la ficha de trabajador (#151)"
+        }
+      ]
+    },
+    {
       "version": "0.0.81",
       "date": "2026-12-01",
       "title": "v0.0.81",
