@@ -2,7 +2,11 @@ import { Input, toast } from '@doscientos/ui'
 import { FilePdfIcon } from '@phosphor-icons/react'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { readSupplierCatalogPdf } from '@/features/ai'
+import {
+  readSupplierCatalogPdf,
+  supplierCatalogSources,
+  type SupplierCatalogSource,
+} from '@/features/ai'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
 import type { CatalogItem } from '@/shared/domain/types'
@@ -19,13 +23,16 @@ import {
 
 export function SupplierCatalogImportDialog({
   tenantId,
+  supplier,
   catalog,
   onClose,
 }: {
   tenantId: string
+  supplier: SupplierCatalogSource
   catalog: readonly CatalogItem[]
   onClose: () => void
 }) {
+  const source = supplierCatalogSources[supplier]
   const formId = useId()
   const [file, setFile] = useState<File | null>(null)
   const [rows, setRows] = useState<SupplierReviewRow[]>([])
@@ -58,10 +65,12 @@ export function SupplierCatalogImportDialog({
         const controller = new AbortController()
         request.current = controller
         try {
-          const result = await readSupplierCatalogPdf(tenantId, file, controller.signal)
+          const result = await readSupplierCatalogPdf(tenantId, supplier, file, controller.signal)
           if (controller.signal.aborted) return
-          if (result.supplier !== 'obramat') {
-            setError('No he podido reconocer una factura o un presupuesto de OBRAMAT en este PDF.')
+          if (result.supplier !== supplier) {
+            setError(
+              `No he podido reconocer este formato. Comprueba que has elegido un PDF de ${source.name}.`,
+            )
           } else if (!result.lines.length) {
             setError('No se han podido leer partidas de material. Prueba con el PDF original.')
           } else {
@@ -107,11 +116,11 @@ export function SupplierCatalogImportDialog({
       open
       wide={reviewing}
       onOpenChange={(open) => !open && onClose()}
-      title="Importar un PDF de OBRAMAT"
+      title={`Importar un PDF de ${source.name}`}
       description={
         reviewing
           ? 'Elige qué materiales guardar. Puedes poner el precio de venta ahora o al presupuestar.'
-          : 'Usa una factura o un presupuesto descargado de tu cuenta de OBRAMAT.'
+          : `Usa una ${source.document} en PDF.`
       }
       submitLabel={
         reviewing
@@ -133,7 +142,7 @@ export function SupplierCatalogImportDialog({
           >
             <span className="flex items-center gap-2 font-medium">
               <FilePdfIcon aria-hidden="true" className="size-5" />
-              Factura o presupuesto en PDF (hasta 2 MB)
+              Seleccionar PDF (hasta 2 MB)
             </span>
             <Input
               id={`${formId}-pdf`}
@@ -150,6 +159,14 @@ export function SupplierCatalogImportDialog({
             Solo al pulsar «Leer PDF con Lía» se envía el documento al proveedor de IA para leer las
             partidas.
           </p>
+          <a
+            href={source.help}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary inline-block text-sm underline underline-offset-2"
+          >
+            Dónde descargar el PDF de {source.name}
+          </a>
         </div>
       ) : (
         <div className="space-y-3 sm:col-span-2">
