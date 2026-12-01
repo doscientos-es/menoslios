@@ -131,6 +131,30 @@ describe('direct SDK providers', () => {
       generateSuggestion({ task: 'supplier-catalog', document: pdf }, google, fetcher),
     ).rejects.toThrow('ai_provider_response_invalid')
   })
+
+  it('accepts a direct Leroy Merlin invoice and rejects a different recognized issuer', async () => {
+    const lines = [{ reference: '12345', name: 'Cable', unit: 'pack', netUnitCostCents: 4800 }]
+    const request = {
+      task: 'supplier-catalog' as const,
+      supplier: 'leroy-merlin' as const,
+      document: pdf,
+    }
+    for (const supplier of ['leroy-merlin', 'obramat']) {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(response({ totalTokens: 100 }))
+        .mockResolvedValueOnce(response(googleOutput({ supplier, lines, truncated: false })))
+      await expect(generateSuggestion(request, google, fetcher)).resolves.toEqual(
+        supplier === 'leroy-merlin'
+          ? { supplier, lines, truncated: false }
+          : { supplier: null, lines: [], truncated: false },
+      )
+      expect(fetcher.mock.calls[1]?.[1]?.body).toContain('no Marketplace')
+    }
+    expect(() => parseAiRequest({ ...request, supplier: 'marketplace' })).toThrow(
+      'ai_invalid_input',
+    )
+  })
   it.each([google, openai])(
     'generates a validated text estimate with $provider',
     async (config) => {

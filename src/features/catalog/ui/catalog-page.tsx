@@ -19,7 +19,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
-import { useAiAccess } from '@/features/ai'
+import { supplierCatalogSources, useAiAccess, type SupplierCatalogSource } from '@/features/ai'
 import { useSession } from '@/features/auth'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -112,7 +112,7 @@ export function CatalogPage() {
   const [kindFilter, setKindFilter] = useState<'all' | CatalogKind>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
-  const [supplierImportOpen, setSupplierImportOpen] = useState(false)
+  const [supplierImport, setSupplierImport] = useState<SupplierCatalogSource | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(empty)
   const [saving, setSaving] = useState(false)
@@ -252,9 +252,11 @@ export function CatalogPage() {
                   <DropdownMenuItem onAction={() => setImportOpen(true)}>
                     Excel o CSV
                   </DropdownMenuItem>
-                  <DropdownMenuItem onAction={() => setSupplierImportOpen(true)}>
-                    PDF de OBRAMAT
-                  </DropdownMenuItem>
+                  {(['obramat', 'leroy-merlin'] as const).map((supplier) => (
+                    <DropdownMenuItem key={supplier} onAction={() => setSupplierImport(supplier)}>
+                      PDF de {supplierCatalogSources[supplier].name}
+                    </DropdownMenuItem>
+                  ))}
                 </DropdownMenuContent>
               </DropdownMenuTrigger>
             ) : (
@@ -294,12 +296,13 @@ export function CatalogPage() {
         existingKeys={catalogKeys(catalog)}
         onImport={importCatalog}
       />
-      {supplierImportOpen && supplierImportAccess.data ? (
+      {supplierImport && supplierImportAccess.data ? (
         <SupplierCatalogImportDialog
-          key={tenant.id}
+          key={`${tenant.id}:${supplierImport}`}
           tenantId={tenant.id}
+          supplier={supplierImport}
           catalog={catalog}
-          onClose={() => setSupplierImportOpen(false)}
+          onClose={() => setSupplierImport(null)}
         />
       ) : null}
 

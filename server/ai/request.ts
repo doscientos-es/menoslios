@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { maxChatImageBytes } from '../../src/features/ai/domain/chat-attachment-limits.js'
 import type { AiDocument, AiRequest } from '../../src/features/ai/domain/requests'
+import { supplierCatalogSourceSchema } from '../../src/features/ai/domain/supplier-catalog-suggestion.js'
 import {
   visitReportPhotoLimit,
   visitReportSourceLimit,
@@ -20,6 +21,7 @@ const requestInput = z.discriminatedUnion('task', [
   z
     .object({
       task: z.literal('supplier-catalog'),
+      supplier: supplierCatalogSourceSchema.optional(),
       document: documentInput.extend({ mimeType: z.literal('application/pdf') }),
     })
     .strict(),

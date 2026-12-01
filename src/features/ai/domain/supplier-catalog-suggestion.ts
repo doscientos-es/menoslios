@@ -3,6 +3,21 @@ import { z } from 'zod'
 import { formLimits } from '../../../shared/domain/form-limits.js'
 
 export const supplierCatalogLineLimit = 25
+export const supplierCatalogSourceSchema = z.enum(['obramat', 'leroy-merlin'])
+export type SupplierCatalogSource = z.infer<typeof supplierCatalogSourceSchema>
+
+export const supplierCatalogSources = {
+  obramat: {
+    name: 'OBRAMAT',
+    document: 'factura o presupuesto',
+    help: 'https://www.obramat.es/sobre-obramat/novedades/area-de-clientes-obramat/',
+  },
+  'leroy-merlin': {
+    name: 'Leroy Merlin',
+    document: 'factura emitida por Leroy Merlin (no Marketplace)',
+    help: 'https://www.leroymerlin.es/preguntas-frecuentes/opciones-de-pago/',
+  },
+} as const satisfies Record<SupplierCatalogSource, { name: string; document: string; help: string }>
 
 const supplierCatalogLine = z
   .object({
@@ -15,7 +30,7 @@ const supplierCatalogLine = z
 
 export const supplierCatalogSuggestionSchema = z
   .object({
-    supplier: z.literal('obramat').nullable(),
+    supplier: supplierCatalogSourceSchema.nullable(),
     lines: z.array(supplierCatalogLine).max(supplierCatalogLineLimit),
     truncated: z.boolean(),
   })
