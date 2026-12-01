@@ -2,6 +2,17 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.89
+
+### Nuevas funciones
+
+- DEV-121: checkout local aislado para el sandbox de Redsys (#105)
+- DEV-120 · Facturación ordinaria independiente de Menos Líos (#107)
+
+### Correcciones
+
+- Bloquear las credenciales públicas de Redsys en producción (#108)
+
 ## 2026-12-01 — v0.0.88
 
 ### Nuevas funciones

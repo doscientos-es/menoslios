@@ -1,6 +1,49 @@
 {
   "releases": [
     {
+      "version": "0.0.89",
+      "date": "2026-12-01",
+      "title": "v0.0.89",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-121: checkout local aislado para el sandbox de Redsys (#105)",
+            "DEV-120 · Facturación ordinaria independiente de Menos Líos (#107)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Bloquear las credenciales públicas de Redsys en producción (#108)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "044c8eb8f38def458696c32ade8fe7370aefde84",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-121: checkout local aislado para el sandbox de Redsys (#105)"
+        },
+        {
+          "sha": "193a89504169aa367e44a85eecb417ec097842cf",
+          "type": "fix",
+          "scope": "DEV-121",
+          "breaking": false,
+          "description": "Bloquear las credenciales públicas de Redsys en producción (#108)"
+        },
+        {
+          "sha": "205eba8839e5727e449b31c58ee6f7cecd24fdbf",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-120 · Facturación ordinaria independiente de Menos Líos (#107)"
+        }
+      ]
+    },
+    {
       "version": "0.0.88",
       "date": "2026-12-01",
       "title": "v0.0.88",
