@@ -14,6 +14,7 @@ describe('modelo de navegación del shell', () => {
 
     expect(paths).toContain('/horarios')
     expect(paths).toContain('/mis-vacaciones')
+    expect(paths).toContain('/personalizar')
     expect(paths).not.toContain('/trabajos')
     expect(paths).not.toContain('/trabajadores')
     expect(paths).not.toContain('/proveedores')

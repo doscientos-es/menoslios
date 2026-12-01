@@ -2,7 +2,9 @@ import { Button, Tabs, TabsList, TabsTrigger } from '@doscientos/ui'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
+import { useSession } from '@/features/auth'
 import { ClientTypesSection } from '@/features/clients'
+import { InterfaceSettings } from '@/features/interface-preferences'
 import { patchTenant } from '@/features/settings/application/settings-actions'
 import { isLogoOk } from '@/features/settings/ui/settings-form'
 import { StaffFunctionsSection } from '@/features/staff-schedules'
@@ -30,12 +32,13 @@ import { PersonalizationWorkspace } from './personalization-workspace'
 
 export function PersonalizationPage() {
   const { tenant } = useTenantData()
-  return <PersonalizationContent key={tenant.id} tenant={tenant} />
+  const isAdmin = useSession()?.role === 'admin'
+  return <PersonalizationContent key={tenant.id} tenant={tenant} isAdmin={isAdmin} />
 }
 
-function PersonalizationContent({ tenant }: { tenant: Tenant }) {
+function PersonalizationContent({ tenant, isAdmin }: { tenant: Tenant; isAdmin: boolean }) {
   const navigate = useNavigate()
-  const tab = useSearch({ from: '/personalizar' }).tab ?? 'marca'
+  const tab = useSearch({ from: '/personalizar' }).tab ?? (isAdmin ? 'marca' : 'interfaz')
   const [brandColor, setBrandColor] = useState(tenant.brandColor ?? '')
   const [logoUrl, setLogoUrl] = useState(tenant.logoUrl ?? '')
   const [logoDraft, setLogoDraft] = useState<{ file: File; preview: string } | null>(null)
@@ -69,16 +72,20 @@ function PersonalizationContent({ tenant }: { tenant: Tenant }) {
       ? designChanged || invoiceDesignChanged || footerChanged || libraryChanged
       : tab === 'correos'
         ? messagesChanged
-        : !!logoDraft ||
-          brandColor !== (tenant.brandColor ?? '') ||
-          logoUrl !== (tenant.logoUrl ?? '')
+        : tab === 'marca'
+          ? !!logoDraft ||
+            brandColor !== (tenant.brandColor ?? '') ||
+            logoUrl !== (tenant.logoUrl ?? '')
+          : false
   const valid =
     tab === 'documentos'
       ? messages.documentFooter.length <= 500 && documentLibrarySchema.safeParse(library).success
       : tab === 'correos'
         ? messageFormValid(messages)
-        : (brandColor === '' || hexColor.test(brandColor)) &&
-          (!!logoDraft || (logoUrl.length <= 500 && logoOk))
+        : tab === 'marca'
+          ? (brandColor === '' || hexColor.test(brandColor)) &&
+            (!!logoDraft || (logoUrl.length <= 500 && logoOk))
+          : false
 
   const setMessage = (key: keyof MessageForm) => (value: string) => {
     setMessages((current) => ({ ...current, [key]: value }))
@@ -147,7 +154,13 @@ function PersonalizationContent({ tenant }: { tenant: Tenant }) {
   )
 
   return (
-    <div className={tab === 'listas' ? 'max-w-4xl space-y-6' : 'personalization-preview-page'}>
+    <div
+      className={
+        tab === 'listas' || tab === 'interfaz'
+          ? 'max-w-4xl space-y-6'
+          : 'personalization-preview-page'
+      }
+    >
       <WorkspacePageHeading title="Personalizar" />
 
       <WorkspacePageTabs>
@@ -157,18 +170,27 @@ function PersonalizationContent({ tenant }: { tenant: Tenant }) {
             setSaved(false)
             void navigate({
               to: '/personalizar',
-              search: { tab: key as 'marca' | 'documentos' | 'correos' | 'listas' },
+              search: { tab: key as 'interfaz' | 'marca' | 'documentos' | 'correos' | 'listas' },
             })
           }}
         >
           <TabsList aria-label="Secciones de personalización">
-            <TabsTrigger id="marca">Identidad</TabsTrigger>
-            <TabsTrigger id="documentos">Documentos</TabsTrigger>
-            <TabsTrigger id="correos">Correos</TabsTrigger>
-            <TabsTrigger id="listas">Listas</TabsTrigger>
+            {isAdmin ? (
+              <>
+                <TabsTrigger id="marca">Identidad</TabsTrigger>
+                <TabsTrigger id="interfaz">Interfaz</TabsTrigger>
+                <TabsTrigger id="documentos">Documentos</TabsTrigger>
+                <TabsTrigger id="correos">Correos</TabsTrigger>
+                <TabsTrigger id="listas">Listas</TabsTrigger>
+              </>
+            ) : (
+              <TabsTrigger id="interfaz">Interfaz</TabsTrigger>
+            )}
           </TabsList>
         </Tabs>
       </WorkspacePageTabs>
+
+      {tab === 'interfaz' ? <InterfaceSettings /> : null}
 
       {tab === 'marca' ? (
         <PersonalizationWorkspace

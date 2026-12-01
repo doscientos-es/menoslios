@@ -19,6 +19,9 @@ const tabs = [
 export const Route = createFileRoute('/ajustes')({
   beforeLoad: async ({ context, search }) => {
     await requirePermission('settings:personal')({ context })
+    if (search.tab === 'interfaz') {
+      throw redirect({ to: '/personalizar', search: { tab: 'interfaz' }, replace: true })
+    }
     if (search.tab === 'equipo') {
       const session = await context.queryClient.ensureQueryData(sessionQuery)
       if (can(session?.role, 'team:manage')) {

@@ -40,9 +40,6 @@ vi.mock('@/features/auth', () => ({
 vi.mock('@/features/ai', () => ({ AiTestSettings: () => <p>Pruebas de IA</p> }))
 vi.mock('./technician-practice', () => ({ TechnicianPractice: () => <p>Práctica guiada</p> }))
 vi.mock('./worker-photo-settings', () => ({ WorkerPhotoSettings: () => <p>Foto de perfil</p> }))
-vi.mock('@/features/interface-preferences', () => ({
-  InterfaceSettings: () => <p>Preferencias de navegación</p>,
-}))
 vi.mock('./google-calendar-settings', () => ({
   GoogleCalendarSettings: () => <p>Cuenta de Google Calendar</p>,
 }))
@@ -90,11 +87,11 @@ describe('worker settings', () => {
     search.mockReturnValue({})
   })
 
-  it('opens interface preferences without rendering the account panel', () => {
+  it('keeps interface preferences out of account settings', () => {
     search.mockReturnValue({ tab: 'interfaz' })
     const html = render()
-    expect(html).toContain('Preferencias de navegación')
-    expect(html).not.toContain('Cuenta y seguridad')
+    expect(html).toContain('Cuenta y seguridad')
+    expect(html).not.toContain('Preferencias de navegación')
   })
 
   it('opens integrations without rendering account settings', () => {

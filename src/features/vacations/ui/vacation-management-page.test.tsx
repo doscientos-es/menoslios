@@ -201,6 +201,44 @@ describe('VacationManagementPage', () => {
     expect(mocks.setTo).toHaveBeenCalledWith('2026-11-12')
   })
 
+  it('summarizes requests to review and those waiting for worker information', () => {
+    mocks.data = [
+      {
+        id: 'pending-1',
+        requesterName: 'Ana',
+        status: 'pending',
+        absenceType: 'vacation',
+        startDate: '2026-11-10',
+        endDate: '2026-11-12',
+      },
+      {
+        id: 'pending-2',
+        requesterName: 'Bea',
+        status: 'pending',
+        absenceType: 'other',
+        startDate: '2026-11-13',
+        endDate: null,
+      },
+      {
+        id: 'needs-info',
+        requesterName: 'Celia',
+        status: 'needs_info',
+        absenceType: 'sick_leave',
+        startDate: '2026-11-14',
+        endDate: null,
+      },
+    ]
+
+    const html = renderToStaticMarkup(<VacationManagementPage />)
+
+    expect(html).toContain('Revisión de ausencias')
+    expect(html).toContain('por revisar')
+    expect(html).toContain('esperando respuesta')
+    expect(html).toMatch(/tabular-nums">2<\/span>/)
+    expect(html).toMatch(/tabular-nums">1<\/span>/)
+    expect(html).toContain('2 solicitudes')
+  })
+
   it('scopes both the calendar and absence inbox to the selected people', () => {
     mocks.data = ['ana', 'bea'].map((id) => ({
       id,

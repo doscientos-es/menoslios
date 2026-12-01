@@ -132,7 +132,7 @@ const requiredPermissions: Partial<Record<NavTo, Permission>> = {
   '/catalogo': 'catalog:read',
   '/proveedores': 'catalog:read',
   '/ajustes': 'settings:write',
-  '/personalizar': 'settings:write',
+  '/personalizar': 'settings:personal',
 }
 
 export function resolveNavigation(access: NavigationAccess) {

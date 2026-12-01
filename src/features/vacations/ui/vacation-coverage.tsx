@@ -1,4 +1,5 @@
 import { Button } from '@doscientos/ui'
+import { CalendarBlank, CheckCircle } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -67,13 +68,15 @@ export function VacationCoverage({
   })
 
   return (
-    <section className="border-t pt-3" aria-label="Servicios afectados y cobertura">
-      <h3 className="font-medium">Servicios afectados</h3>
-      {!approved ? (
-        <p className="text-muted-foreground mt-1 text-sm">
-          Revisa y reasigna las visitas antes de decidir sobre la solicitud.
-        </p>
-      ) : null}
+    <section className="border-t pt-4" aria-label="Servicios afectados y cobertura">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-medium">Servicios afectados</h3>
+        {coverage.isSuccess && coverage.data.length > 0 ? (
+          <span className="bg-warning/10 text-warning rounded-full px-2.5 py-1 text-xs font-medium">
+            {coverage.data.length} {coverage.data.length === 1 ? 'visita' : 'visitas'}
+          </span>
+        ) : null}
+      </div>
       {coverage.isPending ? <p className="text-muted-foreground mt-2">Revisando agenda…</p> : null}
       {coverage.isError ? (
         <p role="alert" className="text-destructive mt-2">
@@ -81,7 +84,29 @@ export function VacationCoverage({
         </p>
       ) : null}
       {coverage.data?.length === 0 ? (
-        <p className="text-muted-foreground mt-2">No hay visitas futuras afectadas.</p>
+        <div className="border-success/25 bg-success/5 mt-2 flex items-start gap-2.5 rounded-lg border p-3">
+          <CheckCircle aria-hidden="true" className="text-success mt-0.5 size-4 shrink-0" />
+          <div>
+            <p className="text-success text-sm font-medium">Agenda libre</p>
+            <p className="text-muted-foreground text-sm">No hay visitas futuras afectadas.</p>
+          </div>
+        </div>
+      ) : null}
+      {!approved && coverage.isSuccess && coverage.data.length > 0 ? (
+        <div className="border-warning/30 bg-warning/5 mt-2 flex items-start gap-2.5 rounded-lg border p-3">
+          <CalendarBlank aria-hidden="true" className="text-warning mt-0.5 size-4 shrink-0" />
+          <div>
+            <p className="text-warning text-sm font-medium">
+              {coverage.data.length}{' '}
+              {coverage.data.length === 1
+                ? 'visita coincide con este periodo'
+                : 'visitas coinciden con este periodo'}
+            </p>
+            <p className="text-muted-foreground text-sm">
+              Reasigna las visitas afectadas antes de aprobar.
+            </p>
+          </div>
+        </div>
       ) : null}
       <ul className="mt-2 space-y-3">
         {coverage.data?.map((visit) => {
