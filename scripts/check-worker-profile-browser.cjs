@@ -11,9 +11,12 @@ const worker = '00000000-0000-4000-8000-000000000111'
 const team = '00000000-0000-4000-8000-000000000120'
 
 async function run() {
-  const browser = await chromium.launch(
-    process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
-  )
+  const browser = await chromium.launch({
+    ...(process.env.CHROMIUM_PATH && {
+      executablePath: process.env.CHROMIUM_PATH,
+      args: ['--disable-dev-shm-usage', '--disable-gpu', '--no-zygote', '--single-process'],
+    }),
+  })
   try {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
@@ -63,6 +66,7 @@ async function run() {
           },
         })
       if (request.method() === 'OPTIONS') return json(null)
+      if (Number(url.searchParams.get('offset')) > 0) return json([])
       switch (url.pathname.split('/').at(-1)) {
         case 'my_company_memberships':
           return json([{ tenant_id: tenant, company_name: 'Empresa de pruebas', role: 'admin' }])
@@ -73,8 +77,11 @@ async function run() {
           return json(true)
         case 'is_platform_superadmin':
           return json(false)
-        case 'tenants':
-          return json([{ id: tenant, name: 'Empresa de pruebas' }])
+        case 'tenants': {
+          const company = { id: tenant, name: 'Empresa de pruebas', plan: 'standard' }
+          const single = request.headers().accept?.includes('object')
+          return json(single ? company : [company])
+        }
         case 'memberships':
           return json([
             teamFor(admin, 'Alex Administrador', 'admin', user.email),
