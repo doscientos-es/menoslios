@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
     monthly_limit: number
     monthly_used: number
     extra_remaining: number
+    renews_at?: string
   } | null,
   inventory: true,
   access: true,
@@ -265,6 +266,16 @@ it('refreshes the credit balance after successful and failed model calls', () =>
   mocks.onError?.()
   expect(mocks.invalidate).toHaveBeenCalledTimes(2)
   expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['ai-credits', 'tenant', 'user'] })
+})
+
+it('shows the next monthly renewal in Madrid without another request', () => {
+  mocks.credits = {
+    monthly_limit: 500,
+    monthly_used: 24,
+    extra_remaining: 3,
+    renews_at: '2026-12-14T23:10:00+00:00',
+  }
+  expect(render().html).toMatch(/<time[^>]*>15 de diciembre<\/time>/)
 })
 
 it('offers starter prompts without sending them and reflects the remaining allowance', () => {

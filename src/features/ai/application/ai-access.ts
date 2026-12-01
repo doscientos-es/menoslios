@@ -22,7 +22,10 @@ const creditsSchema = z.object({
   monthly_limit: z.number().int().nonnegative(),
   monthly_used: z.number().int().nonnegative(),
   extra_remaining: z.number().int().nonnegative(),
+  renews_at: z.string().datetime({ offset: true }).optional(),
 })
+
+export type AiCredits = z.infer<typeof creditsSchema>
 
 export function useAiCredits(tenantId: string, userId: string | undefined) {
   return useQuery({
