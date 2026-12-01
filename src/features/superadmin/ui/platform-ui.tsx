@@ -125,6 +125,7 @@ const invoiceStatuses = new Map([
   ['email_pending', 'Correo pendiente · reintento programado'],
   ['email_review', 'Comprobar entrega antes de reenviar'],
   ['sent', 'Correo aceptado por el proveedor'],
+  ['issued', 'Emitida en Menos Líos'],
 ])
 
 export const invoiceStatusLabel = (status: string | null | undefined, number?: string | null) =>
