@@ -647,6 +647,32 @@ describe('OpenAI voice turn', () => {
 describe('transcription-only dictation', () => {
   const dictation = { mode: 'dictation', tenantId, audio: audio(15).url }
 
+  it('reserves visit-scoped transcription for the authorized visit, without enabling office chat', async () => {
+    const visitId = '98765432-1111-4111-8111-111111111111'
+    const transcribeDictation = vi.fn(async () => 'Trabajo realizado.')
+    const reserveVisitDictation = vi
+      .fn()
+      .mockResolvedValueOnce('forbidden')
+      .mockResolvedValueOnce('allowed')
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      reserveVisitDictation,
+      stream,
+      transcribeDictation,
+    })
+    const request = { ...dictation, visitId }
+    expect((await invoke(request, {}, selected)).status).toBe(403)
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    const response = await invoke(request, {}, selected)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ text: 'Trabajo realizado.' })
+    expect(reserveVisitDictation).toHaveBeenNthCalledWith(2, tenantId, 'user', visitId)
+    expect(reserve).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+
   it('returns only the editable transcript after validation and an atomic reservation', async () => {
     const transcribeDictation = vi.fn(async (wav: Buffer) => {
       expect(reserve).toHaveBeenCalledExactlyOnceWith(tenantId, 'user')

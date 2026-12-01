@@ -1,24 +1,32 @@
 import { Button } from '@doscientos/ui'
 import { SparkleIcon } from '@phosphor-icons/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import {
   requestVisitReportSuggestion,
   useAiVisitReportAccess,
+  visitReportDetailLimit,
+  visitReportPhotoLimit,
   visitReportSourceLimit,
   visitReportSuggestionLimit,
+  VisitReportVoice,
   type VisitReportSuggestion,
 } from '@/features/ai'
 import { browserOnline } from '@/shared/lib/use-browser-online'
-import { TextareaField } from '@/shared/ui/form'
+import { TextareaField, TextField } from '@/shared/ui/form'
 
+import { stageVisitReportPhotos } from '../application/stage-visit-report-photos'
+import { photoExtension } from '../application/visit-photo-actions'
 import type { VisitReportData } from '../application/visit-report-actions'
 import { appendVisitReportSuggestion } from '../domain/visit-report-ai-draft'
+import { VisitReportAiPhotos, type ReportPhoto } from './visit-report-ai-photos'
 
 const fields = [
-  ['workDone', 'Trabajo realizado'],
-  ['incidents', 'Incidencias observadas'],
-  ['nextActions', 'Siguientes pasos'],
+  ['workDone', 'Trabajo realizado', visitReportSuggestionLimit, 'Qué has hecho'],
+  ['duration', 'Tiempo empleado', visitReportDetailLimit, 'Sin indicar'],
+  ['materials', 'Material utilizado', visitReportDetailLimit, 'Sin indicar'],
+  ['incidents', 'Incidencias observadas', visitReportSuggestionLimit, 'Opcional'],
+  ['nextActions', 'Siguientes pasos', visitReportSuggestionLimit, 'Opcional'],
 ] as const
 
 export function VisitReportAiDraft({
@@ -27,6 +35,7 @@ export function VisitReportAiDraft({
   userId,
   online,
   editable,
+  hasConfirmedReport,
   data,
   onApply,
 }: {
@@ -35,58 +44,120 @@ export function VisitReportAiDraft({
   userId: string
   online: boolean
   editable: boolean
+  hasConfirmedReport: boolean
   data: VisitReportData
   onApply: (next: VisitReportData) => void
 }) {
-  const access = useAiVisitReportAccess(tenantId, visitId, userId, online && editable)
-  const available = online && access.data === true
+  const access = useAiVisitReportAccess(
+    tenantId,
+    visitId,
+    userId,
+    online && editable && hasConfirmedReport,
+  )
+  const available = online && hasConfirmedReport && access.data === true
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
+  const [photos, setPhotos] = useState<ReportPhoto[]>([])
   const [proposal, setProposal] = useState<VisitReportSuggestion | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'generating' | 'applying'>('idle')
+  const [dictating, setDictating] = useState(false)
   const [error, setError] = useState('')
-  const [applied, setApplied] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
   const controller = useRef<AbortController | null>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const photoUrls = useRef(new Set<string>())
+  const latest = useRef({ data, editable, onApply })
   const panelId = useId()
   const hasProposal = proposal !== null
   const combined = proposal ? appendVisitReportSuggestion(data, proposal) : null
-  const manual = appendVisitReportSuggestion(data, {
-    workDone: source,
-    incidents: '',
-    nextActions: '',
-  })
+  const busy = phase !== 'idle'
+  const sourceTooLong = source.length > visitReportSourceLimit
 
-  useEffect(() => () => controller.current?.abort(), [])
+  useLayoutEffect(() => {
+    latest.current = { data, editable, onApply }
+  }, [data, editable, onApply])
+
   useEffect(() => {
-    if (hasProposal) reviewHeading.current?.focus()
+    const urls = photoUrls.current
+    return () => {
+      controller.current?.abort()
+      for (const url of urls) URL.revokeObjectURL(url)
+      urls.clear()
+    }
+  }, [])
+  useEffect(() => {
+    if (hasProposal) reviewHeading.current?.focus({ preventScroll: true })
   }, [hasProposal])
+
+  function dropPhoto(id: string) {
+    const photo = photos.find((item) => item.id === id)
+    if (!photo) return
+    URL.revokeObjectURL(photo.url)
+    photoUrls.current.delete(photo.url)
+    setPhotos(photos.filter((item) => item.id !== id))
+    setError('')
+  }
+
+  function choosePhotos(files: File[]) {
+    if (!editable || busy) return
+    if (files.length + photos.length > visitReportPhotoLimit) {
+      setError('Elige hasta dos fotos para la propuesta.')
+      return
+    }
+    try {
+      files.forEach(photoExtension)
+      const additions = files.map((file) => {
+        const url = URL.createObjectURL(file)
+        photoUrls.current.add(url)
+        return { id: crypto.randomUUID(), file, url }
+      })
+      setPhotos([...photos, ...additions])
+      setError('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudieron leer las fotos.')
+    }
+  }
 
   function collapse() {
     controller.current?.abort()
     controller.current = null
-    setBusy(false)
+    for (const url of photoUrls.current) URL.revokeObjectURL(url)
+    photoUrls.current.clear()
+    setPhase('idle')
+    setDictating(false)
     setOpen(false)
     setSource('')
+    setPhotos([])
     setError('')
     setProposal(null)
     toggle.current?.focus()
   }
 
   async function prepare() {
-    if (!available || !browserOnline() || !editable || !source.trim() || controller.current) return
+    if (
+      !available ||
+      !browserOnline() ||
+      !editable ||
+      dictating ||
+      sourceTooLong ||
+      (!source.trim() && !photos.length) ||
+      controller.current
+    )
+      return
     const request = new AbortController()
     controller.current = request
-    setBusy(true)
+    setPhase('generating')
     setError('')
     try {
-      const result = await requestVisitReportSuggestion(tenantId, visitId, source, request.signal)
+      const result = await requestVisitReportSuggestion(
+        tenantId,
+        visitId,
+        source,
+        request.signal,
+        photos.map(({ file }) => file),
+      )
       if (request.signal.aborted) return
-      if (!fields.some(([field]) => result[field].trim())) {
-        setError('No encontré información para el parte. Puedes añadir tu nota tal cual.')
-        return
-      }
       setProposal(result)
     } catch (cause) {
       if (!request.signal.aborted)
@@ -94,19 +165,59 @@ export function VisitReportAiDraft({
     } finally {
       if (controller.current === request) {
         controller.current = null
-        setBusy(false)
+        setPhase('idle')
       }
     }
   }
 
-  function apply(result: typeof manual | null) {
-    if (!editable || busy || !result?.changed || !result.withinLimit) return
-    onApply({ ...data, notes: result.notes, next_actions: result.nextActions })
-    setApplied(true)
-    collapse()
+  async function apply(suggestion: VisitReportSuggestion, attachPhotos: boolean) {
+    if (!editable || controller.current) return
+    const selected = attachPhotos ? photos.map(({ file }) => file) : []
+    const before = appendVisitReportSuggestion(data, suggestion)
+    if (!before.withinLimit || (!before.changed && !selected.length)) return
+    const request = new AbortController()
+    controller.current = request
+    setPhase('applying')
+    setError('')
+    try {
+      if (selected.length)
+        await stageVisitReportPhotos(userId, tenantId, visitId, selected, request.signal)
+      if (request.signal.aborted) return
+      const current = latest.current
+      const result = appendVisitReportSuggestion(current.data, suggestion)
+      if (!current.editable || !result.withinLimit) {
+        if (selected.length) {
+          for (const url of photoUrls.current) URL.revokeObjectURL(url)
+          photoUrls.current.clear()
+          setPhotos([])
+        }
+        setError(
+          selected.length
+            ? 'Las fotos están en el dispositivo. Revisa los cambios del parte antes de volver a añadir el texto.'
+            : 'Revisa los cambios del parte antes de volver a añadir el texto.',
+        )
+        return
+      }
+      if (result.changed)
+        current.onApply({ ...current.data, notes: result.notes, next_actions: result.nextActions })
+      setAnnouncement(
+        selected.length
+          ? 'Borrador listo para revisar. Las fotos están en «Fotografías»; aún no se han enviado.'
+          : 'Texto añadido al borrador. Guarda el parte cuando esté listo.',
+      )
+      collapse()
+    } catch (cause) {
+      if (!request.signal.aborted)
+        setError(cause instanceof Error ? cause.message : 'No se pudieron añadir las fotos.')
+    } finally {
+      if (controller.current === request) {
+        controller.current = null
+        setPhase('idle')
+      }
+    }
   }
 
-  if (!open && !available && !applied) return null
+  if (!open && !available && !announcement) return null
 
   return (
     <div className="min-w-0 space-y-2">
@@ -114,47 +225,75 @@ export function VisitReportAiDraft({
         <Button
           ref={toggle}
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="min-h-11"
+          className="min-h-11 max-sm:w-full"
           aria-expanded={open}
           {...(open ? { 'aria-controls': panelId } : {})}
-          isDisabled={!editable && !open}
+          isDisabled={phase === 'applying' || (!editable && !open)}
           onPress={() => {
-            if (open) collapse()
-            else {
-              setApplied(false)
+            if (open) {
+              if (phase === 'applying') return
+              if (
+                (source.trim() || photos.length) &&
+                !window.confirm('¿Descartar la nota y las fotos de esta propuesta?')
+              )
+                return
+              collapse()
+            } else {
+              setAnnouncement('')
               setOpen(true)
             }
           }}
         >
           <SparkleIcon size={18} aria-hidden="true" />
-          {open ? 'Cerrar ayuda de Lía' : 'Preparar parte con Lía'}
+          {open ? 'Cerrar Lía' : 'Preparar parte con Lía'}
         </Button>
       ) : null}
-      <output className={applied ? 'text-muted-foreground block text-sm' : 'sr-only'}>
-        {applied ? 'Texto añadido al borrador. Guarda el parte cuando esté listo.' : ''}
+      <output className={announcement ? 'text-muted-foreground block text-sm' : 'sr-only'}>
+        {announcement}
       </output>
       {open ? (
-        <div id={panelId} className="bg-muted/35 min-w-0 space-y-3 rounded-lg p-3">
+        <section
+          id={panelId}
+          aria-label="Preparar parte con Lía"
+          className="border-primary/20 bg-primary/5 min-w-0 space-y-3 rounded-xl border p-3 sm:p-4"
+        >
           {proposal ? (
             <>
-              <h5 ref={reviewHeading} tabIndex={-1} className="text-sm font-medium">
-                Revisa la propuesta
-              </h5>
-              {fields.map(([field, label]) => (
-                <TextareaField
-                  key={field}
-                  label={label}
-                  value={proposal[field]}
-                  placeholder=""
-                  maxLength={visitReportSuggestionLimit}
-                  onChange={(value) => setProposal({ ...proposal, [field]: value })}
-                />
-              ))}
-              <p className="text-muted-foreground text-sm">
-                El texto se añade al borrador sin sustituir lo que ya has escrito.
-              </p>
+              <h4 ref={reviewHeading} tabIndex={-1} className="text-sm font-semibold">
+                Revisa el borrador
+              </h4>
+              {!proposal.workDone.trim() && !data.notes.trim() ? (
+                <p className="text-muted-foreground text-sm">
+                  ¿Qué trabajo hiciste? La foto por sí sola no confirma qué se hizo.
+                </p>
+              ) : null}
+              <fieldset disabled={busy || !editable} className="grid min-w-0 gap-3 sm:grid-cols-2">
+                {fields.map(([field, label, maximum, placeholder]) => {
+                  const short = field === 'duration' || field === 'materials'
+                  const Field = short ? TextField : TextareaField
+                  return (
+                    <Field
+                      key={field}
+                      label={label}
+                      value={proposal[field]}
+                      placeholder={placeholder}
+                      maxLength={maximum}
+                      className={short ? '' : 'sm:col-span-2'}
+                      onChange={(value) => setProposal({ ...proposal, [field]: value })}
+                    />
+                  )
+                })}
+              </fieldset>
+              {photos.length ? (
+                <div className="space-y-2">
+                  <p className="text-muted-foreground text-sm">
+                    Las fotos quedarán pendientes en este dispositivo.
+                  </p>
+                  <VisitReportAiPhotos photos={photos} disabled={busy} onRemove={dropPhoto} />
+                </div>
+              ) : null}
               {combined && !combined.withinLimit ? (
                 <p role="alert" className="text-destructive text-sm">
                   Acorta la propuesta para que quepa junto al texto existente.
@@ -164,16 +303,26 @@ export function VisitReportAiDraft({
                 <Button
                   type="button"
                   className="min-h-11 max-sm:w-full"
-                  isDisabled={!editable || !combined?.changed || !combined.withinLimit}
-                  onPress={() => apply(combined)}
+                  isDisabled={
+                    !editable ||
+                    busy ||
+                    (!combined?.changed && !photos.length) ||
+                    !combined?.withinLimit ||
+                    (!online && !!photos.length)
+                  }
+                  onPress={() => void apply(proposal, true)}
                 >
-                  Añadir al borrador
+                  {phase === 'applying' ? 'Añadiendo al borrador…' : 'Añadir al borrador'}
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   className="min-h-11"
-                  onPress={() => setProposal(null)}
+                  isDisabled={busy}
+                  onPress={() => {
+                    setProposal(null)
+                    setError('')
+                  }}
                 >
                   Volver a la nota
                 </Button>
@@ -181,26 +330,39 @@ export function VisitReportAiDraft({
             </>
           ) : (
             <>
-              <fieldset disabled={busy} className="min-w-0">
+              <fieldset disabled={busy || dictating || !editable} className="min-w-0">
                 <TextareaField
                   label="Nota rápida"
                   value={source}
                   maxLength={visitReportSourceLimit}
                   onChange={setSource}
-                  placeholder="Qué hiciste, qué encontraste y qué queda pendiente"
-                  helper="Se envían esta nota y el título de la visita para preparar la propuesta."
+                  placeholder="Cambié el condensador. Tardé 45 minutos."
                 />
               </fieldset>
-              <output className="text-muted-foreground block text-sm empty:sr-only">
-                {busy
-                  ? 'Preparando propuesta…'
-                  : !online
-                    ? 'Sin conexión. Puedes añadir la nota tal cual.'
-                    : ''}
-              </output>
-              {error ? (
+              {available && editable && !busy ? (
+                <VisitReportVoice
+                  tenantId={tenantId}
+                  visitId={visitId}
+                  onActiveChange={setDictating}
+                  onTranscript={(text) =>
+                    setSource((previous) =>
+                      previous.trim() ? [previous.trimEnd(), text].join('\n') : text,
+                    )
+                  }
+                />
+              ) : null}
+              <VisitReportAiPhotos
+                photos={photos}
+                disabled={busy || dictating || !editable}
+                onChoose={choosePhotos}
+                onRemove={dropPhoto}
+              />
+              <p className="text-muted-foreground text-xs">
+                Lía recibe la nota y las fotos para analizarlas. Esto no guarda ni envía el parte.
+              </p>
+              {sourceTooLong ? (
                 <p role="alert" className="text-destructive text-sm">
-                  {error}
+                  Acorta la nota a {visitReportSourceLimit} caracteres para preparar el borrador.
                 </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
@@ -208,32 +370,54 @@ export function VisitReportAiDraft({
                   <Button
                     type="button"
                     className="min-h-11 max-sm:w-full"
-                    isDisabled={!editable || busy || !source.trim()}
+                    isDisabled={
+                      !editable ||
+                      busy ||
+                      dictating ||
+                      sourceTooLong ||
+                      (!source.trim() && !photos.length)
+                    }
                     onPress={() => void prepare()}
                   >
-                    {error ? 'Volver a intentar' : 'Preparar propuesta'}
+                    {phase === 'generating' ? 'Preparando borrador…' : 'Preparar borrador'}
                   </Button>
                 ) : null}
-                {error || !available ? (
+                {(error || !available) && source.trim() && !photos.length ? (
                   <Button
                     type="button"
                     variant="outline"
                     className="min-h-11"
-                    isDisabled={!editable || busy || !manual.changed || !manual.withinLimit}
-                    onPress={() => apply(manual)}
+                    isDisabled={!editable || busy || dictating}
+                    onPress={() =>
+                      void apply(
+                        {
+                          workDone: source,
+                          incidents: '',
+                          nextActions: '',
+                          materials: '',
+                          duration: '',
+                        },
+                        false,
+                      )
+                    }
                   >
                     Añadir nota sin IA
                   </Button>
                 ) : null}
               </div>
-              {(error || !available) && !manual.withinLimit ? (
-                <p role="alert" className="text-destructive text-sm">
-                  Acorta la nota para no superar el límite del parte.
-                </p>
-              ) : null}
             </>
           )}
-        </div>
+          {!online ? (
+            <output className="text-muted-foreground block text-sm">
+              Sin conexión. Vuelve a conectarte para usar Lía o añadir las fotos.
+            </output>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          ) : null}
+        </section>
       ) : null}
     </div>
   )

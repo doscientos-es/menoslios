@@ -36,11 +36,13 @@ function release(current: Capture) {
 
 export function useCloudChatDictation({
   tenantId,
+  visitId,
   onActiveChange,
   onTranscript,
   onRequest,
 }: {
   tenantId: string
+  visitId?: string
   onActiveChange: (active: boolean) => void
   onTranscript: (text: string) => void
   onRequest: () => void
@@ -150,6 +152,7 @@ export function useCloudChatDictation({
         tenantId,
         AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
         onRequest,
+        visitId,
       )
       if (capture.current !== current) return
       cancel()
