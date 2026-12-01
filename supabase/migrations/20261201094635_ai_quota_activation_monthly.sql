@@ -59,13 +59,14 @@ for each row execute function app_private.record_ai_gift_activation();
 -- This internal hook is reached only by successful, real billing settlement
 -- (including a genuine subscription settled with an existing referral balance).
 -- Scheduling the add-on, failed notices, sandbox payments, and a renewal for an
--- already enabled module do not write an anchor.
+-- continuing module without a new selection do not write an anchor.
 create or replace function app_private.apply_paid_modules(p_tenant uuid) returns void
 language plpgsql set search_path = '' as $$
 begin
   if exists (
     select 1 from public.tenant_modules m where m.tenant_id = p_tenant
-      and m.module_code = 'ai' and m.next_enabled is true and not m.enabled and not m.gifted
+      and m.module_code = 'ai' and m.next_enabled is true and not m.gifted
+      and (m.monthly_cents > 0 or m.yearly_cents > 0)
   ) then
     insert into app_private.ai_company_quota_anchors as q (tenant_id, paid_at)
       values (p_tenant, now())

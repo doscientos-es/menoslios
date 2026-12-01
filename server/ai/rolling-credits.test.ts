@@ -179,6 +179,41 @@ describe('activation-anchored Lía credits', () => {
     expect(await credits(paid)).toMatchObject({ monthly_used: 1, extra_remaining: 0 })
   })
 
+  it('anchors an already enabled free module when its first paid selection settles', async () => {
+    const company = '00000000-0000-4000-8000-000000000009'
+    await db.query(
+      "insert into public.tenants(id,is_complimentary,billing_interval) values ($1,true,'year')",
+      [company],
+    )
+    await db.query(
+      "insert into public.memberships(tenant_id,user_id,role) values ($1,$2,'admin')",
+      [company, user],
+    )
+    await db.query(
+      "insert into public.tenant_modules(tenant_id,module_code,enabled,next_enabled,monthly_cents,yearly_cents) values ($1,'ai',true,true,0,0)",
+      [company],
+    )
+    await db.query('select app_private.apply_paid_modules($1)', [company])
+    expect(
+      await scalar(
+        'select paid_at result from app_private.ai_company_quota_anchors where tenant_id=$1',
+        [company],
+      ),
+    ).toBeNull()
+    await db.query('update public.tenants set is_complimentary=false where id=$1', [company])
+    await db.query(
+      'update public.tenant_modules set next_enabled=true,monthly_cents=375,yearly_cents=4500 where tenant_id=$1',
+      [company],
+    )
+    await db.query('select app_private.apply_paid_modules($1)', [company])
+    const paidAt = await scalar<Date>(
+      'select paid_at result from app_private.ai_company_quota_anchors where tenant_id=$1',
+      [company],
+    )
+    expect(paidAt?.getTime()).toBeGreaterThan(Date.now() - 30_000)
+    expect(await anchor(company)).toEqual(paidAt)
+  })
+
   it('uses the first verified named entitlement date and never refreshes on its extension', async () => {
     const grant = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString()
     await db.query(
