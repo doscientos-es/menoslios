@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   listVisits: vi.fn(),
   visits: [] as Array<Record<string, unknown>>,
   arrivals: [] as Array<Record<string, unknown>>,
+  dayQueryError: false,
+  noDayData: false,
 }))
 
 vi.mock('react', async (importOriginal) => {
@@ -59,23 +61,22 @@ vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
   useQuery: (options: { queryKey: string[]; queryFn: () => unknown }) => {
-    if (
+    const isDay =
       options.queryKey[0] === 'my-visits' &&
       options.queryKey[2] !== 'next' &&
       options.queryKey[2] !== 'drafts'
-    )
-      mocks.visitsQuery = options
+    if (isDay) mocks.visitsQuery = options
     return {
-      isSuccess: true,
+      isSuccess: !(isDay && mocks.dayQueryError),
+      isError: isDay && mocks.dayQueryError,
       isFetchedAfterMount: true,
-      data:
-        options.queryKey[0] === 'my-visits' &&
-        options.queryKey[2] !== 'next' &&
-        options.queryKey[2] !== 'drafts'
-          ? mocks.visits
-          : options.queryKey[0] === 'assigned-visit-arrivals'
-            ? mocks.arrivals
-            : [],
+      data: isDay
+        ? mocks.noDayData
+          ? undefined
+          : mocks.visits
+        : options.queryKey[0] === 'assigned-visit-arrivals'
+          ? mocks.arrivals
+          : [],
     }
   },
 }))
@@ -133,6 +134,8 @@ beforeEach(() => {
   mocks.visitsQuery = null
   mocks.visits = [visit]
   mocks.arrivals = []
+  mocks.dayQueryError = false
+  mocks.noDayData = false
   mocks.transition.mockResolvedValue(undefined)
   mocks.invalidate.mockResolvedValue(undefined)
 })
@@ -200,7 +203,7 @@ describe('navegación por días', () => {
     expect(mocks.date).toBe('2026-12-31')
   })
 
-  it('prioritizes ongoing work and renders a separate empty-day action', () => {
+  it('prioritizes ongoing visits, with only relevant counts alongside the list', () => {
     mocks.visits = [
       { ...visit, status: 'in_progress' },
       { ...visit, id: 'done', status: 'completed' },
@@ -211,13 +214,39 @@ describe('navegación por días', () => {
     expect(html.indexOf('aria-label="Visita en curso"')).toBeLessThan(
       html.indexOf('Jornada sin conexión'),
     )
-    expect(html).toContain('Resumen de la jornada')
+    expect(html).toContain('aria-label="Estado de las visitas"')
+    expect(html).toContain('<dt>En curso</dt>')
+    expect(html).toContain('<dt>Completadas</dt>')
+    expect(html).not.toContain('<dt>Planificadas</dt>')
     expect(html).toContain('id="worker-visit-visit"')
     expect(html).toContain('Ver parte')
+    expect(html.indexOf('id="worker-visit-visit"')).toBeLessThan(
+      html.indexOf('Jornada sin conexión'),
+    )
+  })
+
+  it('shows a compact empty state without zero metrics, with a way to open the calendar', () => {
     mocks.visits = []
     const empty = renderToStaticMarkup(<MyDayPage />)
     expect(empty).toContain('Tu agenda está despejada')
+    expect(empty).toContain('worker-state--compact')
+    expect(empty).not.toContain('aria-label="Estado de las visitas"')
     expect(empty).toContain('Ver calendario')
+    expect(empty.indexOf('Tu agenda está despejada')).toBeLessThan(
+      empty.indexOf('Jornada sin conexión'),
+    )
+  })
+
+  it('distinguishes a failed refresh with cached visits from a day that did not load', () => {
+    mocks.dayQueryError = true
+    const cached = renderToStaticMarkup(<MyDayPage />)
+    expect(cached).toContain('Se muestran las últimas visitas')
+    expect(cached).toContain('id="worker-visit-visit"')
+    expect(cached).not.toContain('No se pudo cargar tu jornada')
+    mocks.noDayData = true
+    const failed = renderToStaticMarkup(<MyDayPage />)
+    expect(failed).toContain('No se pudo cargar tu jornada')
+    expect(failed).not.toContain('Tu agenda está despejada')
   })
 
   it('links only the authorized visit address to Maps and handles missing addresses', () => {
