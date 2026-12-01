@@ -110,20 +110,21 @@ describe('chat HTTP boundary', () => {
     expect(reserve).not.toHaveBeenCalled()
   })
 
-  it('accepts at most five bounded images and one short audio in the latest user turn', async () => {
+  it('accepts at most five bounded images at the size limit and one 30-second audio in the latest user turn', async () => {
     const jpeg = await sharp({ create: { width: 32, height: 32, channels: 3, background: 'red' } })
       .jpeg()
       .toBuffer()
+    const fullSizeJpeg = Buffer.concat([jpeg, Buffer.alloc(90_000 - jpeg.length)])
     const image = {
       type: 'file',
       mediaType: 'image/jpeg',
-      url: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+      url: `data:image/jpeg;base64,${fullSizeJpeg.toString('base64')}`,
     }
     const message = (parts: unknown[]) => [{ id: 'u', role: 'user', parts }]
-    const attachments = [...Array(5).fill(image), audio(15)]
+    const attachments = [...Array(5).fill(image), audio(30)]
     expect((await invoke({ ...body, messages: message(attachments) })).status).toBe(200)
     expect((await invoke({ ...body, messages: message([...attachments, image]) })).status).toBe(400)
-    expect((await invoke({ ...body, messages: message([audio(15.1)]) })).status).toBe(400)
+    expect((await invoke({ ...body, messages: message([audio(30.1)]) })).status).toBe(400)
     expect((await invoke({ ...body, messages: message([audio(1), audio(1)]) })).status).toBe(400)
     expect(
       (await invoke({ ...body, messages: message([audio(1)]) }, {}, noAudioHandler)).status,
@@ -629,7 +630,7 @@ describe('OpenAI voice turn', () => {
     expect(
       (
         await invoke(
-          { ...body, messages: [{ ...voiceBody.messages[0], parts: [audio(16)] }] },
+          { ...body, messages: [{ ...voiceBody.messages[0], parts: [audio(31)] }] },
           {},
           voiceHandler,
         )
@@ -645,7 +646,7 @@ describe('OpenAI voice turn', () => {
 })
 
 describe('transcription-only dictation', () => {
-  const dictation = { mode: 'dictation', tenantId, audio: audio(15).url }
+  const dictation = { mode: 'dictation', tenantId, audio: audio(30).url }
 
   it('reserves visit-scoped transcription for the authorized visit, without enabling office chat', async () => {
     const visitId = '98765432-1111-4111-8111-111111111111'
@@ -678,7 +679,7 @@ describe('transcription-only dictation', () => {
       expect(reserve).toHaveBeenCalledExactlyOnceWith(tenantId, 'user')
       expect(wav.toString('ascii', 8, 12)).toBe('WAVE')
       expect(wav.readUInt32LE(24)).toBe(16_000)
-      expect(wav.length).toBe(44 + 15 * 32_000)
+      expect(wav.length).toBe(44 + 30 * 32_000)
       return ' Se ha revisado el cuadro. '
     })
     const selected = createChatHandler({
@@ -711,7 +712,7 @@ describe('transcription-only dictation', () => {
     expect(
       (await invoke({ ...dictation, audio: 'data:audio/wav;base64,YWJj' }, {}, selected)).status,
     ).toBe(400)
-    expect((await invoke({ ...dictation, audio: audio(16).url }, {}, selected)).status).toBe(400)
+    expect((await invoke({ ...dictation, audio: audio(31).url }, {}, selected)).status).toBe(400)
     expect((await invoke({ ...dictation, messages: body.messages }, {}, selected)).status).toBe(400)
     expect((await invoke(dictation)).status).toBe(503)
     expect(reserve).not.toHaveBeenCalled()
