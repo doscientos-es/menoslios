@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 
 import {
   decideVisitBillingReview,
-  listVisitBillingReviews,
+  visitBillingReviewsQuery,
   type VisitBillingReview,
 } from '../application/visit-billing-review-actions'
 import {
@@ -167,15 +167,19 @@ function ReviewItem({
   )
 }
 
-export function VisitBillingReviews({ tenantId }: { tenantId: string }) {
+export function VisitBillingReviews({
+  tenantId,
+  userId,
+  visitId,
+}: {
+  tenantId: string
+  userId: string
+  visitId?: string
+}) {
   const queryClient = useQueryClient()
   const [page, setPage] = useState(0)
   const [mode, setMode] = useState<'open' | 'linked'>('open')
-  const queryKey = ['visit-billing-reviews', tenantId, mode, page]
-  const reviews = useQuery({
-    queryKey,
-    queryFn: () => listVisitBillingReviews(tenantId, page, mode),
-  })
+  const reviews = useQuery(visitBillingReviewsQuery(tenantId, userId, mode, page, visitId))
 
   function changeMode(nextMode: typeof mode) {
     setPage(0)
@@ -196,6 +200,15 @@ export function VisitBillingReviews({ tenantId }: { tenantId: string }) {
           fuera de Menos Líos. Confirmar un vínculo no emite ni cobra nada.
         </p>
       </div>
+      {visitId ? (
+        <Link
+          to="/facturas"
+          search={{ tab: 'visitas' }}
+          className="text-primary inline-flex min-h-11 items-center text-sm font-medium underline"
+        >
+          Ver todas las visitas
+        </Link>
+      ) : null}
       <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Filtrar las visitas">
         <Button
           type="button"

@@ -8,17 +8,19 @@ import {
   billingVatLabel,
   catalogRateForCapacity,
   catalogQuote,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   planLabel,
-  SCALE_PLAN_MIN_MEMBERS,
-  smallestRateFor,
   subscriptionQuery,
   type BillingTerms,
   type CatalogRate,
   type Interval,
 } from '@/features/billing'
 import {
+  isModuleCode,
+  isModuleIncludedInPlan,
+  moduleCatalogQuery,
   moduleNetForPlan,
+  modules,
   moduleSubscriptionsQuery,
   type ModuleSubscription,
 } from '@/features/product-modules'
@@ -58,7 +60,17 @@ export function CompanyBillingAgreement({
   const catalog = useQuery(billingCatalogQuery)
   const previewOptions = billingPreviewQuery(tenantId)
   const preview = useQuery(previewOptions)
-  const moduleSubscriptions = useQuery(moduleSubscriptionsQuery(tenantId))
+  const editingPrice = search.edicion === 'cuota'
+  const moduleSubscriptions = useQuery({
+    ...moduleSubscriptionsQuery(tenantId),
+    enabled: editingPrice,
+  })
+  const moduleRates = useQuery({ ...moduleCatalogQuery, enabled: editingPrice })
+  const modulesPending = moduleSubscriptions.isPending || moduleRates.isPending
+  const modulesFailed = moduleSubscriptions.isError || moduleRates.isError
+  const billableSubscriptions = (moduleSubscriptions.data ?? []).filter((subscription) =>
+    moduleRates.data?.some((rate) => rate.code === subscription.module_code),
+  )
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: (agreement: BillingAgreement | { restoreCatalog: number }) =>
@@ -155,7 +167,7 @@ export function CompanyBillingAgreement({
               </p>
             ) : null}
           </div>
-          {!editing ? (
+          {!editing && next.plan === 'standard' ? (
             <Button
               type="button"
               variant="outline"
@@ -204,19 +216,23 @@ export function CompanyBillingAgreement({
           <AlertTitle>{blockMessage}</AlertTitle>
         </Alert>
       ) : null}
-      {editing === 'cuota' && !blocked && moduleSubscriptions.isPending ? (
+      {editingPrice && !blocked && modulesPending && !modulesFailed ? (
         <PlatformLoading>Cargando módulos para calcular el precio…</PlatformLoading>
       ) : null}
-      {editing === 'cuota' && !blocked && moduleSubscriptions.isError ? (
+      {editingPrice && !blocked && modulesFailed ? (
         <PlatformMessage
           title="No se pudieron consultar los módulos para calcular el precio."
-          onRetry={() => void moduleSubscriptions.refetch()}
+          onRetry={() => {
+            if (moduleSubscriptions.isError) void moduleSubscriptions.refetch()
+            if (moduleRates.isError) void moduleRates.refetch()
+          }}
         />
       ) : null}
       {editing === 'cuota' &&
       preview.isSuccess &&
       catalog.isSuccess &&
       moduleSubscriptions.isSuccess &&
+      moduleRates.isSuccess &&
       !blocked ? (
         <AgreementForm
           key={
@@ -228,7 +244,7 @@ export function CompanyBillingAgreement({
           members={members}
           terms={next}
           fixedNet={fixedNet}
-          moduleSubscriptions={moduleSubscriptions.data}
+          moduleSubscriptions={billableSubscriptions}
           vatPercent={preview.data.vat_percent}
           saving={mutation.isPending}
           feedback={
@@ -298,40 +314,34 @@ function AgreementForm({
   onSave: (agreement: BillingAgreement) => void
 }) {
   const titleId = useId()
-  const initialRate = terms
-    ? catalogRateForCapacity(rates, terms.plan, terms.seats)
-    : smallestRateFor(rates, Math.max(members, 1))
-  const [capacity, setCapacity] = useState(
-    initialRate
-      ? `${initialRate.plan}:${initialRate.plan === 'standard' || initialRate.plan === 'scale' ? 'variable' : initialRate.seats}`
-      : '',
-  )
-  const [seats, setSeats] = useState(
-    String(terms?.seats ?? initialRate?.seats ?? Math.max(members, 1)),
-  )
-  const [period, setPeriod] = useState<Interval>(terms?.period ?? 'month')
+  const [seats, setSeats] = useState(String(Math.max(terms?.seats ?? members, 1)))
+  const [period, setPeriod] = useState<Interval>(terms?.period ?? 'year')
   const base = terms?.base_net_cents ?? terms?.net_cents
   const [mode, setMode] = useState(fixedNet !== null ? 'agreed' : 'catalog')
   const initialPrice = fixedNet ?? base
   const [price, setPrice] = useState(initialPrice === undefined ? '' : centsToInput(initialPrice))
-  const capacityOptions = rates.map((entry) => ({
-    entry,
-    variable: entry.plan === 'scale' || entry.plan === 'standard',
-    id: `${entry.plan}:${entry.plan === 'scale' || entry.plan === 'standard' ? 'variable' : entry.seats}`,
-  }))
-  const selected = capacityOptions.find((option) => option.id === capacity)
+  const legacy = terms !== null && terms.plan !== 'standard'
+  const [accepted, setAccepted] = useState(false)
+  const includedPreviously =
+    legacy && terms
+      ? Object.keys(modules)
+          .filter(isModuleCode)
+          .filter(
+            (code) =>
+              isModuleIncludedInPlan(code, terms.plan) &&
+              !isModuleIncludedInPlan(code, 'standard') &&
+              !moduleSubscriptions.some(
+                (module) =>
+                  module.module_code === code &&
+                  (module.gifted || (module.next_enabled ?? module.enabled)),
+              ),
+          )
+          .map((code) => modules[code].name)
+      : []
   const count = Number(seats)
-  const minSeats = selected?.entry.plan === 'scale' ? SCALE_PLAN_MIN_MEMBERS : 1
-  const variableValid =
-    /^\d+$/.test(seats) &&
-    Number.isInteger(count) &&
-    count >= minSeats &&
-    count <= MAX_SCALE_PLAN_MEMBERS
-  const rate = selected?.variable
-    ? variableValid
-      ? { ...selected.entry, seats: count }
-      : null
-    : (selected?.entry ?? null)
+  const seatsValid =
+    /^\d+$/.test(seats) && count >= Math.max(1, members) && count <= MAX_BILLING_SEATS
+  const rate = seatsValid ? catalogRateForCapacity(rates, 'standard', count) : null
   const agreed = mode === 'agreed' || mode === 'gross'
   const exactGross = mode === 'gross'
   const raw = price.trim()
@@ -348,8 +358,7 @@ function AgreementForm({
   const baseNet = agreed ? netCents : (quote?.net_cents ?? null)
   const totalNet = baseNet === null ? null : baseNet + moduleNet
   const amount = rate && totalNet !== null ? totalNet + applyRate(totalNet, vatPercent) : null
-  const canSave = Boolean(rate && rate.seats >= members && amount !== null && !saving)
-  const capacityError = rate && rate.seats < members ? 'El tramo no cubre al equipo.' : undefined
+  const canSave = Boolean(rate && amount !== null && (!legacy || accepted) && !saving)
   const priceHelp = 'Introduce entre 0,01 € y 100.000 € con hasta dos decimales.'
   const priceError =
     raw && netCents === null
@@ -374,63 +383,26 @@ function AgreementForm({
         </FieldLegend>
         <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
           <PlatformField
-            label="Plan y capacidad"
-            hint={`El tramo debe cubrir el equipo actual (${members}).`}
-            error={capacityError}
+            label="Plazas"
+            hint={`El equipo actual tiene ${members} personas.`}
+            error={
+              !seatsValid
+                ? `Indica entre ${Math.max(1, members)} y ${MAX_BILLING_SEATS} plazas.`
+                : undefined
+            }
           >
             {(control) => (
-              <PlatformSelect
+              <Input
                 {...control}
-                isDisabled={saving}
-                placeholder="Selecciona un tramo"
-                value={capacity || null}
-                options={capacityOptions.map(({ entry, variable, id }) => ({
-                  id,
-                  label: variable
-                    ? `${planLabel(entry.plan, rates)} · por persona`
-                    : `${planLabel(entry.plan, rates)} · ${entry.seats} ${entry.seats === 1 ? 'persona' : 'personas'}`,
-                  isDisabled: !variable && entry.seats < members,
-                }))}
-                onChange={(value) => {
-                  onEdit()
-                  setCapacity(value ?? '')
-                  const option = capacityOptions.find((item) => item.id === value)
-                  if (option?.variable)
-                    setSeats(
-                      String(
-                        Math.max(
-                          members,
-                          option.entry.plan === 'scale' ? SCALE_PLAN_MIN_MEMBERS : 1,
-                        ),
-                      ),
-                    )
-                }}
+                type="number"
+                min={Math.max(1, members)}
+                max={MAX_BILLING_SEATS}
+                step={1}
+                value={seats}
+                onChange={(event) => setSeats(event.currentTarget.value)}
               />
             )}
           </PlatformField>
-          {selected?.variable ? (
-            <PlatformField
-              label="Personas con acceso"
-              hint={`Entre ${minSeats} y ${MAX_SCALE_PLAN_MEMBERS}; actualmente hay ${members}.`}
-              error={
-                !variableValid
-                  ? `Indica un número entero entre ${minSeats} y ${MAX_SCALE_PLAN_MEMBERS}.`
-                  : capacityError
-              }
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  type="number"
-                  min={minSeats}
-                  max={MAX_SCALE_PLAN_MEMBERS}
-                  step={1}
-                  value={seats}
-                  onChange={(event) => setSeats(event.currentTarget.value)}
-                />
-              )}
-            </PlatformField>
-          ) : null}
           <PlatformField label="Periodo de facturación">
             {(control) => (
               <PlatformSelect
@@ -523,6 +495,26 @@ function AgreementForm({
           Se guarda el precio base pactado, independientemente de la capacidad. El importe final
           puede variar si cambian los módulos, el IVA o se aplica un descuento.
         </p>
+        {legacy ? (
+          <div className="space-y-1.5">
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={accepted}
+                onChange={(event) => setAccepted(event.currentTarget.checked)}
+              />
+              Aplicar estas condiciones al próximo cobro con el catálogo actual. El acuerdo vigente
+              no cambia.
+            </label>
+            {includedPreviously.length ? (
+              <p className="text-muted-foreground text-sm">
+                Revisa estos módulos antes de guardar: {includedPreviously.join(', ')}. Estaban
+                incluidos en el plan anterior y no se añaden automáticamente al nuevo precio.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </FieldSet>
       <div className="border-border mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
         <Button type="submit" isDisabled={!canSave}>

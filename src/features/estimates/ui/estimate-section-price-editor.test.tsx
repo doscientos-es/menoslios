@@ -2,6 +2,7 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { formatEuros } from '@/shared/domain/money'
 import type { Estimate } from '@/shared/domain/types'
 import type { SelectField } from '@/shared/ui/form'
 
@@ -130,6 +131,16 @@ describe('simple price section editor', () => {
     expect(html).toContain('PRESUPUESTO MENSUAL. -')
     expect(html).toContain(
       'DOSCIENTOS DIECISÉIS EUROS CON TREINTA Y DOS CÉNTIMOS (216,32.-) impuestos incluidos.',
+    )
+    expect(html).toContain('Desglose del precio antes del descuento global')
+    expect(html).toContain(
+      `<dt class="text-muted-foreground">Base imponible</dt><dd>${formatEuros(17_878)}</dd>`,
+    )
+    expect(html).toContain(
+      `<dt class="text-muted-foreground">IVA 21%</dt><dd>${formatEuros(3_754)}</dd>`,
+    )
+    expect(html).toContain(
+      `<dt class="text-muted-foreground">Total calculado</dt><dd>${formatEuros(21_632)}</dd>`,
     )
     expect(html).not.toContain('Añadir partida')
   })

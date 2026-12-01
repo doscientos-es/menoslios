@@ -20,6 +20,7 @@ export function WorkerState({
   title,
   description,
   error = false,
+  compact = false,
   onRetry,
   onAction,
   actionLabel,
@@ -27,6 +28,7 @@ export function WorkerState({
   title: string
   description: string
   error?: boolean
+  compact?: boolean
   onRetry?: () => void
   onAction?: () => void
   actionLabel?: string
@@ -34,7 +36,7 @@ export function WorkerState({
   const Icon = error ? WarningCircleIcon : CalendarBlankIcon
   return (
     <div
-      className={`worker-state${error ? ' worker-state--error' : ''}`}
+      className={`worker-state${error ? ' worker-state--error' : ''}${compact ? ' worker-state--compact' : ''}`}
       role={error ? 'alert' : undefined}
     >
       <span className="worker-state__icon">

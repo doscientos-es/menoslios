@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   submit: undefined as undefined | (() => void),
   decisionOverride: undefined as string | undefined,
   fields: new Map<string, string>(),
+  errors: new Map<string, string>(),
 }))
 vi.mock('react', async (load) => {
   const actual = await load<typeof React>()
@@ -47,8 +48,9 @@ vi.mock('@/features/settings/application/team-actions', () => ({
 }))
 vi.mock('@/shared/ui/form', () => ({
   SelectField: ({ label }: { label: string }) => <span>{label}</span>,
-  TextField: ({ label, value }: { label: string; value: string }) => {
+  TextField: ({ label, value, error }: { label: string; value: string; error?: string }) => {
     mocks.fields.set(label, value)
+    if (error) mocks.errors.set(label, error)
     return null
   },
   TextareaField: () => null,
@@ -85,6 +87,7 @@ describe('administrative absence persistence', () => {
     mocks.invalidate.mockResolvedValue(undefined)
     mocks.decisionOverride = undefined
     mocks.fields.clear()
+    mocks.errors.clear()
   })
 
   it('preserves needs_info, normalizes an open end date and refreshes affected queries', async () => {
@@ -132,6 +135,11 @@ describe('administrative absence persistence', () => {
         requests={[]}
         onDone={mocks.done}
       />,
+    )
+    expect(mocks.fields.get('Inicio · obligatorio')).toBe('2026-11-10')
+    expect(mocks.fields.get('Fin inclusivo')).toBe('2026-11-01')
+    expect(mocks.errors.get('Fin inclusivo')).toBe(
+      'La fecha de fin debe ser igual o posterior al inicio.',
     )
     mocks.submit?.()
     expect(mocks.save).not.toHaveBeenCalled()

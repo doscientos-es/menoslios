@@ -33,6 +33,7 @@ vi.mock('react', async (original) => ({
 vi.mock('@doscientos/ui', () => {
   const Container = ({ children }: { children: React.ReactNode }) => <div>{children}</div>
   return {
+    Badge: Container,
     Button: ({
       children,
       onPress,
@@ -47,6 +48,8 @@ vi.mock('@doscientos/ui', () => {
     },
     Card: Container,
     CardContent: Container,
+    CardDescription: Container,
+    CardFooter: Container,
     CardHeader: Container,
     CardTitle: Container,
   }
@@ -76,10 +79,18 @@ beforeEach(() => {
 })
 
 describe('AI test in settings', () => {
+  it('shows a compact integration-style card with an icon and quota', () => {
+    const html = render()
+
+    expect(html).toContain('Prueba de IA')
+    expect(html).toContain('aria-hidden="true"')
+    expect(html).toContain('492 de 500 créditos · 20 extra')
+    expect(html).toContain('Consulta de ejemplo · 1 crédito, incluso si falla.')
+  })
+
   it('uses the normal estimate endpoint and shows its result', async () => {
     mocks.request.mockResolvedValue({ message: 'Necesito las medidas.', lines: [] })
-    expect(render()).toContain('consume')
-    expect(render()).toContain('492 de 500. Créditos extra: 20')
+    expect(render()).toContain('1 crédito, incluso si falla')
     mocks.press?.()
     expect(mocks.request).toHaveBeenCalledWith('company-a', {
       task: 'estimate',
@@ -103,6 +114,6 @@ describe('AI test in settings', () => {
 
   it('explains when the user has no access', () => {
     mocks.credits = { data: null, isError: false }
-    expect(render()).toContain('La IA no está activa para tu usuario.')
+    expect(render()).toContain('IA no activa para tu usuario.')
   })
 })

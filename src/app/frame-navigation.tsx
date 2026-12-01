@@ -1,26 +1,12 @@
+import { CaretRight } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { brand } from '@/shared/lib/brand'
 
-export type NavTo =
-  | '/'
-  | '/presupuestos'
-  | '/clientes'
-  | '/trabajos'
-  | '/trabajadores'
-  | '/contratos'
-  | '/vacaciones'
-  | '/catalogo'
-  | '/proveedores'
-  | '/facturas'
-  | '/contabilidad'
-  | '/ajustes'
-  | '/personalizar'
-  | '/superadmin'
-  | '/mi-jornada'
-  | '/mis-vacaciones'
-  | '/horarios'
+import type { NavTo } from './navigation-model'
+
+export type { NavTo } from './navigation-model'
 
 export type NavItem = { to: NavTo; label: string; icon: ReactNode; mobileLabel?: string }
 
@@ -46,6 +32,23 @@ export function SidebarLink({ to, label, icon }: NavItem) {
       {icon}
       {label}
     </Link>
+  )
+}
+
+export function OtherSidebarLinks({ items }: { items: readonly NavItem[] }) {
+  if (!items.length) return null
+  return (
+    <details className="border-border group border-t pt-2">
+      <summary className="sidebar-link text-muted-foreground flex min-h-10 cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <CaretRight aria-hidden="true" className="size-4 shrink-0 group-open:rotate-90" />
+        Otros
+      </summary>
+      <div className="space-y-1">
+        {items.map((item) => (
+          <SidebarLink key={item.to} {...item} />
+        ))}
+      </div>
+    </details>
   )
 }
 

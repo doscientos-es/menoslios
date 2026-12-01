@@ -2,18 +2,19 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
-export const subscriptionTerritories = {
-  mainland: 'Península',
-  balearic: 'Baleares',
-  canary: 'Canarias',
-  ceuta: 'Ceuta',
-  melilla: 'Melilla',
-  review: 'Por revisar',
-} as const
-export type SubscriptionTerritory = keyof typeof subscriptionTerritories
+import type {
+  DeclaredSubscriptionTerritory,
+  SubscriptionTerritory,
+} from '../domain/subscription-territory'
+
+export {
+  subscriptionTerritories,
+  type SubscriptionTerritory,
+} from '../domain/subscription-territory'
 
 export type SubscriptionTax = {
   detected: SubscriptionTerritory
+  declared: DeclaredSubscriptionTerritory | null
   override: SubscriptionTerritory | null
   territory: SubscriptionTerritory
   status: 'ready' | 'review' | 'outside_iva'

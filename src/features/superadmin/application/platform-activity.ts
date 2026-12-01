@@ -18,6 +18,7 @@ export type ActivityValues = Partial<{
   plan: string
   period: string
   price_source: string
+  access_mode: 'automatic' | 'courtesy'
 }>
 export type ActivityEvent = {
   id: string

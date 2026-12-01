@@ -6,6 +6,7 @@ export type CatalogFilters = {
   kind: 'all' | CatalogKind
   category: string
   zeroPriceOnly: boolean
+  unpricedOnly?: boolean
 }
 
 export function findCatalogItems(items: readonly CatalogItem[], filters: CatalogFilters) {
@@ -16,5 +17,10 @@ export function findCatalogItems(items: readonly CatalogItem[], filters: Catalog
       fuzzySearch(filters.query, item.sku, item.name, item.category, item.kind, item.unit),
   )
   const zeroPrice = matching.filter((item) => item.unitPriceCents === 0)
-  return { items: filters.zeroPriceOnly ? zeroPrice : matching, zeroPriceCount: zeroPrice.length }
+  const unpriced = matching.filter((item) => item.unitPriceCents === null)
+  return {
+    items: filters.unpricedOnly ? unpriced : filters.zeroPriceOnly ? zeroPrice : matching,
+    zeroPriceCount: zeroPrice.length,
+    unpricedCount: unpriced.length,
+  }
 }

@@ -3,8 +3,35 @@ import { describe, expect, it } from 'vitest'
 import { validateInvoicesSearch } from './invoices-tabs'
 
 describe('facturas tabs', () => {
-  it.each(['emitidas', 'borradores', 'visitas'])('supports direct links to %s', (tab) => {
-    expect(validateInvoicesSearch({ tab })).toEqual({ tab })
+  it.each(['emitidas', 'trabajos', 'borradores', 'visitas'])(
+    'supports direct links to %s',
+    (tab) => {
+      expect(validateInvoicesSearch({ tab })).toEqual({ tab })
+    },
+  )
+
+  it('only accepts specific work and draft UUIDs with the matching tab and known source', () => {
+    const id = '11111111-1111-4111-8111-111111111111'
+    expect(validateInvoicesSearch({ tab: 'trabajos', trabajo: id })).toEqual({
+      tab: 'trabajos',
+      trabajo: id,
+    })
+    expect(
+      validateInvoicesSearch({ tab: 'borradores', fuente: 'work_extra', borrador: id }),
+    ).toEqual({
+      tab: 'borradores',
+      fuente: 'work_extra',
+      borrador: id,
+    })
+    expect(
+      validateInvoicesSearch({ tab: 'emitidas', fuente: 'work_extra', borrador: id, trabajo: id }),
+    ).toEqual({ tab: 'emitidas' })
+    expect(validateInvoicesSearch({ tab: 'borradores', fuente: 'invoices', borrador: id })).toEqual(
+      { tab: 'borradores' },
+    )
+    expect(validateInvoicesSearch({ tab: 'trabajos', trabajo: '../../ruta' })).toEqual({
+      tab: 'trabajos',
+    })
   })
 
   it('preserves the search query while rejecting unknown tabs', () => {

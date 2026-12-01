@@ -46,7 +46,7 @@ describe('WorkTeamsSection', () => {
     expect(html).toMatch(/<h2[^>]*>Equipos de trabajo<\/h2>/)
     expect(html).toContain('Crear equipo')
     expect(html).toContain('Buscar equipos')
-    expect(html).toContain('Incluir archivados')
+    expect(html).toContain('Archivados')
     expect(html).toContain('href="/trabajadores?equipo=north"')
     expect(html).not.toContain('href="/trabajadores?equipo=south"')
     expect(html).toContain('aria-label="Editar Norte"')

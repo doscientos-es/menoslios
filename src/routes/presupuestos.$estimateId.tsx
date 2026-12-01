@@ -2,11 +2,13 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { can, useSession } from '@/features/auth'
 import { EstimateEditorPage, EstimateEmailReviewDialog } from '@/features/estimates'
+import { EstimateEditorLoading } from '@/features/estimates/ui/estimate-loading'
 import { useTenantData } from '@/shared/store/store'
 
 export const Route = createFileRoute('/presupuestos/$estimateId')({
   validateSearch: (search: Record<string, unknown>): { revisarEnvio?: true } =>
     search.revisarEnvio === true ? { revisarEnvio: true } : {},
+  pendingComponent: EstimateEditorLoading,
   component: EditorRoute,
 })
 

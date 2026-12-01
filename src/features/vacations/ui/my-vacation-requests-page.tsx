@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { useSession } from '@/features/auth'
 import { FormDialog } from '@/shared/ui/form-dialog'
 import { WorkerLoading, WorkerState } from '@/shared/ui/worker-state'
+import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import {
   listVacationRequests,
@@ -14,6 +15,7 @@ import {
 import {
   absenceTypeLabels,
   absenceTypes,
+  absenceEndDateError,
   isValidAbsencePeriod,
   type AbsenceType,
 } from '../domain/vacation-request'
@@ -35,6 +37,7 @@ export function MyVacationRequestsPage() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [comment, setComment] = useState('')
+  const endDateError = absenceEndDateError(startDate, endDate)
   const requests = useQuery({
     queryKey: requestQueryKey(tenantId, session?.userId),
     enabled: Boolean(tenantId && session?.userId),
@@ -89,12 +92,10 @@ export function MyVacationRequestsPage() {
 
   return (
     <div className="worker-page mx-auto max-w-4xl space-y-6">
-      <header className="worker-hero flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="worker-title">Mis ausencias</h1>
-        </div>
-        <Button onPress={() => setRequestOpen(true)}>Solicitar ausencia</Button>
-      </header>
+      <WorkspacePageHeading
+        title="Mis ausencias"
+        actions={<Button onPress={() => setRequestOpen(true)}>Solicitar ausencia</Button>}
+      />
 
       {tenantId ? <VacationDecisionNotices tenantId={tenantId} /> : null}
 
@@ -142,6 +143,11 @@ export function MyVacationRequestsPage() {
             setEndDate(end)
           }}
         />
+        {endDateError ? (
+          <p role="alert" className="text-destructive text-sm sm:col-span-2">
+            Fin: {endDateError}
+          </p>
+        ) : null}
         <label
           htmlFor="vacation-request-comment"
           className="grid gap-1.5 text-sm font-medium sm:col-span-2"
@@ -193,6 +199,12 @@ export function MyVacationRequestsPage() {
         {requests.data?.map((request) => (
           <div key={request.id} id={`vacation-request-${request.id}`}>
             <VacationRequestCard request={request}>
+              {request.status === 'approved' ? (
+                <p className="border-border border-t pt-3 text-sm">
+                  Una ausencia aprobada no se puede editar ni cancelar desde tu cuenta. Si necesitas
+                  cambiarla, solicita el cambio a administración para que actualice el periodo.
+                </p>
+              ) : null}
               {request.status === 'needs_info' ? (
                 <InformationResponseForm
                   disabled={respond.isPending}

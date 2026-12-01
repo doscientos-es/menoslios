@@ -1,11 +1,13 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
+import { APICallError } from 'ai'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createChatHandler } from './chat-http'
-import type { streamChat } from './chat-provider'
+import { streamChat } from './chat-provider'
+import * as tokenBudget from './token-budget'
 
 const tenantId = '00000000-0000-4000-8000-000000000001'
 const body = {
@@ -108,20 +110,21 @@ describe('chat HTTP boundary', () => {
     expect(reserve).not.toHaveBeenCalled()
   })
 
-  it('accepts at most five bounded images and one short audio in the latest user turn', async () => {
+  it('accepts at most five bounded images at the size limit and one 30-second audio in the latest user turn', async () => {
     const jpeg = await sharp({ create: { width: 32, height: 32, channels: 3, background: 'red' } })
       .jpeg()
       .toBuffer()
+    const fullSizeJpeg = Buffer.concat([jpeg, Buffer.alloc(90_000 - jpeg.length)])
     const image = {
       type: 'file',
       mediaType: 'image/jpeg',
-      url: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+      url: `data:image/jpeg;base64,${fullSizeJpeg.toString('base64')}`,
     }
     const message = (parts: unknown[]) => [{ id: 'u', role: 'user', parts }]
-    const attachments = [...Array(5).fill(image), audio(15)]
+    const attachments = [...Array(5).fill(image), audio(30)]
     expect((await invoke({ ...body, messages: message(attachments) })).status).toBe(200)
     expect((await invoke({ ...body, messages: message([...attachments, image]) })).status).toBe(400)
-    expect((await invoke({ ...body, messages: message([audio(15.1)]) })).status).toBe(400)
+    expect((await invoke({ ...body, messages: message([audio(30.1)]) })).status).toBe(400)
     expect((await invoke({ ...body, messages: message([audio(1), audio(1)]) })).status).toBe(400)
     expect(
       (await invoke({ ...body, messages: message([audio(1)]) }, {}, noAudioHandler)).status,
@@ -163,13 +166,111 @@ describe('chat HTTP boundary', () => {
     const response = await invoke()
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/event-stream')
-    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform')
     expect(await response.text()).toContain('"delta":"Hola"')
     expect(authenticate).toHaveBeenCalledWith('test')
     expect(reserve).toHaveBeenCalledWith(tenantId, 'user')
     expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(
       stream.mock.invocationCallOrder[0] ?? 0,
     )
+  })
+
+  it('sends text before model completion without forwarding reasoning', async () => {
+    let finish!: () => void
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const selectedHandler = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream: async () =>
+        ({
+          stream: new ReadableStream({
+            async start(controller) {
+              controller.enqueue({ type: 'start' })
+              controller.enqueue({ type: 'reasoning-start', id: 'r' })
+              controller.enqueue({ type: 'reasoning-delta', id: 'r', text: 'private reasoning' })
+              controller.enqueue({ type: 'reasoning-end', id: 'r' })
+              controller.enqueue({ type: 'text-start', id: 't' })
+              controller.enqueue({ type: 'text-delta', id: 't', text: 'Primera parte' })
+              await gate
+              controller.enqueue({ type: 'text-delta', id: 't', text: ' y final' })
+              controller.enqueue({ type: 'text-end', id: 't' })
+              controller.close()
+            },
+          }),
+        }) as unknown as Awaited<ReturnType<typeof streamChat>>,
+    })
+    try {
+      const response = await invoke(body, {}, selectedHandler)
+      if (!response.body) throw new Error('Missing response body')
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let first = ''
+      while (!first.includes('Primera parte')) {
+        const { value, done } = await reader.read()
+        if (done) throw new Error('Stream ended without its first text')
+        first += value
+      }
+      expect(first).not.toContain('private reasoning')
+      expect(first).not.toContain(' y final')
+      finish()
+      let rest = ''
+      for (let part = await reader.read(); !part.done; part = await reader.read())
+        rest += part.value
+      expect(rest).toContain(' y final')
+    } finally {
+      finish()
+    }
+  })
+
+  it('accepts a photo following a reply containing legacy reasoning', async () => {
+    const jpeg = await sharp({
+      create: { width: 16, height: 16, channels: 3, background: 'green' },
+    })
+      .jpeg()
+      .toBuffer()
+    const response = await invoke({
+      ...body,
+      messages: [
+        ...body.messages,
+        {
+          id: 'old-reply',
+          role: 'assistant',
+          parts: [
+            { type: 'reasoning', text: 'old private reasoning' },
+            { type: 'text', text: '¿En qué puedo ayudar?' },
+          ],
+        },
+        {
+          id: 'photo',
+          role: 'user',
+          parts: [
+            {
+              type: 'file',
+              mediaType: 'image/jpeg',
+              url: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+            },
+          ],
+        },
+      ],
+    })
+    expect(response.status).toBe(200)
+    await response.text()
+    expect(JSON.stringify(stream.mock.calls)).toContain('¿En qué puedo ayudar?')
+    expect(JSON.stringify(stream.mock.calls)).not.toContain('old private reasoning')
+    const invalid = await invoke({
+      ...body,
+      messages: [
+        {
+          id: 'photo',
+          role: 'user',
+          parts: [{ type: 'file', mediaType: 'image/jpeg', url: 'data:image/jpeg;base64,YWJj' }],
+        },
+      ],
+    })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toEqual({ error: 'invalid_attachment' })
   })
 
   it('denies invalid origin, identity and quota without calling the model', async () => {
@@ -248,6 +349,7 @@ describe('chat HTTP boundary', () => {
       },
     ],
     ['proponer_stock', { catalogItemId: tenantId, quantity: 2.5 }],
+    ['proponer_referencia_catalogo', { catalogItemId: tenantId, sku: 'MAT-01' }],
     [
       'proponer_materiales',
       { items: [{ name: 'Cemento', sku: null, category: null, unit: null, unitPriceCents: null }] },
@@ -336,6 +438,82 @@ describe('chat HTTP boundary', () => {
     abort.abort()
     await vi.waitFor(() => expect(modelSignal?.aborted).toBe(true))
     expect(reserve).toHaveBeenCalledOnce()
+  })
+
+  it('streams an actionable input limit code without exposing other internal errors', async () => {
+    for (const [cause, expected] of [
+      ['ai_input_too_large', 'ai_input_too_large'],
+      ['private provider diagnostics', 'No se pudo completar la respuesta.'],
+    ]) {
+      const failingHandler = createChatHandler({
+        origin: 'https://app.example',
+        authenticate,
+        reserve,
+        stream: async () =>
+          ({
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue({ type: 'start' })
+                controller.enqueue({ type: 'error', error: new Error(cause) })
+                controller.close()
+              },
+            }),
+          }) as unknown as Awaited<ReturnType<typeof streamChat>>,
+      })
+      const response = await invoke(body, {}, failingHandler)
+      expect(response.status).toBe(200)
+      const chunks = await response.text()
+      expect(chunks).toContain(JSON.stringify({ type: 'error', errorText: expected }))
+      expect(chunks).not.toContain('private provider diagnostics')
+    }
+  })
+
+  it('preserves the real input count error through an OpenAI SDK wrapper on the SSE path', async () => {
+    const networkFetch = globalThis.fetch
+    const providerFetch = vi.fn(async () =>
+      Response.json({ input_tokens: tokenBudget.maxCountedInputTokens + 1 }),
+    )
+    vi.stubGlobal('fetch', (input: URL | RequestInfo, init?: RequestInit) => {
+      if (String(input).startsWith('http://127.0.0.1:')) return networkFetch(input, init)
+      expect(String(input)).toBe('https://api.openai.com/v1/responses/input_tokens')
+      return providerFetch()
+    })
+    const count = tokenBudget.countInput
+    const guard = vi.spyOn(tokenBudget, 'countInput').mockImplementation(async (...args) => {
+      try {
+        await count(...args)
+      } catch (cause) {
+        // Force even SDK versions that propagate plain Errors to use their actual
+        // APICallError wrapper; the original exception still comes from countInput.
+        throw Object.assign(cause as Error, { code: 'ECONNRESET' })
+      }
+    })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const limitHandler = createChatHandler({
+        origin: 'https://app.example',
+        authenticate,
+        reserve,
+        stream: (messages, context, signal) =>
+          streamChat(
+            messages,
+            { provider: 'openai', model: 'gpt-6-luna', apiKey: 'synthetic' },
+            context,
+            signal,
+          ),
+      })
+      const response = await invoke(body, {}, limitHandler)
+      expect(response.status).toBe(200)
+      const chunks = await response.text()
+      expect(chunks).toContain('"errorText":"ai_input_too_large"')
+      expect(chunks).not.toContain('Cannot connect')
+      expect(logged.mock.calls.some(([error]) => APICallError.isInstance(error))).toBe(true)
+      expect(providerFetch).toHaveBeenCalledOnce()
+    } finally {
+      guard.mockRestore()
+      logged.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('does not start the model if the client disconnects during reservation', async () => {
@@ -452,7 +630,7 @@ describe('OpenAI voice turn', () => {
     expect(
       (
         await invoke(
-          { ...body, messages: [{ ...voiceBody.messages[0], parts: [audio(16)] }] },
+          { ...body, messages: [{ ...voiceBody.messages[0], parts: [audio(31)] }] },
           {},
           voiceHandler,
         )
@@ -463,6 +641,141 @@ describe('OpenAI voice turn', () => {
     expect((await invoke(voiceBody, {}, voiceHandler)).status).toBe(403)
     expect((await invoke(voiceBody, {}, voiceHandler)).status).toBe(429)
     expect(transcribe).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+})
+
+describe('transcription-only dictation', () => {
+  const dictation = { mode: 'dictation', tenantId, audio: audio(30).url }
+
+  it('reserves visit-scoped transcription for the authorized visit, without enabling office chat', async () => {
+    const visitId = '98765432-1111-4111-8111-111111111111'
+    const transcribeDictation = vi.fn(async () => 'Trabajo realizado.')
+    const reserveVisitDictation = vi
+      .fn()
+      .mockResolvedValueOnce('forbidden')
+      .mockResolvedValueOnce('allowed')
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      reserveVisitDictation,
+      stream,
+      transcribeDictation,
+    })
+    const request = { ...dictation, visitId }
+    expect((await invoke(request, {}, selected)).status).toBe(403)
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    const response = await invoke(request, {}, selected)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ text: 'Trabajo realizado.' })
+    expect(reserveVisitDictation).toHaveBeenNthCalledWith(2, tenantId, 'user', visitId)
+    expect(reserve).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('returns only the editable transcript after validation and an atomic reservation', async () => {
+    const transcribeDictation = vi.fn(async (wav: Buffer) => {
+      expect(reserve).toHaveBeenCalledExactlyOnceWith(tenantId, 'user')
+      expect(wav.toString('ascii', 8, 12)).toBe('WAVE')
+      expect(wav.readUInt32LE(24)).toBe(16_000)
+      expect(wav.length).toBe(44 + 30 * 32_000)
+      return ' Se ha revisado el cuadro. '
+    })
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation,
+    })
+    const response = await invoke(dictation, {}, selected)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual({ text: 'Se ha revisado el cuadro.' })
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('rejects cross-origin, unauthenticated, forged, oversized or mixed payloads before any reservation', async () => {
+    const transcribeDictation = vi.fn(async () => 'Texto')
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation,
+    })
+    expect((await invoke(dictation, { origin: 'https://other.example' }, selected)).status).toBe(
+      403,
+    )
+    expect((await invoke(dictation, { authorization: '' }, selected)).status).toBe(401)
+    expect(
+      (await invoke({ ...dictation, audio: 'data:audio/wav;base64,YWJj' }, {}, selected)).status,
+    ).toBe(400)
+    expect((await invoke({ ...dictation, audio: audio(31).url }, {}, selected)).status).toBe(400)
+    expect((await invoke({ ...dictation, messages: body.messages }, {}, selected)).status).toBe(400)
+    expect((await invoke(dictation)).status).toBe(503)
+    expect(reserve).not.toHaveBeenCalled()
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('does not transmit audio for denied/limited tenants, unavailable accounting, or no session', async () => {
+    const transcribeDictation = vi.fn(async () => 'Texto')
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation,
+    })
+    reserve
+      .mockResolvedValueOnce('forbidden')
+      .mockResolvedValueOnce('limit')
+      .mockRejectedValueOnce(new Error('private-db-error'))
+    expect((await invoke(dictation, {}, selected)).status).toBe(403)
+    expect((await invoke(dictation, {}, selected)).status).toBe(429)
+    expect((await invoke(dictation, {}, selected)).status).toBe(503)
+    expect(transcribeDictation).not.toHaveBeenCalled()
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('aborts provider work on disconnect and does not resume or start chat generation', async () => {
+    let sendSignal: (signal: AbortSignal) => void = () => {}
+    let endHandler: () => void = () => {}
+    const started = new Promise<AbortSignal>((resolve) => {
+      sendSignal = resolve
+    })
+    const finished = new Promise<void>((resolve) => {
+      endHandler = resolve
+    })
+    const selected = createChatHandler({
+      origin: 'https://app.example',
+      authenticate,
+      reserve,
+      stream,
+      transcribeDictation: async (_wav, signal) => {
+        sendSignal(signal)
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason)),
+        )
+      },
+    })
+    const server = createServer((req, res) => void selected(req, res).finally(endHandler))
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const abort = new AbortController()
+    const request = fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, {
+      method: 'POST',
+      headers: { origin: 'https://app.example', authorization: 'Bearer test' },
+      body: JSON.stringify(dictation),
+      signal: abort.signal,
+    }).catch(() => undefined)
+    const provider = await started
+    abort.abort()
+    await finished
+    await request
+    expect(provider.aborted).toBe(true)
     expect(stream).not.toHaveBeenCalled()
   })
 })

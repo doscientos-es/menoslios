@@ -12,7 +12,12 @@ describe('AI credits query', () => {
   beforeEach(() => mocks.rpc.mockReset())
 
   it('queries the current user’s credits scoped to the company', async () => {
-    const balance = { monthly_limit: 500, monthly_used: 42, extra_remaining: 3 }
+    const balance = {
+      monthly_limit: 500,
+      monthly_used: 42,
+      extra_remaining: 3,
+      renews_at: '2026-12-30T14:23:36+00:00',
+    }
     mocks.rpc.mockResolvedValue({ data: balance, error: null })
     const options = useAiCredits('tenant-a', 'user-a') as unknown as {
       queryKey: unknown[]

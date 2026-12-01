@@ -17,6 +17,7 @@ import {
 } from '../application/client-assistant'
 import { findPotentialClientDuplicates } from '../application/client-duplicates'
 import { clientTypesQuery } from '../application/client-types'
+import { validateClientIdentifiers } from '../domain/client-identifiers'
 import { ClientLocationsEditor } from './client-locations-editor'
 import { useClientLocations } from './use-client-locations'
 
@@ -102,12 +103,16 @@ export function ClientForm({
   const saving = useRef(false)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ClientInput, string>>>({})
+  const [validationAttempt, setValidationAttempt] = useState(0)
+  const fieldsRoot = useRef<HTMLDivElement>(null)
   const set = (key: keyof ClientInput) => (value: string) => {
     editedFields.current.add(key)
     saved.current = false
     const next = { ...currentForm.current, [key]: value }
     currentForm.current = next
     setForm(next)
+    setFieldErrors((current) => (current[key] ? { ...current, [key]: undefined } : current))
     const clientContact = [next.name, next.phone, next.email].filter(Boolean).join(' · ')
     if (locationDrafts.some(({ original, usesClientDetails }) => !original && usesClientDetails)) {
       setLocations(
@@ -151,6 +156,16 @@ export function ClientForm({
       )
     }
   }, [assistantValues, client, locationDrafts, setLocations])
+  useEffect(() => {
+    if (!validationAttempt) return
+    const firstInvalid = (['name', 'kind', 'taxId', 'phone', 'email'] as const).find(
+      (key) => fieldErrors[key],
+    )
+    if (!firstInvalid) return
+    const selector =
+      firstInvalid === 'kind' ? '[aria-label="Tipo de cliente"]' : `[name="${firstInvalid}"]`
+    fieldsRoot.current?.querySelector<HTMLElement>(selector)?.focus()
+  }, [fieldErrors, validationAttempt])
   const duplicates = findPotentialClientDuplicates(form, clients, tenant.id, persistedClientId)
   const isDirty =
     JSON.stringify(form) !== initialForm ||
@@ -160,11 +175,22 @@ export function ClientForm({
   const validKind = types.isSuccess && types.data.some((item) => item.value === selectedKind)
 
   async function save() {
-    if (saved.current || saving.current || locations.invalid || assistantStreaming) return
+    if (saved.current || saving.current || assistantStreaming) return
     const clean = Object.fromEntries(
       Object.entries(form).map(([key, value]) => [key, value.trim()]),
     ) as ClientInput
-    if (!clean.name || clean.name.length > formLimits.clientName || !validKind) return
+    const errors: Partial<Record<keyof ClientInput, string>> = validateClientIdentifiers(clean)
+    if (!clean.name) errors.name = 'Escribe el nombre del cliente.'
+    else if (clean.name.length > formLimits.clientName)
+      errors.name = `El nombre no puede superar ${formLimits.clientName} caracteres.`
+    if (!validKind) errors.kind = 'Selecciona un tipo de cliente disponible.'
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors)
+      setValidationAttempt((attempt) => attempt + 1)
+      return
+    }
+    if (locations.invalid) return
+    setFieldErrors({})
     clean.kind = selectedKind
     saving.current = true
     setIsSaving(true)
@@ -192,7 +218,7 @@ export function ClientForm({
   }
 
   const fields = (
-    <div className="space-y-4">
+    <div ref={fieldsRoot} className="space-y-4">
       {assistantStreaming ? (
         <div className="bg-muted flex items-center justify-between gap-3 rounded-lg p-3 text-sm">
           <output>El asistente está rellenando los datos. Puedes editarlos.</output>
@@ -224,6 +250,8 @@ export function ClientForm({
             placeholder="Ej. Marta Soler"
             icon={fieldIcons.user}
             value={form.name}
+            name="name"
+            error={fieldErrors.name}
             onChange={set('name')}
           />
           <SelectField
@@ -233,6 +261,11 @@ export function ClientForm({
             isDisabled={!types.isSuccess || !types.data.length}
             onChange={set('kind')}
           />
+          {fieldErrors.kind ? (
+            <p role="alert" className="text-destructive text-xs">
+              {fieldErrors.kind}
+            </p>
+          ) : null}
           {types.isError ? (
             <p role="alert" className="text-destructive text-sm">
               No se pudieron cargar los tipos de cliente.
@@ -250,6 +283,8 @@ export function ClientForm({
             icon={fieldIcons.id}
             helper="Opcional. Necesario para facturar."
             value={form.taxId}
+            name="taxId"
+            error={fieldErrors.taxId}
             onChange={set('taxId')}
           />
         </div>
@@ -269,20 +304,26 @@ export function ClientForm({
             label="Teléfono"
             maxLength={formLimits.phone}
             type="tel"
+            name="phone"
             placeholder="600 000 000"
             icon={fieldIcons.phone}
             helper="Se usa para enviar por WhatsApp."
             value={form.phone}
+            error={fieldErrors.phone}
             onChange={set('phone')}
           />
           <TextField
             label="Email"
             maxLength={formLimits.email}
-            type="email"
+            type="text"
+            inputMode="email"
+            name="email"
+            autoComplete="email"
             placeholder="cliente@ejemplo.com"
             icon={fieldIcons.mail}
             helper="Aquí se envían presupuestos y facturas."
             value={form.email}
+            error={fieldErrors.email}
             onChange={set('email')}
           />
         </div>
@@ -370,13 +411,6 @@ export function ClientForm({
       ) : null}
     </div>
   )
-  const invalid =
-    assistantStreaming ||
-    !form.name.trim() ||
-    form.name.trim().length > formLimits.clientName ||
-    !validKind ||
-    locations.invalid
-
   if (variant === 'page') {
     return (
       <form
@@ -399,7 +433,7 @@ export function ClientForm({
           <Button type="button" variant="outline" onPress={onClose} isDisabled={isSaving}>
             Cancelar
           </Button>
-          <Button type="submit" isDisabled={invalid || isSaving}>
+          <Button type="submit" isDisabled={assistantStreaming || isSaving}>
             {isSaving ? 'Guardando…' : client ? 'Guardar cambios' : 'Crear cliente'}
           </Button>
         </div>
@@ -416,7 +450,7 @@ export function ClientForm({
       title={client ? 'Editar cliente' : 'Nuevo cliente'}
       description="Estos datos aparecen en tus presupuestos."
       submitLabel={client ? 'Guardar cambios' : 'Crear cliente'}
-      submitDisabled={invalid}
+      submitDisabled={assistantStreaming}
       isSubmitting={isSaving}
       isDirty={isDirty}
       onSubmit={() => void save()}

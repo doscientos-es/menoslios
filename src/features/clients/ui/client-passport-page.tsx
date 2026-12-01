@@ -19,9 +19,9 @@ import { can, useSession } from '@/features/auth'
 import { CentreProtocolDialog } from '@/features/centre-protocols'
 import { IncidentPanel } from '@/features/incidents/ui/incident-panel'
 import { ClientVisitHistory } from '@/features/visits/ui/client-visit-history'
-import { contactWhatsappNumber } from '@/shared/lib/contact-links'
+import { contactMailtoLink, contactTelLink } from '@/shared/lib/contact-links'
 import { useTenantData } from '@/shared/store/store'
-import { ClientWhatsappAction } from '@/shared/ui/contact-actions'
+import { ClientContactAction, ClientWhatsappAction } from '@/shared/ui/contact-actions'
 import { PageNotFound } from '@/shared/ui/page-states'
 
 import { loadHandoffIncidents, loadHandoffTiming } from '../application/client-handoff-actions'
@@ -80,10 +80,8 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
 
   const data = passport.data
   const activeContacts = data?.contacts.filter((contact) => contact.active) ?? []
-  const phoneNumber = contactWhatsappNumber(client.phone)
-  const emailAddress = /^[^@\s?&#]+@[^@\s?&#]+$/.test(client.email ?? '') ? client.email : null
-  const contactClass =
-    'text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:ring-2'
+  const phoneHref = contactTelLink(client.phone)
+  const emailHref = contactMailtoLink(client.email)
   return (
     <div className="space-y-8">
       <PageHeader>
@@ -132,21 +130,42 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
           <CardTitle>Contacto principal</CardTitle>
         </CardHeader>
         <CardContent>
-          {client.phone ? <p className="text-sm break-words">Teléfono: {client.phone}</p> : null}
-          {phoneNumber || emailAddress ? (
-            <div className="my-2 flex flex-wrap gap-2">
-              {phoneNumber ? (
-                <a className={contactClass} href={`tel:+${phoneNumber}`}>
-                  Llamar
-                </a>
-              ) : null}
-              {emailAddress ? (
-                <a className={contactClass} href={`mailto:${emailAddress}`}>
-                  Escribir email
-                </a>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="space-y-3">
+            {client.phone?.trim() ? (
+              <div className="space-y-1">
+                <p className="text-sm break-words">Teléfono: {client.phone}</p>
+                <ClientContactAction
+                  value={client.phone}
+                  href={phoneHref}
+                  openLabel="Llamar"
+                  copyLabel="Copiar teléfono"
+                  copyAriaLabel={`Copiar teléfono de ${client.name}`}
+                  helper={
+                    phoneHref
+                      ? 'Se abrirá la aplicación de llamadas del dispositivo; si no hay una compatible, copia el número.'
+                      : 'No se puede abrir la llamada con este formato; copia el número para marcarlo en otra app.'
+                  }
+                />
+              </div>
+            ) : null}
+            {client.email?.trim() ? (
+              <div className="space-y-1">
+                <p className="text-sm break-all">Correo: {client.email}</p>
+                <ClientContactAction
+                  value={client.email.trim()}
+                  href={emailHref}
+                  openLabel="Abrir correo"
+                  copyLabel="Copiar correo"
+                  copyAriaLabel={`Copiar correo de ${client.name}`}
+                  helper={
+                    emailHref
+                      ? 'Se abrirá la aplicación de correo del dispositivo; el mensaje no se envía desde Menos Líos.'
+                      : 'Revisa el formato antes de abrir el correo; puedes copiar la dirección.'
+                  }
+                />
+              </div>
+            ) : null}
+          </div>
           <ClientWhatsappAction
             phone={client.phone}
             label={`Abrir WhatsApp del cliente ${client.name}`}
@@ -188,33 +207,65 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
             <CardContent>
               {activeContacts.length ? (
                 <ul className="grid gap-3 sm:grid-cols-2">
-                  {activeContacts.map((contact) => (
-                    <li key={contact.id} className="border-border rounded-lg border p-3 text-sm">
-                      <p className="font-medium">{contact.name}</p>
-                      <p className="text-muted-foreground">
-                        {contactRoles.find((role) => role.value === contact.role)?.label}
-                      </p>
-                      {contact.phone ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : null}
-                      <ClientWhatsappAction
-                        phone={contact.phone}
-                        label={`Abrir WhatsApp de ${contact.name}`}
-                      />
-                      {contact.email ? (
-                        <a href={`mailto:${contact.email}`} className="block break-all">
-                          {contact.email}
-                        </a>
-                      ) : null}
-                      {canWrite ? (
-                        <IconButton
-                          label={`Editar contacto ${contact.name}`}
-                          variant="ghost"
-                          onPress={() => setCreating({ kind: 'editContact', contact })}
-                        >
-                          <PencilSimple aria-hidden="true" className="size-4" />
-                        </IconButton>
-                      ) : null}
-                    </li>
-                  ))}
+                  {activeContacts.map((contact) => {
+                    const phoneHref = contactTelLink(contact.phone)
+                    const emailHref = contactMailtoLink(contact.email)
+                    return (
+                      <li key={contact.id} className="border-border rounded-lg border p-3 text-sm">
+                        <p className="font-medium">{contact.name}</p>
+                        <p className="text-muted-foreground">
+                          {contactRoles.find((role) => role.value === contact.role)?.label}
+                        </p>
+                        {contact.phone ? (
+                          <div className="space-y-1">
+                            <p className="break-words">Teléfono: {contact.phone}</p>
+                            <ClientContactAction
+                              value={contact.phone}
+                              href={phoneHref}
+                              openLabel="Llamar"
+                              copyLabel="Copiar teléfono"
+                              copyAriaLabel={`Copiar teléfono de ${contact.name}`}
+                              helper={
+                                phoneHref
+                                  ? 'Se abrirá la aplicación de llamadas del dispositivo; si no hay una compatible, copia el número.'
+                                  : 'No se puede abrir la llamada con este formato; copia el número para marcarlo en otra app.'
+                              }
+                            />
+                          </div>
+                        ) : null}
+                        <ClientWhatsappAction
+                          phone={contact.phone}
+                          label={`Abrir WhatsApp de ${contact.name}`}
+                        />
+                        {contact.email ? (
+                          <div className="space-y-1">
+                            <p className="break-all">Correo: {contact.email}</p>
+                            <ClientContactAction
+                              value={contact.email.trim()}
+                              href={emailHref}
+                              openLabel="Abrir correo"
+                              copyLabel="Copiar correo"
+                              copyAriaLabel={`Copiar correo de ${contact.name}`}
+                              helper={
+                                emailHref
+                                  ? 'Se abrirá la aplicación de correo del dispositivo; el mensaje no se envía desde Menos Líos.'
+                                  : 'Revisa el formato antes de abrir el correo; puedes copiar la dirección.'
+                              }
+                            />
+                          </div>
+                        ) : null}
+                        {canWrite ? (
+                          <IconButton
+                            label={`Editar contacto ${contact.name}`}
+                            variant="ghost"
+                            onPress={() => setCreating({ kind: 'editContact', contact })}
+                          >
+                            <PencilSimple aria-hidden="true" className="size-4" />
+                          </IconButton>
+                        ) : null}
+                      </li>
+                    )
+                  })}
                 </ul>
               ) : (
                 <p className="text-muted-foreground text-sm">Aún no hay contactos adicionales.</p>

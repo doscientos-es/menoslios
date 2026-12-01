@@ -2,6 +2,11 @@ import type { VisitPhotoPhase } from '../infrastructure/visit-photo-repository'
 
 const databaseName = 'abaco-visit-evidence'
 const storeName = 'pending-photos'
+const visitPhotosChanged = 'menoslios:visit-photo-queue-changed'
+
+function changed() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(visitPhotosChanged))
+}
 
 export type PendingVisitPhoto = {
   key: string
@@ -43,7 +48,15 @@ async function withStore<T>(
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, mode)
-    const request = action(transaction.objectStore(storeName))
+    let request: IDBRequest<T>
+    try {
+      request = action(transaction.objectStore(storeName))
+    } catch (error) {
+      transaction.abort()
+      database.close()
+      reject(error)
+      return
+    }
     let result: T
     request.onsuccess = () => {
       result = request.result
@@ -86,15 +99,18 @@ export async function listPendingVisitPhotos(userId: string, tenantId: string, v
 
 export async function savePendingVisitPhoto(photo: PendingVisitPhoto) {
   await withStore<IDBValidKey>('readwrite', (store) => store.put(photo))
+  changed()
 }
 
 export async function removePendingVisitPhoto(key: string) {
   await withStore<undefined>('readwrite', (store) => store.delete(key))
+  changed()
 }
 
 export async function clearPendingVisitPhotos() {
   if (typeof indexedDB === 'undefined') return
   await withStore<undefined>('readwrite', (store) => store.clear())
+  changed()
 }
 
 export async function countPendingVisitPhotos(userId: string, tenantId: string) {
@@ -113,4 +129,19 @@ export async function countPendingVisitPhotos(userId: string, tenantId: string) 
     counts.set(visitId, (counts.get(visitId) ?? 0) + 1)
   }
   return counts
+}
+
+export function listenForPendingVisitPhotoChanges(callback: () => void) {
+  window.addEventListener(visitPhotosChanged, callback)
+  return () => window.removeEventListener(visitPhotosChanged, callback)
+}
+
+/** A single local transaction. Nothing is uploaded or queued for automatic delivery. */
+export async function savePendingVisitPhotoBatch(photos: readonly PendingVisitPhoto[]) {
+  const [first, ...rest] = photos
+  if (!first) return
+  await withStore<IDBValidKey>('readwrite', (store) => {
+    return rest.reduce((_, photo) => store.add(photo), store.add(first))
+  })
+  changed()
 }

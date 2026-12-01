@@ -34,4 +34,20 @@ describe('append visit report suggestion', () => {
     expect(result.notes.startsWith(current)).toBe(true)
     expect(result.withinLimit).toBe(false)
   })
+
+  it('includes only time and materials given by the user or approved in review', () => {
+    const result = appendVisitReportSuggestion(
+      { notes: '' },
+      {
+        workDone: 'Revisión del cuadro.',
+        incidents: '',
+        nextActions: '',
+        duration: '45 minutos',
+        materials: '  ',
+      },
+    )
+    expect(result.notes).toBe('Revisión del cuadro.\n\nTiempo empleado: 45 minutos')
+    expect(result.nextActions).toBe('')
+    expect(result.notes).not.toContain('Material utilizado:')
+  })
 })

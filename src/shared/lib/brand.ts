@@ -1,7 +1,7 @@
 /** Product identity and the customer-facing positioning shared by public screens. */
 export const brand = {
   name: 'Menos Líos',
-  mark: '/menoslios-mark.svg',
+  mark: '/iso.svg',
   maker: 'Doscientos',
   makerUrl: 'https://doscientos.es',
   tagline: 'Software de gestión para empresas de servicios',

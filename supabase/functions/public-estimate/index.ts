@@ -3,7 +3,7 @@
  * La única credencial es el token del enlace (uuid aleatorio). Solo se exponen los datos que ya salen
  * en el documento del cliente; el IBAN capturado se comparte solo después de aceptar.
  *
- * Body: { token: uuid, action: 'view' | 'accept' | 'reject', name?: string, signature?: strokes }
+ * Body: { token: uuid, action: 'view' | 'accept' | 'reject' | 'request_changes', name?: string, message?: string, operationId?: uuid, signature?: strokes }
  * Respuesta: 200 { estimate, tenant, client } | 4xx { error: 'not_found' | 'expired' | 'already_responded' | ... }
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -90,6 +90,30 @@ async function notifyOwner(
   })
 }
 
+async function notifyChangeRequest(
+  estimate: Record<string, unknown>,
+  tenant: Record<string, unknown> | null,
+  client: Record<string, unknown> | null,
+  name: string,
+  message: string,
+) {
+  const to = typeof tenant?.email === 'string' ? tenant.email : ''
+  if (!to) return
+  const title = `${String(estimate.number)} · ${String(estimate.title)}`
+  const who = name || stringValue(client?.name) || 'Tu cliente'
+  const appUrl = Deno.env.get('APP_URL')
+  const link = appUrl ? `${appUrl.replace(/\/$/, '')}/presupuestos/${String(estimate.id)}` : ''
+  const text = `${who} ha pedido cambios en el presupuesto ${title}.\n\n${message}${link ? `\n\n${link}` : ''}`
+  const html = `<p>${escapeHtml(who)} ha pedido cambios en el presupuesto <strong>${escapeHtml(title)}</strong>.</p><blockquote>${escapeHtml(message)}</blockquote>${link ? `<p><a href="${escapeHtml(link)}">Abrir presupuesto</a></p>` : ''}`
+  await sendEmail({
+    to,
+    subject: `Solicitud de cambios: ${title}`,
+    html,
+    text,
+    fromName: 'Ábaco',
+  })
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders })
   if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' })
@@ -103,12 +127,27 @@ Deno.serve(async (request) => {
   const action = input?.action
   if (
     !uuidPattern.test(token) ||
-    (action !== 'view' && action !== 'accept' && action !== 'reject')
+    (action !== 'view' &&
+      action !== 'accept' &&
+      action !== 'reject' &&
+      action !== 'request_changes')
   ) {
     return reply(400, { error: 'invalid_input' })
   }
   const name = typeof input?.name === 'string' ? input.name.trim() : ''
+  const message = typeof input?.message === 'string' ? input.message.trim() : ''
+  const operationId = typeof input?.operationId === 'string' ? input.operationId : ''
   const signature = input?.signature
+  if (
+    action === 'request_changes' &&
+    (!uuidPattern.test(operationId) ||
+      name.length < 2 ||
+      name.length > 120 ||
+      message.length < 2 ||
+      message.length > 1000)
+  ) {
+    return reply(422, { error: 'change_request_invalid' })
+  }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } })
 
@@ -134,7 +173,30 @@ Deno.serve(async (request) => {
   if (!publishedEstimate || !publishedTenant || !publishedClient)
     return reply(500, { error: 'publication_invalid' })
 
-  if (action !== 'view') {
+  let changeRequestCreated = false
+  if (action === 'request_changes') {
+    if (estimate.status !== 'sent')
+      return reply(409, { error: 'already_responded', status: estimate.status })
+    if (String(estimate.valid_until) < new Date().toISOString().slice(0, 10))
+      return reply(409, { error: 'expired' })
+    const { data: result, error: requestError } = await admin.rpc(
+      'create_public_estimate_change_request',
+      {
+        p_tenant_id: estimate.tenant_id,
+        p_estimate_id: estimate.id,
+        p_public_token: token,
+        p_operation_id: operationId,
+        p_requester_name: name,
+        p_message: message,
+      },
+    )
+    if (requestError) {
+      if (requestError.code === 'P0409') return reply(409, { error: 'change_request_pending' })
+      if (requestError.code === 'P0002') return reply(404, { error: 'not_found' })
+      return reply(500, { error: 'change_request_failed' })
+    }
+    changeRequestCreated = (result as { created?: unknown } | null)?.created === true
+  } else if (action !== 'view') {
     if (estimate.status !== 'sent')
       return reply(409, { error: 'already_responded', status: estimate.status })
     if (String(estimate.valid_until) < new Date().toISOString().slice(0, 10))
@@ -194,7 +256,15 @@ Deno.serve(async (request) => {
     }
   }
 
-  if (action !== 'view') {
+  if (action === 'request_changes' && changeRequestCreated) {
+    await notifyChangeRequest(estimate, tenant, client, name, message).catch((error) => {
+      // eslint-disable-next-line no-console -- único rastro del fallo del aviso en los logs de la función
+      console.error(
+        'public-estimate: no se pudo avisar de la solicitud de cambios',
+        error instanceof Error ? error.message : 'desconocido',
+      )
+    })
+  } else if (action === 'accept' || action === 'reject') {
     // Aviso al dueño. Si falla el correo, la respuesta del cliente ya está guardada y no se le molesta.
     await notifyOwner(estimate, tenant, client, action === 'accept').catch((error) => {
       // eslint-disable-next-line no-console -- único rastro del fallo del aviso en los logs de la función
@@ -234,6 +304,7 @@ Deno.serve(async (request) => {
     tenant: publicTenant,
     client: publicClient,
     publicationSource: publication.source,
+    ...(action === 'request_changes' ? { changeRequest: 'received' } : {}),
   })
 })
 

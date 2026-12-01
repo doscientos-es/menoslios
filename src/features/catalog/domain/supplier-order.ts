@@ -1,3 +1,5 @@
+import { isValidContactEmail, isValidContactPhone } from '@/shared/domain/contact-validation'
+
 export type SupplierOrderLine = {
   name: string
   sku: string
@@ -6,12 +8,21 @@ export type SupplierOrderLine = {
 }
 
 export function isSupplierEmail(email: string): boolean {
-  return /^[^\s@?,;&\r\n]+@[^\s@?,;&\r\n]+\.[^\s@?,;&\r\n]+$/.test(email.trim())
+  const value = email.trim()
+  return Boolean(value) && !/[?,;&]/.test(value) && isValidContactEmail(value)
+}
+
+export function isValidSupplierContact(input: { email: string; phone: string }): boolean {
+  return (!input.email.trim() || isSupplierEmail(input.email)) && isValidContactPhone(input.phone)
 }
 
 export function supplierPhoneHref(phone: string): string | null {
-  const number = phone.replace(/[ ().-]/g, '')
-  return /^\+?[0-9]{7,15}$/.test(number) ? `tel:${number}` : null
+  const value = phone.trim()
+  if (!value || !isValidContactPhone(value)) return null
+  let number = value.replace(/[().\s-]/g, '')
+  if (number.startsWith('00')) number = `+${number.slice(2)}`
+  else if (!number.startsWith('+')) number = `+34${number}`
+  return `tel:${number}`
 }
 
 /** Opens a draft in the user's email client; no order is sent by Ábaco. */

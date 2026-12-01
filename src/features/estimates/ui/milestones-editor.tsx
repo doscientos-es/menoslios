@@ -1,17 +1,19 @@
-import { Button, Input, toast } from '@doscientos/ui'
-import { useQueryClient } from '@tanstack/react-query'
+import { Button, buttonVariants, Input, toast } from '@doscientos/ui'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { useSession } from '@/features/auth'
+import { can, useSession } from '@/features/auth'
 import {
   createMilestoneInvoiceDraft,
   invoiceDraftsQueryKey,
+  listOpenMilestoneDraftsForEstimate,
 } from '@/features/invoices/application/invoice-draft-actions'
 import type { MilestoneAmount } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
 import type { Estimate, LedgerEntry, Milestone } from '@/shared/domain/types'
+import { useActionLock } from '@/shared/lib/use-action-lock'
 import { newId, useTenantData } from '@/shared/store/store'
 
 import { registerMilestonePayment } from '../application/estimate-actions'
@@ -25,6 +27,7 @@ type Props = {
   totalCents: number
   ledger: LedgerEntry[]
   readOnly?: boolean
+  accepted?: boolean
 }
 
 export function MilestonesEditor({
@@ -35,6 +38,7 @@ export function MilestonesEditor({
   totalCents,
   ledger,
   readOnly = false,
+  accepted = false,
 }: Props) {
   const patchEstimate = usePatchEstimate()
   const creation = useEstimateDraft()
@@ -43,8 +47,20 @@ export function MilestonesEditor({
   const queryClient = useQueryClient()
   const [creatingDraftId, setCreatingDraftId] = useState<string | null>(null)
 
+  // The publication keeps the snapshot's original 'sent' status. The live
+  // estimate determines eligibility; amounts still come from that snapshot.
+  const canPrepareInvoice = accepted && can(session?.role, 'invoices:write')
+  const hasBillableMilestones = canPrepareInvoice && amounts.some((m) => m.amountCents > 0)
+  const advisoryKey = ['estimate-milestone-drafts', estimate.tenantId, estimate.id] as const
+  const drafts = useQuery({
+    queryKey: advisoryKey,
+    queryFn: () => listOpenMilestoneDraftsForEstimate(estimate.tenantId, estimate.id),
+    enabled: hasBillableMilestones,
+  })
+  const actionLock = useActionLock()
+
   async function prepareInvoiceDraft(milestoneId: string) {
-    if (creatingDraftId || estimate.status !== 'accepted') return
+    if (!canPrepareInvoice || !actionLock.acquire()) return
     setCreatingDraftId(milestoneId)
     try {
       await createMilestoneInvoiceDraft({
@@ -52,15 +68,19 @@ export function MilestonesEditor({
         estimateId: estimate.id,
         milestoneId,
       })
-      await queryClient.invalidateQueries({
+      queryClient.setQueryData<string[]>(advisoryKey, (previous) => [
+        ...new Set([...(previous ?? []), milestoneId]),
+      ])
+      void queryClient.invalidateQueries({
         queryKey: invoiceDraftsQueryKey('milestone', estimate.tenantId),
       })
-      toast.success('Borrador preparado. Revísalo en Facturas antes de emitirlo.')
+      toast.success('Borrador creado. Revísalo antes de emitir la factura.')
     } catch (error) {
       toast.error('No se pudo preparar el borrador', {
         description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
       })
     } finally {
+      actionLock.release()
       setCreatingDraftId(null)
     }
   }
@@ -137,6 +157,22 @@ export function MilestonesEditor({
 
   return (
     <div className="space-y-3">
+      {hasBillableMilestones && drafts.isPending ? (
+        <output className="text-muted-foreground text-sm">Comprobando borradores…</output>
+      ) : null}
+      {hasBillableMilestones && drafts.isError && !drafts.data ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          No se pudo comprobar si ya hay borradores.
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onPress={() => void drafts.refetch()}
+          >
+            Reintentar
+          </Button>
+        </div>
+      ) : null}
       {!readOnly ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">Cómo se paga</p>
@@ -174,6 +210,7 @@ export function MilestonesEditor({
               (i) => i.estimateId === estimate.id && i.milestoneId === m.id,
             )
             const invoiced = invoice !== undefined
+            const hasDraft = drafts.data?.includes(m.id)
             return (
               <div key={m.id} className="border-border bg-card overflow-hidden rounded-lg border">
                 <div className="grid gap-3 p-4 sm:grid-cols-[1fr_6rem_9rem]">
@@ -242,39 +279,50 @@ export function MilestonesEditor({
                       ? 'Cobrado'
                       : invoiced
                         ? 'Facturado, pendiente de cobro'
-                        : 'Sin facturar'}
+                        : hasDraft
+                          ? 'Borrador de factura'
+                          : 'Sin facturar'}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {invoice ? (
                       <Link
-                        to="/facturas"
-                        search={{ q: invoice.number }}
-                        className="border-border hover:bg-accent inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium"
+                        to="/facturas/$invoiceId"
+                        params={{ invoiceId: invoice.id }}
+                        className={buttonVariants({ size: 'sm', className: 'min-h-11' })}
                       >
-                        Ver y enviar {invoice.number}
+                        Ver factura {invoice.number}
                       </Link>
-                    ) : session?.role === 'admin' ? (
+                    ) : hasDraft ? (
+                      <Link
+                        to="/facturas"
+                        search={{ tab: 'borradores' }}
+                        className={buttonVariants({ size: 'sm', className: 'min-h-11' })}
+                      >
+                        Ver en borradores
+                      </Link>
+                    ) : canPrepareInvoice && drafts.data && m.amountCents > 0 ? (
                       <Button
                         size="sm"
-                        variant="outline"
-                        isDisabled={
-                          m.amountCents <= 0 ||
-                          estimate.status !== 'accepted' ||
-                          Boolean(creatingDraftId)
-                        }
+                        className="min-h-11"
+                        isDisabled={Boolean(creatingDraftId)}
                         onPress={() => void prepareInvoiceDraft(m.id)}
                       >
-                        {creatingDraftId === m.id ? 'Preparando…' : 'Preparar borrador'}
+                        {creatingDraftId === m.id
+                          ? 'Creando borrador…'
+                          : 'Crear borrador de factura'}
                       </Button>
                     ) : null}
-                    {!creation ? (
+                    {!creation &&
+                    !registered &&
+                    m.amountCents > 0 &&
+                    can(session?.role, 'ledger:write') ? (
                       <Button
                         size="sm"
+                        className="min-h-11"
                         variant="outline"
-                        isDisabled={registered || m.amountCents <= 0}
                         onPress={() => registerMilestonePayment(estimate, m, m.amountCents)}
                       >
-                        {registered ? 'Cobrado' : 'Registrar cobro'}
+                        Registrar cobro
                       </Button>
                     ) : null}
                     {!readOnly ? (

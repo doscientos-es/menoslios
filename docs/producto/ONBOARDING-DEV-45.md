@@ -69,6 +69,18 @@ antiguas de producción hasta configurar y verificar las nuevas.
 
 ## Verificación
 
+El titular puede confirmar Península, Baleares, Canarias, Ceuta o Melilla al guardar
+los datos fiscales. El código postal ofrece una sugerencia en el formulario y el
+servidor decide qué circuito admite la suscripción. Una discrepancia, un bloqueo
+del superadmin o una dirección fuera del circuito actual requieren revisión y no
+permiten iniciar el cobro. El campo no altera el IVA por sí solo ni la facturación
+que emite la empresa.
+
+- Aplicar `20261201095600_subscription_declared_territory.sql` antes de publicar el
+  formulario. Los perfiles anteriores conservan la detección por código postal
+  hasta que se editen. No cambia el formato de los datos enviados a Backoffice.
+- Referencia de alcance: [AEAT, territorio de aplicación del IVA](https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-iva-2026/capitulo-02-introduccion/territorio-que-se-aplica-impuesto.html).
+
 - `pnpm exec vitest run src/routes/root-session.test.ts src/features/onboarding src/shared/domain/company-onboarding-migration.test.ts supabase/functions/_shared/onboarding-cal.test.ts`
   comprueba selección, cálculo, rutas, RLS de tablas operativas, rechazo de acceso cruzado,
   reserva idempotente y validación del webhook con una clave ficticia.
@@ -86,6 +98,8 @@ antiguas de producción hasta configurar y verificar las nuevas.
   de herramientas separada. El guion abre Chromium, prueba el alta, declina y confirma
   pagos de ficción, verifica la firma de agenda, materializa el resultado en PGlite y
   confirma el acceso de cortesía por separado. No necesita credenciales ni Docker.
+  Con `FISCAL_BROWSER_TEST=1` comprueba solo la elección, el bloqueo y la corrección
+  del territorio hasta el paso de confirmación de pago simulado.
 
 ## Menoslios: alta CRM y contexto para Gerard
 

@@ -48,7 +48,7 @@ export function DashboardPageHeading({
   )
 }
 
-function DashboardLayoutActions({ editor }: { editor: Actions }) {
+function DashboardLayoutActions({ editor, showLabel }: { editor: Actions; showLabel?: boolean }) {
   const toolbar = useRef<HTMLDivElement>(null)
   const previousEditing = useRef(editor.editing)
   useEffect(() => {
@@ -74,6 +74,16 @@ function DashboardLayoutActions({ editor }: { editor: Actions }) {
             Guardar diseño
           </Button>
         </>
+      ) : showLabel ? (
+        <Button
+          aria-label="Personalizar resumen"
+          size="sm"
+          variant="outline"
+          className="max-md:min-h-11"
+          onPress={editor.start}
+        >
+          <SlidersHorizontal aria-hidden="true" className="size-4" /> Personalizar
+        </Button>
       ) : (
         <IconButton
           label="Personalizar resumen"
@@ -100,29 +110,39 @@ export function DashboardLayoutEditor<Layout extends DashboardLayout>({
   editor,
   options,
   notice,
+  actionsAtEnd = false,
   renderModule,
 }: {
   label: string
   editor: DashboardLayoutController<Layout>
   options: readonly ModuleOption<Layout['modules'][number]['id']>[]
   notice?: string
+  actionsAtEnd?: boolean
   renderModule: (item: Layout['modules'][number]) => ReactNode
 }) {
   const { layout, enabled, editing } = editor
+  const saveNotice =
+    editor.savedOnce && notice ? (
+      <output className="text-muted-foreground block text-xs" aria-live="polite">
+        {notice}
+      </output>
+    ) : null
   return (
     <div className="space-y-4">
-      {editing ? <DashboardLayoutHelp onReset={editor.restore} /> : null}
-      {editor.savedOnce && notice ? (
-        <output className="text-muted-foreground block text-xs" aria-live="polite">
-          {notice}
-        </output>
+      {editing ? (
+        <DashboardLayoutHelp onReset={editor.restore} actionsAtEnd={actionsAtEnd} />
       ) : null}
+      {actionsAtEnd ? null : saveNotice}
       <DashboardCanvas
         label={label}
         activeIds={layout.modules.map(({ id }) => id)}
         options={enabled ? options : []}
         onAdd={editor.add}
         onMove={editor.move}
+        actions={
+          enabled && actionsAtEnd ? <DashboardLayoutActions editor={editor} showLabel /> : null
+        }
+        notice={actionsAtEnd ? saveNotice : null}
         empty={
           <div className="border-border bg-card rounded-xl border border-dashed px-5 py-10 text-center">
             <h2 className="text-base font-semibold">Tu resumen está vacío</h2>
@@ -163,14 +183,21 @@ export function DashboardLayoutEditor<Layout extends DashboardLayout>({
   )
 }
 
-function DashboardLayoutHelp({ onReset }: { onReset: () => void }) {
+function DashboardLayoutHelp({
+  onReset,
+  actionsAtEnd,
+}: {
+  onReset: () => void
+  actionsAtEnd?: boolean
+}) {
   return (
     <div className="border-border bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
       <div className="min-w-0 flex-1 basis-64">
         <p className="text-sm font-semibold">Organiza tus módulos</p>
         <p className="text-muted-foreground mt-1 text-xs">
           Arrastra para ordenar o usa Espacio y las flechas. El ancho se aplica en pantallas
-          grandes. Puedes añadir módulos al final.
+          grandes.{' '}
+          {actionsAtEnd ? 'Añade módulos y guarda al final.' : 'Puedes añadir módulos al final.'}
         </p>
       </div>
       <Button size="sm" variant="ghost" onPress={onReset}>
@@ -187,6 +214,8 @@ function DashboardCanvas<Id extends string>({
   onAdd,
   onMove,
   empty,
+  actions,
+  notice,
   children,
 }: {
   label: string
@@ -195,9 +224,12 @@ function DashboardCanvas<Id extends string>({
   onAdd: (id: Id) => void
   onMove: (source: string | number, index: number) => void
   empty: ReactNode
+  actions?: ReactNode
+  notice?: ReactNode
   children: ReactNode
 }) {
   const available = options.filter(({ id }) => !activeIds.includes(id))
+  const availableLabel = available.length ? 'Módulos disponibles' : 'Diseño del resumen'
   const grid = useRef<HTMLElement>(null)
   const addedId = useRef<Id | null>(null)
 
@@ -232,33 +264,39 @@ function DashboardCanvas<Id extends string>({
       ) : (
         empty
       )}
-      {available.length ? (
-        <section aria-label="Módulos disponibles" className="space-y-2">
-          <h2 className="text-muted-foreground text-sm font-medium">Módulos disponibles</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {available.map(({ id, title, description }) => (
-              <Button
-                key={id}
-                aria-label={`Añadir ${title}`}
-                variant="outline"
-                className="hover:bg-muted/50 h-auto min-h-16 w-full justify-start gap-3 rounded-xl border-dashed px-4 py-3 text-left whitespace-normal"
-                onPress={() => {
-                  addedId.current = id
-                  onAdd(id)
-                }}
-              >
-                <Plus aria-hidden="true" className="text-primary size-5 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block">{title}</span>
-                  {description ? (
-                    <span className="text-muted-foreground block text-xs font-normal">
-                      {description}
-                    </span>
-                  ) : null}
-                </span>
-              </Button>
-            ))}
+      {available.length || actions ? (
+        <section aria-label={availableLabel} className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-muted-foreground text-sm font-medium">{availableLabel}</h2>
+            {actions}
           </div>
+          {notice}
+          {available.length ? (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {available.map(({ id, title, description }) => (
+                <Button
+                  key={id}
+                  aria-label={`Añadir ${title}`}
+                  variant="outline"
+                  className="hover:bg-muted/50 h-auto min-h-16 w-full justify-start gap-3 rounded-xl border-dashed px-4 py-3 text-left whitespace-normal"
+                  onPress={() => {
+                    addedId.current = id
+                    onAdd(id)
+                  }}
+                >
+                  <Plus aria-hidden="true" className="text-primary size-5 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block">{title}</span>
+                    {description ? (
+                      <span className="text-muted-foreground block text-xs font-normal">
+                        {description}
+                      </span>
+                    ) : null}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
     </>
@@ -294,40 +332,45 @@ function DashboardModule({
       style={{ '--dashboard-span': width } as CSSProperties}
       className={`relative flex min-w-0 flex-col xl:col-span-(--dashboard-span) ${width > 6 ? 'md:max-xl:col-span-2' : ''} ${edit ? 'border-border bg-muted/30 rounded-xl border border-dashed p-2' : ''} ${isDragging ? 'z-10 opacity-70' : ''}`}
     >
-      {edit ? (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          <button
-            ref={handleRef}
-            type="button"
-            aria-label={`Mover ${title}`}
-            className="text-muted-foreground hover:bg-muted focus-visible:ring-ring flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg focus-visible:ring-2 active:cursor-grabbing max-md:size-11"
-          >
-            <DotsSixVertical aria-hidden="true" className="size-5" />
-          </button>
-          <span className="min-w-0 flex-1 text-sm font-medium break-words">{title}</span>
-          {resizable ? (
-            <SelectField
-              label={`Ancho de ${title}`}
-              hideLabel
-              searchable={false}
-              value={String(width)}
-              options={sizes.map((size) => ({
-                value: String(size),
-                label: `${size}/${dashboardGridColumns} columnas`,
-              }))}
-              onChange={(value) => edit.resize(snapDashboardWidth(Number(value), minWidth, width))}
-            />
-          ) : null}
-          <IconButton
-            label={`Quitar ${title}`}
-            variant="ghost"
-            className="max-md:min-h-11 max-md:min-w-11"
-            onPress={edit.remove}
-          >
-            <X aria-hidden="true" className="size-4" />
-          </IconButton>
-        </div>
-      ) : null}
+      {/* A stable activator keeps the drag library from disabling the entire article. */}
+      <div hidden={!edit} className={edit ? 'mb-2 flex flex-wrap items-center gap-1.5' : undefined}>
+        <button
+          ref={handleRef}
+          type="button"
+          aria-label={`Mover ${title}`}
+          className="text-muted-foreground hover:bg-muted focus-visible:ring-ring flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg focus-visible:ring-2 active:cursor-grabbing max-md:size-11"
+        >
+          <DotsSixVertical aria-hidden="true" className="size-5" />
+        </button>
+        {edit ? (
+          <>
+            <span className="min-w-0 flex-1 text-sm font-medium break-words">{title}</span>
+            {resizable ? (
+              <SelectField
+                label={`Ancho de ${title}`}
+                hideLabel
+                searchable={false}
+                value={String(width)}
+                options={sizes.map((size) => ({
+                  value: String(size),
+                  label: `${size}/${dashboardGridColumns} columnas`,
+                }))}
+                onChange={(value) =>
+                  edit.resize(snapDashboardWidth(Number(value), minWidth, width))
+                }
+              />
+            ) : null}
+            <IconButton
+              label={`Quitar ${title}`}
+              variant="ghost"
+              className="max-md:min-h-11 max-md:min-w-11"
+              onPress={edit.remove}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </IconButton>
+          </>
+        ) : null}
+      </div>
       <div className="@container min-w-0 flex-1 [&>*]:h-full">{children}</div>
       {resizable ? (
         <DashboardResizeHandle

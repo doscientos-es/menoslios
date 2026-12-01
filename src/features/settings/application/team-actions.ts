@@ -2,8 +2,11 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { roleFromMembership, type Role } from '@/features/auth'
 import type { CalendarColor } from '@/shared/domain/calendar-color'
+import { isValidContactEmail } from '@/shared/domain/contact-validation'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
+
+import { validWorkerDocumentId, validWorkerPhone } from '../domain/worker-personal-data'
 
 export type TeamMember = {
   userId: string
@@ -17,12 +20,27 @@ export const teamQuery = (tenantId: string) =>
   queryOptions({
     queryKey: ['team', tenantId],
     queryFn: async (): Promise<TeamMember[]> => {
-      const { data, error } = await createBrowserSupabaseClient()
-        .from('memberships')
-        .select('user_id, role, calendar_color, profiles(email, full_name)')
-        .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: true })
-      if (error) throw new Error('No se pudo cargar el equipo.')
+      const db = createBrowserSupabaseClient()
+      const data = await fetchAllPages<{
+        user_id: string
+        role: string
+        calendar_color: string | null
+        profiles:
+          | { email: string; full_name: string }
+          | { email: string; full_name: string }[]
+          | null
+      }>(
+        (from, to) =>
+          db
+            .from('memberships')
+            .select('user_id, role, calendar_color, profiles(email, full_name)')
+            .eq('tenant_id', tenantId)
+            .order('created_at', { ascending: true })
+            .order('user_id')
+            .range(from, to),
+        'No se pudo cargar el equipo.',
+        { continueUntilEmpty: true },
+      )
       return data.flatMap((row) => {
         const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
         const role = roleFromMembership(row.role)
@@ -71,13 +89,50 @@ export const pendingTeamActivationsQuery = (tenantId: string) =>
   queryOptions({
     queryKey: ['pending-team-activations', tenantId],
     queryFn: async (): Promise<string[]> => {
-      const { data, error } = await createBrowserSupabaseClient().rpc('pending_team_activations', {
-        p_tenant_id: tenantId,
-      })
-      if (error) throw new Error('No se pudieron cargar las invitaciones pendientes.')
-      return (data as { user_id: string }[]).map((row) => row.user_id)
+      const db = createBrowserSupabaseClient()
+      const rows = await fetchAllPages<{ user_id: string }>(
+        (from, to) =>
+          db
+            .rpc('pending_team_activations', { p_tenant_id: tenantId })
+            .order('user_id')
+            .range(from, to),
+        'No se pudieron cargar las invitaciones pendientes.',
+        { continueUntilEmpty: true },
+      )
+      return rows.map((row) => row.user_id)
     },
   })
+
+export async function revokePendingInvitation(
+  tenantId: string,
+  userId: string,
+): Promise<TeamResult> {
+  const { data, error } = await createBrowserSupabaseClient().functions.invoke<{
+    status?: string
+  }>('revoke-member-invitation', { body: { tenantId, userId } })
+  if (!error && data?.status === 'revoked') return { ok: true }
+
+  const context = error?.context
+  if (context instanceof Response) {
+    if (context.status === 401)
+      return { ok: false, message: 'Tu sesión ha caducado. Inicia sesión de nuevo.' }
+    if (context.status === 403)
+      return { ok: false, message: 'No tienes permiso para revocar esta invitación.' }
+    if (context.status === 404) return { ok: false, message: 'La invitación ya no está pendiente.' }
+    if (context.status === 409) {
+      const body: unknown = await context.json().catch(() => null)
+      const reason = body && typeof body === 'object' && 'error' in body ? body.error : null
+      if (reason === 'invitation_not_pending')
+        return { ok: false, message: 'La cuenta ya se activó. No se ha cambiado su acceso.' }
+      if (reason === 'multiple_memberships')
+        return {
+          ok: false,
+          message: 'La cuenta tiene invitaciones en otra empresa; no se ha revocado ninguna.',
+        }
+    }
+  }
+  return { ok: false, message: 'No se pudo revocar la invitación. Inténtalo de nuevo.' }
+}
 
 export async function setMemberCalendarColor(
   tenantId: string,
@@ -102,12 +157,17 @@ async function inviteErrorMessage(context: unknown): Promise<string> {
   if (!(context instanceof Response)) return fallback
   if (context.status === 401) return 'Tu sesión ha caducado. Inicia sesión de nuevo.'
   if (context.status === 403) return 'No tienes permiso para invitar a esta persona.'
-  if (context.status === 400) return 'Revisa el correo y el rol de la persona.'
-  if (context.status === 409) {
+  if (context.status === 400 || context.status === 409) {
     const body: unknown = await context.json().catch(() => null)
-    if (body && typeof body === 'object' && 'error' in body && body.error === 'plan_limit') {
-      return 'Has alcanzado el límite de personas de tu plan.'
+    const code = body && typeof body === 'object' && 'error' in body ? body.error : null
+    if (context.status === 400) {
+      return code === 'worker_data_invalid'
+        ? 'Revisa el documento identificativo y el teléfono de la persona.'
+        : 'Revisa el correo y el rol de la persona.'
     }
+    if (code === 'plan_limit') return 'Has alcanzado el límite de personas de tu plan.'
+    if (code === 'member_exists')
+      return 'La persona ya pertenece al equipo. Edita sus datos en su ficha.'
   }
   return fallback
 }
@@ -120,6 +180,10 @@ export async function inviteMember(input: {
   dni?: string
   phone?: string
 }): Promise<TeamResult> {
+  if (!input.email.trim() || !isValidContactEmail(input.email))
+    return { ok: false, message: 'Revisa el correo y el rol de la persona.' }
+  if (!validWorkerDocumentId(input.dni ?? '') || !validWorkerPhone(input.phone ?? ''))
+    return { ok: false, message: 'Revisa el documento identificativo y el teléfono de la persona.' }
   const { data, error } = await createBrowserSupabaseClient().functions.invoke<{
     status?: 'invited' | 'added'
   }>('invite-member', { body: input })

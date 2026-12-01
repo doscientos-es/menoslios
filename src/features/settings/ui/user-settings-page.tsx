@@ -13,7 +13,6 @@ import { useState } from 'react'
 
 import { AiTestSettings } from '@/features/ai'
 import { useCompanyActions, useSession } from '@/features/auth'
-import { InterfaceSettings } from '@/features/interface-preferences'
 
 import { GoogleCalendarSettings } from './google-calendar-settings'
 import { TechnicianPractice } from './technician-practice'
@@ -23,20 +22,19 @@ export function UserSettingsPage() {
   const { tab } = useSearch({ from: '/ajustes' })
   const navigate = useNavigate()
   const session = useSession()
-  const selectedTab = tab === 'interfaz' || tab === 'integraciones' ? tab : 'cuenta'
+  const selectedTab = tab === 'integraciones' ? tab : 'cuenta'
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Ajustes</h1>
       <Tabs
         selectedKey={selectedTab}
         onSelectionChange={(key) => {
-          if (key === 'cuenta' || key === 'interfaz' || key === 'integraciones')
+          if (key === 'cuenta' || key === 'integraciones')
             void navigate({ to: '/ajustes', search: { tab: key } })
         }}
       >
         <TabsList aria-label="Secciones de ajustes">
           <TabsTrigger id="cuenta">Mi cuenta</TabsTrigger>
-          <TabsTrigger id="interfaz">Interfaz</TabsTrigger>
           <TabsTrigger id="integraciones">Integraciones</TabsTrigger>
         </TabsList>
       </Tabs>
@@ -47,8 +45,6 @@ export function UserSettingsPage() {
             <AiTestSettings tenantId={session.tenantId} userId={session.userId} />
           ) : null}
         </div>
-      ) : selectedTab === 'interfaz' ? (
-        <InterfaceSettings />
       ) : (
         <AccountSettings />
       )}

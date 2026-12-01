@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   navigate: vi.fn(),
   search: vi.fn(),
+  session: vi.fn(),
   tabs: vi.fn(),
   tabsContent: vi.fn(),
   uploadLogo: vi.fn(),
@@ -26,6 +29,10 @@ vi.mock('react', async (importOriginal) => ({
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
   useSearch: mocks.search,
+}))
+vi.mock('@/features/auth', () => ({ useSession: mocks.session }))
+vi.mock('@/features/interface-preferences', () => ({
+  InterfaceSettings: () => <p>Preferencias de navegación</p>,
 }))
 vi.mock('@doscientos/ui', () => ({
   Button: mocks.button,
@@ -78,7 +85,7 @@ describe('personalization sections', () => {
   let values: Map<string, unknown>
   let scope: string
   let cursors: Map<string, number>
-  let tab: 'marca' | 'documentos' | 'correos' | 'listas'
+  let tab: 'interfaz' | 'marca' | 'documentos' | 'correos' | 'listas'
   function ScopeEnter({ id }: { id: string }) {
     scope = id
     return null
@@ -109,6 +116,7 @@ describe('personalization sections', () => {
     cursors = new Map()
     tab = 'marca'
     mocks.search.mockImplementation(() => ({ tab }))
+    mocks.session.mockReturnValue({ role: 'admin' })
     mocks.state.mockImplementation((initial: unknown) => {
       const index = cursors.get(scope) ?? 0
       cursors.set(scope, index + 1)
@@ -168,6 +176,20 @@ describe('personalization sections', () => {
     expect(lists).toContain('Tipos de cliente')
     expect(lists).toContain('Funciones')
     expect(lists).not.toContain('Guardar personalización')
+  })
+
+  it('shows interface preferences in Personalizar and limits non-admins to that section', () => {
+    tab = 'interfaz'
+    const admin = render()
+    expect(admin).toContain('Preferencias de navegación')
+    expect(admin).toContain('Identidad')
+
+    mocks.session.mockReturnValue({ role: 'user' })
+    const worker = render()
+    expect(worker).toContain('Preferencias de navegación')
+    expect(worker).toContain('Interfaz')
+    expect(worker).not.toContain('Identidad')
+    expect(worker).not.toContain('Diseño de presupuestos')
   })
 
   it('applies the draft color and logo to the sample workspace without saving', () => {
@@ -285,6 +307,21 @@ describe('personalization sections', () => {
         showFooter: true,
       },
     })
+  })
+
+  it('uses dynamic viewport scrolling and puts document controls before the preview on small screens', () => {
+    const css = readFileSync(new URL('./personalization-workspace.css', import.meta.url), 'utf8')
+    expect(css).toContain(
+      '@media screen and (max-width: 47.999rem), screen and (max-height: 44rem)',
+    )
+    expect(css).toMatch(
+      /\.admin-frame:has\(\.personalization-preview-page\)\s*\{[^}]*height: 100dvh;/,
+    )
+    expect(css).toMatch(
+      /\.admin-frame \[data-slot='app-shell-main'\]:has\(\.personalization-preview-page\)\s*\{[^}]*overflow-y: auto;/,
+    )
+    expect(css).toMatch(/\.personalization-workspace > aside\s*\{[^}]*order: -1;/)
+    expect(css).toMatch(/\.personalization-workspace__scroll\s*\{[^}]*overflow: visible;/)
   })
 
   it('previews the draft footer only when it is enabled', () => {

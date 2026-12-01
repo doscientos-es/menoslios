@@ -15,6 +15,7 @@ export type PendingFieldEntry = {
 }
 
 const prefix = 'abaco:field-entry-queue:v1:'
+const changedEvent = 'menoslios:field-entry-queue-changed'
 const kinds = new Set<FieldEntryKind>([
   'labor',
   'travel',
@@ -55,9 +56,22 @@ export function readFieldEntryQueue(key: string): PendingFieldEntry[] {
 export function writeFieldEntryQueue(key: string, queue: PendingFieldEntry[]) {
   try {
     localStorage.setItem(key, JSON.stringify(queue))
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(changedEvent))
     return true
   } catch {
     return false
+  }
+}
+
+export function listenForPendingFieldEntryChanges(listener: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key.startsWith(prefix)) listener()
+  }
+  window.addEventListener('storage', onStorage)
+  window.addEventListener(changedEvent, listener)
+  return () => {
+    window.removeEventListener('storage', onStorage)
+    window.removeEventListener(changedEvent, listener)
   }
 }
 

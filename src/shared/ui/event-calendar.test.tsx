@@ -155,6 +155,20 @@ describe('event calendar presentation', () => {
     expect(html).toContain('aria-label="Limpieza, 09:00 – 10:30"')
     expect(html).toContain('data-outside="true"')
   })
+  it('keeps the day-selection control separate from its event buttons', () => {
+    const html = renderToStaticMarkup(
+      <EventCalendar
+        value={value}
+        view="month"
+        items={[item]}
+        onItemClick={vi.fn()}
+        onDayClick={vi.fn()}
+      />,
+    )
+    expect(html).toContain('data-calendar-day-select="2026-11-13"')
+    expect(html).toContain('aria-label="Abrir día vie, 13 nov"')
+    expect(html).toContain('data-calendar-event="test"')
+  })
   it('renders every event when a month day has many jobs', () => {
     const items = Array.from({ length: 8 }, (_, index) => ({
       ...item,

@@ -31,11 +31,13 @@ describe('navigation layout', () => {
         mobile: [invoices.to, invoices.to, false, home.to, clients.to, estimates.to, work.to],
         desktopItems: [null, work.to, work.to],
         desktopGroups: 'invalid',
+        desktopHidden: [invoices.to, invoices.to, 123],
       }),
     ).toEqual({
       mobile: [invoices.to, home.to, clients.to, estimates.to],
       desktopGroups: [],
       desktopItems: [work.to],
+      desktopHidden: [invoices.to],
     })
   })
 
@@ -45,6 +47,29 @@ describe('navigation layout', () => {
       mobile: [work.to, ledger.to, ledger.to],
     })
     expect(layout.mobile).toEqual([ledger, home, clients, estimates])
+  })
+
+  it('moves permitted links to Otros without changing their order or mobile shortcuts', () => {
+    const prefs = {
+      ...defaultNavigationPreferences,
+      desktopGroups: ['sales', 'finance'],
+      desktopItems: [clients.to, estimates.to],
+      desktopHidden: [estimates.to, invoices.to, ledger.to, '/missing'],
+    }
+    const hidden = resolveNavigationLayout(groups, choices, defaults, prefs)
+    expect(hidden.desktopHidden).toEqual([estimates, invoices, ledger])
+    expect(hidden.desktopVisible.map(({ id, items }) => [id, items])).toEqual([
+      ['sales', [clients]],
+      ['general', [home]],
+    ])
+    expect(hidden.mobile).toContain(estimates)
+    expect(hidden.desktop[0]?.items).toEqual([clients, estimates])
+
+    const restored = resolveNavigationLayout(groups, choices, defaults, {
+      ...prefs,
+      desktopHidden: [invoices.to, ledger.to],
+    })
+    expect(restored.desktopVisible[0]?.items).toEqual([clients, estimates])
   })
 
   it('swaps existing shortcuts or replaces a slot without altering the original row', () => {

@@ -30,6 +30,10 @@ desechable, usa el procedimiento aislado del README principal. Sus nombres de
 versión son sintéticos: nunca enlaces ese proyecto ni lo uses para hacer push o
 reparar el historial de una base remota.
 
+La búsqueda de clientes de Lía (DEV-144) quedó registrada en Supabase como
+`20261130172123_lia_client_search.sql`. La versión del archivo coincide con el
+historial remoto: no se debe volver a ejecutar su SQL para activar el cambio.
+
 ## Nuevos cambios
 
 1. Crea una migración nueva con `supabase migration new <nombre>`; no edites ni

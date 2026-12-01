@@ -11,6 +11,8 @@ const {
   validCalSignature,
 } = require('../supabase/functions/_shared/onboarding-cal.ts')
 const origin = 'http://127.0.0.1:4179'
+const sandbox = process.env.REDSYS_BROWSER_TEST === '1'
+const sandboxOrder = '1234ABCD1234'
 let tenant
 const user = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -47,6 +49,18 @@ const products = [
   const sql = (file) => readFileSync(join(__dirname, '..', file), 'utf8')
   await db.exec(sql('supabase/tests/fixtures/guided-company-onboarding.sql'))
   await db.exec(sql('supabase/migrations/20261126185711_guided_company_onboarding.sql'))
+  if (sandbox) {
+    const source = sql('supabase/migrations/20261130191016_extend_billing_seat_capacity.sql')
+    await db.exec(
+      source.slice(
+        source.indexOf('create or replace function public.billing_catalog_net'),
+        source.indexOf('create or replace function public.reserve_onboarding_payment'),
+      ),
+    )
+    await db.exec('create table public.platform_superadmins (user_id uuid primary key)')
+    await db.query('insert into public.platform_superadmins values ($1)', [user.id])
+    await db.exec(sql('supabase/migrations/20261201092259_redsys_onboarding_sandbox.sql'))
+  }
   await db.query("select set_config('test.uid',$1,false)", [user.id])
   const value = async (query, args = []) =>
     Object.values((await db.query(query, args)).rows[0] ?? {})[0]
@@ -107,6 +121,12 @@ const products = [
       if (url.origin === origin) return route.continue()
       if (url.origin === 'https://cal.eu')
         return route.fulfill({ contentType: 'text/html', body: '<h1>Agenda simulada</h1>' })
+      if (sandbox && url.hostname === 'sis-t.redsys.es' && path === '/sis/realizarPago') {
+        return route.fulfill({
+          status: 303,
+          headers: { location: origin + '/bienvenida?pago=prueba' },
+        })
+      }
       if (url.hostname !== 'localhost') return route.abort()
       if (request.method() === 'OPTIONS') return json({})
       if (path.startsWith('/auth/v1/user')) return json(user)
@@ -140,16 +160,55 @@ const products = [
         return json(profile)
       }
       if (path.endsWith('/subscription_billing_tax')) {
-        const canary = profile?.postal_code?.startsWith('35')
+        const regions = { '07': 'balearic', 35: 'canary', 38: 'canary', 51: 'ceuta', 52: 'melilla' }
+        const detected = regions[profile?.postal_code?.slice(0, 2)] ?? 'mainland'
+        const declared = profile?.declared_territory ?? null
+        const status =
+          declared && declared !== detected
+            ? 'review'
+            : ['canary', 'ceuta', 'melilla'].includes(detected)
+              ? 'outside_iva'
+              : 'ready'
         return json({
-          territory: canary ? 'canary' : 'mainland',
-          status: canary ? 'outside_iva' : 'ready',
+          territory: detected,
+          status,
           override: null,
-          detected: canary ? 'canary' : 'mainland',
+          detected,
+          declared,
         })
       }
       if (path.endsWith('/functions/v1/billing')) {
         const input = request.postDataJSON()
+        if (input.action === 'onboarding-sandbox-status') {
+          return json({
+            status: sandbox
+              ? await value('select public.redsys_onboarding_test_status($1,$2)', [tenant, user.id])
+              : null,
+          })
+        }
+        if (sandbox) {
+          assert.equal(input.action, 'onboarding-sandbox-checkout')
+          assert.equal(input.total, 81675)
+          assert.deepEqual(input.modules.sort(), ['ai', 'workers'])
+          await value('select public.reserve_redsys_onboarding_test($1,$2,$3,$4,$5,$6,$7)', [
+            tenant,
+            user.id,
+            sandboxOrder,
+            input.interval,
+            input.seats,
+            input.total,
+            input.modules,
+          ])
+          ++paymentAttempts
+          return json({
+            form: {
+              url: 'https://sis-t.redsys.es:25443/sis/realizarPago',
+              signatureVersion: 'HMAC_SHA512_V2',
+              merchantParameters: 'fixture',
+              signature: 'fixture',
+            },
+          })
+        }
         assert.equal(input.action, 'onboarding-checkout')
         assert.equal(input.interval, 'year')
         assert.equal(input.seats, 3)
@@ -257,6 +316,41 @@ const products = [
     await page.setViewportSize({ width: 390, height: 844 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
     await page.screenshot({ path: join(tmpdir(), 'abaco-dev45-mobile.png'), fullPage: true })
+    if (sandbox) {
+      await page.goto(origin + '/bienvenida?pago=prueba')
+      assert.equal(await page.getByText('Pago de prueba confirmado').count(), 0)
+      await page.goto(origin + '/bienvenida')
+      await page.getByRole('button', { name: 'Elegir licencias' }).click()
+      await page.getByRole('spinbutton', { name: 'Licencias, incluyéndote' }).fill('3')
+      await page.getByRole('radio', { name: 'Anual, en un solo cobro' }).check()
+      await page.getByRole('button', { name: 'Revisar suscripción' }).click()
+      await page.getByText(/816,75\s*€/).waitFor()
+      assert.equal(await page.getByText('Datos fiscales de la suscripción').count(), 0)
+      await page
+        .getByRole('checkbox', { name: 'Confirmo la selección y quiero probar el pago.' })
+        .check()
+      await page.getByRole('button', { name: 'Pagar en Redsys de prueba' }).click()
+      await page.getByRole('heading', { name: 'Comprobando el pago de prueba' }).waitFor()
+      assert.equal(paymentAttempts, 1)
+      assert.equal(await page.getByText('Pago de prueba confirmado').count(), 0)
+      assert.equal(
+        await value('select public.confirm_redsys_onboarding_test($1,$2,true)', [
+          sandboxOrder,
+          81675,
+        ]),
+        true,
+      )
+      await page.getByRole('heading', { name: 'Pago de prueba confirmado' }).waitFor()
+      assert.equal(await value('select count(*)::int from public.billing_payments'), 0)
+      assert.equal(await value('select public.tenant_can_write($1)', [tenant]), false)
+      assert.equal(profile, null)
+      await page.getByRole('button', { name: 'Volver al resumen' }).click()
+      await page.getByRole('button', { name: 'Pagar en Redsys de prueba' }).waitFor()
+      process.stdout.write(
+        'PASS: sandbox mobile, exact price and no fiscal data; the redirect cannot confirm or activate; a matching result reaches the final test screen.',
+      )
+      return
+    }
     const submit = async (fillProfile) => {
       await page.getByRole('button', { name: 'Elegir licencias' }).click()
       await page.getByRole('spinbutton', { name: 'Licencias, incluyéndote' }).fill('3')
@@ -276,14 +370,40 @@ const products = [
           await page.getByLabel(label, { exact: true }).fill(value)
         const postcode = page.getByLabel('Código postal', { exact: true })
         await postcode.fill('35001')
+        const territory = page.getByRole('combobox', { name: 'Territorio fiscal' })
+        assert.deepEqual(await territory.locator('option').allTextContents(), [
+          'Elige un territorio',
+          'Península',
+          'Baleares',
+          'Canarias',
+          'Ceuta',
+          'Melilla',
+        ])
+        assert.equal(await territory.inputValue(), 'canary')
         await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
-        await page.getByText('Fuera del territorio del IVA peninsular.', { exact: false }).waitFor()
+        await page
+          .getByText('Fuera del territorio de aplicación del IVA.', { exact: false })
+          .waitFor()
+        assert.equal(profile.declared_territory, 'canary')
         assert.ok(await page.getByRole('button', { name: 'Pagar con Redsys' }).isDisabled())
         assert.equal(paymentAttempts, 0)
         const fiscalDetails = page.getByText('Datos fiscales de la suscripción', { exact: true })
         const field = page.getByLabel('Código postal', { exact: true })
         if (!(await field.isVisible())) await fiscalDetails.click()
         await field.fill('08300')
+        await page.getByText(/corresponde a Península/i).waitFor()
+        await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
+        await page
+          .getByText(/Has elegido Canarias, pero tu código postal indica Península/i)
+          .waitFor()
+        assert.ok(await page.getByRole('button', { name: 'Pagar con Redsys' }).isDisabled())
+        assert.equal(paymentAttempts, 0)
+        if (process.env.FISCAL_BROWSER_TEST === '1') {
+          await page.setViewportSize({ width: 390, height: 740 })
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        }
+        if (!(await field.isVisible())) await fiscalDetails.click()
+        await territory.selectOption('mainland')
         await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
       }
       await page.getByText(/816,75\s*€/).waitFor()
@@ -293,6 +413,12 @@ const products = [
     }
     await submit(true)
     assert.equal(paymentAttempts, 1)
+    if (process.env.FISCAL_BROWSER_TEST === '1') {
+      process.stdout.write(
+        'PASS: fiscal territory selection, postal suggestion, blocked conflicts and regions, and checkout only after correction (desktop to mobile).\n',
+      )
+      return
+    }
     await page.goto(origin + '/presupuestos?pago=ok')
     await page.getByRole('heading', { name: 'Estamos comprobando el pago' }).waitFor()
     assert.equal(businessRequests, 0)
@@ -355,8 +481,8 @@ const products = [
     await page.getByText('Materials Montseny').waitFor()
     await page.screenshot({ path: join(tmpdir(), 'abaco-module-procurement.png') })
     await page.goto(origin + '/')
-    await page.getByRole('button', { name: 'Asistente', exact: true }).click()
-    await page.getByRole('heading', { name: 'Asistente de Menos Líos', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Lía', exact: true }).click()
+    await page.getByRole('heading', { name: 'Lía', exact: true }).waitFor()
     await page.screenshot({ path: join(tmpdir(), 'abaco-module-ai.png') })
     // A separate tenant granted explicit courtesy by the platform bypasses the paid flow.
     courtesy = true

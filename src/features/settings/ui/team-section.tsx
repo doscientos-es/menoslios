@@ -18,8 +18,7 @@ import {
   staffFunctionsQuery,
   staffSchedulesQuery,
 } from '@/features/staff-schedules'
-import { WorkerVacationAllowance } from '@/features/vacations'
-import { calendarColors, resolveCalendarColor } from '@/shared/domain/calendar-color'
+import { isValidContactEmail } from '@/shared/domain/contact-validation'
 import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { fieldIcons } from '@/shared/ui/field-icons'
@@ -40,14 +39,14 @@ import {
 } from '../application/team-actions'
 import {
   MAX_WORKER_FIELD_LENGTH,
-  validWorkerDni,
+  MAX_WORKER_PHONE_LENGTH,
+  validWorkerDocumentId,
   validWorkerPhone,
 } from '../domain/worker-personal-data'
 import { PendingTeamActivations } from './pending-team-activations'
 import { TeamImportDialog } from './team-import-dialog'
-import { TeamPersonCard, TeamPersonDetails } from './team-person'
-import { WorkerPersonalDataSection } from './worker-personal-data'
-import { WorkerPhotoSettings } from './worker-photo-settings'
+import { TeamPersonCard } from './team-person'
+import { TeamPersonProfile, type PersonTeam } from './team-person-profile'
 
 /** Members of the company. Only rendered for people allowed to manage the team. */
 export function TeamSection({
@@ -55,12 +54,14 @@ export function TeamSection({
   mode = 'manage',
   memberIds,
   personId,
+  personTeams = [],
   showInviteLink = false,
 }: {
   tenantId: string
   mode?: 'manage' | 'invite'
   memberIds?: string[] | undefined
   personId?: string | undefined
+  personTeams?: readonly PersonTeam[]
   showInviteLink?: boolean
 }) {
   const inviting = mode === 'invite'
@@ -285,8 +286,10 @@ export function TeamSection({
                   : null
               return personId ? (
                 <li key={member.userId}>
-                  <TeamPersonDetails
+                  <TeamPersonProfile
+                    tenantId={tenantId}
                     member={member}
+                    teams={personTeams}
                     isMe={isMe}
                     editable={editable}
                     options={options}
@@ -299,58 +302,14 @@ export function TeamSection({
                         'Rol actualizado.',
                       )
                     }
+                    onChangeCalendarColor={(color) =>
+                      void run(
+                        () => setMemberCalendarColor(tenantId, member.userId, color),
+                        'Color actualizado.',
+                      )
+                    }
                     onRemove={() => setRemoving(member)}
                   />
-                  <div className="border-border bg-card mt-5 rounded-xl border p-4">
-                    <WorkerPhotoSettings
-                      userId={member.userId}
-                      name={member.fullName || member.email}
-                    />
-                  </div>
-                  <fieldset
-                    className="border-border bg-card mt-5 rounded-xl border p-4"
-                    disabled={busy}
-                  >
-                    <legend className="px-1 text-sm font-semibold">Color en el horario</legend>
-                    <p className="text-muted-foreground mb-3 text-sm">
-                      Identifica a esta persona en el calendario del equipo.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {calendarColors.map((color) => (
-                        <label
-                          key={color.id}
-                          className="focus-within:ring-ring flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm focus-within:ring-2"
-                        >
-                          <input
-                            type="radio"
-                            name={`calendar-color-${member.userId}`}
-                            value={color.id}
-                            checked={
-                              resolveCalendarColor(member.userId, member.calendarColor) === color.id
-                            }
-                            onChange={() =>
-                              void run(
-                                () => setMemberCalendarColor(tenantId, member.userId, color.id),
-                                'Color actualizado.',
-                              )
-                            }
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="size-4 rounded-full"
-                            style={{ backgroundColor: color.swatch }}
-                          />
-                          {color.label}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <div className="mt-5">
-                    <WorkerPersonalDataSection tenantId={tenantId} workerId={member.userId} />
-                  </div>
-                  <div className="mt-5">
-                    <WorkerVacationAllowance tenantId={tenantId} workerId={member.userId} />
-                  </div>
                 </li>
               ) : (
                 <TeamPersonCard
@@ -445,8 +404,9 @@ export function TeamSection({
         submitLabel={busy ? 'Enviando…' : 'Enviar invitación'}
         submitDisabled={
           email.trim().length > 254 ||
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-          !validWorkerDni(dni) ||
+          !email.trim() ||
+          !isValidContactEmail(email) ||
+          !validWorkerDocumentId(dni) ||
           !validWorkerPhone(phone) ||
           (fullName.trim() !== '' && (fullName.trim().length < 2 || fullName.trim().length > 120))
         }
@@ -473,8 +433,9 @@ export function TeamSection({
           onChange={setEmail}
         />
         <TextField
-          label="DNI"
-          placeholder="12345678Z"
+          label="DNI u otro documento"
+          placeholder="12345678Z o AB-1234567"
+          helper="Se admite el formato del país de origen; no se comprueba con reglas españolas."
           value={dni}
           onChange={setDni}
           maxLength={MAX_WORKER_FIELD_LENGTH}
@@ -486,7 +447,7 @@ export function TeamSection({
           placeholder="600 123 456"
           value={phone}
           onChange={setPhone}
-          maxLength={MAX_WORKER_FIELD_LENGTH}
+          maxLength={MAX_WORKER_PHONE_LENGTH}
         />
         <SelectField
           label="Rol"
