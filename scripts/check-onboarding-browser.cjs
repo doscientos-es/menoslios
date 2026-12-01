@@ -160,12 +160,21 @@ const products = [
         return json(profile)
       }
       if (path.endsWith('/subscription_billing_tax')) {
-        const canary = profile?.postal_code?.startsWith('35')
+        const regions = { '07': 'balearic', 35: 'canary', 38: 'canary', 51: 'ceuta', 52: 'melilla' }
+        const detected = regions[profile?.postal_code?.slice(0, 2)] ?? 'mainland'
+        const declared = profile?.declared_territory ?? null
+        const status =
+          declared && declared !== detected
+            ? 'review'
+            : ['canary', 'ceuta', 'melilla'].includes(detected)
+              ? 'outside_iva'
+              : 'ready'
         return json({
-          territory: canary ? 'canary' : 'mainland',
-          status: canary ? 'outside_iva' : 'ready',
+          territory: detected,
+          status,
           override: null,
-          detected: canary ? 'canary' : 'mainland',
+          detected,
+          declared,
         })
       }
       if (path.endsWith('/functions/v1/billing')) {
@@ -359,14 +368,36 @@ const products = [
           await page.getByLabel(label, { exact: true }).fill(value)
         const postcode = page.getByLabel('Código postal', { exact: true })
         await postcode.fill('35001')
+        const territory = page.getByRole('combobox', { name: 'Territorio fiscal' })
+        assert.deepEqual(await territory.locator('option').allTextContents(), [
+          'Elige un territorio',
+          'Península',
+          'Baleares',
+          'Canarias',
+          'Ceuta',
+          'Melilla',
+        ])
+        assert.equal(await territory.inputValue(), 'canary')
         await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
-        await page.getByText('Fuera del territorio del IVA peninsular.', { exact: false }).waitFor()
+        await page
+          .getByText('Fuera del territorio de aplicación del IVA.', { exact: false })
+          .waitFor()
+        assert.equal(profile.declared_territory, 'canary')
         assert.ok(await page.getByRole('button', { name: 'Pagar con Redsys' }).isDisabled())
         assert.equal(paymentAttempts, 0)
         const fiscalDetails = page.getByText('Datos fiscales de la suscripción', { exact: true })
         const field = page.getByLabel('Código postal', { exact: true })
         if (!(await field.isVisible())) await fiscalDetails.click()
         await field.fill('08300')
+        await page.getByText(/corresponde a Península/i).waitFor()
+        await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
+        await page
+          .getByText(/Has elegido Canarias, pero tu código postal indica Península/i)
+          .waitFor()
+        assert.ok(await page.getByRole('button', { name: 'Pagar con Redsys' }).isDisabled())
+        assert.equal(paymentAttempts, 0)
+        if (!(await field.isVisible())) await fiscalDetails.click()
+        await territory.selectOption('mainland')
         await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
       }
       await page.getByText(/816,75\s*€/).waitFor()

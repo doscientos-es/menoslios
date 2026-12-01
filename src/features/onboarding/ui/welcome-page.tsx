@@ -591,7 +591,7 @@ function PlanSelection({
                   aria-live="polite"
                 >
                   {!profile.data || fiscalDraft ? (
-                    <p>Guarda tu dirección fiscal para calcular el total.</p>
+                    <p>Guarda los datos fiscales para calcular el total.</p>
                   ) : fiscal.isError ? (
                     <>
                       <p>No se pudo comprobar el territorio fiscal.</p>
@@ -604,13 +604,24 @@ function PlanSelection({
                   ) : (
                     <>
                       <p>
-                        Territorio fiscal:{' '}
+                        Territorio de facturación:{' '}
                         <strong>{subscriptionTerritories[fiscal.data.territory]}</strong>
                       </p>
                       {fiscal.data.status === 'outside_iva' ? (
                         <p>
-                          Fuera del territorio del IVA peninsular. Revisaremos el impuesto aplicable
-                          antes de cobrar. Contacta con Menos Líos para continuar.
+                          Fuera del territorio de aplicación del IVA. Revisaremos el impuesto
+                          aplicable antes de cobrar. Contacta con Menos Líos para continuar.
+                        </p>
+                      ) : fiscal.data.status === 'review' &&
+                        fiscal.data.declared &&
+                        fiscal.data.declared !== fiscal.data.detected ? (
+                        <p>
+                          Has elegido{' '}
+                          <strong>{subscriptionTerritories[fiscal.data.declared]}</strong>, pero tu
+                          código postal indica{' '}
+                          <strong>{subscriptionTerritories[fiscal.data.detected]}</strong>. Corrige
+                          los datos fiscales o contacta con Menos Líos. No se iniciará ningún cobro
+                          hasta resolverlo.
                         </p>
                       ) : fiscal.data.status === 'review' ? (
                         <p>
