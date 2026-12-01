@@ -1,4 +1,6 @@
 export { useAiAccess } from './application/ai-access'
+export { readSupplierCatalogPdf } from './application/supplier-catalog-ai'
+export type { SupplierCatalogSuggestion } from './domain/supplier-catalog-suggestion'
 export type { ClientProposal, EstimateDraftProposal } from './domain/chat-tools'
 export type { ClientProgress } from './ui/chat-context'
 export {

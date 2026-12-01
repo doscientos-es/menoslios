@@ -2,6 +2,9 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   FilterBar,
   IconButton,
   Input,
@@ -16,6 +19,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
+import { useAiAccess } from '@/features/ai'
+import { useSession } from '@/features/auth'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
 import { centsToInput, formatEuros, parseOptionalUnitPrice } from '@/shared/domain/money'
@@ -44,6 +49,7 @@ import { findCatalogItems } from '../domain/catalog-filter'
 import { catalogReferenceError } from '../domain/catalog-reference'
 import { InventoryDialog } from './inventory-dialog'
 import { MaterialShortages } from './material-shortages'
+import { SupplierCatalogImportDialog } from './supplier-catalog-import-dialog'
 
 const kindLabels: Record<CatalogKind, string> = {
   material: 'Material',
@@ -64,6 +70,11 @@ const empty = {
 
 export function CatalogPage() {
   const { catalog, tenant } = useTenantData()
+  const session = useSession()
+  const supplierImportAccess = useAiAccess(
+    tenant.id,
+    session?.role === 'admin' ? session.userId : undefined,
+  )
   const procurement = useModuleEnabled(tenant.id, 'procurement')
   const columns = useTableColumns('catalogo', [
     { id: 'sku', label: 'Ref.' },
@@ -101,6 +112,7 @@ export function CatalogPage() {
   const [kindFilter, setKindFilter] = useState<'all' | CatalogKind>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [supplierImportOpen, setSupplierImportOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(empty)
   const [saving, setSaving] = useState(false)
@@ -231,13 +243,29 @@ export function CatalogPage() {
         title={procurement ? 'Catálogo e inventario' : 'Catálogo'}
         actions={
           <>
-            <IconButton
-              label="Importar de Excel"
-              variant="outline"
-              onPress={() => setImportOpen(true)}
-            >
-              <UploadSimple aria-hidden="true" className="size-4" />
-            </IconButton>
+            {supplierImportAccess.data ? (
+              <DropdownMenuTrigger>
+                <Button aria-label="Importar catálogo" variant="outline">
+                  <UploadSimple aria-hidden="true" className="size-4" /> Importar
+                </Button>
+                <DropdownMenuContent placement="bottom end">
+                  <DropdownMenuItem onAction={() => setImportOpen(true)}>
+                    Excel o CSV
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onAction={() => setSupplierImportOpen(true)}>
+                    PDF de OBRAMAT
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenuTrigger>
+            ) : (
+              <IconButton
+                label="Importar de Excel"
+                variant="outline"
+                onPress={() => setImportOpen(true)}
+              >
+                <UploadSimple aria-hidden="true" className="size-4" />
+              </IconButton>
+            )}
             <Button onPress={create}>Nuevo artículo</Button>
           </>
         }
@@ -266,6 +294,14 @@ export function CatalogPage() {
         existingKeys={catalogKeys(catalog)}
         onImport={importCatalog}
       />
+      {supplierImportOpen && supplierImportAccess.data ? (
+        <SupplierCatalogImportDialog
+          key={tenant.id}
+          tenantId={tenant.id}
+          catalog={catalog}
+          onClose={() => setSupplierImportOpen(false)}
+        />
+      ) : null}
 
       <FormDialog
         open={dialogOpen}

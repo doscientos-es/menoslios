@@ -8,6 +8,7 @@ export type AiImage = Omit<AiDocument, 'mimeType'> & {
 
 export type AiRequest =
   | { task: 'receipt'; document: AiDocument }
+  | { task: 'supplier-catalog'; document: AiDocument & { mimeType: 'application/pdf' } }
   | { task: 'visit-report'; visitId: string; note: string; images?: AiImage[] | undefined }
   | {
       task: 'estimate'

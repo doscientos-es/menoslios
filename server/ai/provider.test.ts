@@ -83,6 +83,55 @@ describe('AI provider configuration', () => {
 
 describe('direct SDK providers', () => {
   it.each([google, openai])(
+    'reviews PDF material lines using $provider without creating catalog values',
+    async (config) => {
+      const suggestion = {
+        supplier: 'obramat',
+        truncated: false,
+        lines: [
+          {
+            reference: '10462795',
+            name: 'Rollo de protección',
+            unit: 'ud',
+            netUnitCostCents: null,
+          },
+        ],
+      }
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          response(config.provider === 'google' ? { totalTokens: 100 } : { input_tokens: 100 }),
+        )
+        .mockResolvedValueOnce(
+          response(
+            config.provider === 'google' ? googleOutput(suggestion) : openaiOutput(suggestion),
+          ),
+        )
+      await expect(
+        generateSuggestion({ task: 'supplier-catalog', document: pdf }, config, fetcher),
+      ).resolves.toEqual(suggestion)
+      expect(fetcher.mock.calls[1]?.[1]?.body).toContain(pdf.data)
+    },
+  )
+
+  it('rejects returned lines for a PDF whose issuer was not recognized', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(response({ totalTokens: 100 }))
+      .mockResolvedValueOnce(
+        response(
+          googleOutput({
+            supplier: null,
+            truncated: false,
+            lines: [{ reference: null, name: 'Un producto', unit: 'ud', netUnitCostCents: 200 }],
+          }),
+        ),
+      )
+    await expect(
+      generateSuggestion({ task: 'supplier-catalog', document: pdf }, google, fetcher),
+    ).rejects.toThrow('ai_provider_response_invalid')
+  })
+  it.each([google, openai])(
     'generates a validated text estimate with $provider',
     async (config) => {
       const suggestion = {
