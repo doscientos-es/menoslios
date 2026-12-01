@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.79",
+      "date": "2026-12-01",
+      "title": "v0.0.79",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Permite importar facturas de Leroy Merlin al catálogo (DEV-165) (#146)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "934eb1ef6e9c12d4e7aa35bcf3b8843e58a19282",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite importar facturas de Leroy Merlin al catálogo (DEV-165) (#146)"
+        }
+      ]
+    },
+    {
       "version": "0.0.78",
       "date": "2026-12-01",
       "title": "v0.0.78",

@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.79
+
+### Nuevas funciones
+
+- Permite importar facturas de Leroy Merlin al catálogo (DEV-165) (#146)
+
 ## 2026-12-01 — v0.0.78
 
 ### Nuevas funciones
