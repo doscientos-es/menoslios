@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { downloadTextFile } from '@/shared/domain/csv'
+import { isOrdinarySubscriptionInvoiceNumber } from '@/shared/lib/ordinary-subscription-invoice'
 import { SelectField } from '@/shared/ui/form'
+import { OrdinarySubscriptionInvoiceButton } from '@/shared/ui/ordinary-subscription-invoice-button'
 
 import {
   billingCatalogQuery,
@@ -235,7 +237,12 @@ export function PaymentHistory({
                         </p>
                       ) : null}
                       {p.status === 'succeeded' &&
-                        (p.invoicePortalUrl && p.invoiceNumber ? (
+                        (isOrdinarySubscriptionInvoiceNumber(p.invoiceNumber) ? (
+                          <OrdinarySubscriptionInvoiceButton
+                            paymentId={p.id}
+                            number={p.invoiceNumber}
+                          />
+                        ) : p.invoicePortalUrl && p.invoiceNumber ? (
                           <a
                             className="text-primary text-xs underline"
                             href={p.invoicePortalUrl}

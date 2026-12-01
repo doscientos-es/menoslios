@@ -32,7 +32,11 @@ export async function requestBackoffice(body: Record<string, unknown>): Promise<
   }
 }
 
-export async function prepareCharge(client: SupabaseClient, tenantId: string) {
+export async function prepareCharge(
+  client: SupabaseClient,
+  tenantId: string,
+  admin: SupabaseClient,
+) {
   const { data: profile, error } = await client
     .from('subscription_billing_profiles')
     .select('legal_name, tax_id, street, postal_code, city, province, email')
@@ -50,8 +54,13 @@ export async function prepareCharge(client: SupabaseClient, tenantId: string) {
         'La facturación de esta dirección necesita revisión. No se ha iniciado ningún cobro.',
     }
 
+  const { data: mode, error: modeError } = await admin.rpc('ordinary_subscription_mode')
+  if (modeError || (mode !== 'ready' && mode !== 'legacy')) {
+    return { message: 'La emisión de facturas no está preparada. No se ha iniciado ningún cobro.' }
+  }
+  if (mode === 'ready') return { profile, invoiceMode: 'ready' }
   const { status } = await requestBackoffice({ action: 'prepare', tenantId, recipient: profile })
-  if (status === 'ready') return { profile }
+  if (status === 'ready') return { profile, invoiceMode: 'legacy' }
   if (status === 'fiscal_identity_invalid') {
     return {
       message: 'La AEAT no ha validado el NIF y la razón social. Revisa los datos fiscales.',

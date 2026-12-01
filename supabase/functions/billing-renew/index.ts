@@ -48,16 +48,17 @@ Deno.serve(async (request) => {
       methodBlocked++
       continue
     }
-    const prepared = await prepareCharge(admin, row.tenant_id)
+    const prepared = await prepareCharge(admin, row.tenant_id, admin)
     if (!prepared.profile) {
       fiscalBlocked++
       continue
     }
     const order = newMerchantOrder()
-    const { data: amount, error } = await admin.rpc('reserve_subscription_invoice_payment', {
+    const { data: amount, error } = await admin.rpc('reserve_subscription_payment_in_mode', {
       p_tenant: row.tenant_id,
       p_order: order,
       p_recipient: prepared.profile,
+      p_invoice_mode: prepared.invoiceMode,
       p_actor: null,
       p_action: 'renewal',
       p_plan: null,
