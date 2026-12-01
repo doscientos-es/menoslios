@@ -2,7 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
-## 2026-12-01 — v0.0.73
+## 2026-12-01 — v0.0.74
+
+### Correcciones
+
+- Unifica la topbar y compacta las vistas de jornada (DEV-159)
+
+## 2026-11-30 — v0.0.73
 
 ### Correcciones
 

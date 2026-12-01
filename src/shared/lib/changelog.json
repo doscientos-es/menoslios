@@ -1,8 +1,30 @@
 {
   "releases": [
     {
-      "version": "0.0.73",
+      "version": "0.0.74",
       "date": "2026-12-01",
+      "title": "v0.0.74",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Unifica la topbar y compacta las vistas de jornada (DEV-159)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "42bdfdc1dd5b073c5af4da88d7f8a4f12be68711",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Unifica la topbar y compacta las vistas de jornada (DEV-159)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.73",
+      "date": "2026-11-30",
       "title": "v0.0.73",
       "sections": [
         {
