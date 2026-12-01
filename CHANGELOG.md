@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.75
+
+### Correcciones
+
+- Destaca las visitas y los partes del día (DEV-160)
+
 ## 2026-12-01 — v0.0.74
 
 ### Correcciones

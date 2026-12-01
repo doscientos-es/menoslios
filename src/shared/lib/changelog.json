@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.75",
+      "date": "2026-12-01",
+      "title": "v0.0.75",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Destaca las visitas y los partes del día (DEV-160)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c2af581b98cd3c61e9eb3329ecc78ef356051e3c",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Destaca las visitas y los partes del día (DEV-160)"
+        }
+      ]
+    },
+    {
       "version": "0.0.74",
       "date": "2026-12-01",
       "title": "v0.0.74",
