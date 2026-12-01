@@ -5,9 +5,13 @@ import { CatalogPage } from '@/features/catalog'
 
 export const Route = createFileRoute('/catalogo')({
   beforeLoad: requirePermission('catalog:read'),
-  validateSearch: (search: Record<string, unknown>): { q?: string; precio?: 'cero' } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q?: string; precio?: 'cero' | 'sin-precio' } => ({
     ...(typeof search.q === 'string' && search.q.trim() ? { q: search.q.slice(0, 120) } : {}),
-    ...(search.precio === 'cero' ? { precio: 'cero' as const } : {}),
+    ...(search.precio === 'cero' || search.precio === 'sin-precio'
+      ? { precio: search.precio }
+      : {}),
   }),
   component: CatalogPage,
 })

@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.77
+
+### Nuevas funciones
+
+- Muestra trabajos pendientes de facturar y sus borradores (DEV-161)
+
 ## 2026-12-01 — v0.0.76
 
 ### Nuevas funciones

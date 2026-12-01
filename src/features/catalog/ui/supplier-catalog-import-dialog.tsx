@@ -110,7 +110,7 @@ export function SupplierCatalogImportDialog({
       title="Importar un PDF de OBRAMAT"
       description={
         reviewing
-          ? 'Elige qué materiales guardar y ponles tu precio de venta.'
+          ? 'Elige qué materiales guardar. Puedes poner el precio de venta ahora o al presupuestar.'
           : 'Usa una factura o un presupuesto descargado de tu cuenta de OBRAMAT.'
       }
       submitLabel={
@@ -208,7 +208,7 @@ export function SupplierCatalogImportDialog({
                         htmlFor={`${formId}-price-${row.id}`}
                         className="grid gap-1 text-xs font-medium"
                       >
-                        Precio de venta · €/unidad sin IVA
+                        Precio de venta (opcional) · €/unidad sin IVA
                         <Input
                           id={`${formId}-price-${row.id}`}
                           aria-label={`Precio de venta de ${row.name}`}
@@ -216,7 +216,7 @@ export function SupplierCatalogImportDialog({
                           inputMode="decimal"
                           maxLength={20}
                           autoComplete="off"
-                          placeholder="0,00"
+                          placeholder="Sin precio"
                           onChange={(event) => update(row.id, { salePrice: event.target.value })}
                         />
                       </label>

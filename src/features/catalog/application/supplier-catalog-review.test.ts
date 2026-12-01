@@ -17,7 +17,9 @@ describe('supplier catalog review', () => {
     if (!row) throw new Error('test fixture')
     expect(row.salePrice).toBe('')
     expect(prepareSupplierReview([row], []).items).toEqual([])
-    expect(prepareSupplierReview([{ ...row, selected: true }], []).errors.size).toBe(1)
+    expect(
+      prepareSupplierReview([{ ...row, selected: true }], []).items[0]?.unitPriceCents,
+    ).toBeNull()
     const result = prepareSupplierReview([{ ...row, selected: true, salePrice: '9,50' }], [])
     expect(result.items).toEqual([
       {

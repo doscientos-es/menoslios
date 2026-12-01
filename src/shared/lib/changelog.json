@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.77",
+      "date": "2026-12-01",
+      "title": "v0.0.77",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Muestra trabajos pendientes de facturar y sus borradores (DEV-161)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "3cf1046f296897b5ad4cb6a6c801929ca4d1ac7f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Muestra trabajos pendientes de facturar y sus borradores (DEV-161)"
+        }
+      ]
+    },
+    {
       "version": "0.0.76",
       "date": "2026-12-01",
       "title": "v0.0.76",

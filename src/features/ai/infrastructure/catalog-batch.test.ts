@@ -116,6 +116,24 @@ describe('catalogue batch proposals', () => {
     )
   })
 
+  it('creates materials without a price and excludes them from percentage updates', async () => {
+    const db = database([null, [{ ...raw('unknown'), unit_price_cents: null }, raw('free', 0)]])
+    await createMaterials(
+      db.client,
+      'tenant',
+      [{ name: 'Pendiente', sku: 'REF-1', category: null, unit: 'ud', unitPriceCents: null }],
+      [],
+    )
+    expect(db.calls[0]?.body).toMatchObject([{ sku: 'REF-1', unit_price_cents: null }])
+    expect(
+      planPriceChanges(await loadCatalog(db.client, 'tenant'), {
+        basisPoints: 200,
+        kind: 'all',
+        category: null,
+      }).map(({ item, newPrice }) => [item.id, newPrice]),
+    ).toEqual([['free', 0]])
+  })
+
   it('stops at a stale row and reports the confirmed partial result', async () => {
     const db = database([[raw('a'), raw('b'), raw('c')], [{ id: 'a' }], []])
     const changes = planPriceChanges(await loadCatalog(db.client, 'tenant'), {
