@@ -396,6 +396,10 @@ const products = [
           .waitFor()
         assert.ok(await page.getByRole('button', { name: 'Pagar con Redsys' }).isDisabled())
         assert.equal(paymentAttempts, 0)
+        if (process.env.FISCAL_BROWSER_TEST === '1') {
+          await page.setViewportSize({ width: 390, height: 740 })
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        }
         if (!(await field.isVisible())) await fiscalDetails.click()
         await territory.selectOption('mainland')
         await page.getByRole('button', { name: 'Guardar datos fiscales' }).click()
@@ -407,6 +411,12 @@ const products = [
     }
     await submit(true)
     assert.equal(paymentAttempts, 1)
+    if (process.env.FISCAL_BROWSER_TEST === '1') {
+      process.stdout.write(
+        'PASS: fiscal territory selection, postal suggestion, blocked conflicts and regions, and checkout only after correction (desktop to mobile).\n',
+      )
+      return
+    }
     await page.goto(origin + '/presupuestos?pago=ok')
     await page.getByRole('heading', { name: 'Estamos comprobando el pago' }).waitFor()
     assert.equal(businessRequests, 0)

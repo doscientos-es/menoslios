@@ -98,6 +98,8 @@ que emite la empresa.
   de herramientas separada. El guion abre Chromium, prueba el alta, declina y confirma
   pagos de ficción, verifica la firma de agenda, materializa el resultado en PGlite y
   confirma el acceso de cortesía por separado. No necesita credenciales ni Docker.
+  Con `FISCAL_BROWSER_TEST=1` comprueba solo la elección, el bloqueo y la corrección
+  del territorio hasta el paso de confirmación de pago simulado.
 
 ## Menoslios: alta CRM y contexto para Gerard
 
