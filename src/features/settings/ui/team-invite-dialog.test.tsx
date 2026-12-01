@@ -138,7 +138,9 @@ describe('team invitation dialog', () => {
     field.mock.calls.find(([props]) => props.label === 'Correo')?.[0].onChange('ana@example.com')
     render()
     expect(dialogProps().submitDisabled).toBe(true)
-    field.mock.calls.find(([props]) => props.label === 'DNI')?.[0].onChange('12345678Z')
+    field.mock.calls
+      .find(([props]) => props.label === 'DNI u otro documento')?.[0]
+      .onChange('12345678Z')
     render()
     expect(dialogProps().submitDisabled).toBe(false)
     expect(dialogProps().isDirty).toBe(true)

@@ -418,7 +418,9 @@ describe('acceso a la aprobación del presupuesto', () => {
       expect(html).not.toContain('Resumen económico')
       expect(html).not.toContain('Descuento global')
       expect(html).not.toContain('Sin descuento')
-      expect(html).not.toContain('Base imponible')
+      expect(html.match(/Base imponible/g)).toHaveLength(1)
+      expect(html.match(/IVA 21%/g)).toHaveLength(1)
+      expect(html.match(/Total calculado/g)).toHaveLength(1)
     },
   )
 
