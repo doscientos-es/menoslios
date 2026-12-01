@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 import { maxChatAudioBytes } from '../../src/features/ai/domain/chat-attachment-limits'
-import { transcribeChatAudio } from './chat-transcription'
+import { transcribeChatAudio, transcribeChatDictation } from './chat-transcription'
 
 it('sends one bounded multipart WAV request to the configured OpenAI project', async () => {
   const wav = Buffer.alloc(44 + 32_000)
@@ -40,4 +40,86 @@ it('rejects oversized recordings and handles provider failures without exposing 
     'audio_transcription_failed',
   )
   expect(fetcher).toHaveBeenCalledOnce()
+})
+
+it('uses the same configured Gemini model with an audio-only, token-bounded request', async () => {
+  const wav = Buffer.alloc(44 + 32_000, 1)
+  const config = {
+    provider: 'google' as const,
+    model: 'gemini-3.1-flash-lite',
+    apiKey: 'fixture',
+  }
+  const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+    const endpoint = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
+    expect(endpoint).toMatch(
+      /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.1-flash-lite:/,
+    )
+    if (typeof init?.body !== 'string') throw new Error('Missing provider request body')
+    const input = JSON.parse(init.body)
+    const generation = input.generateContentRequest ?? input
+    expect(generation.contents[0].parts).toEqual([
+      { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } },
+    ])
+    expect(generation).not.toHaveProperty('tools')
+    expect(generation).not.toHaveProperty('tenantId')
+    if (endpoint.endsWith(':countTokens')) return Response.json({ totalTokens: 100 })
+    expect(endpoint).toMatch(/:generateContent$/)
+    return Response.json({
+      candidates: [
+        {
+          finishReason: 'STOP',
+          content: { role: 'model', parts: [{ text: '{"text":"Cambia el filtro."}' }] },
+        },
+      ],
+    })
+  })
+  const signal = new AbortController().signal
+  await expect(transcribeChatDictation(wav, config, signal, fetcher)).resolves.toBe(
+    'Cambia el filtro.',
+  )
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+it('uses the established OpenAI transcription route for the configured OpenAI project', async () => {
+  const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+    expect(url).toBe('https://api.openai.com/v1/audio/transcriptions')
+    if (!(init?.body instanceof FormData)) throw new Error('Missing audio request form')
+    expect(init.body.get('model')).toBe('gpt-transcribe')
+    return Response.json({ text: 'Revisé la toma.' })
+  })
+  await expect(
+    transcribeChatDictation(
+      Buffer.alloc(100),
+      { provider: 'openai', model: 'fixture-chat', apiKey: 'fixture' },
+      new AbortController().signal,
+      fetcher,
+    ),
+  ).resolves.toBe('Revisé la toma.')
+  expect(fetcher).toHaveBeenCalledOnce()
+})
+
+it('limits cloud transcription to a provider deadline and does not leak its error', async () => {
+  const timer = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timer.signal)
+  const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+    return new Promise((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+      timer.abort(new Error('provider secret details'))
+    })
+  })
+  try {
+    await expect(
+      transcribeChatDictation(
+        Buffer.alloc(100),
+        { provider: 'openai', model: 'fixture', apiKey: 'fixture' },
+        new AbortController().signal,
+        fetcher,
+      ),
+    ).rejects.toThrow(/^audio_transcription_failed$/)
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(8_000)
+    expect(fetcher).toHaveBeenCalledOnce()
+  } finally {
+    timeout.mockRestore()
+  }
 })

@@ -18,15 +18,17 @@ vi.mock('@doscientos/ui', () => ({
     return <button disabled={props.isDisabled}>{props.children}</button>
   },
   Input: () => null,
+  buttonVariants: () => '',
   toast: { error: mocks.error },
 }))
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQuery: () => ({ data: undefined, isPending: false }),
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/facturas">{children}</a>,
 }))
-vi.mock('@/features/auth', () => ({ useSession: () => ({ role: 'admin' }) }))
+vi.mock('@/features/auth', () => ({ useSession: () => ({ role: 'admin' }), can: () => true }))
 vi.mock('@/features/invoices/application/invoice-draft-actions', () => ({
   createMilestoneInvoiceDraft: vi.fn(),
 }))

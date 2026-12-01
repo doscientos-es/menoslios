@@ -3,13 +3,19 @@ import { ArrowUpRight, FileText, MagnifyingGlass, Package, Question } from '@pho
 import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 
-type Credits = { monthly_limit: number; monthly_used: number; extra_remaining: number }
+import type { AiCredits } from '../application/ai-access'
+
+const renewalDate = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'Europe/Madrid',
+})
 
 export function ChatCredits({
   credits,
   error,
 }: {
-  credits: Credits | null | undefined
+  credits: AiCredits | null | undefined
   error: boolean
 }) {
   const remaining = credits ? Math.max(0, credits.monthly_limit - credits.monthly_used) : 0
@@ -31,6 +37,14 @@ export function ChatCredits({
             value={Math.min(remaining, Math.max(1, credits.monthly_limit))}
             className="bg-muted [&::-moz-progress-bar]:bg-primary/70 [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary/70 mt-1.5 block h-1 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
           />
+          {credits.renews_at ? (
+            <p className="text-muted-foreground mt-1 text-xs">
+              Se renueva el{' '}
+              <time dateTime={credits.renews_at}>
+                {renewalDate.format(new Date(credits.renews_at))}
+              </time>
+            </p>
+          ) : null}
         </div>
       ) : (
         <span className="text-muted-foreground flex-1 text-xs">
@@ -39,7 +53,7 @@ export function ChatCredits({
       )}
       <details className="contents">
         <summary
-          aria-label="Información sobre el asistente y las solicitudes"
+          aria-label="Información sobre Lía y las solicitudes"
           className="text-muted-foreground hover:bg-muted focus-visible:ring-ring flex size-8 cursor-pointer list-none items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
         >
           <Question aria-hidden="true" className="size-4" />
@@ -51,8 +65,8 @@ export function ChatCredits({
             Continuar tras una búsqueda puede consumir otra.
           </p>
           <p>
-            Las propuestas se revisan antes de aplicarse. Tras completar una acción, el asistente
-            puede iniciar un contexto nuevo; los mensajes siguen visibles.
+            Las propuestas se revisan antes de aplicarse. Tras completar una acción, Lía puede
+            iniciar un contexto nuevo; los mensajes siguen visibles.
           </p>
         </div>
       </details>
@@ -65,11 +79,13 @@ export function ChatWelcome({
   clients,
   estimates,
   inventory,
+  workBilling = false,
 }: {
   onSuggest: (prompt: string) => void
   clients: boolean
   estimates: boolean
   inventory: boolean
+  workBilling?: boolean
 }) {
   const suggestions = [
     ...(clients
@@ -90,6 +106,15 @@ export function ChatWelcome({
           },
         ]
       : []),
+    ...(workBilling
+      ? [
+          {
+            label: 'Dime qué falta para facturar',
+            prompt: 'Dime qué falta para facturar los trabajos terminados.',
+            icon: FileText,
+          },
+        ]
+      : []),
     ...(inventory
       ? [
           {
@@ -102,7 +127,7 @@ export function ChatWelcome({
   ]
   return (
     <div className="flex min-h-full flex-col justify-center py-6">
-      <h3 className="text-xl font-semibold tracking-tight">¿Qué necesitas hacer?</h3>
+      <h3 className="text-xl font-semibold tracking-tight">¿En qué te echo una mano?</h3>
       {suggestions.length ? (
         <div className="mt-6 grid gap-2">
           {suggestions.map(({ label, prompt, icon: Icon }) => (
@@ -134,7 +159,15 @@ export function ChatActivity({ children }: { children: ReactNode }) {
   )
 }
 
-export function ChatMessage({ text, user }: { text: string; user: boolean }) {
+export function ChatMessage({
+  text,
+  user,
+  streaming = false,
+}: {
+  text: string
+  user: boolean
+  streaming?: boolean
+}) {
   if (user)
     return (
       <div className="bg-primary text-primary-foreground ml-auto max-w-[90%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap">
@@ -146,6 +179,13 @@ export function ChatMessage({ text, user }: { text: string; user: boolean }) {
       <ReactMarkdown skipHtml disallowedElements={['img']} unwrapDisallowed>
         {text}
       </ReactMarkdown>
+      {streaming && text ? (
+        <span
+          aria-hidden="true"
+          data-streaming-cursor=""
+          className="bg-primary/70 ml-0.5 inline-block h-3 w-1 rounded-full align-middle motion-safe:animate-pulse"
+        />
+      ) : null}
     </div>
   )
 }

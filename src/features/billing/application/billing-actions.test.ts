@@ -46,6 +46,22 @@ describe('describeSubscription', () => {
     expect(describeSubscription({ ...expired, is_complimentary: false }).canWrite).toBe(false)
   })
 
+  it('ends external access even if the cron has not changed the billing status', () => {
+    const external = {
+      ...expired,
+      platform_access_mode: 'external',
+      subscription_status: 'active',
+      is_complimentary: false,
+      cancel_at_period_end: true,
+    }
+    expect(
+      describeSubscription({ ...external, current_period_end: '2099-01-01T00:00:00Z' }),
+    ).toMatchObject({ externalBilling: true, canWrite: true })
+    expect(
+      describeSubscription({ ...external, current_period_end: '2020-01-01T00:00:00Z' }),
+    ).toMatchObject({ externalBilling: true, canWrite: false })
+  })
+
   it('never grants access from a legacy trial date', () => {
     expect(
       describeSubscription({

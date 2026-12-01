@@ -50,6 +50,7 @@ import {
 } from '../domain/estimate-follow-up'
 import type { EstimatePurpose } from '../domain/new-estimate'
 import { EstimateFormatPicker } from './estimate-format-picker'
+import { EstimateRowsLoading } from './estimate-loading'
 
 const estimateColumns = [
   { id: 'number', label: 'Nº' },
@@ -351,12 +352,14 @@ export function EstimateListPage() {
               : ''}
           </p>
         ) : null}
-        <output aria-live="polite" className="text-muted-foreground ml-auto text-sm tabular-nums">
-          {filteredEstimateCount} {filteredEstimateCount === 1 ? 'presupuesto' : 'presupuestos'}
-        </output>
+        {estimateQuery.data ? (
+          <output aria-live="polite" className="text-muted-foreground ml-auto text-sm tabular-nums">
+            {filteredEstimateCount} {filteredEstimateCount === 1 ? 'presupuesto' : 'presupuestos'}
+          </output>
+        ) : null}
       </div>
 
-      {estimateQuery.isPending ? <output aria-live="polite">Cargando presupuestos…</output> : null}
+      {estimateQuery.isPending ? <EstimateRowsLoading /> : null}
       {estimateQuery.isError ? (
         <p role="alert" className="text-destructive text-sm">
           No se pudieron cargar los presupuestos. Vuelve a intentarlo.

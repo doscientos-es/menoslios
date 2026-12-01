@@ -2,6 +2,284 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.88
+
+### Nuevas funciones
+
+- Add validation for client identifiers and improve form handling
+
+## 2026-12-01 — v0.0.87
+
+### Nuevas funciones
+
+- Complete Abaco workflow improvements
+- Enhance vacation management and coverage UI components
+
+## 2026-12-01 — v0.0.86
+
+### Nuevas funciones
+
+- Add new iso.svg image asset
+
+## 2026-12-01 — v0.0.85
+
+### Nuevas funciones
+
+- DEV-174: permite elegir el territorio fiscal de la suscripción (#155)
+
+## 2026-12-01 — v0.0.84
+
+### Correcciones
+
+- Renueva los créditos de Lía desde su activación (#154)
+
+## 2026-12-01 — v0.0.83
+
+### Nuevas funciones
+
+- Desglosa y permite configurar el plan en la página de precios (#153)
+- DEV-168: permite probar el alta con Redsys sin cobro real (#150)
+
+## 2026-12-01 — v0.0.82
+
+### Nuevas funciones
+
+- DEV-170: ordena la ficha de trabajador (#151)
+
+### Correcciones
+
+- Recupera la apertura de Lía tras una actualización (#152)
+
+## 2026-12-01 — v0.0.81
+
+### Correcciones
+
+- Guarda el DNI al invitar trabajadores (#149)
+
+## 2026-12-01 — v0.0.80
+
+### Nuevas funciones
+
+- Agrupa en Otros los módulos ocultos de la barra lateral (DEV-167) (#148)
+
+### Correcciones
+
+- Amplía a 30 segundos el audio de Lía (#147)
+
+## 2026-12-01 — v0.0.79
+
+### Nuevas funciones
+
+- Permite importar facturas de Leroy Merlin al catálogo (DEV-165) (#146)
+
+## 2026-12-01 — v0.0.78
+
+### Nuevas funciones
+
+- Importa materiales de un PDF de OBRAMAT (DEV-163)
+- Permite artículos sin precio y pide el importe en la partida (DEV-164)
+- Permite artículos sin precio y pide el importe en la partida (DEV-164)
+- Importa materiales de un PDF de OBRAMAT (DEV-163)
+
+### Correcciones
+
+- Permite importar materiales sin precio de venta (DEV-163)
+- Enlaza las etiquetas de la importación PDF (DEV-163)
+
+## 2026-12-01 — v0.0.77
+
+### Nuevas funciones
+
+- Muestra trabajos pendientes de facturar y sus borradores (DEV-161)
+
+## 2026-12-01 — v0.0.76
+
+### Nuevas funciones
+
+- Prepara partes con voz y fotos con Lía (DEV-162)
+
+## 2026-12-01 — v0.0.75
+
+### Correcciones
+
+- Destaca las visitas y los partes del día (DEV-160)
+
+## 2026-12-01 — v0.0.74
+
+### Correcciones
+
+- Unifica la topbar y compacta las vistas de jornada (DEV-159)
+
+## 2026-11-30 — v0.0.73
+
+### Correcciones
+
+- Mantiene el layout al abrir un presupuesto
+
+## 2026-11-30 — v0.0.72
+
+### Nuevas funciones
+
+- Mejora las fichas de clientes en Lía (#137)
+- Consolidate client import options
+
+### Correcciones
+
+- Conserva el traspaso de presupuesto de Lía
+- Ensancha el menú de adjuntos de Lía
+- Recupera la apertura de Lía sin recargar
+
+## 2026-11-30 — v0.0.71
+
+### Nuevas funciones
+
+- Import Google contacts in a dialog
+
+## 2026-11-30 — v0.0.70
+
+### Nuevas funciones
+
+- Enhance UI with footer and import options
+
+## 2026-11-30 — v0.0.69
+
+### Nuevas funciones
+
+- Refactor navigation structure and add tests
+- Implement account menu component for user actions
+- Enhance AI test settings UI with new components
+- Enhance user account menu with company switching options
+
+### Correcciones
+
+- Allow contacts authentication on Cloudflare
+
+## 2026-11-30 — v0.0.68
+
+### Nuevas funciones
+
+- Simplify Google Contacts selection
+
+## 2026-11-30 — v0.0.67
+
+### Correcciones
+
+- Allow Google Contacts requests with no-referrer
+
+## 2026-11-30 — v0.0.66
+
+### Nuevas funciones
+
+- Agenda diaria móvil y avisos verificados (#131)
+- La visita y el parte primero en Mi jornada (#133)
+- Prioriza el siguiente paso en oficina (#134)
+- Permitir contratar hasta 1.000 plazas (DEV-148) (#130)
+- Presenta presupuestos claros y revisables en Lía (#132)
+
+## 2026-11-30 — v0.0.65
+
+### Correcciones
+
+- Desbloquea planear desde presupuestos aceptados (#129)
+
+## 2026-11-30 — v0.0.64
+
+### Nuevas funciones
+
+- Aclara y amplía la búsqueda de Lía (#128)
+
+## 2026-11-30 — v0.0.63
+
+### Correcciones
+
+- Usa el logo oficial de Contactos de Google (#127)
+
+## 2026-11-30 — v0.0.62
+
+### Nuevas funciones
+
+- Alta manual, cortesía y suscripción actual (DEV-138) (#121)
+
+### Correcciones
+
+- Verifica la versión antes de recargar una ruta (#126)
+
+## 2026-11-30 — v0.0.61
+
+### Nuevas funciones
+
+- DEV-142: referencias únicas y editables en el catálogo (#124)
+
+### Correcciones
+
+- Muestra Contactos de Google en Integraciones (#125)
+
+## 2026-11-30 — v0.0.60
+
+### Correcciones
+
+- Conserva las propuestas al continuar el chat (#122)
+
+## 2026-11-30 — v0.0.59
+
+### Nuevas funciones
+
+- DEV-140: hacer accionables las partidas de presupuesto que propone Lía (#123)
+
+## 2026-11-30 — v0.0.58
+
+### Nuevas funciones
+
+- Ofrece dictado con IA cuando el local no funciona (#120)
+
+## 2026-11-30 — v0.0.57
+
+### Nuevas funciones
+
+- Importar clientes seleccionados desde Google Contacts (#118)
+
+### Correcciones
+
+- Mantiene visibles las barras del gráfico al interactuar (#119)
+
+## 2026-11-30 — v0.0.56
+
+### Correcciones
+
+- Fija la cuota anual en 348 euros (#117)
+
+## 2026-11-30 — v0.0.55
+
+### Correcciones
+
+- Respuesta visual del micrófono y del dictado (#116)
+
+## 2026-11-30 — v0.0.54
+
+### Nuevas funciones
+
+- Presenta a Lía en la app (#114)
+- Dictado en directo con subtítulos en el chat (#111)
+- Abre el asistente al instante en un panel lateral (#113)
+
+### Correcciones
+
+- Simplifica la cabecera y la personalización en Inicio (#115)
+- Abre la cámara del escritorio desde el chat (#112)
+
+## 2026-11-30 — v0.0.53
+
+### Nuevas funciones
+
+- Update additional person pricing and clarify offer details
+- Update standard plan pricing to 39 EUR monthly
+
+## 2026-11-30 — v0.0.52
+
+### Correcciones
+
+- Arreglar adjuntos y streaming del asistente (#110)
+
 ## 2026-11-30 — v0.0.51
 
 ### Nuevas funciones

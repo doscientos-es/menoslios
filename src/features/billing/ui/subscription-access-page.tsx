@@ -20,7 +20,7 @@ export function SubscriptionAccessPage() {
   const tenantId = session?.tenantId ?? ''
   const subscription = useQuery({
     ...subscriptionQuery(tenantId),
-    enabled: Boolean(tenantId && session?.role === 'admin'),
+    enabled: Boolean(tenantId),
   })
   if (!session || !tenantId) return null
   const companyName =
@@ -35,8 +35,20 @@ export function SubscriptionAccessPage() {
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Activa tu suscripción</h1>
-        <p>Para utilizar {companyName}, un administrador debe activar un plan.</p>
+        {subscription.data?.externalBilling ? (
+          <>
+            <h1 className="text-2xl font-semibold">Revisa el acceso de la empresa</h1>
+            <p>
+              {companyName} se gestiona con facturación externa. Contacta con soporte si no puedes
+              entrar.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-2xl font-semibold">Activa tu suscripción</h1>
+            <p>Para utilizar {companyName}, un administrador debe activar un plan.</p>
+          </>
+        )}
       </header>
       {session.role === 'admin' ? (
         <>
@@ -49,9 +61,9 @@ export function SubscriptionAccessPage() {
             referralView={search.tab === 'plan' && search.seccion === 'referidos'}
           />
         </>
-      ) : (
+      ) : !subscription.data?.externalBilling ? (
         <p>Pide a un administrador de la empresa que active la suscripción.</p>
-      )}
+      ) : null}
       {session.companies.length > 1 ? (
         <div className="space-y-2">
           <p className="font-medium">Cambiar de empresa</p>

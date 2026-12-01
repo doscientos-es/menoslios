@@ -1,8 +1,9 @@
 import { Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
 import {
-  CalendarBlankIcon,
+  CaretDownIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  DownloadSimpleIcon,
   ClockIcon,
   MapPinIcon,
   NotePencilIcon,
@@ -25,6 +26,7 @@ import { calendarDate, moveDays, todayInMadrid } from '@/shared/lib/date-range'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
 import { WorkerLoading, WorkerState } from '@/shared/ui/worker-state'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { visitEvidenceAnchor, type EvidenceKind } from '../application/pending-visit-evidence'
 import { listAssignedVisitArrivals } from '../application/staff-arrival-actions'
@@ -43,13 +45,26 @@ import {
   listenForWorkerPackChange,
   preparedDayFromPack,
   readWorkerOfflinePack,
+  readWorkerOfflinePackOptions,
   removeWorkerOfflinePack,
   requestWorkerNotificationPermission,
   saveWorkerOfflinePack,
   updateWorkerOfflinePackOptions,
 } from '../application/worker-offline-pack'
+import {
+  readPendingWorkerVisitCompletion,
+  removePendingWorkerVisitCompletion,
+  retryPendingWorkerVisitCompletion,
+  savePendingWorkerVisitCompletion,
+  type PendingWorkerVisitCompletion,
+  workerVisitCompletionKey,
+} from '../application/worker-visit-completion-queue'
 import type { CalendarVisitLink } from '../domain/calendar-visit-link'
-import { nextAssignedVisit } from '../domain/next-assigned-visit'
+import {
+  activeAssignedVisit,
+  localVisitDay,
+  nextAssignedVisit,
+} from '../domain/next-assigned-visit'
 import { visitCanPrepareDelay } from '../domain/visit-delay-notice'
 import {
   visitReportReviewAnchor,
@@ -57,6 +72,7 @@ import {
 } from '../domain/visit-report-close-review'
 import { MyVisitsCalendar } from './my-visits-calendar'
 import { useWorkerOfflineOutbox } from './use-worker-offline-outbox'
+import { useWorkerVisitCompletionOutbox } from './use-worker-visit-completion-outbox'
 import { groupVisitsByContractDay } from './visit-calendar-groups'
 import { VisitReportCloseReview } from './visit-report-close-review'
 import { VisitReportEditor } from './visit-report-editor'
@@ -64,10 +80,11 @@ import { VisitSwapsPanel } from './visit-swaps-panel'
 import { WorkerAgendaChangeNotices } from './worker-agenda-change-notices'
 import { WorkerBatchPaperReports } from './worker-batch-paper-reports'
 import { WorkerClosedVisitHistory } from './worker-closed-visit-history'
-import { WorkerNextVisit } from './worker-next-visit'
+import { WorkerDayHighlight } from './worker-next-visit'
 import { WorkerPaperReport } from './worker-paper-report'
 import { WorkerPendingEvidence } from './worker-pending-evidence'
 import { WorkerPendingReports } from './worker-pending-reports'
+import { WorkerPendingVisitCompletions } from './worker-pending-visit-completions'
 import { WorkerVisitArrival } from './worker-visit-arrival'
 import { WorkerVisitDelayNotice } from './worker-visit-delay-notice'
 import { WorkerVisitStatus } from './worker-visit-status'
@@ -81,6 +98,18 @@ const longDay = new Intl.DateTimeFormat('es-ES', {
 
 const visitAnchor = (id: string) => `worker-visit-${id}`
 const reportAnchor = (id: string) => `worker-report-${id}`
+type ReportSection = EvidenceKind | VisitReportReviewSection
+
+function isTransientVisitTransitionFailure(error: unknown) {
+  return /failed to fetch|network error|network request failed|load failed|connection|timed out|timeout|networkerror/i.test(
+    error instanceof Error ? error.message : String(error),
+  )
+}
+
+function sectionAnchor(id: string, section?: ReportSection) {
+  if (section === 'checklist' || section === 'notes') return visitReportReviewAnchor(id, section)
+  return section ? visitEvidenceAnchor(id, section) : reportAnchor(id)
+}
 
 function focusSection(anchor: string) {
   const target = document.getElementById(anchor)
@@ -95,6 +124,14 @@ const dayViews = [
   ['evidence', 'Envíos'],
 ] as const
 type DayView = (typeof dayViews)[number][0]
+
+const dayStatusLabels = [
+  ['in_progress', 'En curso'],
+  ['scheduled', 'Planificadas'],
+  ['completed', 'Completadas'],
+  ['skipped', 'Omitidas'],
+  ['canceled', 'Canceladas'],
+] as const satisfies readonly (readonly [VisitSummary['status'], string])[]
 
 const taskStatusLabels = {
   pending: 'Pendiente',
@@ -115,16 +152,25 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     return saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null
   }
   const [stored, setStored] = useState(loadStored)
+  const storedOptions = userId && tenantId ? readWorkerOfflinePackOptions(userId, tenantId) : null
   const [retainCopy, setRetainCopy] = useState(Boolean(stored))
-  const [autoSend, setAutoSend] = useState(stored?.autoSend ?? false)
-  const [notifyOnReceipt, setNotifyOnReceipt] = useState(stored?.notifyOnReceipt ?? false)
+  const [autoSend, setAutoSend] = useState(stored?.autoSend ?? storedOptions?.autoSend ?? false)
+  const [notifyOnReceipt, setNotifyOnReceipt] = useState(
+    stored?.notifyOnReceipt ?? storedOptions?.notifyOnReceipt ?? false,
+  )
   const [notificationMessage, setNotificationMessage] = useState('')
   const [prepared, setPrepared] = useState<PreparedWorkerDay | null>(null)
   useEffect(
     () =>
       listenForWorkerPackChange(() => {
         const saved = readWorkerOfflinePack()
-        setStored(saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null)
+        const matchingPack =
+          saved && saved.tenantId === tenantId && saved.userId === userId ? saved : null
+        const preferences =
+          tenantId && userId ? readWorkerOfflinePackOptions(userId, tenantId) : null
+        setStored(matchingPack)
+        setAutoSend(matchingPack?.autoSend ?? preferences?.autoSend ?? false)
+        setNotifyOnReceipt(matchingPack?.notifyOnReceipt ?? preferences?.notifyOnReceipt ?? false)
       }),
     [tenantId, userId],
   )
@@ -147,6 +193,7 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   const reportGuard = useRef<'saving' | 'unpersisted' | null>(null)
   const [openReportId, setOpenReportId] = useState<string | null>(null)
   const offlineDelivery = useWorkerOfflineOutbox(userId, tenantId, openReportId, online)
+  const completionOutbox = useWorkerVisitCompletionOutbox(userId, tenantId, openReportId, online)
   const [view, setView] = useState<DayView>('day')
   const dayOpen = view === 'day'
   const calendarOpen = view === 'calendar'
@@ -208,23 +255,31 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
       ? protocols.data.map((details) => [details.visit_id, details])
       : [],
   )
-  const previewNext = date === today && dayOpen && visits.isSuccess
-  const nextToday = previewNext ? nextAssignedVisit(dayVisits, now) : undefined
+  const previewNext = date === today && dayOpen && (visits.isSuccess || !!offlineDay)
+  const activeVisit = dayOpen ? activeAssignedVisit(dayVisits) : undefined
+  const nextToday = previewNext && !activeVisit ? nextAssignedVisit(dayVisits, now) : undefined
   const futureVisits = useQuery({
     queryKey: ['my-visits', tenantId, 'next', today, userId],
-    enabled: Boolean(tenantId && previewNext && !nextToday),
+    enabled: Boolean(tenantId && online && previewNext && !activeVisit && !nextToday),
     queryFn: () => {
       if (!tenantId) throw new Error('Selecciona una empresa.')
       return listMyVisits(tenantId, moveDays(today, 1), moveDays(today, 7))
     },
   })
-  const nextVisit = previewNext
-    ? (nextToday ?? nextAssignedVisit(futureVisits.data ?? [], now))
-    : undefined
-  const completed = dayVisits.filter(({ status }) => status === 'completed').length
-  const activeVisits = dayVisits.filter(({ status }) => status === 'in_progress')
-  const activeVisit = activeVisits[0]
-  const scheduled = dayVisits.filter(({ status }) => status === 'scheduled').length
+  const featuredVisit =
+    activeVisit ??
+    (previewNext
+      ? (nextToday ?? (online ? nextAssignedVisit(futureVisits.data ?? [], now) : undefined))
+      : undefined)
+  const canStartFeatured = Boolean(
+    online && visits.isSuccess && featuredVisit && featuredVisit.id === nextToday?.id,
+  )
+  const featuredDay = featuredVisit ? localVisitDay(featuredVisit) : date
+  const hasDayData = visits.data !== undefined || offlineDay !== null
+  const dayStatusCounts = new Map<VisitSummary['status'], number>()
+  for (const { status } of dayVisits) {
+    dayStatusCounts.set(status, (dayStatusCounts.get(status) ?? 0) + 1)
+  }
   const hasVisitTasks = dayVisits.some((visit) => visit.work_order_id)
   const tasks = useQuery({
     queryKey: ['my-day-tasks', tenantId, date, userId, visits.data],
@@ -235,6 +290,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     },
   })
   const tasksByVisit = new Map(tasks.data?.map((entry) => [entry.visitId, entry.tasks]) ?? [])
+  const pendingCompletionsByVisit = new Map(
+    completionOutbox.pending.map((item) => [item.visitId, item]),
+  )
   const linkCompanyMismatch = Boolean(
     calendarVisit && tenantId && calendarVisit.empresa !== tenantId,
   )
@@ -311,14 +369,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     }
   }
 
-  function openReport(id: string, section?: EvidenceKind | VisitReportReviewSection) {
+  function openReport(id: string, section?: ReportSection) {
     if (openReportId !== id && !allowLeaveReport()) return
-    const anchor =
-      section === 'checklist' || section === 'notes'
-        ? visitReportReviewAnchor(id, section)
-        : section
-          ? visitEvidenceAnchor(id, section)
-          : reportAnchor(id)
+    const anchor = sectionAnchor(id, section)
     setOpenReportId(id)
     setFocusTarget(anchor)
     if (openReportId === id) focusSection(anchor)
@@ -328,16 +381,21 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     nextDate: string,
     contractId: string | null,
     visitId: string,
-    section?: EvidenceKind,
+    section?: ReportSection,
   ) {
     if (openReportId !== visitId && !allowLeaveReport()) return
     setDate(nextDate)
     setSelectedContractId(contractId)
     setOpenReportId(visitId)
-    const anchor = section ? visitEvidenceAnchor(visitId, section) : reportAnchor(visitId)
+    const anchor = sectionAnchor(visitId, section)
     setFocusTarget(anchor)
     setView('day')
-    if (nextDate === date && dayOpen && openReportId === visitId) {
+    if (
+      nextDate === date &&
+      dayOpen &&
+      selectedContractId === contractId &&
+      openReportId === visitId
+    ) {
       focusSection(anchor)
     }
   }
@@ -348,7 +406,8 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   }
 
   async function changeStatus(visit: VisitSummary, nextStatus: 'in_progress' | 'completed') {
-    if (!tenantId || !browserOnline() || !statusLock.acquire()) return
+    if (!tenantId || (nextStatus === 'in_progress' && !browserOnline()) || !statusLock.acquire())
+      return
     setBusyId(visit.id)
     setVisitError(null)
     try {
@@ -366,6 +425,51 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   ) {
     if (nextStatus === 'completed' && reportGuard.current && openReportId === visit.id) {
       statusProblem(visit.id, 'Termina de guardar el parte antes de completar la visita.')
+      return
+    }
+    if (
+      nextStatus === 'completed' &&
+      browserOnline() &&
+      session?.userId &&
+      readPendingWorkerVisitCompletion(workerVisitCompletionKey(session.userId, tenantId, visit.id))
+    ) {
+      statusProblem(
+        visit.id,
+        'Ya hay un cierre pendiente. Espera la sincronización o revísalo antes de continuar.',
+      )
+      return
+    }
+    const key = `${visit.id}:${nextStatus}:${visit.updated_at}`
+    let operationId = operations.current.get(key)
+    if (!operationId) {
+      operationId = crypto.randomUUID()
+      operations.current.set(key, operationId)
+    }
+    if (nextStatus === 'completed' && !browserOnline()) {
+      if (!session?.userId) {
+        statusProblem(visit.id, 'No se pudo identificar la sesión para guardar el cierre local.')
+        return
+      }
+      try {
+        savePendingWorkerVisitCompletion({
+          userId: session.userId,
+          tenantId,
+          visitId: visit.id,
+          visitDay: localVisitDay(visit),
+          expectedUpdatedAt: visit.updated_at,
+          operationId,
+        })
+        operations.current.delete(key)
+        setVisitError(null)
+        toast.success('Finalización guardada. Se sincronizará al recuperar conexión.')
+      } catch (error) {
+        statusProblem(
+          visit.id,
+          error instanceof Error
+            ? error.message
+            : 'No se pudo guardar la finalización en este dispositivo.',
+        )
+      }
       return
     }
     let startLocation: { latitude: number; longitude: number } | null = null
@@ -452,12 +556,6 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
       )
       return
     }
-    const key = `${visit.id}:${nextStatus}:${visit.updated_at}`
-    let operationId = operations.current.get(key)
-    if (!operationId) {
-      operationId = crypto.randomUUID()
-      operations.current.set(key, operationId)
-    }
     try {
       await transitionServiceVisit({
         tenantId,
@@ -472,6 +570,33 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
       await queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
       toast.success(nextStatus === 'completed' ? 'Visita completada' : 'Visita iniciada')
     } catch (error) {
+      if (
+        nextStatus === 'completed' &&
+        session?.userId &&
+        isTransientVisitTransitionFailure(error)
+      ) {
+        try {
+          savePendingWorkerVisitCompletion({
+            userId: session.userId,
+            tenantId,
+            visitId: visit.id,
+            visitDay: localVisitDay(visit),
+            expectedUpdatedAt: visit.updated_at,
+            operationId,
+          })
+          operations.current.delete(key)
+          toast.success('Sin respuesta del servidor. El cierre se reintentará al sincronizar.')
+          return
+        } catch (saveError) {
+          statusProblem(
+            visit.id,
+            saveError instanceof Error
+              ? saveError.message
+              : 'No se pudo conservar la finalización en este dispositivo.',
+          )
+          return
+        }
+      }
       statusProblem(
         visit.id,
         error instanceof Error
@@ -482,8 +607,50 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     }
   }
 
+  function openPendingCompletion(day: string, visitId: string) {
+    openVisit(day, null, visitId)
+  }
+
+  function retryPendingCompletion(item: PendingWorkerVisitCompletion) {
+    if (!retryPendingWorkerVisitCompletion(item)) {
+      toast.error('La finalización pendiente cambió. Actualiza la jornada e inténtalo de nuevo.')
+    }
+  }
+
+  function discardPendingCompletion(item: PendingWorkerVisitCompletion) {
+    if (!allowLeaveReport()) return
+    if (!removePendingWorkerVisitCompletion(item)) {
+      toast.error('La finalización pendiente cambió. Actualiza la jornada e inténtalo de nuevo.')
+      return
+    }
+    setDate(item.visitDay)
+    setSelectedContractId(null)
+    setOpenReportId(null)
+    setFocusTarget(visitAnchor(item.visitId))
+    setView('day')
+    setLinkedGroupDismissed(false)
+    void queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
+    toast.success('Cierre pendiente retirado. Comprueba el estado actualizado antes de cerrarla.')
+  }
+
   return (
     <div className="worker-page space-y-6">
+      <WorkspacePageHeading title="Mi jornada" />
+      <WorkspacePageTabs>
+        <fieldset className="workspace-view-switcher">
+          <legend className="sr-only">Vista de mi jornada</legend>
+          {dayViews.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => changeView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      </WorkspacePageTabs>
       {linkCompanyMismatch ? (
         <p role="alert">Esta visita pertenece a otra empresa. Cambia de empresa para verla.</p>
       ) : calendarVisit && calendarVisit.fecha === date && visits.isSuccess && !linkedVisit ? (
@@ -491,71 +658,115 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           No se encuentra esta visita en tu jornada. Puede haber cambiado de fecha o asignación.
         </p>
       ) : null}
-      <header className="worker-hero flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h1 className="worker-title">Mi jornada</h1>
-          <p className="text-muted-foreground text-sm">
-            Consulta tus visitas, cómo llegar y los partes de cada trabajo.
-          </p>
-        </div>
-        <div className="worker-day-controls">
-          <fieldset className="border-border bg-card grid grid-cols-2 rounded-lg border p-1 sm:flex">
-            <legend className="sr-only">Vista de mi jornada</legend>
-            {dayViews.map(([key, label]) => (
-              <Button
-                key={key}
-                size="sm"
-                className="min-h-11"
-                variant={view === key ? 'default' : 'ghost'}
-                aria-pressed={view === key}
-                onPress={() => changeView(key)}
-              >
-                {label}
-              </Button>
-            ))}
-          </fieldset>
-          {dayOpen ? (
-            <>
+      {dayOpen ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <time
+            dateTime={date}
+            className="text-muted-foreground block text-sm first-letter:uppercase"
+          >
+            {longDay.format(calendarDate(date))}
+          </time>
+          <div className="worker-day-controls">
+            <Button
+              variant="outline"
+              className="min-h-10"
+              onPress={() => goToDate(todayInMadrid())}
+            >
+              Hoy
+            </Button>
+            <div className="worker-day-picker">
               <Button
                 variant="outline"
-                className="min-h-10"
-                onPress={() => goToDate(todayInMadrid())}
+                className="size-10 p-0"
+                aria-label="Día anterior"
+                onPress={() => goToDate((current) => moveDays(current, -1))}
               >
-                Hoy
+                <CaretLeftIcon aria-hidden="true" />
               </Button>
-              <div className="worker-day-picker">
-                <Button
-                  variant="outline"
-                  className="size-10 p-0"
-                  aria-label="Día anterior"
-                  onPress={() => goToDate((current) => moveDays(current, -1))}
-                >
-                  <CaretLeftIcon aria-hidden="true" />
-                </Button>
-                <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
-                  <span className="sr-only">Día</span>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(event) => {
-                      if (event.target.value) goToDate(event.target.value)
-                    }}
-                    className="border-input bg-background h-10 w-full min-w-0 rounded-lg border px-3 py-2"
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  className="size-10 p-0"
-                  aria-label="Día siguiente"
-                  onPress={() => goToDate((current) => moveDays(current, 1))}
-                >
-                  <CaretRightIcon aria-hidden="true" />
-                </Button>
-              </div>
-            </>
-          ) : null}
+              <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
+                <span className="sr-only">Día</span>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(event) => {
+                    if (event.target.value) goToDate(event.target.value)
+                  }}
+                  className="border-input bg-background h-10 w-full min-w-0 rounded-lg border px-3 py-2"
+                />
+              </label>
+              <Button
+                variant="outline"
+                className="size-10 p-0"
+                aria-label="Día siguiente"
+                onPress={() => goToDate((current) => moveDays(current, 1))}
+              >
+                <CaretRightIcon aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
         </div>
-      </header>
+      ) : null}
+      {featuredVisit ? (
+        <WorkerDayHighlight
+          visit={featuredVisit}
+          today={today}
+          now={now}
+          busy={Boolean(busyId)}
+          error={visitError?.id === featuredVisit.id ? visitError.message : undefined}
+          recordsLocation={session?.role === 'user'}
+          onOpen={() => openVisit(featuredDay, featuredVisit.contract_id ?? null, featuredVisit.id)}
+          onStart={
+            canStartFeatured ? () => void changeStatus(featuredVisit, 'in_progress') : undefined
+          }
+          onReport={
+            activeVisit && tenantId && userId
+              ? (section) =>
+                  resumeReport(
+                    featuredDay,
+                    featuredVisit.contract_id ?? null,
+                    featuredVisit.id,
+                    section,
+                  )
+              : undefined
+          }
+        />
+      ) : null}
+      {dayOpen && (!online || offlineDelivery) ? (
+        <section
+          className="border-border bg-muted/50 space-y-1 rounded-lg border px-3 py-2 text-sm"
+          aria-label="Conexión y envíos"
+        >
+          {!online ? (
+            <p>
+              <strong>Sin conexión.</strong>{' '}
+              {visits.data
+                ? 'Mostrando la última agenda de esta pestaña.'
+                : offlineDay
+                  ? 'Mostrando la copia preparada de la jornada.'
+                  : 'No hay una agenda disponible para este día.'}{' '}
+              No se pueden iniciar visitas. Puedes guardar el cierre para sincronizarlo después.
+            </p>
+          ) : null}
+          {offlineDelivery ? (
+            <output className="block">
+              {offlineDelivery.received > 0
+                ? `${offlineDelivery.received} ${offlineDelivery.received === 1 ? 'parte recibido' : 'partes recibidos'} por la empresa. `
+                : ''}
+              {offlineDelivery.needsReview > 0
+                ? 'Quedan partes pendientes. Ábrelos para revisar o volver a intentar el envío.'
+                : ''}
+            </output>
+          ) : null}
+        </section>
+      ) : null}
+      <WorkerPendingVisitCompletions
+        pending={completionOutbox.pending}
+        delivery={completionOutbox.delivery}
+        online={online}
+        onOpen={openPendingCompletion}
+        onRetry={retryPendingCompletion}
+        onDiscard={discardPendingCompletion}
+      />
       {session?.role === 'user' && tenantId && userId ? (
         <WorkerAgendaChangeNotices
           key={`${tenantId}:${userId}`}
@@ -611,217 +822,6 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
         </>
       ) : null}
       <div hidden={!dayOpen} className="space-y-6">
-        <section
-          aria-label="Jornada sin conexión"
-          className="border-border bg-card space-y-2 rounded-xl border p-4"
-        >
-          <h2 className="font-semibold">Jornada sin conexión</h2>
-          <p className="text-muted-foreground text-sm">
-            Prepara hasta 20 visitas abiertas y sus partes. Sin marcar «Guardar en este
-            dispositivo», mantén Mi jornada abierta: la copia no se conserva al recargar ni al
-            cerrar. Los borradores se guardan aparte.
-          </p>
-          <div className="space-y-2 text-sm">
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={retainCopy}
-                disabled={preparing}
-                onChange={(event) => {
-                  setRetainCopy(event.target.checked)
-                  if (!event.target.checked) removeWorkerOfflinePack()
-                }}
-              />
-              Guardar en este dispositivo de confianza
-            </label>
-            {retainCopy ? (
-              <div className="space-y-2 pl-5">
-                <p className="text-muted-foreground">
-                  No lo actives en dispositivos compartidos. Guarda la última jornada durante un
-                  máximo de 24 horas y requiere una sesión local vigente para reabrirla.
-                </p>
-                <label className="flex min-h-11 items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={autoSend}
-                    disabled={preparing}
-                    onChange={(event) => {
-                      const value = event.target.checked
-                      setAutoSend(value)
-                      if (tenantId && userId)
-                        updateWorkerOfflinePackOptions(userId, tenantId, {
-                          autoSend: value,
-                          notifyOnReceipt: value && notifyOnReceipt,
-                        })
-                    }}
-                  />
-                  Enviar los partes pendientes al volver, con Mi jornada abierta
-                </label>
-                {autoSend ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="min-h-11"
-                    onPress={() => {
-                      if (notifyOnReceipt) {
-                        setNotifyOnReceipt(false)
-                        setNotificationMessage('Avisos desactivados en la aplicación.')
-                        if (tenantId && userId)
-                          updateWorkerOfflinePackOptions(userId, tenantId, {
-                            notifyOnReceipt: false,
-                          })
-                        return
-                      }
-                      void requestWorkerNotificationPermission().then((granted) => {
-                        setNotifyOnReceipt(granted)
-                        setNotificationMessage(
-                          granted
-                            ? 'Avisos activados para partes recibidos con la app abierta.'
-                            : 'No se permiten avisos del dispositivo. Verás el resultado aquí.',
-                        )
-                        if (tenantId && userId)
-                          updateWorkerOfflinePackOptions(userId, tenantId, {
-                            notifyOnReceipt: granted,
-                          })
-                      })
-                    }}
-                  >
-                    {notifyOnReceipt
-                      ? 'Desactivar aviso de entrega'
-                      : 'Activar aviso de entrega en el dispositivo'}
-                  </Button>
-                ) : null}
-                {notificationMessage ? (
-                  <output className="block">{notificationMessage}</output>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-          {stored ? (
-            <p className="text-muted-foreground text-sm">
-              Última copia: {new Date(stored.preparedAt).toLocaleString('es-ES')}
-            </p>
-          ) : null}
-          {offlineDelivery ? (
-            <output className="block text-sm">
-              {offlineDelivery.received > 0
-                ? `${offlineDelivery.received} ${offlineDelivery.received === 1 ? 'parte recibido' : 'partes recibidos'} por la empresa. `
-                : ''}
-              {offlineDelivery.needsReview > 0
-                ? 'Quedan partes pendientes. Ábrelos para revisar o volver a intentar el envío.'
-                : ''}
-            </output>
-          ) : null}
-          {readyDay ? (
-            <output className="text-sm">
-              Copia preparada · {readyDay.visits.length}{' '}
-              {readyDay.visits.length === 1 ? 'visita abierta' : 'visitas abiertas'}
-            </output>
-          ) : null}
-          {!online ? (
-            <p className="text-muted-foreground text-sm">
-              Sin conexión. No se inician ni completan visitas. Puedes dejar partes pendientes para
-              cuando vuelva la conexión.
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              isDisabled={!online || preparing}
-              onPress={() => void prepareOfflineCopy()}
-            >
-              {preparing
-                ? 'Preparando jornada…'
-                : readyDay
-                  ? 'Actualizar copia sin conexión'
-                  : 'Preparar jornada sin conexión'}
-            </Button>
-            {scopedPrepared ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="min-h-11"
-                isDisabled={preparing}
-                onPress={() => {
-                  setPrepared(null)
-                  removeWorkerOfflinePack()
-                  setPrepareError('')
-                }}
-              >
-                Quitar copia preparada
-              </Button>
-            ) : null}
-          </div>
-          {prepareError ? (
-            <p role="alert" className="text-destructive text-sm">
-              {prepareError}
-            </p>
-          ) : null}
-        </section>
-        <section
-          className="border-border bg-card grid gap-4 rounded-xl border p-4 sm:px-5"
-          aria-label="Resumen de la jornada"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                <CalendarBlankIcon aria-hidden="true" />{' '}
-                {date === today ? 'Hoy' : 'Día seleccionado'}
-              </div>
-              <time
-                dateTime={date}
-                className="block text-base font-semibold first-letter:uppercase"
-              >
-                {longDay.format(calendarDate(date))}
-              </time>
-            </div>
-            {activeVisit ? (
-              <Button
-                variant="outline"
-                className="min-h-11"
-                onPress={() => openVisit(date, activeVisit.contract_id ?? null, activeVisit.id)}
-              >
-                <ClockIcon aria-hidden="true" /> Ir a la visita en curso
-              </Button>
-            ) : null}
-          </div>
-          {nextVisit ? (
-            <WorkerNextVisit visit={nextVisit} today={today} now={now} onOpen={openVisit} />
-          ) : previewNext ? (
-            futureVisits.isError ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <p role="alert">No se pudo consultar la siguiente visita.</p>
-                <Button size="sm" variant="outline" onPress={() => void futureVisits.refetch()}>
-                  Reintentar
-                </Button>
-              </div>
-            ) : (
-              <output className="text-muted-foreground text-sm">
-                {futureVisits.isPending
-                  ? 'Buscando la siguiente visita…'
-                  : 'Sin más visitas programadas para los próximos 7 días.'}
-              </output>
-            )
-          ) : null}
-          {visits.isSuccess ? (
-            <dl className="grid grid-cols-3 gap-2 text-sm">
-              <div className="bg-muted/60 min-w-0 rounded-lg p-2.5">
-                <dt className="text-muted-foreground text-xs">Planificadas</dt>
-                <dd className="text-lg font-semibold tabular-nums">{scheduled}</dd>
-              </div>
-              <div className="bg-primary/10 min-w-0 rounded-lg p-2.5">
-                <dt className="text-xs">En curso</dt>
-                <dd className="text-lg font-semibold tabular-nums">{activeVisits.length}</dd>
-              </div>
-              <div className="bg-muted/60 min-w-0 rounded-lg p-2.5">
-                <dt className="text-muted-foreground text-xs">Completadas</dt>
-                <dd className="text-lg font-semibold tabular-nums">{completed}</dd>
-              </div>
-            </dl>
-          ) : null}
-        </section>
         {tenantId && userId && dayOpen ? (
           <WorkerPendingReports
             dayVisits={dayVisits}
@@ -832,12 +832,23 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
             onResume={resumeReport}
           />
         ) : null}
-        <div className="worker-section-heading">
-          <h2>Visitas del día</h2>
-          {visits.isSuccess ? (
-            <span className="worker-count">
-              {visits.data.length} {visits.data.length === 1 ? 'visita' : 'visitas'}
-            </span>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <h2 className="text-lg font-semibold">Visitas del día</h2>
+          {dayVisits.length ? (
+            <dl aria-label="Estado de las visitas" className="flex flex-wrap gap-1.5 text-xs">
+              {dayStatusLabels.map(([status, label]) => {
+                const count = dayStatusCounts.get(status)
+                return count ? (
+                  <div
+                    key={status}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${status === 'in_progress' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
+                  >
+                    <dt>{label}</dt>
+                    <dd className="font-semibold tabular-nums">{count}</dd>
+                  </div>
+                ) : null
+              })}
+            </dl>
           ) : null}
         </div>
         {arrival.isError && openVisitIds.length > 0 && dayOpen ? (
@@ -869,20 +880,40 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
             No se ha preparado este día. Conéctate para cargar sus visitas.
           </p>
         ) : null}
-        {visits.isError ? (
-          <WorkerState
-            error
-            title="No se pudo cargar tu jornada"
-            description="Comprueba tu conexión y vuelve a intentarlo."
-            onRetry={() => void visits.refetch()}
-          />
+        {online && visits.isError ? (
+          hasDayData ? (
+            <div className="border-border flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              <p role="alert">No se pudo actualizar la jornada. Se muestran las últimas visitas.</p>
+              <Button variant="outline" size="sm" onPress={() => void visits.refetch()}>
+                Reintentar
+              </Button>
+            </div>
+          ) : (
+            <WorkerState
+              error
+              title="No se pudo cargar tu jornada"
+              description="Comprueba tu conexión y vuelve a intentarlo."
+              onRetry={() => void visits.refetch()}
+            />
+          )
         ) : null}
-        {visits.data?.length === 0 ? (
+        {hasDayData && dayVisits.length === 0 ? (
           <WorkerState
-            title="Tu agenda está despejada"
-            description="No tienes visitas asignadas para este día."
-            actionLabel="Ver calendario"
-            onAction={() => changeView('calendar')}
+            compact
+            title={online ? 'Tu agenda está despejada' : 'No hay visitas en la copia disponible'}
+            description={
+              online
+                ? !featuredVisit &&
+                  previewNext &&
+                  futureVisits.isSuccess &&
+                  !futureVisits.data.length
+                  ? 'No tienes visitas asignadas para este día ni para los próximos 7 días.'
+                  : 'No tienes visitas asignadas para este día.'
+                : 'Conéctate para comprobar si se han asignado nuevas visitas.'
+            }
+            {...(online
+              ? { actionLabel: 'Ver calendario', onAction: () => changeView('calendar') }
+              : {})}
           />
         ) : null}
         {groupVisitsByContractDay(dayVisits).map((group) => {
@@ -905,6 +936,13 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                     </CardTitle>
                     <WorkerVisitStatus status={visit.status} />
                   </div>
+                  {pendingCompletionsByVisit.get(visit.id) ? (
+                    <output className="text-warning text-sm">
+                      {pendingCompletionsByVisit.get(visit.id)?.issue === 'review'
+                        ? 'El cierre requiere revisión.'
+                        : 'Cierre guardado, pendiente de sincronizar.'}
+                    </output>
+                  ) : null}
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                   <p className="flex flex-wrap items-center gap-1 font-medium tabular-nums">
@@ -1004,6 +1042,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                   <div className="grid gap-2 sm:flex sm:flex-wrap">
                     {visit.status === 'scheduled' ? (
                       <Button
+                        variant={
+                          canStartFeatured && featuredVisit?.id === visit.id ? 'outline' : 'default'
+                        }
                         className="min-h-11"
                         isDisabled={!online || Boolean(busyId)}
                         onPress={() => void changeStatus(visit, 'in_progress')}
@@ -1034,8 +1075,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         visitId={visit.id}
                         tenantId={tenantId}
                         userId={userId}
-                        disabled={!online || Boolean(busyId)}
+                        disabled={Boolean(busyId) || pendingCompletionsByVisit.has(visit.id)}
                         completing={busyId === visit.id}
+                        online={online}
                         onReview={(section) => openReport(visit.id, section)}
                         onConfirm={() => void changeStatus(visit, 'completed')}
                       />
@@ -1140,6 +1182,189 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
             disabled={visits.isFetching}
           />
         ) : null}
+        {!featuredVisit && previewNext && online && futureVisits.isError ? (
+          <div className="border-border flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+            <p role="alert">No se pudo consultar la siguiente visita.</p>
+            <Button size="sm" variant="outline" onPress={() => void futureVisits.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
+        <section
+          aria-label="Jornada sin conexión"
+          className="border-border bg-card/60 rounded-lg border"
+        >
+          <details className="group">
+            <summary className="outline-ring flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm -outline-offset-2 focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <DownloadSimpleIcon aria-hidden="true" className="text-muted-foreground size-4" />
+                <span className="font-medium">Jornada sin conexión</span>
+                {readyDay ? (
+                  <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs font-medium">
+                    Copia preparada
+                  </span>
+                ) : null}
+              </span>
+              <CaretDownIcon
+                aria-hidden="true"
+                className="text-muted-foreground size-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform"
+              />
+            </summary>
+            <div className="space-y-2 px-4 pb-4">
+              <p className="text-muted-foreground text-sm">
+                Prepara hasta 20 visitas abiertas y sus partes. Sin marcar «Guardar en este
+                dispositivo», mantén Mi jornada abierta: la copia no se conserva al recargar ni al
+                cerrar. Los borradores se guardan aparte.
+              </p>
+              <div className="space-y-2 text-sm">
+                <label className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={retainCopy}
+                    disabled={preparing}
+                    onChange={(event) => {
+                      setRetainCopy(event.target.checked)
+                      if (!event.target.checked) removeWorkerOfflinePack()
+                    }}
+                  />
+                  Guardar en este dispositivo de confianza
+                </label>
+                {retainCopy ? (
+                  <div className="space-y-2 pl-5">
+                    <p className="text-muted-foreground">
+                      No lo actives en dispositivos compartidos. Guarda la última jornada durante un
+                      máximo de 24 horas y requiere una sesión local vigente para reabrirla.
+                    </p>
+                    <label className="flex min-h-11 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={autoSend}
+                        disabled={preparing}
+                        onChange={(event) => {
+                          const value = event.target.checked
+                          const saved =
+                            tenantId && userId
+                              ? updateWorkerOfflinePackOptions(userId, tenantId, {
+                                  autoSend: value,
+                                  notifyOnReceipt: value && notifyOnReceipt,
+                                })
+                              : false
+                          if (!saved) {
+                            setNotificationMessage(
+                              'No se pudo guardar la preferencia en este dispositivo.',
+                            )
+                            return
+                          }
+                          setAutoSend(value)
+                          if (!value) setNotifyOnReceipt(false)
+                          setNotificationMessage(
+                            'Preferencia guardada para este usuario y esta empresa.',
+                          )
+                        }}
+                      />
+                      Enviar los partes pendientes al volver, con Mi jornada abierta
+                    </label>
+                    {autoSend ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11"
+                        onPress={() => {
+                          if (notifyOnReceipt) {
+                            const saved =
+                              tenantId && userId
+                                ? updateWorkerOfflinePackOptions(userId, tenantId, {
+                                    notifyOnReceipt: false,
+                                  })
+                                : false
+                            if (!saved) {
+                              setNotificationMessage(
+                                'No se pudo guardar la preferencia en este dispositivo.',
+                              )
+                              return
+                            }
+                            setNotifyOnReceipt(false)
+                            setNotificationMessage('Avisos desactivados en la aplicación.')
+                            return
+                          }
+                          void requestWorkerNotificationPermission().then((granted) => {
+                            const saved =
+                              granted && tenantId && userId
+                                ? updateWorkerOfflinePackOptions(userId, tenantId, {
+                                    notifyOnReceipt: true,
+                                  })
+                                : !granted
+                            setNotifyOnReceipt(granted && saved)
+                            setNotificationMessage(
+                              granted
+                                ? saved
+                                  ? 'Avisos activados para partes recibidos con la app abierta.'
+                                  : 'No se pudo guardar la preferencia en este dispositivo.'
+                                : 'No se permiten avisos del dispositivo. Verás el resultado aquí.',
+                            )
+                          })
+                        }}
+                      >
+                        {notifyOnReceipt
+                          ? 'Desactivar aviso de entrega'
+                          : 'Activar aviso de entrega en el dispositivo'}
+                      </Button>
+                    ) : null}
+                    {notificationMessage ? (
+                      <output className="block">{notificationMessage}</output>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+              {stored ? (
+                <p className="text-muted-foreground text-sm">
+                  Última copia: {new Date(stored.preparedAt).toLocaleString('es-ES')}
+                </p>
+              ) : null}
+              {readyDay ? (
+                <output className="text-sm">
+                  Copia preparada · {readyDay.visits.length}{' '}
+                  {readyDay.visits.length === 1 ? 'visita abierta' : 'visitas abiertas'}
+                </output>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-11"
+                  isDisabled={!online || preparing}
+                  onPress={() => void prepareOfflineCopy()}
+                >
+                  {preparing
+                    ? 'Preparando jornada…'
+                    : readyDay
+                      ? 'Actualizar copia sin conexión'
+                      : 'Preparar jornada sin conexión'}
+                </Button>
+                {scopedPrepared ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="min-h-11"
+                    isDisabled={preparing}
+                    onPress={() => {
+                      setPrepared(null)
+                      removeWorkerOfflinePack()
+                      setPrepareError('')
+                    }}
+                  >
+                    Quitar copia preparada
+                  </Button>
+                ) : null}
+              </div>
+              {prepareError ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {prepareError}
+                </p>
+              ) : null}
+            </div>
+          </details>
+        </section>
         {session?.role === 'user' ? (
           <p className="worker-privacy">
             <MapPinIcon size={16} aria-hidden="true" /> Al iniciar una visita se guarda la hora y

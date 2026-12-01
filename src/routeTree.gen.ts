@@ -22,6 +22,7 @@ import { Route as ContabilidadRouteImport } from './routes/contabilidad'
 import { Route as ContratosRouteImport } from './routes/contratos'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EquipoQrRouteImport } from './routes/equipo-qr'
+import { Route as FacturaRouteImport } from './routes/factura'
 import { Route as FacturasRouteImport } from './routes/facturas'
 import { Route as HorariosRouteImport } from './routes/horarios'
 import { Route as MiJornadaRouteImport } from './routes/mi-jornada'
@@ -115,6 +116,11 @@ const EntrarRoute = EntrarRouteImport.update({
 const EquipoQrRoute = EquipoQrRouteImport.update({
   id: '/equipo-qr',
   path: '/equipo-qr',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FacturaRoute = FacturaRouteImport.update({
+  id: '/factura',
+  path: '/factura',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FacturasRoute = FacturasRouteImport.update({
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/contratos': typeof ContratosRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/equipo-qr': typeof EquipoQrRoute
+  '/factura': typeof FacturaRoute
   '/facturas': typeof FacturasRouteWithChildren
   '/horarios': typeof HorariosRoute
   '/mi-jornada': typeof MiJornadaRoute
@@ -319,6 +326,7 @@ export interface FileRoutesByTo {
   '/contabilidad': typeof ContabilidadRoute
   '/entrar': typeof EntrarRoute
   '/equipo-qr': typeof EquipoQrRoute
+  '/factura': typeof FacturaRoute
   '/horarios': typeof HorariosRoute
   '/mi-jornada': typeof MiJornadaRoute
   '/mis-vacaciones': typeof MisVacacionesRoute
@@ -362,6 +370,7 @@ export interface FileRoutesById {
   '/contratos': typeof ContratosRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/equipo-qr': typeof EquipoQrRoute
+  '/factura': typeof FacturaRoute
   '/facturas': typeof FacturasRouteWithChildren
   '/horarios': typeof HorariosRoute
   '/mi-jornada': typeof MiJornadaRoute
@@ -408,6 +417,7 @@ export interface FileRouteTypes {
     | '/contratos'
     | '/entrar'
     | '/equipo-qr'
+    | '/factura'
     | '/facturas'
     | '/horarios'
     | '/mi-jornada'
@@ -450,6 +460,7 @@ export interface FileRouteTypes {
     | '/contabilidad'
     | '/entrar'
     | '/equipo-qr'
+    | '/factura'
     | '/horarios'
     | '/mi-jornada'
     | '/mis-vacaciones'
@@ -492,6 +503,7 @@ export interface FileRouteTypes {
     | '/contratos'
     | '/entrar'
     | '/equipo-qr'
+    | '/factura'
     | '/facturas'
     | '/horarios'
     | '/mi-jornada'
@@ -537,6 +549,7 @@ export interface RootRouteChildren {
   ContratosRoute: typeof ContratosRouteWithChildren
   EntrarRoute: typeof EntrarRoute
   EquipoQrRoute: typeof EquipoQrRoute
+  FacturaRoute: typeof FacturaRoute
   FacturasRoute: typeof FacturasRouteWithChildren
   HorariosRoute: typeof HorariosRoute
   MiJornadaRoute: typeof MiJornadaRoute
@@ -649,6 +662,13 @@ declare module '@tanstack/react-router' {
       path: '/equipo-qr'
       fullPath: '/equipo-qr'
       preLoaderRoute: typeof EquipoQrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/factura': {
+      id: '/factura'
+      path: '/factura'
+      fullPath: '/factura'
+      preLoaderRoute: typeof FacturaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/facturas': {
@@ -931,6 +951,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContratosRoute: ContratosRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EquipoQrRoute: EquipoQrRoute,
+  FacturaRoute: FacturaRoute,
   FacturasRoute: FacturasRouteWithChildren,
   HorariosRoute: HorariosRoute,
   MiJornadaRoute: MiJornadaRoute,

@@ -10,7 +10,7 @@ import {
   billingProfileQuery,
   planLabel,
   formatEuros,
-  MAX_SCALE_PLAN_MEMBERS,
+  MAX_BILLING_SEATS,
   startOnboardingCheckout,
   submitToRedsys,
   SubscriptionBillingProfileForm,
@@ -22,7 +22,7 @@ import {
 import { moduleCatalogQuery, modules } from '@/features/product-modules'
 import { FlowBrand, FlowIllustration, FlowProgress } from '@/shared/ui/public-flow'
 
-import { companyOnboardingQuery } from '../application/company-onboarding'
+import { companyOnboardingQuery, onboardingSandboxQuery } from '../application/company-onboarding'
 import {
   clearConfirmedOnboardingDraft,
   onboardingDraftKey,
@@ -72,12 +72,22 @@ function CompanyWelcome({
   const cache = useQueryClient()
   const router = useRouter()
   const navigate = useNavigate()
-  const [step, setStep] = useState(0)
+  const [returnedFromTest, setReturnedFromTest] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('pago') === 'prueba',
+  )
+  const [step, setStep] = useState(returnedFromTest ? 2 : 0)
   const stage = status.data?.stage
+  const sandbox = useQuery({ ...onboardingSandboxQuery(tenantId), enabled: stage === 'selection' })
+  const sandboxInProgress = stage === 'selection' && sandbox.data === 'pending'
+  const sandboxComplete = stage === 'selection' && returnedFromTest && sandbox.data === 'succeeded'
+  const sandboxWaiting =
+    stage === 'selection' && (sandboxInProgress || (returnedFromTest && sandbox.isPending))
   const activeStep =
-    stage === 'booking' || stage === 'complete'
+    stage === 'booking' || stage === 'complete' || sandboxComplete
       ? 3
-      : stage === 'pending' || stage === 'billing_issue'
+      : stage === 'pending' || stage === 'billing_issue' || sandboxWaiting
         ? 2
         : step
 
@@ -156,15 +166,49 @@ function CompanyWelcome({
           </div>
         ) : null}
         {status.isPending || stage === 'complete' ? <output>Comprobando tu acceso…</output> : null}
-        {stage === 'selection' ? (
+        {stage === 'selection' && !sandboxComplete && !sandboxWaiting ? (
           <PlanSelection
             draftKey={draftKey}
             tenantId={tenantId}
             onStep={setStep}
             step={step}
-            failed={status.data?.failed === true}
-            refresh={() => void status.refetch()}
+            failed={status.data?.failed === true || sandbox.data === 'failed'}
+            sandbox={sandbox.data != null}
+            checkingSandbox={sandbox.isPending}
+            sandboxProblem={sandbox.data === 'unavailable' || (returnedFromTest && sandbox.isError)}
+            refresh={() => void Promise.all([status.refetch(), sandbox.refetch()])}
           />
+        ) : null}
+        {sandboxWaiting ? (
+          <section className="flow-panel flow-enter space-y-3 p-5 sm:p-6">
+            <h2 className="text-xl font-semibold">Comprobando el pago de prueba</h2>
+            <p>Esperamos la confirmación de Redsys. No se te cobrará nada.</p>
+            <Button variant="outline" onPress={() => void sandbox.refetch()}>
+              Comprobar estado
+            </Button>
+          </section>
+        ) : null}
+        {sandboxComplete ? (
+          <section className="flow-panel flow-enter space-y-3 p-5 sm:p-6">
+            <h2 className="text-xl font-semibold">Pago de prueba confirmado</h2>
+            <p>
+              Redsys ha confirmado la operación. No se ha cobrado nada ni se ha activado una
+              suscripción.
+            </p>
+            <p>
+              En un alta real, aquí podrías reservar la puesta en marcha. Esta prueba no reserva una
+              cita.
+            </p>
+            <Button
+              variant="outline"
+              onPress={() => {
+                setReturnedFromTest(false)
+                void navigate({ to: '/bienvenida', search: {}, replace: true })
+              }}
+            >
+              Volver al resumen
+            </Button>
+          </section>
         ) : null}
         {stage === 'pending' ? (
           <section className="flow-panel flow-enter space-y-3 p-5 sm:p-6">
@@ -259,6 +303,9 @@ function PlanSelection({
   step,
   onStep,
   failed,
+  sandbox,
+  checkingSandbox,
+  sandboxProblem,
   refresh,
 }: {
   draftKey: string
@@ -266,20 +313,27 @@ function PlanSelection({
   step: number
   onStep: (step: number) => void
   failed: boolean
+  sandbox: boolean
+  checkingSandbox: boolean
+  sandboxProblem: boolean
   refresh: () => void
 }) {
   const rates = useQuery(billingCatalogQuery)
   const moduleRates = useQuery(moduleCatalogQuery)
   const agreement = useQuery(billingPreviewQuery(tenantId))
   const agreed = agreement.data?.next_managed ? (agreement.data.next ?? undefined) : undefined
-  const profile = useQuery({ ...billingProfileQuery(tenantId), enabled: step === 2 })
+  const profile = useQuery({ ...billingProfileQuery(tenantId), enabled: step === 2 && !sandbox })
   const fiscal = useQuery({
     ...subscriptionTaxQuery(tenantId),
-    enabled: step === 2 && Boolean(profile.data),
+    enabled: step === 2 && !sandbox && Boolean(profile.data),
   })
   const [fiscalDraft, setFiscalDraft] = useState(false)
   const taxReady =
     !fiscalDraft && !fiscal.isError && !fiscal.isFetching && fiscal.data?.status === 'ready'
+  const canPay =
+    !checkingSandbox &&
+    !sandboxProblem &&
+    (sandbox || Boolean(bookingUrl && profile.data && taxReady))
   const [restored] = useState(() => loadOnboardingDraft(draftKey))
   const [selected, setSelected] = useState<OfferModule[]>(restored?.modules ?? [])
   const [seats, setSeats] = useState(String(restored?.seats ?? 1))
@@ -307,11 +361,17 @@ function PlanSelection({
   const periodLabel = period === 'year' ? 'año' : 'mes'
 
   async function pay() {
-    if (busy || !quote || !bookingUrl || !consent || !profile.data || !taxReady) return
+    if (busy || !quote || !consent || !canPay) return
     setBusy(true)
     setError(null)
     try {
-      const result = await startOnboardingCheckout(tenantId, quote.terms, selected, bookingUrl)
+      const result = await startOnboardingCheckout(
+        tenantId,
+        quote.terms,
+        selected,
+        bookingUrl,
+        sandbox,
+      )
       if (!result.ok) {
         setError(result.message)
         setConsent(false)
@@ -413,7 +473,7 @@ function PlanSelection({
                     className="border-input bg-background w-32 rounded-lg border px-3 py-2"
                     type="number"
                     min={1}
-                    max={MAX_SCALE_PLAN_MEMBERS}
+                    max={MAX_BILLING_SEATS}
                     step={1}
                     value={seats}
                     onChange={(event) => {
@@ -429,7 +489,7 @@ function PlanSelection({
                   </p>
                 ) : (
                   <p className="text-muted-foreground text-sm">
-                    Introduce entre 1 y {MAX_SCALE_PLAN_MEMBERS} licencias.
+                    Introduce entre 1 y {MAX_BILLING_SEATS} licencias.
                   </p>
                 )}
                 <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -486,78 +546,121 @@ function PlanSelection({
                   </div>
                 ) : null,
               )}
-              {taxReady ? (
+              {sandbox || taxReady ? (
                 <>
                   <dt>IVA ({quote.terms.vat_percent} %)</dt>
                   <dd>{formatEuros((quote.terms.amount_cents - quote.terms.net_cents) / 100)}</dd>
-                  <dt className="border-border border-t pt-2 font-semibold">Total a pagar ahora</dt>
+                  <dt className="border-border border-t pt-2 font-semibold">
+                    {sandbox ? 'Total de prueba' : 'Total a pagar ahora'}
+                  </dt>
                   <dd className="border-border border-t pt-2 font-semibold">
                     {formatEuros(quote.terms.amount_cents / 100)} / {periodLabel}
                   </dd>
                 </>
               ) : null}
             </dl>
-            <p className="text-muted-foreground text-sm">
-              Renovación automática cada {periodLabel}. Puedes desactivarla desde tu plan. Después,
-              reserva tu puesta en marcha.
-            </p>
-            <SubscriptionBillingProfileForm
-              tenantId={tenantId}
-              onChange={() => {
-                setFiscalDraft(true)
-                setConsent(false)
-              }}
-              onSaved={() => setFiscalDraft(false)}
-            />
-            <div
-              className="border-border space-y-1 rounded-lg border p-3 text-sm"
-              aria-live="polite"
-            >
-              {!profile.data || fiscalDraft ? (
-                <p>Guarda tu dirección fiscal para calcular el total.</p>
-              ) : fiscal.isError ? (
-                <>
-                  <p>No se pudo comprobar el territorio fiscal.</p>
-                  <Button variant="outline" onPress={() => void fiscal.refetch()}>
-                    Reintentar
-                  </Button>
-                </>
-              ) : fiscal.isFetching || !fiscal.data ? (
-                <p>Comprobando territorio fiscal…</p>
-              ) : (
-                <>
-                  <p>
-                    Territorio fiscal:{' '}
-                    <strong>{subscriptionTerritories[fiscal.data.territory]}</strong>
-                  </p>
-                  {fiscal.data.status === 'outside_iva' ? (
-                    <p>
-                      Fuera del territorio del IVA peninsular. Revisaremos el impuesto aplicable
-                      antes de cobrar. Contacta con Menos Líos para continuar.
-                    </p>
-                  ) : fiscal.data.status === 'review' ? (
-                    <p>
-                      Revisa el código postal o contacta con Menos Líos. No se iniciará ningún cobro
-                      hasta resolverlo.
-                    </p>
-                  ) : null}
-                </>
-              )}
-            </div>
+            {sandbox ? (
+              <p className="text-muted-foreground text-sm">
+                Entorno de prueba. Usa una{' '}
+                <a
+                  className="font-medium underline"
+                  href="https://pagosonline.redsys.es/desarrolladores-inicio/integrate-con-nosotros/tarjetas-y-entornos-de-prueba/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  tarjeta de prueba de Redsys
+                </a>
+                . No habrá cobros, facturas ni renovaciones.
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground text-sm">
+                  Renovación automática cada {periodLabel}. Puedes desactivarla desde tu plan.
+                  Después, reserva tu puesta en marcha.
+                </p>
+                <SubscriptionBillingProfileForm
+                  tenantId={tenantId}
+                  onChange={() => {
+                    setFiscalDraft(true)
+                    setConsent(false)
+                  }}
+                  onSaved={() => setFiscalDraft(false)}
+                />
+                <div
+                  className="border-border space-y-1 rounded-lg border p-3 text-sm"
+                  aria-live="polite"
+                >
+                  {!profile.data || fiscalDraft ? (
+                    <p>Guarda los datos fiscales para calcular el total.</p>
+                  ) : fiscal.isError ? (
+                    <>
+                      <p>No se pudo comprobar el territorio fiscal.</p>
+                      <Button variant="outline" onPress={() => void fiscal.refetch()}>
+                        Reintentar
+                      </Button>
+                    </>
+                  ) : fiscal.isFetching || !fiscal.data ? (
+                    <p>Comprobando territorio fiscal…</p>
+                  ) : (
+                    <>
+                      <p>
+                        Territorio de facturación:{' '}
+                        <strong>{subscriptionTerritories[fiscal.data.territory]}</strong>
+                      </p>
+                      {fiscal.data.status === 'outside_iva' ? (
+                        <p>
+                          Fuera del territorio de aplicación del IVA. Revisaremos el impuesto
+                          aplicable antes de cobrar. Contacta con Menos Líos para continuar.
+                        </p>
+                      ) : fiscal.data.status === 'review' &&
+                        fiscal.data.declared &&
+                        fiscal.data.declared !== fiscal.data.detected ? (
+                        <p>
+                          Has elegido{' '}
+                          <strong>{subscriptionTerritories[fiscal.data.declared]}</strong>, pero tu
+                          código postal indica{' '}
+                          <strong>{subscriptionTerritories[fiscal.data.detected]}</strong>. Corrige
+                          los datos fiscales o contacta con Menos Líos. No se iniciará ningún cobro
+                          hasta resolverlo.
+                        </p>
+                      ) : fiscal.data.status === 'review' ? (
+                        <p>
+                          Revisa el código postal o contacta con Menos Líos. No se iniciará ningún
+                          cobro hasta resolverlo.
+                        </p>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              </>
+            )}
             <label className="flex items-start gap-2 text-sm">
               <input
                 className="accent-primary mt-0.5 size-4"
                 type="checkbox"
-                checked={consent && taxReady}
-                disabled={!taxReady}
+                checked={consent && canPay}
+                disabled={!canPay || busy}
                 onChange={(event) => setConsent(event.target.checked)}
               />
-              Confirmo las licencias, los módulos y el pago recurrente mostrado.
+              {sandbox
+                ? 'Confirmo la selección y quiero probar el pago.'
+                : 'Confirmo las licencias, los módulos y el pago recurrente mostrado.'}
             </label>
-            {!bookingUrl ? (
+            {!sandbox && !bookingUrl ? (
               <p role="alert">
                 La agenda de puesta en marcha no está configurada. Todavía no se puede pagar.
               </p>
+            ) : null}
+            {sandboxProblem ? (
+              <p role="alert">
+                No se pudo comprobar el pago de prueba. Vuelve a comprobar el estado antes de
+                reintentar.
+              </p>
+            ) : null}
+            {sandboxProblem ? (
+              <Button variant="outline" onPress={refresh}>
+                Comprobar estado
+              </Button>
             ) : null}
             <FormError message={error} />
           </section>
@@ -589,10 +692,10 @@ function PlanSelection({
         ) : quote ? (
           <Button
             className="min-h-12"
-            isDisabled={busy || !consent || !profile.data || !bookingUrl || !taxReady}
+            isDisabled={busy || !consent || !canPay}
             onPress={() => void pay()}
           >
-            {busy ? 'Abriendo Redsys…' : 'Pagar con Redsys'}
+            {busy ? 'Abriendo Redsys…' : sandbox ? 'Pagar en Redsys de prueba' : 'Pagar con Redsys'}
           </Button>
         ) : null}
       </div>

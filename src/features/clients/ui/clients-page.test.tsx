@@ -8,6 +8,7 @@ import { ClientsPage } from './clients-page'
 const mocks = vi.hoisted(() => ({
   archived: false,
   hasClientTypes: true,
+  contactsEnabled: false,
   typeError: false,
   refetch: vi.fn(),
   clients: [] as { id: string; name: string; archivedAt?: string }[],
@@ -15,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   stateIndex: 0,
   setImportOpen: vi.fn(),
   setWorkbookOpen: vi.fn(),
+  setContactsOpen: vi.fn(),
+  setOptionsOpen: vi.fn(),
+  optionsOpen: false,
+  chooseImport: null as null | ((option: 'clients' | 'workbook' | 'google') => void),
   setTarget: vi.fn(),
   navigate: vi.fn(),
   update: vi.fn(),
@@ -28,25 +33,45 @@ vi.mock('react', async (original) => ({
   useState: (initial: unknown) => {
     const index = mocks.stateIndex++
     return [
-      index === 2 ? mocks.archived : index === 3 ? mocks.target : initial,
+      index === 2
+        ? mocks.archived
+        : index === 3
+          ? mocks.target
+          : index === 6
+            ? mocks.optionsOpen
+            : initial,
       index === 0
         ? mocks.setImportOpen
         : index === 3
           ? mocks.setTarget
           : index === 4
             ? mocks.setWorkbookOpen
-            : vi.fn(),
+            : index === 5
+              ? mocks.setContactsOpen
+              : index === 6
+                ? mocks.setOptionsOpen
+                : vi.fn(),
     ]
   },
 }))
 vi.mock('@doscientos/ui', () => {
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>
   return {
-    Button: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => {
+    Button: ({
+      children,
+      onPress,
+      'aria-label': label,
+    }: {
+      children?: ReactNode
+      onPress?: () => void
+      'aria-label'?: string
+    }) => {
       if (typeof children === 'string' && onPress)
         mocks.actions.set(children, [...(mocks.actions.get(children) ?? []), onPress])
+      if (label && onPress) mocks.actions.set(label, [...(mocks.actions.get(label) ?? []), onPress])
       return <button>{children}</button>
     },
+    buttonVariants: () => '',
     Checkbox: Container,
     Popover: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
     ConfirmDialog: ({ onConfirm }: { onConfirm: () => void }) => {
@@ -80,8 +105,12 @@ vi.mock('@doscientos/ui', () => {
   }
 })
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({
-    data: mocks.hasClientTypes ? [{ value: 'type' }] : [],
+  useQuery: ({ google }: { google?: boolean }) => ({
+    data: google
+      ? { enabled: mocks.contactsEnabled }
+      : mocks.hasClientTypes
+        ? [{ value: 'type' }]
+        : [],
     isError: mocks.typeError,
     refetch: mocks.refetch,
   }),
@@ -89,6 +118,18 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/clientes">{children}</a>,
   useNavigate: () => mocks.navigate,
+  useSearch: () => ({}),
+}))
+vi.mock('./google-contacts-dialog', () => ({ GoogleContactsDialog: () => null }))
+vi.mock('./client-import-options-dialog', () => ({
+  ClientImportOptionsDialog: ({ onSelect }: { onSelect: typeof mocks.chooseImport }) => {
+    mocks.chooseImport = onSelect
+    return null
+  },
+}))
+vi.mock('@/features/auth', () => ({ useSession: () => ({ userId: 'user' }) }))
+vi.mock('../application/google-contacts-status', () => ({
+  contactsStatusQuery: () => ({ google: true }),
 }))
 vi.mock('@/shared/store/store', () => ({
   newId: vi.fn(),
@@ -133,6 +174,9 @@ beforeEach(() => {
   mocks.stateIndex = 0
   mocks.archived = false
   mocks.hasClientTypes = true
+  mocks.contactsEnabled = false
+  mocks.optionsOpen = false
+  mocks.chooseImport = null
   mocks.typeError = false
   mocks.clients = [
     { id: 'active', name: 'Ana' },
@@ -145,26 +189,24 @@ beforeEach(() => {
 })
 
 describe('client Excel import action', () => {
-  it('opens the import dialog from a labeled icon button without visible text', () => {
+  it('opens one import options dialog from the toolbar', () => {
     const html = renderToStaticMarkup(<ClientsPage />)
-    expect(html).toContain('<button aria-label="Importar de Excel"></button>')
-    mocks.actions.get('Importar de Excel')?.[0]?.()
-    expect(mocks.setImportOpen).toHaveBeenCalledWith(true)
+    expect(html).not.toContain('Importar clientes y centros')
+    expect(html).not.toContain('Importar desde Google')
+    mocks.actions.get('Importar')?.[0]?.()
+    expect(mocks.setOptionsOpen).toHaveBeenCalledWith(true)
   })
 
-  it('offers the mapped workbook for clients or centres independently of the legacy action', () => {
-    mocks.hasClientTypes = false
-    const html = renderToStaticMarkup(<ClientsPage />)
-    expect(html).toContain('Importar clientes y centros')
-    mocks.actions.get('Importar clientes y centros')?.[0]?.()
+  it('opens the selected existing import flow', () => {
+    mocks.optionsOpen = true
+    renderToStaticMarkup(<ClientsPage />)
+    mocks.chooseImport?.('workbook')
     expect(mocks.setWorkbookOpen).toHaveBeenCalledWith(true)
-    expect(mocks.setImportOpen).not.toHaveBeenCalled()
-  })
-
-  it('keeps the import icon disabled when no client types are available', () => {
-    mocks.hasClientTypes = false
-    const html = renderToStaticMarkup(<ClientsPage />)
-    expect(html).toContain('<button aria-label="Importar de Excel" disabled=""></button>')
+    mocks.chooseImport?.('clients')
+    expect(mocks.setImportOpen).toHaveBeenCalledWith(true)
+    mocks.chooseImport?.('google')
+    expect(mocks.setContactsOpen).toHaveBeenCalledWith(true)
+    expect(mocks.setOptionsOpen).toHaveBeenCalledWith(false)
   })
 
   it('offers a retry when client types cannot be loaded', () => {

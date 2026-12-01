@@ -46,11 +46,18 @@ import {
   type VisitStatus,
 } from '../application/visit-actions'
 import { dailyTravelRoutes } from '../domain/agenda-travel-review'
+import {
+  activeInPlanning,
+  confirmedUnassigned,
+  planningAssignment,
+  verifiedVisitOverlaps,
+} from '../domain/planning-warnings'
 import { repeatVisitDraft, type RepeatVisitDraft } from '../domain/repeat-visit'
 import { toCalendarWallTime } from './agenda-calendar'
 import { AgendaResolutionPanel } from './agenda-resolution-panel'
 import type { AgendaPeriod, AgendaView } from './agenda-search'
 import { AgendaTravelReview } from './agenda-travel-review'
+import { useWidePlanningViewport } from './agenda-viewport'
 import { AppointmentChangeInbox } from './appointment-change-inbox'
 import { AppointmentLinkManager } from './appointment-link-manager'
 import { BatchVisitReplan } from './batch-visit-replan'
@@ -62,6 +69,7 @@ import { VisitOccurrenceReference } from './visit-occurrence-scope'
 import { VisitOccurrenceSkipForm } from './visit-occurrence-skip-form'
 import { VisitReplanForm } from './visit-replan-form'
 import { VisitReportEditor } from './visit-report-editor'
+import { VisitSubstitutionPanel } from './visit-substitution-panel'
 import { VisitSwapsPanel } from './visit-swaps-panel'
 
 import './planning-calendar.css'
@@ -96,8 +104,10 @@ export function AgendaPage() {
   const search = useSearch({ from: '/trabajos' })
   const today = todayInMadrid()
   const date = search.date ?? today
-  const view: AgendaView = search.view ?? 'calendar'
-  const period: AgendaPeriod = search.period ?? 'month'
+  const wide = useWidePlanningViewport()
+  const view: AgendaView = search.view ?? (wide ? 'calendar' : 'list')
+  const period: AgendaPeriod = search.period ?? (wide || view === 'calendar' ? 'month' : 'day')
+  const dailyList = view === 'list' && period === 'day'
   const filterTechnicianId = search.technician ?? ''
   const teamFilter = search.team ?? ''
   const statusFilter = search.status ?? ''
@@ -137,6 +147,7 @@ export function AgendaPage() {
     },
     onLocationCreated: setLocationId,
   })
+  const [reviewingVisit, setReviewingVisit] = useState<string | null>(null)
   const calendarAnchor = calendarDate(date)
   const { from, to } =
     view === 'list' && period === 'month'
@@ -146,7 +157,8 @@ export function AgendaPage() {
   const queryKey = ['office-visits', tenant.id, from, to, filterTechnicianId, queryPage]
   const visits = useQuery({
     queryKey,
-    queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), to, null),
+    // Include boundary days for overnight conflicts; visible rows still respect the selected period.
+    queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), moveDays(to, 1), null),
   })
   const teams = useQuery(workTeamsQuery(tenant.id))
   const visibleVisits = (visits.data ?? [])
@@ -166,21 +178,21 @@ export function AgendaPage() {
         (!statusFilter || visit.status === statusFilter) &&
         (!filterTechnicianId ||
           (filterTechnicianId === 'unassigned'
-            ? !visit.assigned_user_id && !visit.work_team_id
+            ? confirmedUnassigned(visit)
             : visit.assigned_user_id === filterTechnicianId)) &&
         `${visit.client_name} ${visit.location_name} ${visit.address} ${visit.title} ${visit.contract_title ?? ''}`
           .toLocaleLowerCase('es')
           .includes(textFilter.trim().toLocaleLowerCase('es')),
     )
-    .sort(
-      (a, b) =>
-        a.scheduled_start_at.slice(0, 10).localeCompare(b.scheduled_start_at.slice(0, 10)) ||
-        (a.work_team_name || a.assigned_user_name || 'Sin asignar').localeCompare(
-          b.work_team_name || b.assigned_user_name || 'Sin asignar',
-        ) ||
-        (a.route_order ?? 0) - (b.route_order ?? 0) ||
-        a.scheduled_start_at.localeCompare(b.scheduled_start_at) ||
-        a.id.localeCompare(b.id),
+    .sort((a, b) =>
+      dailyList
+        ? Date.parse(a.scheduled_start_at) - Date.parse(b.scheduled_start_at) ||
+          a.id.localeCompare(b.id)
+        : a.scheduled_start_at.slice(0, 10).localeCompare(b.scheduled_start_at.slice(0, 10)) ||
+          planningAssignment(a).localeCompare(planningAssignment(b)) ||
+          (a.route_order ?? 0) - (b.route_order ?? 0) ||
+          a.scheduled_start_at.localeCompare(b.scheduled_start_at) ||
+          a.id.localeCompare(b.id),
     )
   const approvedVacations = useQuery({
     ...staffAbsencesQuery(tenant.id, from, moveDays(to, 1)),
@@ -211,10 +223,15 @@ export function AgendaPage() {
     () => (canReviewTravel && visits.isSuccess ? dailyTravelRoutes(visits.data, date) : []),
     [canReviewTravel, date, visits.data, visits.isSuccess],
   )
+  const overlaps = useMemo(
+    () => (visits.isSuccess ? verifiedVisitOverlaps(visits.data) : new Map<string, VisitSummary>()),
+    [visits.isSuccess, visits.data],
+  )
   const calendarItems: CalendarEvent[] = calendarGroups.map((group) => {
     const visit = group.visits[0]
     const pending = pendingChanges[group.id]
     const multiple = group.visits.length > 1
+    const warning = calendarWarning(group.visits)
     return {
       id: group.id,
       revision: multiple
@@ -228,13 +245,19 @@ export function AgendaPage() {
       tone:
         visit.priority === 'urgent' && visit.status === 'scheduled'
           ? 'danger'
-          : statusTones[visit.status],
-      description: `${visit.client_name} · ${multiple ? `${group.visits.length} trabajos` : statusLabels[visit.status]}${pending ? ' · Guardando' : ''}`,
+          : warning
+            ? 'warning'
+            : statusTones[visit.status],
+      description: `${visit.client_name} · ${multiple ? `${group.visits.length} trabajos` : statusLabels[visit.status]}${pending ? ' · Guardando' : warning ? ` · ${warning}` : ''}`,
     }
   })
   const selectedCalendarGroup = selectedCalendarVisitId
     ? calendarGroupById.get(selectedCalendarVisitId)
     : undefined
+  const reviewedVisit = reviewingVisit
+    ? visits.data?.find((visit) => visit.id === reviewingVisit)
+    : undefined
+  const detailsVisits = reviewedVisit ? [reviewedVisit] : (selectedCalendarGroup?.visits ?? [])
   const timezone = selectedLocation?.timezone ?? 'Europe/Madrid'
   const durationMinutes = Number(duration)
   const repeatLocationUnavailable = Boolean(repeating && locationId && !selectedLocation)
@@ -254,6 +277,21 @@ export function AgendaPage() {
     Number.isInteger(durationMinutes) &&
     durationMinutes >= 15 &&
     durationMinutes <= 720
+  const availabilityDraft: VisitSummary = {
+    id: `new-visit:${tenant.id}`,
+    title: title.trim() || 'Nueva visita',
+    client_name: clients.find((client) => client.id === clientId)?.name ?? '',
+    location_name: selectedLocation?.name ?? '',
+    address: selectedLocation?.address ?? '',
+    timezone,
+    assigned_user_id: assignedUserId || null,
+    scheduled_start_at: '2000-01-01T00:00:00Z',
+    scheduled_end_at: '2000-01-01T01:00:00Z',
+    status: 'scheduled',
+    priority,
+    notes,
+    updated_at: 'new-visit-draft',
+  }
   const isDirty = Boolean(
     clientId !== (repeating?.draft.clientId ?? '') ||
     locationId !== (repeating?.draft.locationId ?? '') ||
@@ -282,6 +320,7 @@ export function AgendaPage() {
   function openRepeat(draft: RepeatVisitDraft) {
     if (!canRepeat || !session?.userId || busy) return
     setSelectedCalendarVisitId(null)
+    setReviewingVisit(null)
     setReplanning(null)
     setOpenReportId(null)
     setSkipVisitId(null)
@@ -347,6 +386,7 @@ export function AgendaPage() {
 
   function updateSearch(update: WorkPlanningSearch, replace = false) {
     setSelectedCalendarVisitId(null)
+    setReviewingVisit(null)
     setReplanning(null)
     setOpenReportId(null)
     setAppointmentVisitId(null)
@@ -476,8 +516,8 @@ export function AgendaPage() {
   }
 
   function hasApprovedVacationConflict(visit: VisitSummary) {
-    if (session?.role !== 'admin') return false
-    return (approvedVacations.data ?? []).some((vacation) =>
+    if (!canReplan || !approvedVacations.isSuccess || !activeInPlanning(visit)) return false
+    return approvedVacations.data.some((vacation) =>
       visitOverlapsVacation(
         {
           assignedUserId: visit.assigned_user_id ?? null,
@@ -490,13 +530,74 @@ export function AgendaPage() {
     )
   }
 
+  function calendarWarning(group: readonly VisitSummary[]) {
+    const visible = group.filter((visit) => visibleIds.has(visit.id) && activeInPlanning(visit))
+    if (visible.some((visit) => overlaps.has(visit.id))) return 'Solape'
+    if (visible.some(hasApprovedVacationConflict)) return 'Ausencia confirmada'
+    if (visible.some(confirmedUnassigned)) return 'Sin asignar'
+    return null
+  }
+
+  function openOverlap(visit: VisitSummary) {
+    setSelectedCalendarVisitId(null)
+    setReviewingVisit(visit.id)
+    setReplanning(null)
+    setOpenReportId(null)
+    setAppointmentVisitId(null)
+    setSkipVisitId(null)
+  }
+
+  function renderPlanningWarnings(visit: VisitSummary, allowOverlapAction = true) {
+    if (!activeInPlanning(visit)) return null
+    const overlap = overlaps.get(visit.id)
+    const absent = hasApprovedVacationConflict(visit)
+    const unassigned = confirmedUnassigned(visit)
+    if (!overlap && !absent && !unassigned) return null
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        {unassigned ? (
+          <span className="rounded-md bg-amber-100 px-2 py-1 font-semibold text-amber-950">
+            Sin asignar
+          </span>
+        ) : null}
+        {absent ? (
+          <p className="text-destructive font-medium">
+            Ausencia confirmada ·{' '}
+            <Link to="/vacaciones" className="underline">
+              Revisar cobertura
+            </Link>
+          </p>
+        ) : null}
+        {overlap ? (
+          <p className="text-destructive w-full font-medium break-words">
+            Solape de horario · {overlap.title}
+            {allowOverlapAction ? (
+              <>
+                {' · '}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="max-md:min-h-11"
+                  aria-label={`Ver visita solapada: ${overlap.title}`}
+                  onPress={() => openOverlap(overlap)}
+                >
+                  Ver visita solapada
+                </Button>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+
   function renderVisitActions(visit: VisitSummary) {
     const draft =
       canRepeat && clients.some((client) => client.id === visit.repeatTarget?.clientId)
         ? repeatVisitDraft(visit)
         : null
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-md:[&_button]:min-h-11">
         {draft ? (
           <Button
             variant="outline"
@@ -517,7 +618,11 @@ export function AgendaPage() {
                 setReplanning(visit)
               }}
             >
-              {visit.contract_occurrence_on ? 'Mover esta visita' : 'Reprogramar'}
+              {confirmedUnassigned(visit)
+                ? 'Asignar visita'
+                : visit.contract_occurrence_on
+                  ? 'Mover esta visita'
+                  : 'Reprogramar'}
             </Button>
             <Button
               variant="outline"
@@ -576,6 +681,7 @@ export function AgendaPage() {
             tenantId={tenant.id}
             visit={visit}
             technicians={technicians.data ?? []}
+            showAvailabilitySuggestions
             onDone={async () => {
               setReplanning(null)
               await refreshReplannedVisits()
@@ -716,7 +822,22 @@ export function AgendaPage() {
             />
           ) : null}
         </div>
-        {!repeating ? technicianField : null}
+        {!repeating ? (
+          <>
+            {technicianField}
+            <VisitSubstitutionPanel
+              tenantId={tenant.id}
+              visit={availabilityDraft}
+              technicians={technicians.data ?? []}
+              isNewVisit
+              localStart={localStart}
+              durationMinutes={durationMinutes}
+              selectedId={assignedUserId}
+              saving={busy}
+              onChoose={setAssignedUserId}
+            />
+          </>
+        ) : null}
         <TextField
           label="Asunto"
           value={title}
@@ -757,33 +878,6 @@ export function AgendaPage() {
       </FormDialog>
       {related.dialogs}
 
-      {canReplan ? (
-        <AgendaResolutionPanel
-          key={tenant.id}
-          tenantId={tenant.id}
-          today={today}
-          technicians={technicians.data ?? []}
-          editingState={technicians.isSuccess ? 'ready' : technicians.isError ? 'error' : 'loading'}
-          onRetryTechnicians={() => void technicians.refetch()}
-          onSaved={refreshReplannedVisits}
-        />
-      ) : null}
-      {canReplan && session?.userId ? (
-        <VisitSwapsPanel
-          key={`${tenant.id}:${session.userId}`}
-          tenantId={tenant.id}
-          userId={session.userId}
-          office
-          onSaved={refreshReplannedVisits}
-        />
-      ) : null}
-      {canReplan ? (
-        <AppointmentChangeInbox
-          key={tenant.id}
-          tenantId={tenant.id}
-          onSaved={refreshReplannedVisits}
-        />
-      ) : null}
       <PlanningToolbar
         date={date}
         today={today}
@@ -827,7 +921,7 @@ export function AgendaPage() {
             ) : null}
           </div>
         ) : null}
-        {view === 'list' && period === 'day' ? (
+        {dailyList ? (
           <BatchWorkSheets
             tenantId={tenant.id}
             visits={visibleVisits.filter((v) => v.status !== 'canceled' && v.status !== 'skipped')}
@@ -873,6 +967,7 @@ export function AgendaPage() {
                   const group = calendarGroupById.get(item.id)
                   if (!group) return
                   setSkipVisitId(null)
+                  setReviewingVisit(null)
                   setSelectedCalendarVisitId(item.id)
                   setOpenReportId(null)
                   setReplanning(item.editable && group.visits.length === 1 ? group.visits[0] : null)
@@ -881,6 +976,7 @@ export function AgendaPage() {
                 renderItem={(item) => {
                   const group = calendarGroupById.get(item.id)
                   const visit = group?.visits[0]
+                  const warning = group ? calendarWarning(group.visits) : null
                   return (
                     <span className="planning-calendar__entry">
                       <span className="planning-calendar__entry-line">
@@ -895,7 +991,7 @@ export function AgendaPage() {
                           : visit &&
                             [
                               visit.client_name,
-                              visit.work_team_name || visit.assigned_user_name || 'Sin asignar',
+                              warning ?? planningAssignment(visit),
                               group && group.visits.length > 1
                                 ? `${group.visits.length} trabajos`
                                 : statusLabels[visit.status],
@@ -913,72 +1009,6 @@ export function AgendaPage() {
                 No hay trabajos en este periodo con estos filtros.
               </p>
             ) : null}
-            {selectedCalendarGroup ? (
-              <CalendarDetailsDialog
-                title={selectedCalendarGroup.title}
-                description={
-                  selectedCalendarGroup.visits.length > 1
-                    ? `${selectedCalendarGroup.visits.length} trabajos del contrato`
-                    : 'Detalle del trabajo'
-                }
-                preventDismissal={savingOccurrence}
-                onClose={() => {
-                  setSkipVisitId(null)
-                  setSelectedCalendarVisitId(null)
-                  setReplanning(null)
-                  setOpenReportId(null)
-                }}
-              >
-                <div className="space-y-4">
-                  {selectedCalendarGroup.visits.map((selectedCalendarVisit) => (
-                    <div
-                      key={selectedCalendarVisit.id}
-                      className="border-border space-y-3 rounded-lg border p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <h3 className="font-semibold">{selectedCalendarVisit.title}</h3>
-                          <p className="text-muted-foreground text-sm">
-                            {new Date(selectedCalendarVisit.scheduled_start_at).toLocaleString(
-                              'es-ES',
-                              {
-                                timeZone: selectedCalendarVisit.timezone,
-                                dateStyle: 'full',
-                                timeStyle: 'short',
-                              },
-                            )}{' '}
-                            · {selectedCalendarVisit.client_name}
-                            {selectedCalendarVisit.location_name
-                              ? ` · ${selectedCalendarVisit.location_name}`
-                              : ''}
-                          </p>
-                          <p className="text-muted-foreground text-sm">
-                            {selectedCalendarVisit.work_team_name ||
-                              selectedCalendarVisit.assigned_user_name ||
-                              'Pendiente de asignar'}{' '}
-                            · {statusLabels[selectedCalendarVisit.status]}
-                            {selectedCalendarVisit.priority === 'urgent' ? ' · Urgente' : ''}
-                          </p>
-                          <VisitOccurrenceReference
-                            date={selectedCalendarVisit.contract_occurrence_on}
-                          />
-                          {hasApprovedVacationConflict(selectedCalendarVisit) ? (
-                            <p className="text-destructive text-sm font-medium">
-                              Ausencia confirmada · revisar cobertura en{' '}
-                              <Link to="/vacaciones" className="underline">
-                                Vacaciones
-                              </Link>
-                            </p>
-                          ) : null}
-                        </div>
-                        {renderVisitActions(selectedCalendarVisit)}
-                      </div>
-                      {renderVisitExpandedDetails(selectedCalendarVisit)}
-                    </div>
-                  ))}
-                </div>
-              </CalendarDetailsDialog>
-            ) : null}
           </>
         ) : (
           <>
@@ -987,33 +1017,30 @@ export function AgendaPage() {
                 No hay trabajos en este periodo con estos filtros.
               </p>
             ) : null}
-            <ol className="divide-border divide-y">
+            {dailyList ? <h2 className="text-lg font-semibold">Visitas del día</h2> : null}
+            <ol
+              aria-label={dailyList ? 'Visitas del día' : 'Visitas del periodo'}
+              className="divide-border divide-y"
+            >
               {visibleVisits.map((visit, index) => (
                 <li key={visit.id} className="space-y-3 py-4 text-sm">
-                  {index === 0 ||
-                  (visibleVisits[index - 1]?.work_team_id ??
-                    visibleVisits[index - 1]?.assigned_user_id) !==
-                    (visit.work_team_id ?? visit.assigned_user_id) ||
-                  visibleVisits[index - 1]?.scheduled_start_at.slice(0, 10) !==
-                    visit.scheduled_start_at.slice(0, 10) ? (
+                  {!dailyList &&
+                  (index === 0 ||
+                    (visibleVisits[index - 1]?.work_team_id ??
+                      visibleVisits[index - 1]?.assigned_user_id) !==
+                      (visit.work_team_id ?? visit.assigned_user_id) ||
+                    visibleVisits[index - 1]?.scheduled_start_at.slice(0, 10) !==
+                      visit.scheduled_start_at.slice(0, 10)) ? (
                     <h3 className="text-primary font-semibold">
-                      {visit.work_team_name || visit.assigned_user_name || 'Sin asignar'} ·{' '}
+                      {planningAssignment(visit)} ·{' '}
                       {new Date(visit.scheduled_start_at).toLocaleDateString('es-ES', {
                         timeZone: visit.timezone,
                       })}
                     </h3>
                   ) : null}
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{visit.title}</p>
-                      {hasApprovedVacationConflict(visit) ? (
-                        <p className="text-destructive font-medium">
-                          Ausencia confirmada · revisar cobertura en{' '}
-                          <Link to="/vacaciones" className="underline">
-                            Vacaciones
-                          </Link>
-                        </p>
-                      ) : null}
                       <p className="text-muted-foreground">
                         {new Date(visit.scheduled_start_at).toLocaleString('es-ES', {
                           timeZone: visit.timezone,
@@ -1024,11 +1051,12 @@ export function AgendaPage() {
                         {visit.location_name ? ` · ${visit.location_name}` : ''}
                       </p>
                       <p className="text-muted-foreground">
-                        {visit.work_team_name || visit.assigned_user_name || 'Pendiente de asignar'}{' '}
-                        · Orden {visit.route_order ?? 0} · {statusLabels[visit.status]}
+                        {planningAssignment(visit)} · Orden {visit.route_order ?? 0} ·{' '}
+                        {statusLabels[visit.status]}
                         {visit.priority === 'urgent' ? ' · Urgente' : ''}
                       </p>
                       <VisitOccurrenceReference date={visit.contract_occurrence_on} />
+                      {renderPlanningWarnings(visit)}
                     </div>
                     {renderVisitActions(visit)}
                   </div>
@@ -1038,7 +1066,97 @@ export function AgendaPage() {
             </ol>
           </>
         )}
+        {detailsVisits.length ? (
+          <CalendarDetailsDialog
+            title={
+              reviewedVisit
+                ? 'Visita solapada'
+                : (selectedCalendarGroup?.title ?? 'Detalle del trabajo')
+            }
+            description={
+              reviewedVisit?.title ??
+              (detailsVisits.length > 1
+                ? `${detailsVisits.length} trabajos del contrato`
+                : 'Detalle del trabajo')
+            }
+            preventDismissal={savingOccurrence}
+            onClose={() => {
+              setSkipVisitId(null)
+              setSelectedCalendarVisitId(null)
+              setReviewingVisit(null)
+              setReplanning(null)
+              setOpenReportId(null)
+            }}
+          >
+            <div className="space-y-4">
+              {detailsVisits.map((selectedCalendarVisit) => (
+                <div
+                  key={selectedCalendarVisit.id}
+                  className="border-border space-y-3 rounded-lg border p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold">{selectedCalendarVisit.title}</h3>
+                      <p className="text-muted-foreground text-sm">
+                        {new Date(selectedCalendarVisit.scheduled_start_at).toLocaleString(
+                          'es-ES',
+                          {
+                            timeZone: selectedCalendarVisit.timezone,
+                            dateStyle: 'full',
+                            timeStyle: 'short',
+                          },
+                        )}{' '}
+                        · {selectedCalendarVisit.client_name}
+                        {selectedCalendarVisit.location_name
+                          ? ` · ${selectedCalendarVisit.location_name}`
+                          : ''}
+                      </p>
+                      <p className="text-muted-foreground text-sm">
+                        {planningAssignment(selectedCalendarVisit)} ·{' '}
+                        {statusLabels[selectedCalendarVisit.status]}
+                        {selectedCalendarVisit.priority === 'urgent' ? ' · Urgente' : ''}
+                      </p>
+                      <VisitOccurrenceReference
+                        date={selectedCalendarVisit.contract_occurrence_on}
+                      />
+                      {renderPlanningWarnings(selectedCalendarVisit, !reviewedVisit)}
+                    </div>
+                    {renderVisitActions(selectedCalendarVisit)}
+                  </div>
+                  {renderVisitExpandedDetails(selectedCalendarVisit)}
+                </div>
+              ))}
+            </div>
+          </CalendarDetailsDialog>
+        ) : null}
       </div>
+      {canReplan ? (
+        <AgendaResolutionPanel
+          key={tenant.id}
+          tenantId={tenant.id}
+          today={today}
+          technicians={technicians.data ?? []}
+          editingState={technicians.isSuccess ? 'ready' : technicians.isError ? 'error' : 'loading'}
+          onRetryTechnicians={() => void technicians.refetch()}
+          onSaved={refreshReplannedVisits}
+        />
+      ) : null}
+      {canReplan && session?.userId ? (
+        <VisitSwapsPanel
+          key={`${tenant.id}:${session.userId}`}
+          tenantId={tenant.id}
+          userId={session.userId}
+          office
+          onSaved={refreshReplannedVisits}
+        />
+      ) : null}
+      {canReplan ? (
+        <AppointmentChangeInbox
+          key={tenant.id}
+          tenantId={tenant.id}
+          onSaved={refreshReplannedVisits}
+        />
+      ) : null}
     </div>
   )
 }

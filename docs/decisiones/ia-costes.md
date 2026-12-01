@@ -35,7 +35,14 @@ también cuentan. El límite debe aplicarse en el servidor, con reservas atómic
 concurrentes y facturación de intentos que consuman proveedor; un límite solo por número de
 solicitudes no garantiza el coste. El tope de entrada debe incluir archivos y contexto completo.
 
-La base de datos permite 500 reservas mensuales por usuario autorizado y empresa. En empresas
+La base de datos permite 500 reservas mensuales por usuario autorizado y empresa. La cuota
+empieza con la activación del pago de IA y se renueva en su aniversario mensual en horario
+de Madrid, incluso al pagar anualmente. Un día que no existe en un mes corto se ajusta al
+último día de ese mes, sin desplazar los aniversarios siguientes. Las altas de cortesía o
+prueba usan una fecha de activación estable. Los usos antiguos, que solo tenían agregados por
+mes natural, se conservan una sola vez en la ventana en curso, sin cambiar créditos extra.
+
+En empresas
 de cortesía se concede acceso a los roles autorizados; para las demás se requiere una asignación
 vigente. Los créditos extra se consumirán tras la cuota mensual, pero su compra y facturación
 todavía no están implementadas. La selección de usuarios y el cobro del módulo también están

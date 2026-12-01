@@ -1,9 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listWorkOrders, updateWorkOrderPlan, type WorkOrder } from './work-order-repository'
+import {
+  countWorkOrdersPendingScheduling,
+  listWorkOrders,
+  updateWorkOrderPlan,
+  type WorkOrder,
+} from './work-order-repository'
 
 const { rpc, query, from } = vi.hoisted(() => {
-  const query = { select: vi.fn(), eq: vi.fn(), is: vi.fn(), order: vi.fn(), range: vi.fn() }
+  const query = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    is: vi.fn(),
+    order: vi.fn(),
+    range: vi.fn(),
+  }
   return { rpc: vi.fn(), query, from: vi.fn() }
 })
 
@@ -45,9 +56,39 @@ describe('work filters at the database boundary', () => {
     expect(query.eq.mock.calls).toEqual([['tenant_id', 'tenant']])
   })
 
+  it('filters the work list to ready orders without a planned start date', async () => {
+    await listWorkOrders('tenant', 0, 20, { estado: 'ready', sinProgramar: 'si' })
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['status', 'ready'],
+    ])
+    expect(query.is).toHaveBeenCalledWith('planned_start_at', null)
+  })
+
   it('does not hide a failed read as an empty result', async () => {
     query.range.mockResolvedValue({ error: { message: 'Offline' } })
     await expect(listWorkOrders('tenant', 0)).rejects.toThrow('Offline')
+  })
+
+  it('counts only ready work without a planned start date', async () => {
+    query.select.mockReturnValue(query)
+    query.range.mockResolvedValue({ count: 3, error: null })
+
+    await expect(countWorkOrdersPendingScheduling('tenant')).resolves.toBe(3)
+    expect(query.select).toHaveBeenCalledWith('id', { count: 'exact', head: true })
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['status', 'ready'],
+    ])
+    expect(query.is).toHaveBeenCalledWith('planned_start_at', null)
+    expect(query.range).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('does not turn a failed pending-scheduling count into zero', async () => {
+    query.select.mockReturnValue(query)
+    query.range.mockResolvedValue({ error: { message: 'Offline' } })
+
+    await expect(countWorkOrdersPendingScheduling('tenant')).rejects.toThrow('Offline')
   })
 })
 

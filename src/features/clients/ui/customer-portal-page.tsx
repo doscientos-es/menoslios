@@ -93,7 +93,7 @@ export function CustomerPortalPage({ token }: { token: string | null }) {
   return (
     <main className="ml-portal-main">
       <header>
-        <img src="/menoslios-mark.svg" alt="Menos Líos" width="36" height="36" />
+        <img src="/iso.svg" alt="Menos Líos" width="36" height="36" />
         <h1>Portal de cliente</h1>
         <p>Consulta solo el contenido que la empresa ha compartido contigo.</p>
       </header>

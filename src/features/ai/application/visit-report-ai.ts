@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
-import { requestSuggestion } from '../infrastructure/ai-api'
+import { aiDocument, requestSuggestion } from '../infrastructure/ai-api'
+import { prepareChatImage } from './prepare-chat-attachment'
 
 export function useAiVisitReportAccess(
   tenantId: string,
@@ -26,11 +27,20 @@ export function useAiVisitReportAccess(
   })
 }
 
-export function requestVisitReportSuggestion(
+export async function requestVisitReportSuggestion(
   tenantId: string,
   visitId: string,
   note: string,
   signal: AbortSignal,
+  photos: readonly File[] = [],
 ) {
-  return requestSuggestion(tenantId, { task: 'visit-report', visitId, note }, signal)
+  const images = await Promise.all(
+    photos.map(async (photo) => {
+      const prepared = await prepareChatImage(photo)
+      const { data } = await aiDocument(prepared)
+      return { data, mimeType: 'image/jpeg' as const }
+    }),
+  )
+  signal.throwIfAborted()
+  return requestSuggestion(tenantId, { task: 'visit-report', visitId, note, images }, signal)
 }

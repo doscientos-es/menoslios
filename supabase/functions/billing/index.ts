@@ -9,6 +9,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 
 import { billingOrigin, menosliosOrigin } from '../_shared/billing-origin.ts'
 import {
+  onboardingSandboxEnabled,
+  readOnboardingSandboxConfig,
+} from '../_shared/redsys-onboarding-sandbox.ts'
+import {
   firstPaymentForm,
   hasUsableRedsysReferenceKey,
   newMerchantOrder,
@@ -60,6 +64,55 @@ Deno.serve(async (request) => {
   const isOnboarding = action === 'onboarding-checkout'
   const isCharge = isOnboarding || action === 'checkout' || action === 'retry'
   const modules = input?.modules
+  if (action === 'onboarding-sandbox-status' || action === 'onboarding-sandbox-checkout') {
+    // This route always uses the test merchant and never enters real billing or fiscal preflight.
+    if (!origin) return reply(403, { error: 'Origen no autorizado' })
+    const config = readOnboardingSandboxConfig()
+    if (action === 'onboarding-sandbox-status') {
+      if (!onboardingSandboxEnabled()) return reply(200, { status: null })
+      const { data: status, error } = await admin.rpc('redsys_onboarding_test_status', {
+        p_tenant: tenantId,
+        p_actor: caller.user.id,
+      })
+      return error
+        ? reply(503, { error: 'No se pudo comprobar el estado de la prueba.' })
+        : reply(200, { status: status && !config ? 'unavailable' : status })
+    }
+    if (!config) return reply(503, { error: 'El TPV de prueba no está configurado.' })
+    if (
+      !Array.isArray(modules) ||
+      modules.length > 3 ||
+      modules.some((code) => typeof code !== 'string')
+    )
+      return reply(400, { error: 'Módulos no válidos' })
+    const { data: amount, error } = await admin.rpc('reserve_redsys_onboarding_test', {
+      p_tenant: tenantId,
+      p_actor: caller.user.id,
+      p_order: order,
+      p_period: typeof input?.interval === 'string' ? input.interval : null,
+      p_seats:
+        typeof input?.seats === 'number' && Number.isSafeInteger(input.seats) ? input.seats : null,
+      p_expected_total:
+        typeof input?.total === 'number' && Number.isSafeInteger(input.total) ? input.total : null,
+      p_modules: [...new Set(modules as string[])],
+    })
+    if (error?.code === '42501') return reply(403, { error: error.message })
+    if (error && ['P0001', '22023'].includes(error.code))
+      return reply(409, { error: error.message })
+    if (error || typeof amount !== 'number' || amount <= 0)
+      return reply(503, { error: 'No se pudo preparar el pago de prueba. No se ha cobrado nada.' })
+    return reply(200, {
+      form: firstPaymentForm({
+        config,
+        order,
+        amountCents: amount,
+        notifyUrl: `${url}/functions/v1/redsys-webhook?mode=test`,
+        okUrl: `${appUrl}/bienvenida?pago=prueba`,
+        koUrl: `${appUrl}/bienvenida?pago=prueba`,
+        requestReference: false,
+      }),
+    })
+  }
   if (isOnboarding) {
     if (Deno.env.get('MENOSLIOS_ONBOARDING_PAYMENTS_LIVE') !== 'true')
       return reply(409, {

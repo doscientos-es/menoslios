@@ -18,11 +18,13 @@ import { newId, useTenantData } from '@/shared/store/store'
 import { useAiAccess, useAiCredits } from '../application/ai-access'
 import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
+import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
   catalogCreateProposalSchema,
   catalogPriceProposalSchema,
+  catalogReferenceProposalSchema,
   clientProposalSchema,
   clientProposalProgressSchema,
   clientEditProposalSchema,
@@ -31,13 +33,17 @@ import {
   estimateLineEditSchema,
   inventoryProposalSchema,
   searchRecordsSchema,
+  showWorkBillingSchema,
   type ClientProposal,
+  type EstimateDraftProposal,
 } from '../domain/chat-tools'
 import { applyChatTranscripts, chatTranscriptSchema } from '../domain/chat-transcript'
 import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
 import { CatalogBatchProposal } from './catalog-batch-proposal'
+import { CatalogReferenceProposal } from './catalog-reference-proposal'
 import { ChatAttachments } from './chat-attachments'
 import type { ClientProgress, DraftTarget } from './chat-context'
+import { mergeDictation } from './chat-dictation-speech'
 import {
   ChatActivity,
   ChatCredits,
@@ -45,6 +51,9 @@ import {
   ChatProposal,
   ChatWelcome,
 } from './chat-presentation'
+import { ChatSearchResults, emptySearchFallbacks } from './chat-search-results'
+import { ChatWorkBillingCard } from './chat-work-billing-card'
+import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-proposal-presentation'
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
 import { RecordProposal } from './record-proposal'
@@ -80,19 +89,35 @@ export function AiChatPanel({
   const estimateReviews = useEstimateReviews()
   const data = useTenantData()
   const session = useSession()
+  const canReviewWorkBilling =
+    session?.tenantId === tenantId &&
+    session.userId === userId &&
+    can(session.role, 'invoices:write')
   const procurement = useModuleEnabled(tenantId, 'procurement')
   const [applied, setApplied] = useState<Set<string>>(() => new Set())
   const [applyError, setApplyError] = useState('')
   const [preparingAttachments, setPreparingAttachments] = useState(false)
+  const [dictationOpen, setDictating] = useState(false)
+  const [previousOpen, setPreviousOpen] = useState(open)
+  if (open !== previousOpen) {
+    setPreviousOpen(open)
+    setDictating(false)
+  }
+  const dictating = open && dictationOpen
   const [savingEstimate, setSavingEstimate] = useState(false)
   const [estimateCommand, setEstimateCommand] = useState<{ message: string; id?: string } | null>(
     null,
   )
   const savingEstimateRef = useRef(false)
+  const [addedEstimateLines, setAddedEstimateLines] = useState<
+    ReadonlyMap<string, { draftId: string; isNew: boolean }>
+  >(() => new Map())
+  const addedEstimateCalls = useRef(new Set<string>())
   const messagesRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const optionsRef = useRef<HTMLDetailsElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const stickToLatest = useRef(true)
   const scrollPosition = useRef(0)
   const lastSent = useRef<string | null>(null)
@@ -101,6 +126,9 @@ export function AiChatPanel({
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
   const transcripts = useRef(new Map<string, string>())
+  const dismissedFailedTurns = useRef(new Set<string>())
+  const historyScope = `${tenantId}:${userId}`
+  const [restoredMessages] = useState(() => readChatHistory(historyScope))
   const clientProgress = useRef(
     new Map<string, { fingerprint: string; values: ClientProgress['values'] }>(),
   )
@@ -117,7 +145,10 @@ export function AiChatPanel({
           const { data: session } = await createBrowserSupabaseClient().auth.getSession()
           if (!session.session) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.')
           const bounded = chatContextWindow(
-            applyChatTranscripts(messages, transcripts.current),
+            applyChatTranscripts(
+              messages.filter((message) => !dismissedFailedTurns.current.has(message.id)),
+              transcripts.current,
+            ),
             completedProposals.current,
           )
           const estimate = targetRef.current?.estimate
@@ -153,6 +184,7 @@ export function AiChatPanel({
     [tenantId],
   )
   const chat = useChat({
+    messages: restoredMessages,
     transport,
     onData: (part) => {
       if (part.type !== 'data-transcription') return
@@ -185,20 +217,36 @@ export function AiChatPanel({
             part.type === 'tool-proponer_edicion_cliente' ||
             part.type === 'tool-proponer_stock' ||
             part.type === 'tool-proponer_materiales' ||
+            part.type === 'tool-proponer_referencia_catalogo' ||
             part.type === 'tool-proponer_precios_catalogo' ||
             part.type === 'tool-proponer_edicion_partida' ||
             part.type === 'tool-proponer_partidas' ||
-            part.type === 'tool-proponer_presupuesto',
+            part.type === 'tool-proponer_presupuesto' ||
+            part.type === 'tool-mostrar_trabajos_por_facturar',
         ) &&
         lastAssistantMessageIsCompleteWithToolCalls({ messages })
       )
     },
     onToolCall: ({ toolCall }) => {
+      if (toolCall.toolName === 'mostrar_trabajos_por_facturar') {
+        void chat.addToolOutput({
+          tool: toolCall.toolName,
+          toolCallId: toolCall.toolCallId,
+          output: {
+            estado:
+              canReviewWorkBilling && showWorkBillingSchema.safeParse(toolCall.input).success
+                ? 'La tarjeta consulta los datos en la app; no se ha modificado nada.'
+                : 'No disponible con este acceso.',
+          },
+        })
+        return
+      }
       if (
         toolCall.toolName === 'proponer_cliente' ||
         toolCall.toolName === 'proponer_edicion_cliente' ||
         toolCall.toolName === 'proponer_stock' ||
         toolCall.toolName === 'proponer_materiales' ||
+        toolCall.toolName === 'proponer_referencia_catalogo' ||
         toolCall.toolName === 'proponer_precios_catalogo' ||
         toolCall.toolName === 'proponer_edicion_partida' ||
         toolCall.toolName === 'proponer_partidas' ||
@@ -257,11 +305,17 @@ export function AiChatPanel({
     },
   })
   const runtime = useAISDKRuntime(chat, {
-    isSendDisabled: preparingAttachments || savingEstimate,
+    isSendDisabled: preparingAttachments || savingEstimate || dictating,
   })
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
   const latestMessage = chat.messages.at(-1)
+  const proposalNotes = new Map(
+    chat.messages.map((message) => [message.id, visibleProposalNotes(message)]),
+  )
+  const latestHasEstimateCard =
+    latestMessage !== undefined && Boolean(proposalNotes.get(latestMessage.id)?.length)
+  const searchFallbacks = emptySearchFallbacks(chat.messages, busy)
   const currentTool =
     latestMessage?.role === 'assistant'
       ? latestMessage.parts.find((part) => 'state' in part && part.state === 'input-streaming')
@@ -269,20 +323,42 @@ export function AiChatPanel({
   const searching = chat.messages
     .at(-1)
     ?.parts.some((part) => part.type === 'tool-buscar' && part.state !== 'output-available')
+  const lastUser = [...chat.messages].reverse().find((message) => message.role === 'user')
+  const pendingImages =
+    lastUser?.parts.filter((part) => part.type === 'file' && part.mediaType === 'image/jpeg')
+      .length ?? 0
+  const pendingAudio = lastUser?.parts.some(
+    (part) => part.type === 'file' && part.mediaType === 'audio/wav',
+  )
+  const hasStreamingText =
+    latestMessage?.role === 'assistant' &&
+    latestMessage.parts.some(
+      (part) => part.type === 'text' && part.state === 'streaming' && part.text.length > 0,
+    )
   const activity = searching
     ? 'Buscando en Menos Líos…'
     : currentTool?.type === 'tool-proponer_cliente'
       ? 'Preparando los datos del cliente…'
       : currentTool?.type === 'tool-proponer_materiales' ||
+          currentTool?.type === 'tool-proponer_referencia_catalogo' ||
           currentTool?.type === 'tool-proponer_precios_catalogo'
         ? 'Preparando la propuesta del catálogo…'
         : currentTool?.type === 'tool-proponer_partidas' ||
             currentTool?.type === 'tool-proponer_presupuesto'
           ? 'Preparando las partidas…'
-          : 'Preparando respuesta…'
+          : pendingAudio && !hasStreamingText
+            ? 'Procesando el audio…'
+            : pendingImages && !hasStreamingText
+              ? pendingImages === 1
+                ? 'Analizando la foto…'
+                : `Analizando ${pendingImages} fotos…`
+              : 'Preparando respuesta…'
   useEffect(() => {
     if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
   }, [completedClientProposalId])
+  useEffect(() => {
+    persistChatHistory(historyScope, chat.messages)
+  }, [chat.messages, historyScope])
   const completedEstimateToolIds = estimateReviews?.completedToolIds
   useEffect(() => {
     for (const id of completedEstimateToolIds ?? []) completedProposals.current.add(id)
@@ -382,15 +458,40 @@ export function AiChatPanel({
     }
   }, [chat.messages, busy, onClientProgress, session?.role, stop, access.data, open])
 
-  const failure = chat.error
-    ? chatFailure(chat.error, typeof navigator !== 'undefined' && navigator.onLine === false)
-    : null
+  const failure =
+    !busy && chat.error
+      ? chatFailure(chat.error, typeof navigator !== 'undefined' && navigator.onLine === false)
+      : null
   const canRetry =
     failure?.retry &&
     !busy &&
     (latestMessage?.role === 'user' ||
       (latestMessage?.role === 'assistant' &&
         !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
+  const failedText =
+    failure && latestMessage?.role === 'user'
+      ? latestMessage.parts
+          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+          .join('\n')
+          .trim()
+      : ''
+  function dismissFailure(removeTurn = false) {
+    if (latestMessage?.role === 'user') {
+      dismissedFailedTurns.current.add(latestMessage.id)
+      if (removeTurn)
+        chat.setMessages((messages) =>
+          messages.filter((message) => message.id !== latestMessage.id),
+        )
+    }
+    chat.clearError()
+  }
+  function recoverText() {
+    const composer = runtime.thread.composer
+    if (!failedText || composer.getState().text) return
+    dismissFailure(true)
+    composer.setText(failedText)
+    inputRef.current?.focus()
+  }
   function jumpToLatest() {
     stickToLatest.current = true
     const element = messagesRef.current
@@ -401,10 +502,68 @@ export function AiChatPanel({
     setShowLatest(false)
   }
   function close() {
+    setDictating(false)
     onOpenChange(false)
   }
 
+  function estimateClientName(clientId: string | null) {
+    return data.clients.find(
+      (item) => item.id === clientId && item.tenantId === tenantId && !item.archivedAt,
+    )?.name
+  }
+
+  function openedEstimatePreview() {
+    const estimate = target?.estimate
+    if (!estimate || estimate.tenantId !== tenantId) return undefined
+    const client = estimateClientName(estimate.clientId)
+    return {
+      title: estimate.title
+        ? `Partidas para ${estimate.title}`
+        : 'Partidas para el borrador abierto',
+      ...(client ? { client } : {}),
+    }
+  }
+
+  function reviewEstimateProposal(
+    key: string,
+    toolCallId: string,
+    proposal: EstimateDraftProposal,
+    fromLines = false,
+  ) {
+    const existing = estimateReviews?.byMessage(key)
+    const allowed = estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
+    const client = estimateClientName(proposal.clientId)
+    return {
+      ...(fromLines ? {} : { title: proposal.title?.trim() || 'Presupuesto sin título' }),
+      ...(client ? { client } : {}),
+      ...(allowed && existing?.saved ? { savedId: existing.draftId } : {}),
+      onOpen:
+        allowed && (existing || !fromLines || proposal.suggestion.lines.length)
+          ? () => {
+              if (savingEstimateRef.current) return
+              if (existing?.saved) return
+              const review = estimateReviews.stage(key, toolCallId, proposal)
+              onOpenChange(false, false)
+              void navigate({
+                to: '/presupuestos/nuevo',
+                search: {
+                  review: review.draftId,
+                  clientId: '',
+                  title: '',
+                  format: 'table',
+                  purpose: 'work',
+                },
+              })
+            }
+          : undefined,
+    }
+  }
+
   function submitEstimateCommand(event: SyntheticEvent) {
+    if (dictating) {
+      event.preventDefault()
+      return
+    }
     const composer = runtime.thread.composer
     const state = composer.getState()
     const command = typedEstimateCommand(state.text)
@@ -456,7 +615,9 @@ export function AiChatPanel({
       }
       composer.setText('')
       // The estimate detail route owns recipient resolution and final external-send approval.
-      void navigate({ href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true` })
+      void navigate({
+        href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true`,
+      })
       onOpenChange(false, false)
       return
     }
@@ -516,7 +677,7 @@ export function AiChatPanel({
           role={mobile ? 'dialog' : undefined}
           aria-modal={mobile || undefined}
           aria-labelledby="menoslios-chat-title"
-          className="bg-background border-border fixed inset-x-0 top-[var(--ai-chat-viewport-top,0px)] z-50 flex h-[var(--ai-chat-viewport-height,100dvh)] min-w-0 flex-col overflow-hidden md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:h-[min(48rem,calc(100dvh-2rem))] md:w-[min(32rem,calc(100vw-2rem))] md:rounded-2xl md:border md:shadow-xl"
+          className="ai-chat-surface bg-background text-foreground"
         >
           <header className="border-border flex shrink-0 items-center gap-1 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
             <h2
@@ -525,11 +686,11 @@ export function AiChatPanel({
               tabIndex={-1}
               className="min-w-0 flex-1 truncate text-base font-semibold outline-none"
             >
-              Asistente de Menos Líos
+              Lía
             </h2>
             <details ref={optionsRef} className="relative">
               <summary
-                aria-label="Opciones del asistente"
+                aria-label="Opciones de Lía"
                 className="hover:bg-muted focus-visible:ring-ring grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
               >
                 <DotsThree aria-hidden="true" weight="bold" className="size-5" />
@@ -543,11 +704,16 @@ export function AiChatPanel({
                   aria-label="Limpiar chat"
                   isDisabled={busy || savingEstimate || !chat.messages.length}
                   onPress={() => {
+                    chat.clearError()
                     chat.setMessages([])
+                    clearChatHistory(historyScope)
                     setApplied(new Set())
                     clientProgress.current.clear()
                     completedProposals.current.clear()
+                    addedEstimateCalls.current.clear()
+                    setAddedEstimateLines(new Map())
                     transcripts.current.clear()
+                    dismissedFailedTurns.current.clear()
                     setApplyError('')
                     setEstimateCommand(null)
                     stickToLatest.current = true
@@ -564,7 +730,7 @@ export function AiChatPanel({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Cerrar asistente"
+              aria-label="Cerrar Lía"
               className="size-11"
               onPress={close}
             >
@@ -589,15 +755,29 @@ export function AiChatPanel({
                 clients={can(session?.role, 'clients:read')}
                 estimates={can(session?.role, 'estimates:write')}
                 inventory={procurement && can(session?.role, 'catalog:read')}
+                workBilling={canReviewWorkBilling}
               />
             ) : null}
             {chat.messages.map((message) => (
-              <div key={message.id} className="min-w-0 space-y-3">
+              <div key={message.id} className="min-w-0 space-y-3 empty:hidden">
                 {message.parts.map((part, index) => {
-                  if (part.type === 'text')
-                    return (
-                      <ChatMessage key={index} text={part.text} user={message.role === 'user'} />
+                  if (part.type === 'text') {
+                    if (
+                      part.state !== 'streaming' &&
+                      repeatsEstimateProposal(part.text, proposalNotes.get(message.id) ?? [])
                     )
+                      return null
+                    return (
+                      <ChatMessage
+                        key={index}
+                        text={part.text}
+                        user={message.role === 'user'}
+                        streaming={
+                          busy && message.id === latestMessage?.id && part.state === 'streaming'
+                        }
+                      />
+                    )
+                  }
                   if (part.type === 'file' && message.role === 'user')
                     return part.mediaType === 'image/jpeg' ? (
                       <img
@@ -618,52 +798,38 @@ export function AiChatPanel({
                         />
                       </div>
                     ) : null
-                  if (part.type === 'tool-buscar') {
-                    if (part.state !== 'output-available') return null
-                    const result = part.output as {
-                      type: 'clientes' | 'presupuestos' | 'inventario'
-                      matches: { id: string; name: string }[]
-                      error?: string
-                      truncated?: boolean
-                    }
-                    return (
-                      <ChatProposal key={index} title="Resultados de búsqueda">
-                        <div className="divide-border divide-y">
-                          {result.matches.map((item) => (
-                            <button
-                              key={item.id}
-                              type="button"
-                              className="hover:bg-muted focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
-                              onClick={() =>
-                                void navigate(
-                                  result.type === 'clientes'
-                                    ? { to: '/clientes/$clientId', params: { clientId: item.id } }
-                                    : result.type === 'presupuestos'
-                                      ? {
-                                          to: '/presupuestos/$estimateId',
-                                          params: { estimateId: item.id },
-                                        }
-                                      : { to: '/catalogo', search: { q: item.name } },
-                                )
-                              }
-                            >
-                              {item.name}
-                              <ArrowUp
-                                aria-hidden="true"
-                                className="text-muted-foreground size-4 rotate-45"
-                              />
-                            </button>
-                          ))}
-                        </div>
-                        {result.error ? (
-                          <p>{result.error}</p>
-                        ) : !result.matches.length ? (
-                          <p>No hay resultados.</p>
-                        ) : null}
-                        {result.truncated ? <p>Hay más resultados; concreta la búsqueda.</p> : null}
-                      </ChatProposal>
+                  if (
+                    part.type === 'tool-mostrar_trabajos_por_facturar' &&
+                    (part.state === 'input-available' || part.state === 'output-available') &&
+                    showWorkBillingSchema.safeParse(part.input).success
+                  )
+                    return canReviewWorkBilling ? (
+                      <ChatWorkBillingCard
+                        key={part.toolCallId}
+                        tenantId={tenantId}
+                        userId={userId}
+                        onOpen={() => {
+                          if (mobile) onOpenChange(false, false)
+                        }}
+                      />
+                    ) : (
+                      <p key={part.toolCallId} className="text-muted-foreground text-sm">
+                        Solo la oficina autorizada puede revisar los trabajos por facturar.
+                      </p>
                     )
-                  }
+                  if (part.type === 'tool-buscar' && part.state === 'output-available')
+                    return (
+                      <ChatSearchResults
+                        key={part.toolCallId}
+                        output={part.output}
+                        showEmpty={searchFallbacks.has(part.toolCallId)}
+                        clients={can(session?.role, 'clients:read') ? data.clients : []}
+                        tenantId={tenantId}
+                        onOpen={() => {
+                          if (mobile) onOpenChange(false, false)
+                        }}
+                      />
+                    )
                   if (
                     (part.type === 'tool-proponer_materiales' ||
                       part.type === 'tool-proponer_precios_catalogo') &&
@@ -696,6 +862,24 @@ export function AiChatPanel({
                         tenantId={tenantId}
                         enabled={!applied.has(part.toolCallId)}
                         onAttempt={() => {
+                          completedProposals.current.add(part.toolCallId)
+                          setApplied((previous) => new Set(previous).add(part.toolCallId))
+                        }}
+                      />
+                    ) : null
+                  }
+                  if (
+                    part.type === 'tool-proponer_referencia_catalogo' &&
+                    (part.state === 'input-available' || part.state === 'output-available')
+                  ) {
+                    const parsed = catalogReferenceProposalSchema.safeParse(part.input)
+                    return parsed.success ? (
+                      <CatalogReferenceProposal
+                        key={index}
+                        proposal={parsed.data}
+                        tenantId={tenantId}
+                        enabled={!applied.has(part.toolCallId)}
+                        onSaved={() => {
                           completedProposals.current.add(part.toolCallId)
                           setApplied((previous) => new Set(previous).add(part.toolCallId))
                         }}
@@ -834,52 +1018,32 @@ export function AiChatPanel({
                     ) : null
                   }
                   if (
+                    (part.type === 'tool-proponer_presupuesto' ||
+                      part.type === 'tool-proponer_partidas') &&
+                    part.state === 'output-error'
+                  )
+                    return <EstimateProposalProblem key={index} />
+
+                  if (
                     part.type === 'tool-proponer_presupuesto' &&
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
                     const parsed = estimateDraftProposalSchema.safeParse(part.input)
-                    if (!parsed.success) return null
-                    const { clientId, title, suggestion } = parsed.data
-                    const client = data.clients.find(
-                      (item) =>
-                        item.id === clientId && item.tenantId === tenantId && !item.archivedAt,
-                    )
-                    const key = `${message.id}:${part.toolCallId}`
-                    const previousReview = estimateReviews?.byMessage(key)
-                    const mayReview =
-                      estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
+                    if (!parsed.success) return <EstimateProposalProblem key={index} />
                     return (
                       <EstimateSuggestionPreview
                         key={index}
-                        suggestion={suggestion}
-                        review={{
-                          title: title?.trim() || 'Presupuesto sin título',
-                          client: client?.name ?? 'Cliente pendiente',
-                          ...(mayReview && previousReview?.saved
-                            ? { savedId: previousReview.draftId }
-                            : {}),
-                          onOpen: mayReview
-                            ? () => {
-                                onOpenChange(false, false)
-                                if (previousReview?.saved) return
-                                const review = estimateReviews.stage(
-                                  key,
-                                  part.toolCallId,
-                                  parsed.data,
-                                )
-                                void navigate({
-                                  to: '/presupuestos/nuevo',
-                                  search: {
-                                    review: review.draftId,
-                                    clientId: '',
-                                    title: '',
-                                    format: 'table',
-                                    purpose: 'work',
-                                  },
-                                })
-                              }
-                            : undefined,
-                        }}
+                        suggestion={parsed.data.suggestion}
+                        blockedReason={
+                          can(session?.role, 'estimates:write')
+                            ? undefined
+                            : 'No tienes permiso para crear presupuestos.'
+                        }
+                        review={reviewEstimateProposal(
+                          `${message.id}:${part.toolCallId}`,
+                          part.toolCallId,
+                          parsed.data,
+                        )}
                       />
                     )
                   }
@@ -888,64 +1052,150 @@ export function AiChatPanel({
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
                     const parsed = estimateSuggestionSchema.safeParse(part.input)
-                    if (!parsed.success) return null
+                    if (!parsed.success) return <EstimateProposalProblem key={index} />
                     const suggestion = parsed.data
-                    const disabled =
-                      !target ||
-                      !can(session?.role, 'estimates:write') ||
-                      applied.has(part.toolCallId)
-                    return (
-                      <div key={index} className="space-y-3">
+                    const key = `${message.id}:${part.toolCallId}`
+                    const previousReview = estimateReviews?.byMessage(key)
+                    const appliedHere = addedEstimateLines.get(key)
+
+                    if (!can(session?.role, 'estimates:write')) {
+                      return (
                         <EstimateSuggestionPreview
+                          key={index}
                           suggestion={suggestion}
-                          disabled={disabled}
-                          onApply={() => {
-                            if (!target || disabled) return
-                            const { patch, incomplete } = appendEstimateSuggestion(
-                              target.estimate,
-                              suggestion,
-                              newId,
-                            )
-                            if (!patch.lines) {
-                              setApplyError(
-                                'No se pueden añadir las partidas. Revisa los bloques y límites del presupuesto.',
-                              )
-                              return
-                            }
-                            target.apply(patch)
-                            if (!incomplete) completedProposals.current.add(part.toolCallId)
-                            setApplied((previous) => new Set(previous).add(part.toolCallId))
-                            setApplyError('')
-                          }}
+                          blockedReason="No tienes permiso para crear o editar presupuestos."
                         />
-                        {applied.has(part.toolCallId) ? (
-                          <p className="text-primary text-sm">
-                            Partidas añadidas. Revisa el presupuesto.
-                          </p>
-                        ) : null}
-                      </div>
+                      )
+                    }
+
+                    if (appliedHere) {
+                      return (
+                        <EstimateSuggestionPreview
+                          key={index}
+                          suggestion={suggestion}
+                          {...(target?.estimate.id === appliedHere.draftId
+                            ? {
+                                review: openedEstimatePreview(),
+                                applied: {
+                                  isNew: appliedHere.isNew,
+                                  onReview: () => onOpenChange(false),
+                                },
+                              }
+                            : {
+                                blockedReason:
+                                  'Estas partidas ya se añadieron al borrador que tenías abierto.',
+                              })}
+                        />
+                      )
+                    }
+
+                    if (
+                      previousReview ||
+                      !target ||
+                      target.estimate.status !== 'draft' ||
+                      target.estimate.tenantId !== tenantId
+                    ) {
+                      const review = reviewEstimateProposal(
+                        key,
+                        part.toolCallId,
+                        {
+                          clientId: null,
+                          title:
+                            suggestion.lines.length === 1
+                              ? (suggestion.lines[0]?.description ?? null)
+                              : null,
+                          suggestion,
+                        },
+                        true,
+                      )
+                      return (
+                        <EstimateSuggestionPreview
+                          key={index}
+                          suggestion={suggestion}
+                          review={review}
+                        />
+                      )
+                    }
+
+                    return (
+                      <EstimateSuggestionPreview
+                        key={index}
+                        suggestion={suggestion}
+                        review={openedEstimatePreview()}
+                        onApply={() => {
+                          const current = targetRef.current
+                          if (
+                            current?.estimate.id !== target.estimate.id ||
+                            current.estimate.status !== 'draft' ||
+                            current.estimate.tenantId !== tenantId ||
+                            addedEstimateCalls.current.has(key)
+                          )
+                            return
+                          const { patch, incomplete } = appendEstimateSuggestion(
+                            current.estimate,
+                            suggestion,
+                            newId,
+                          )
+                          if (!patch.lines) {
+                            setApplyError(
+                              'No se pueden añadir las partidas. Revisa los bloques y límites del presupuesto.',
+                            )
+                            return
+                          }
+                          addedEstimateCalls.current.add(key)
+                          current.apply(patch)
+                          setAddedEstimateLines((previous) =>
+                            new Map(previous).set(key, {
+                              draftId: current.estimate.id,
+                              isNew: current.isNew,
+                            }),
+                          )
+                          if (!incomplete) completedProposals.current.add(part.toolCallId)
+                          setApplyError('')
+                        }}
+                      />
                     )
                   }
                   return null
                 })}
               </div>
             ))}
-            {busy ? <ChatActivity>{activity}</ChatActivity> : null}
+            {busy && (searching || currentTool || (!hasStreamingText && !latestHasEstimateCard)) ? (
+              <ChatActivity>{activity}</ChatActivity>
+            ) : null}
             {failure ? (
-              <div className="border-destructive/25 space-y-1 border-l-2 pl-3">
-                <p role="alert" className="text-destructive text-sm">
-                  {failure.message}
-                </p>
-                {canRetry ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => void chat.regenerate()}
-                  >
-                    Reintentar
-                  </Button>
-                ) : null}
+              <div className="border-destructive/25 bg-destructive/5 flex items-start gap-2 rounded-xl border p-3">
+                <div className="min-w-0 flex-1">
+                  <p role="alert" className="text-destructive text-sm">
+                    {failure.message}
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {canRetry ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onPress={() => void chat.regenerate()}
+                      >
+                        Reintentar
+                      </Button>
+                    ) : null}
+                    {failedText ? (
+                      <Button type="button" variant="ghost" size="sm" onPress={recoverText}>
+                        Recuperar texto
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Cerrar aviso de error"
+                  onPress={() => dismissFailure()}
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </Button>
               </div>
             ) : null}
             {applyError ? (
@@ -986,16 +1236,37 @@ export function AiChatPanel({
               onSubmit={submitEstimateCommand}
               className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
             >
-              <ComposerPrimitive.Input
-                aria-label="Mensaje al asistente"
-                placeholder="Escribe un mensaje…"
-                maxLength={4000}
-                addAttachmentOnPaste={false}
-                className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none"
-              />
+              {!dictating ? (
+                <ComposerPrimitive.Input
+                  ref={inputRef}
+                  onChange={() => {
+                    if (chat.error) dismissFailure(true)
+                  }}
+                  aria-label="Mensaje al asistente"
+                  placeholder="Escribe un mensaje…"
+                  maxLength={4000}
+                  addAttachmentOnPaste={false}
+                  className="placeholder:text-muted-foreground max-h-32 min-h-12 w-full resize-none bg-transparent px-2 py-1.5 text-base outline-none"
+                />
+              ) : null}
               <ChatAttachments
+                tenantId={tenantId}
                 busy={busy}
+                onCloudRequest={() => {
+                  void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
+                }}
                 onProcessingChange={setPreparingAttachments}
+                onDictationChange={(active) => {
+                  setDictating(active)
+                  if (!active && !mobile) {
+                    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+                  }
+                }}
+                onTranscript={(text) => {
+                  if (chat.error) dismissFailure(true)
+                  const composer = runtime.thread.composer
+                  composer.setText(mergeDictation(composer.getState().text, text, 4000))
+                }}
                 action={
                   busy ? (
                     <Button
@@ -1024,5 +1295,16 @@ export function AiChatPanel({
         </aside>
       ) : null}
     </AssistantRuntimeProvider>
+  )
+}
+
+function EstimateProposalProblem() {
+  return (
+    <p
+      role="alert"
+      className="border-destructive/25 bg-destructive/5 text-destructive rounded-xl border px-3 py-2.5 text-sm"
+    >
+      No se pudo preparar una propuesta válida. Revisa los datos o vuelve a pedírmela.
+    </p>
   )
 }

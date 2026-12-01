@@ -1,6 +1,6 @@
 import { Button, toast } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { VisitMaterialsForReview } from '@/features/field-entries'
 
@@ -39,6 +39,11 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
   const [page, setPage] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const inboxHeading = useRef<HTMLHeadingElement>(null)
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (openId) reviewHeading.current?.focus()
+  }, [openId])
   const query = usePendingReviews(tenantId, page)
   const selected = query.data?.items.find((item) => item.report_version_id === openId)
   const openedReport = useQuery({
@@ -63,6 +68,7 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
       setOpenId(null)
       setPage(0)
       await client.invalidateQueries({ queryKey: ['pending-report-reviews', tenantId] })
+      inboxHeading.current?.focus()
       toast.success('Parte marcado como revisado')
     } catch {
       toast.error('No se pudo confirmar la revisión. Inténtalo de nuevo.')
@@ -98,13 +104,13 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
       aria-label="Partes pendientes de revisión"
     >
       <div>
-        <h2 className="font-semibold">Partes pendientes de revisión</h2>
+        <h2 ref={inboxHeading} tabIndex={-1} className="font-semibold">
+          Partes pendientes de revisión
+        </h2>
         <p className="text-muted-foreground text-sm">
-          Revisa las versiones cerradas y marca cada una cuando hayas terminado. Incluye partes
-          anteriores.
+          Abre el parte cerrado y márcalo como revisado cuando termines.
         </p>
       </div>
-      <VisitQualityPanel tenantId={tenantId} />
       {query.isPending ? <p>Cargando partes…</p> : null}
       {query.isError ? <p role="alert">No se pudieron cargar los partes pendientes.</p> : null}
       {query.isSuccess && !query.data.items.length ? (
@@ -116,50 +122,64 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
             key={report.report_version_id}
             className="border-border space-y-3 rounded-lg border p-3"
           >
-            <p className="text-sm font-medium">
+            <h3 className="text-sm font-medium break-words">
               {report.visit_title || 'Visita'} · {report.client_name || 'Cliente'} · versión{' '}
               {report.version}
-            </p>
+            </h3>
             <p className="text-muted-foreground text-xs">
               Cerrado el {new Date(report.closed_at).toLocaleString('es-ES')}
             </p>
             <Button
-              variant="outline"
+              variant={openId === report.report_version_id ? 'outline' : 'default'}
               size="sm"
+              className="min-h-11"
+              aria-expanded={openId === report.report_version_id}
+              aria-controls={`revisar-parte-${report.report_version_id}`}
+              isDisabled={busy}
               onPress={() =>
                 setOpenId(openId === report.report_version_id ? null : report.report_version_id)
               }
             >
               {openId === report.report_version_id ? 'Ocultar parte' : 'Revisar parte'}
             </Button>
-            {openId === report.report_version_id ? (
-              <div className="space-y-3">
-                <ClosedVisitReport
-                  tenantId={tenantId}
-                  visitId={report.visit_id}
-                  versionId={report.report_version_id}
-                  showOfficeTiming
-                />
-                <VisitMaterialsForReview tenantId={tenantId} visitId={report.visit_id} />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    isDisabled={busy}
-                    onPress={() => void download(report.report_version_id)}
-                  >
-                    Descargar PDF
-                  </Button>
-                  <Button
-                    size="sm"
-                    isDisabled={busy || !openedReport.data}
-                    onPress={() => void review(report.report_version_id)}
-                  >
-                    Marcar como revisado
-                  </Button>
+            <div
+              id={`revisar-parte-${report.report_version_id}`}
+              hidden={openId !== report.report_version_id}
+            >
+              {openId === report.report_version_id ? (
+                <div className="space-y-3">
+                  <h4 tabIndex={-1} ref={reviewHeading} className="text-sm font-medium">
+                    Parte cerrado
+                  </h4>
+                  <ClosedVisitReport
+                    tenantId={tenantId}
+                    visitId={report.visit_id}
+                    versionId={report.report_version_id}
+                    showOfficeTiming
+                  />
+                  <VisitMaterialsForReview tenantId={tenantId} visitId={report.visit_id} />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="min-h-11"
+                      isDisabled={busy}
+                      onPress={() => void download(report.report_version_id)}
+                    >
+                      Descargar PDF
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="min-h-11"
+                      isDisabled={busy || !openedReport.data}
+                      onPress={() => void review(report.report_version_id)}
+                    >
+                      Marcar como revisado
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>
@@ -190,6 +210,7 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
           </Button>
         </div>
       ) : null}
+      <VisitQualityPanel tenantId={tenantId} />
     </section>
   )
 }

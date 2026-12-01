@@ -1,7 +1,16 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
+
+const mixedScopeClient = {
+  id: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+  tenantId: 'otro-tenant',
+  name: 'Marta',
+  archivedAt: null,
+  email: 'marta-privada@example.test',
+  phone: '699 555 444',
+}
 
 const mocks = vi.hoisted(() => ({
   messages: [] as unknown[],
@@ -16,17 +25,21 @@ const mocks = vi.hoisted(() => ({
   saveEstimate: vi.fn(),
   composer: { text: '', attachments: [] as unknown[], quote: undefined as unknown },
   estimates: [] as unknown[],
+  clients: [] as unknown[],
   onComposerSubmit: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
   onComposerSendClick: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
   credits: { monthly_limit: 500, monthly_used: 24, extra_remaining: 3 } as {
     monthly_limit: number
     monthly_used: number
     extra_remaining: number
+    renews_at?: string
   } | null,
   inventory: true,
   access: true,
   error: null as Error | null,
   regenerate: vi.fn(),
+  clearError: vi.fn(),
+  setMessages: vi.fn(),
   role: 'admin',
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
@@ -59,7 +72,8 @@ vi.mock('@ai-sdk/react', () => ({
       regenerate: mocks.regenerate,
       status: mocks.status,
       addToolOutput: mocks.output,
-      setMessages: vi.fn(),
+      clearError: mocks.clearError,
+      setMessages: mocks.setMessages,
       stop: mocks.stop,
     }
   },
@@ -105,12 +119,35 @@ vi.mock('@doscientos/ui', () => ({
   },
   Spinner: () => <span />,
 }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mocks.navigate,
+  Link: ({
+    children,
+    to,
+    params,
+    search,
+    ...props
+  }: React.ComponentProps<'a'> & {
+    to: string
+    params?: Record<string, string>
+    search?: Record<string, string>
+  }) => (
+    <a
+      href={
+        to.replace(/\$(\w+)/g, (_, key: string) => params?.[key] ?? '') +
+        (search ? `?${new URLSearchParams(search).toString()}` : '')
+      }
+      {...props}
+    >
+      {children}
+    </a>
+  ),
+}))
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }))
 vi.mock('@/features/auth', () => ({
-  useSession: () => ({ role: mocks.role }),
+  useSession: () => ({ role: mocks.role, tenantId: 'tenant', userId: 'user' }),
   can: (role: string) => role === 'admin',
 }))
 vi.mock('@/features/estimates/application/save-chat-estimate', () => ({
@@ -123,14 +160,7 @@ vi.mock('../application/search-records', () => ({
 vi.mock('@/shared/store/store', () => ({
   newId: () => 'line-id',
   useTenantData: () => ({
-    clients: [
-      {
-        id: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
-        tenantId: 'otro-tenant',
-        name: 'Marta',
-        archivedAt: null,
-      },
-    ],
+    clients: mocks.clients,
     estimates: mocks.estimates,
   }),
 }))
@@ -155,7 +185,7 @@ vi.mock('./chat-attachments', () => ({
 
 import type { DraftTarget } from './chat-context'
 import { AiChatPanel } from './chat-panel'
-import { EstimateReviewsProvider } from './estimate-reviews-context'
+import { EstimateReviewsProvider, useEstimateReviews } from './estimate-reviews-context'
 
 beforeEach(() => {
   mocks.messages = []
@@ -168,6 +198,7 @@ beforeEach(() => {
   mocks.role = 'admin'
   mocks.composer = { text: '', attachments: [], quote: undefined }
   mocks.estimates = []
+  mocks.clients = [mixedScopeClient]
   mocks.onComposerSubmit = undefined
   mocks.onComposerSendClick = undefined
   mocks.prepareRequest = null
@@ -181,8 +212,17 @@ function render(
   onClientProgress = vi.fn(),
   completedClientProposalId: string | null = null,
 ) {
+  let reviews: ReturnType<typeof useEstimateReviews> = null
+  function CaptureReview() {
+    const current = useEstimateReviews()
+    useEffect(() => {
+      reviews = current
+    }, [current])
+    return null
+  }
   const html = renderToStaticMarkup(
     <EstimateReviewsProvider>
+      <CaptureReview />
       <AiChatPanel
         open
         onOpenChange={vi.fn()}
@@ -197,7 +237,7 @@ function render(
       />
     </EstimateReviewsProvider>,
   )
-  return { html, onCreateClient, onClientProgress }
+  return { html, onCreateClient, onClientProgress, reviews: () => reviews }
 }
 
 it('returns matching records to the model when it requests a search', async () => {
@@ -228,13 +268,24 @@ it('refreshes the credit balance after successful and failed model calls', () =>
   expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['ai-credits', 'tenant', 'user'] })
 })
 
+it('shows the next monthly renewal in Madrid without another request', () => {
+  mocks.credits = {
+    monthly_limit: 500,
+    monthly_used: 24,
+    extra_remaining: 3,
+    renews_at: '2026-12-14T23:10:00+00:00',
+  }
+  expect(render().html).toMatch(/<time[^>]*>15 de diciembre<\/time>/)
+})
+
 it('offers starter prompts without sending them and reflects the remaining allowance', () => {
   const { html } = render()
-  expect(html).toContain('¿Qué necesitas hacer?')
+  expect(html).toMatch(/id="menoslios-chat-title"[^>]*>Lía<\/h2>/)
+  expect(html).toContain('¿En qué te echo una mano?')
   expect(html).toContain('Solicitudes disponibles')
   expect(html).toContain('value="476"')
   expect(html).toContain('max="500"')
-  expect(html).toContain('Información sobre el asistente y las solicitudes')
+  expect(html).toContain('Información sobre Lía y las solicitudes')
   mocks.buttons.get('Buscar un cliente')?.()
   expect(mocks.setText).toHaveBeenCalledWith('Ayúdame a buscar un cliente')
   expect(mocks.output).not.toHaveBeenCalled()
@@ -244,6 +295,33 @@ it('does not offer inventory suggestions when the module is unavailable', () => 
   mocks.inventory = false
   const { html } = render()
   expect(html).not.toContain('Consultar inventario')
+})
+
+it('offers the billing review to office users without sending the queue to the model', () => {
+  const { html } = render()
+  expect(html).toContain('Dime qué falta para facturar')
+  mocks.onToolCall?.({
+    toolCall: { toolName: 'mostrar_trabajos_por_facturar', toolCallId: 'billing', input: {} },
+  })
+  expect(mocks.output).toHaveBeenLastCalledWith({
+    tool: 'mostrar_trabajos_por_facturar',
+    toolCallId: 'billing',
+    output: { estado: 'La tarjeta consulta los datos en la app; no se ha modificado nada.' },
+  })
+  mocks.role = 'user'
+  expect(render().html).not.toContain('Dime qué falta para facturar')
+  mocks.onToolCall?.({
+    toolCall: {
+      toolName: 'mostrar_trabajos_por_facturar',
+      toolCallId: 'billing-unauthorized',
+      input: {},
+    },
+  })
+  expect(mocks.output).toHaveBeenLastCalledWith({
+    tool: 'mostrar_trabajos_por_facturar',
+    toolCallId: 'billing-unauthorized',
+    output: { estado: 'No disponible con este acceso.' },
+  })
 })
 
 it('handles an exhausted or unavailable allowance without inventing a balance', () => {
@@ -267,7 +345,7 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   const { html } = render()
   expect(html).toContain('Preparando los datos del cliente…')
   expect(mocks.buttons.has('Detener respuesta')).toBe(true)
-  expect(html).not.toContain('¿Qué necesitas hacer?')
+  expect(html).not.toContain('¿En qué te echo una mano?')
   mocks.buttons.get('Detener respuesta')?.()
   expect(mocks.stop).toHaveBeenCalledOnce()
 })
@@ -289,6 +367,140 @@ it('shows when a real search is running', () => {
     },
   ]
   expect(render().html).toContain('Buscando en Menos Líos…')
+})
+
+it('hides empty search chrome when the same-turn follow-up already explains it', async () => {
+  const messages = [
+    {
+      id: 'user',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Prepara un presupuesto para Jaime' }],
+    },
+    {
+      id: 'lookup',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-buscar',
+          state: 'output-available',
+          toolCallId: 'clients',
+          input: { type: 'clientes', query: 'Jaime' },
+          output: { type: 'clientes', matches: [] },
+        },
+      ],
+    },
+    {
+      id: 'answer',
+      role: 'assistant',
+      parts: [{ type: 'text', text: 'No encuentro a Jaime entre tus clientes.' }],
+    },
+  ]
+  mocks.messages = messages
+  const { html } = render()
+  expect(html).toContain('No encuentro a Jaime')
+  expect(html).not.toContain('Resultados de búsqueda')
+  expect(html).not.toContain('No encontré clientes que coincidan.')
+  expect((await mocks.prepareRequest?.({ messages }))?.body.messages).toEqual(messages)
+})
+
+it('shows a single empty fallback when no answer arrives, and distinguishes search errors', () => {
+  const empty = {
+    type: 'tool-buscar',
+    state: 'output-available',
+    toolCallId: 'empty-clients',
+    output: { type: 'clientes', matches: [] },
+  }
+  const failed = {
+    type: 'tool-buscar',
+    state: 'output-available',
+    toolCallId: 'failed-estimates',
+    output: { type: 'presupuestos', matches: [], error: 'Sin permiso' },
+  }
+  mocks.messages = [
+    { id: 'lookup', role: 'assistant', parts: [empty, { ...empty, toolCallId: 'again' }, failed] },
+  ]
+  const { html } = render()
+  expect(html.match(/No encontré clientes que coincidan/g)).toHaveLength(1)
+  expect(html).toContain('No se pudo hacer la búsqueda.')
+  expect(html).toContain('Sin permiso')
+  mocks.status = 'streaming'
+  expect(render().html).not.toContain('No encontré clientes que coincidan')
+})
+
+it('uses entity-specific labels and only the existing record and catalog routes', () => {
+  mocks.messages = [
+    {
+      id: 'lookup',
+      role: 'assistant',
+      parts: [
+        { type: 'clientes', id: 'client-123', name: 'Jàime Pérez' },
+        { type: 'presupuestos', id: 'estimate-456', name: 'P-42 · Reparación' },
+        { type: 'inventario', id: 'material-789', name: 'Pieza dañada' },
+      ].map(({ type, id, name }) => ({
+        type: 'tool-buscar',
+        state: 'output-available',
+        toolCallId: id,
+        output: { type, matches: [{ id, name }] },
+      })),
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Clientes encontrados')
+  expect(html).toContain('Presupuestos encontrados')
+  expect(html).toContain('Materiales en inventario')
+  expect(html).toContain('aria-label="Abrir cliente: Jàime Pérez"')
+  expect(html).toContain('href="/clientes/client-123"')
+  expect(html).toContain('href="/presupuestos/estimate-456"')
+  expect(html).toContain('href="/catalogo?q=Pieza+da%C3%B1ada"')
+})
+
+it('enriches client cards only with local, accessible contact data and never sends it to the model', async () => {
+  const match = { id: 'client-card', name: 'Joana Torres' }
+  const archived = { id: 'archived-card', name: 'Archivo' }
+  const client = {
+    ...match,
+    tenantId: 'tenant',
+    email: '  joana@example.test  ',
+    phone: '600 123 456',
+  }
+  mocks.clients = [
+    client,
+    mixedScopeClient,
+    { ...archived, tenantId: 'tenant', archivedAt: '2026-01-01', email: 'archivo@example.test' },
+  ]
+  const messages = [
+    {
+      id: 'lookup',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-buscar',
+          state: 'output-available',
+          toolCallId: 'contacts',
+          output: {
+            type: 'clientes',
+            matches: [match, { id: mixedScopeClient.id, name: mixedScopeClient.name }, archived],
+            truncated: true,
+          },
+        },
+      ],
+    },
+  ]
+  mocks.messages = messages
+  const { html } = render()
+  expect(html).toContain('aria-label="Abrir cliente: Joana Torres"')
+  expect(html).toContain('aria-describedby=')
+  expect(html).toContain('>JT</span>')
+  expect(html).toContain('>joana@example.test</span>')
+  expect(html).toContain('>600 123 456</span>')
+  expect(html).toContain('Mostrando 3.')
+  expect(html).toContain('aria-label="Abrir cliente: Marta"')
+  expect(html).not.toContain('marta-privada@example.test')
+  expect(html).not.toContain('archivo@example.test')
+  expect((await mocks.prepareRequest?.({ messages }))?.body.messages).toEqual(messages)
+
+  mocks.role = 'user'
+  expect(render().html).not.toContain('joana@example.test')
 })
 
 it('renders assistant markdown without exposing reasoning', () => {
@@ -370,12 +582,22 @@ it.each([
     ]
     mocks.messages = messages
     const target = {
-      estimate: { lines: [], documentFormat: 'table', title: '', number: '', clientId: '' },
+      estimate: {
+        id: 'draft',
+        tenantId: 'tenant',
+        status: 'draft',
+        lines: [],
+        documentFormat: 'table',
+        title: '',
+        number: '',
+        clientId: '',
+      },
       isNew: true,
       apply: vi.fn(),
     } as unknown as DraftTarget
     render(vi.fn(), target)
     const preview = mocks.preview.mock.calls.at(-1)?.[0] as { onApply: () => void }
+    preview.onApply()
     preview.onApply()
     expect(target.apply).toHaveBeenCalledOnce()
     const request = await mocks.prepareRequest?.({ messages })
@@ -468,7 +690,6 @@ it('opens a new editor on review with an opaque reference and no changes to the 
     expect.objectContaining({
       review: expect.objectContaining({
         title: 'Reforma',
-        client: 'Cliente pendiente',
         onOpen: expect.any(Function),
       }),
     }),
@@ -486,9 +707,125 @@ it('opens a new editor on review with an opaque reference and no changes to the 
   render(vi.fn(), target)
   expect(mocks.preview).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      review: { title: 'Reforma', client: 'Cliente pendiente', onOpen: undefined },
+      review: { title: 'Reforma', onOpen: undefined },
+      blockedReason: 'No tienes permiso para crear presupuestos.',
     }),
   )
+})
+
+it('deduplicates only the settled proposal note and routine copy and hides the idle spinner for a ready card', () => {
+  const note = 'El acceso a la caldera está por confirmar.'
+  const question = '¿Puedes confirmar si hay ascensor?'
+  const modelText = [
+    { type: 'text', text: 'Aquí tienes la propuesta.' },
+    { type: 'text', text: note },
+    { type: 'text', text: question },
+    { type: 'text', text: 'Incluye hasta 20 € de desplazamiento.' },
+  ]
+  mocks.status = 'streaming'
+  mocks.messages = [
+    {
+      id: 'proposal-turn',
+      role: 'assistant',
+      parts: [
+        ...modelText,
+        {
+          type: 'tool-proponer_presupuesto',
+          state: 'input-available',
+          toolCallId: 'draft',
+          input: { title: 'Revisión', clientId: null, suggestion: { message: note, lines: [] } },
+        },
+      ],
+    },
+  ]
+  const { html } = render()
+  expect(html).not.toContain('Aquí tienes la propuesta.')
+  expect(html).not.toContain('El acceso a la caldera está por confirmar.')
+  expect(mocks.preview).toHaveBeenCalledWith(
+    expect.objectContaining({ suggestion: { message: note, lines: [] } }),
+  )
+  expect(html).toContain(question)
+  expect(html).toContain('Incluye hasta 20 €')
+  expect(html).not.toContain('Preparando respuesta…')
+  expect(html).toContain('Vista previa')
+})
+
+it('keeps explicit tool validation failure and useful text distinguishable', () => {
+  mocks.messages = [
+    {
+      id: 'invalid',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Aquí tienes la propuesta.' },
+        {
+          type: 'tool-proponer_partidas',
+          toolCallId: 'invalid',
+          state: 'output-error',
+          errorText: 'private tool details',
+        },
+      ],
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Aquí tienes la propuesta.')
+  expect(html).toContain('No se pudo preparar una propuesta válida.')
+  expect(html).not.toContain('private tool details')
+  expect(html).not.toContain('Vista previa')
+})
+
+it('offers the real create flow for standalone lines and stages the complete proposal without a client', () => {
+  const suggestion = {
+    message: 'Revisión',
+    lines: [
+      {
+        description: 'Revisión de caldera',
+        details: null,
+        kind: 'labor',
+        unit: 'hora',
+        quantity: 2,
+        unitPriceCents: 5500,
+      },
+    ],
+  }
+  mocks.messages = [
+    {
+      id: 'answer',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-proponer_partidas',
+          toolCallId: 'lines',
+          state: 'output-available',
+          input: suggestion,
+          output: {},
+        },
+      ],
+    },
+  ]
+  const mounted = render()
+  mocks.effects.forEach((effect) => effect())
+  const preview = mocks.preview.mock.lastCall?.[0]
+  expect(preview.review).toMatchObject({
+    onOpen: expect.any(Function),
+  })
+  preview.review.onOpen()
+  expect(mocks.navigate).toHaveBeenCalledWith({
+    to: '/presupuestos/nuevo',
+    search: { review: 'line-id', clientId: '', title: '', format: 'table', purpose: 'work' },
+  })
+  const review = mounted.reviews()?.byDraftId('line-id')
+  expect(review).toMatchObject({
+    source: 'editor',
+    saved: false,
+    proposal: { title: 'Revisión de caldera', clientId: null, suggestion },
+  })
+  expect(mocks.saveEstimate).not.toHaveBeenCalled()
+
+  mocks.role = 'user'
+  render()
+  expect(mocks.preview.mock.lastCall?.[0]).toMatchObject({
+    blockedReason: expect.stringContaining('No tienes permiso'),
+  })
 })
 
 it('does not expose the chat without AI access', () => {
@@ -510,6 +847,43 @@ it('offers a manual retry for a failed turn without creating another entry', () 
   expect(render().html).toContain('Reintentar')
   mocks.buttons.get('Reintentar')?.()
   expect(mocks.regenerate).toHaveBeenCalledOnce()
+})
+
+it('lets users recover the text from a rejected photo and dismiss the error', () => {
+  mocks.error = new Error('{"error":"invalid_attachment"}')
+  mocks.messages = [{ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Mira esta foto' }] }]
+  expect(render().html).toContain('No se pudo procesar un adjunto')
+  mocks.buttons.get('Cerrar aviso de error')?.()
+  expect(mocks.clearError).toHaveBeenCalledOnce()
+  mocks.buttons.get('Recuperar texto')?.()
+  expect(mocks.setText).toHaveBeenCalledWith('Mira esta foto')
+  expect(mocks.setMessages).toHaveBeenCalledOnce()
+})
+
+it('keeps a dismissed failed turn out of the next request', async () => {
+  mocks.error = new Error('{"error":"invalid_attachment"}')
+  const failed = { id: 'u', role: 'user', parts: [{ type: 'text', text: 'Mensaje fallido' }] }
+  const replacement = { id: 'v', role: 'user', parts: [{ type: 'text', text: 'Mensaje nuevo' }] }
+  mocks.messages = [failed]
+  render()
+  mocks.buttons.get('Cerrar aviso de error')?.()
+  const request = await mocks.prepareRequest?.({ messages: [failed, replacement] })
+  expect(request?.body.messages).toEqual([replacement])
+})
+
+it('shows partial answer text while streaming without the generic loading message', () => {
+  mocks.status = 'streaming'
+  mocks.messages = [
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [{ type: 'text', state: 'streaming', text: 'Texto parcial' }],
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Texto parcial')
+  expect(html).toContain('data-streaming-cursor')
+  expect(html).not.toContain('Preparando respuesta')
 })
 
 it('only handles a plain user submit and never sends from the chat', async () => {

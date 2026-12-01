@@ -43,6 +43,13 @@ describe('onboarding selection draft', () => {
     expect(loadOnboardingDraft(key)).toBeNull()
   })
 
+  it.each([201, 1000])('preserves %s selected seats and ignores 1001', (seats) => {
+    saveOnboardingDraft(key, [], String(seats), 'year')
+    expect(loadOnboardingDraft(key)?.seats).toBe(seats)
+    saveOnboardingDraft(key, [], '1001', 'year')
+    expect(loadOnboardingDraft(key)?.seats).toBe(seats)
+  })
+
   it('does not overwrite the last valid seat count with a partial input', () => {
     saveOnboardingDraft(key, [], '4', 'month')
     saveOnboardingDraft(key, ['ai'], '', 'year')

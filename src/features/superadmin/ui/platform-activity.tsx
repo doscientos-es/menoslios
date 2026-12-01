@@ -53,6 +53,7 @@ const options = [
 ]
 
 function eventTitle(event: ActivityEvent) {
+  if (event.after?.access_mode === 'courtesy') return 'Concedió acceso de cortesía'
   const subject = event.subject
   if (subject && Object.hasOwn(actions, subject)) return actions[subject]
   if (subject && isModuleCode(subject))
@@ -70,6 +71,8 @@ function valueLabel(value: ActivityValues, kind: ActivityKind) {
   }
 
   const parts: string[] = []
+  if (value.access_mode === 'automatic') parts.push('Facturación habitual')
+  if (value.access_mode === 'courtesy') parts.push('Acceso de cortesía')
   if (value.plan) parts.push(planLabel(value.plan))
   if (typeof value.seats === 'number') parts.push(`${value.seats} plazas`)
   if (value.period === 'year') parts.push('Anual')

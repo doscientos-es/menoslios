@@ -145,7 +145,12 @@ export function EventCalendar({
         aria-current={showToday && dateValue(day) === today ? 'date' : undefined}
       >
         {onDayClick ? (
-          <button type="button" aria-label={dayLabel.format(day)} onClick={() => onDayClick(day)}>
+          <button
+            type="button"
+            data-calendar-day-select={dateValue(day)}
+            aria-label={`Abrir día ${dayLabel.format(day)}`}
+            onClick={() => onDayClick(day)}
+          >
             {renderDayLabel?.(day) ?? dayLabel.format(day)}
           </button>
         ) : (

@@ -13,6 +13,7 @@ import {
 import {
   changeSectionPrice,
   estimatePriceFrequency,
+  sectionPriceBreakdown,
   sectionPriceBeforeDiscount,
   sectionPriceNarrative,
   sectionPriceTotal,
@@ -77,6 +78,15 @@ describe('simple price sections', () => {
     expect(updated.sections?.[0]).toMatchObject({ lineIds: [id(20)] })
     expect(sectionPriceBeforeDiscount(updated, { ...section, lineIds: [id(20)] })).toBe(21_632)
     expect(estimate.lines).toEqual([])
+  })
+
+  it('breaks the prefilled tax-inclusive price into its stored base and exact VAT', () => {
+    const updated = setPrice(estimate, section, 21_632)
+    expect(sectionPriceBreakdown(updated, updated.sections?.[0] as PriceSection)).toEqual({
+      baseCents: 17_878,
+      vatCents: 3_754,
+      totalCents: 21_632,
+    })
   })
 
   it('round-trips price and frequency through the existing database mappers', () => {

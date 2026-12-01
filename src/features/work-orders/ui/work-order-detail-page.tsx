@@ -68,7 +68,13 @@ const nextActions: Partial<
   ],
 }
 
-export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
+export function WorkOrderDetailPage({
+  workOrderId,
+  focusPlanning = false,
+}: {
+  workOrderId: string
+  focusPlanning?: boolean
+}) {
   const { tenant } = useTenantData()
   const session = useSession()
   const queryClient = useQueryClient()
@@ -112,6 +118,21 @@ export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
 
   if (work.isPending) return <output>Cargando trabajo…</output>
   if (work.isError) {
+    if (focusPlanning) {
+      return (
+        <div role="alert" className="space-y-2 text-sm">
+          <p className="font-medium">No se pudo cargar la planificación.</p>
+          <p className="text-muted-foreground">El trabajo ya está vinculado al presupuesto.</p>
+          <Button
+            variant="outline"
+            isDisabled={work.isFetching}
+            onPress={() => void work.refetch()}
+          >
+            {work.isFetching ? 'Cargando planificación…' : 'Reintentar'}
+          </Button>
+        </div>
+      )
+    }
     return (
       <PageNotFound
         title="No se pudo cargar el trabajo"
@@ -134,6 +155,17 @@ export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
         </PageHeaderHeading>
         <PageHeaderActions>
           <WorkStatusBadge status={order.status} />
+          {order.status === 'completed' &&
+          session?.tenantId === tenant.id &&
+          session.role === 'admin' ? (
+            <Link
+              to="/facturas"
+              search={{ tab: 'trabajos', trabajo: order.id }}
+              className="text-primary text-sm font-medium underline"
+            >
+              Revisar facturación
+            </Link>
+          ) : null}
           <Link
             to="/trabajos"
             search={{ tab: 'anteriores' }}
@@ -182,7 +214,33 @@ export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
       {order.origin_estimate_id &&
       order.kind === 'installation' &&
       can(session?.role, 'visits:write') ? (
-        <WorkDaysPlanner tenantId={tenant.id} order={order} />
+        <WorkDaysPlanner
+          tenantId={tenant.id}
+          order={order}
+          clientAddress={order.customerAddress ?? ''}
+          focusOnOpen={focusPlanning}
+          onOrderChanged={async () => {
+            await queryClient.invalidateQueries({ queryKey })
+            await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
+          }}
+        />
+      ) : null}
+
+      {order.origin_estimate_id && order.status === 'ready' && !order.planned_start_at ? (
+        <output className="border-border bg-muted/30 block rounded-lg border p-4 text-sm">
+          <p className="font-medium">Pendiente de programar</p>
+          <p className="text-muted-foreground mt-1">
+            El cliente y el alcance aceptado ya están cargados; falta indicar cuándo se realizará.
+          </p>
+          {order.kind === 'installation' && can(session?.role, 'visits:write') ? (
+            <a
+              href="#planificacion"
+              className="text-primary mt-2 inline-block font-medium underline"
+            >
+              Elegir días de trabajo
+            </a>
+          ) : null}
+        </output>
       ) : null}
 
       {order.scope && order.acceptance && totals ? (
@@ -208,6 +266,11 @@ export function WorkOrderDetailPage({ workOrderId }: { workOrderId: string }) {
               </p>
               <p className="font-semibold">Total acordado: {formatEuros(totals.totalCents)}</p>
             </div>
+            {order.customerAddress ? (
+              <p className="text-muted-foreground">
+                Dirección indicada en el presupuesto: {order.customerAddress}
+              </p>
+            ) : null}
             <p className="text-muted-foreground">
               {order.acceptance.mode === 'office_manual'
                 ? `Aceptación registrada por oficina a nombre de ${order.acceptance.responded_by ?? 'cliente no identificado'}`

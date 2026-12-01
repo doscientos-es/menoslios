@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { AiTestSettings } from '@/features/ai'
 import { useSession } from '@/features/auth'
 import { BillingSection } from '@/features/billing'
-import { InterfaceSettings } from '@/features/interface-preferences'
 import doscientosLogo from '@/shared/assets/logo.svg'
 import type { Tenant } from '@/shared/domain/types'
 import { brand } from '@/shared/lib/brand'
@@ -17,6 +16,7 @@ import { patchTenant } from '../application/settings-actions'
 import { ChangelogSection } from './changelog-section'
 import { CompanyTab, OperatingDefaultsTab } from './company-tab'
 import { GoogleCalendarSettings } from './google-calendar-settings'
+import { GoogleContactsSettings } from './google-contacts-settings'
 import {
   companyFields,
   companySettingsPatch,
@@ -34,7 +34,6 @@ export type SettingsTab =
   | 'empresa'
   | 'operativa'
   | 'cuenta'
-  | 'interfaz'
   | 'integraciones'
   | 'plan'
   | 'novedades'
@@ -43,7 +42,6 @@ const labels: Record<SettingsTab, string> = {
   empresa: 'Empresa',
   operativa: 'Presupuestos y facturas',
   cuenta: 'Mi cuenta',
-  interfaz: 'Interfaz',
   integraciones: 'Integraciones',
   plan: 'Suscripción de Menos Líos',
   novedades: 'Novedades',
@@ -57,12 +55,12 @@ export function SettingsPage() {
 function SettingsContent({ tenant }: { tenant: Tenant }) {
   const session = useSession()
   const navigate = useNavigate()
-  const { tab: requested, seccion } = useSearch({ from: '/ajustes' })
+  const { tab: requested, seccion, contacts } = useSearch({ from: '/ajustes' })
   const [form, setForm] = useState<Form>(() => toForm(tenant))
   const [saved, setSaved] = useState(false)
 
   const canPlan = Boolean(session?.tenantId && session.role === 'admin')
-  const allowed: SettingsTab[] = ['empresa', 'operativa', 'cuenta', 'interfaz', 'integraciones']
+  const allowed: SettingsTab[] = ['empresa', 'operativa', 'cuenta', 'integraciones']
   if (canPlan) allowed.push('plan')
   allowed.push('novedades')
   const tab = allowed.find((id) => id === requested) ?? 'empresa'
@@ -118,16 +116,20 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
       {tab === 'empresa' ? <CompanyTab form={form} set={set} tenant={tenant} /> : null}
       {tab === 'operativa' ? <OperatingDefaultsTab form={form} set={set} tenant={tenant} /> : null}
       {tab === 'cuenta' ? <AccountSettings /> : null}
-      {tab === 'interfaz' ? <InterfaceSettings /> : null}
       {tab === 'integraciones' ? (
         <section aria-labelledby="integrations-heading" className="space-y-4">
           <h2 id="integrations-heading" className="text-lg font-semibold">
             Integraciones
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <StripeConnectSettings tenantId={tenant.id} />
-            <GoogleCalendarSettings />
-            <AiTestSettings tenantId={tenant.id} userId={session?.userId} />
+            {contacts ? null : (
+              <>
+                <StripeConnectSettings tenantId={tenant.id} />
+                <GoogleCalendarSettings />
+                <AiTestSettings tenantId={tenant.id} userId={session?.userId} />
+              </>
+            )}
+            <GoogleContactsSettings key={tenant.id} tenantId={tenant.id} />
           </div>
         </section>
       ) : null}

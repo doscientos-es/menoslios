@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { supplierOrderMailto } from './supplier-order'
+import {
+  isSupplierEmail,
+  isValidSupplierContact,
+  supplierOrderMailto,
+  supplierPhoneHref,
+} from './supplier-order'
 
 describe('supplierOrderMailto', () => {
   const order = {
@@ -24,5 +29,26 @@ describe('supplierOrderMailto', () => {
     expect(supplierOrderMailto({ ...order, email: 'invalid?bcc=other@example.com' })).toBeNull()
     expect(supplierOrderMailto({ ...order, email: '' })).toBeNull()
     expect(supplierOrderMailto({ ...order, lines: [] })).toBeNull()
+  })
+})
+
+describe('supplier contact details', () => {
+  it('accepts complete international email domains and rejects incomplete ones', () => {
+    expect(isSupplierEmail('compras@proveedor.museum')).toBe(true)
+    expect(isSupplierEmail('compras@proveedor.c')).toBe(false)
+    expect(isSupplierEmail('')).toBe(false)
+  })
+
+  it('creates phone links only for reasonable numeric phone numbers', () => {
+    expect(supplierPhoneHref('+34 (612) 345-678')).toBe('tel:+34612345678')
+    expect(supplierPhoneHref('612 345 678')).toBe('tel:+34612345678')
+    expect(supplierPhoneHref('600-ABC-456')).toBeNull()
+    expect(supplierPhoneHref('1'.repeat(20))).toBeNull()
+  })
+
+  it('validates optional supplier contact fields together before saving', () => {
+    expect(isValidSupplierContact({ email: '', phone: '' })).toBe(true)
+    expect(isValidSupplierContact({ email: 'compras@proveedor.c', phone: '' })).toBe(false)
+    expect(isValidSupplierContact({ email: '', phone: '600-ABC-456' })).toBe(false)
   })
 })

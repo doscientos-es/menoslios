@@ -1,9 +1,8 @@
-import { Badge, Button } from '@doscientos/ui'
+import { Badge } from '@doscientos/ui'
 import { ShieldCheck } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 
-import { isRole, roleDescriptions, roleLabels, UserAvatar, type Role } from '@/features/auth'
-import { SelectField } from '@/shared/ui/form'
+import { UserAvatar } from '@/features/auth'
 
 import type { TeamMember } from '../application/team-actions'
 
@@ -62,93 +61,5 @@ export function TeamPersonCard({
         <span className="text-primary mt-auto text-xs font-medium">Ver ficha →</span>
       </Link>
     </li>
-  )
-}
-
-export function TeamPersonDetails({
-  member,
-  isMe,
-  editable,
-  options,
-  functions,
-  busy,
-  onEditFunctions,
-  onChangeRole,
-  onRemove,
-}: {
-  member: TeamMember
-  isMe: boolean
-  editable: boolean
-  options: Role[]
-  functions: string[] | null
-  busy: boolean
-  onEditFunctions: () => void
-  onChangeRole: (role: Role) => void
-  onRemove: () => void
-}) {
-  const name = member.fullName || member.email
-  return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <div className="space-y-5">
-        <div className="flex items-center gap-3">
-          <PersonAvatar member={member} />
-          <div className="min-w-0">
-            <p className="font-semibold break-words">
-              {name}
-              {isMe ? ' · Tú' : ''}
-            </p>
-            <p className="text-muted-foreground text-sm break-all">{member.email}</p>
-          </div>
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold">Funciones</h3>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {functions === null
-              ? 'No disponibles'
-              : functions.length
-                ? functions.join(' · ')
-                : 'Sin funciones asignadas'}
-          </p>
-          <Button
-            variant="outline"
-            className="mt-3"
-            isDisabled={functions === null || busy}
-            aria-label={`Editar funciones de ${name}`}
-            onPress={onEditFunctions}
-          >
-            Editar funciones
-          </Button>
-        </div>
-      </div>
-      <div className="border-border bg-muted/30 space-y-3 rounded-lg border p-4">
-        <div>
-          <h3 className="text-sm font-semibold">Acceso y permisos</h3>
-          <p className="text-muted-foreground mt-1 text-sm">{roleDescriptions[member.role]}</p>
-        </div>
-        {editable ? (
-          <SelectField
-            label="Rol en la empresa"
-            value={member.role}
-            isDisabled={busy}
-            options={options.map((role) => ({ value: role, label: roleLabels[role] }))}
-            onChange={(value) => {
-              if (isRole(value)) onChangeRole(value)
-            }}
-          />
-        ) : (
-          <Badge variant="outline">{roleLabels[member.role]}</Badge>
-        )}
-        {editable ? (
-          <Button
-            variant="destructive"
-            isDisabled={busy}
-            aria-label={`Quitar a ${name} del equipo`}
-            onPress={onRemove}
-          >
-            Quitar acceso
-          </Button>
-        ) : null}
-      </div>
-    </div>
   )
 }

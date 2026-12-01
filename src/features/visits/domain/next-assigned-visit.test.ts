@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { VisitSummary } from '../application/visit-actions'
-import { localVisitDay, nextAssignedVisit } from './next-assigned-visit'
+import { activeAssignedVisit, localVisitDay, nextAssignedVisit } from './next-assigned-visit'
 
 const visit = (
   id: string,
@@ -40,6 +40,16 @@ describe('worker next visit', () => {
     expect(nextAssignedVisit(scheduled, now)).toBe(stop)
     expect(scheduled[0]).toBe(later)
     expect(nextAssignedVisit(scheduled, Date.parse('2026-11-28T11:00:00Z'))).toBeUndefined()
+  })
+
+  it('prioritizes the earliest visit in progress even after its scheduled end', () => {
+    const second = visit('second', '2026-11-28T10:00:00Z', '2026-11-28T11:00:00Z', 'in_progress')
+    const first = visit('first', '2026-11-28T08:00:00Z', '2026-11-28T09:00:00Z', 'in_progress')
+    const next = visit('next', '2026-11-28T12:00:00Z', '2026-11-28T13:00:00Z')
+    const assigned = [second, next, first]
+    expect(activeAssignedVisit(assigned)).toBe(first)
+    expect(assigned).toEqual([second, next, first])
+    expect(activeAssignedVisit([next])).toBeUndefined()
   })
 
   it('opens the right local day for a job close to midnight UTC', () => {

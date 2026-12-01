@@ -4,6 +4,7 @@ import {
   contractBillingLabels,
   type ContractBillingFrequency,
 } from '@/shared/domain/contract-billing'
+import { formatEuros } from '@/shared/domain/money'
 import type { Estimate } from '@/shared/domain/types'
 import { newId } from '@/shared/store/store'
 import { FormField, SelectField } from '@/shared/ui/form'
@@ -11,6 +12,7 @@ import { FormField, SelectField } from '@/shared/ui/form'
 import {
   changeSectionPrice,
   estimatePriceFrequency,
+  sectionPriceBreakdown,
   sectionPriceBeforeDiscount,
   sectionPriceTotal,
   type PriceSection,
@@ -29,6 +31,7 @@ export function EstimateSectionPriceEditor({
   const patchEstimate = usePatchEstimate()
   const [error, setError] = useState<string | null>(null)
   const frequency = estimatePriceFrequency(estimate)
+  const breakdown = sectionPriceBreakdown(estimate, section)
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -73,6 +76,14 @@ export function EstimateSectionPriceEditor({
           Al cambiar el precio, las partidas de esta sección se resumirán en un único importe.
         </p>
       ) : null}
+      <dl
+        aria-label="Desglose del precio antes del descuento global"
+        className="bg-muted/30 grid gap-x-4 gap-y-1 rounded-lg border p-3 text-sm sm:grid-cols-3"
+      >
+        <BreakdownRow label="Base imponible" cents={breakdown.baseCents} />
+        <BreakdownRow label={`IVA ${estimate.vatRate}%`} cents={breakdown.vatCents} />
+        <BreakdownRow label="Total calculado" cents={breakdown.totalCents} total />
+      </dl>
       <p className="text-muted-foreground text-xs">
         {estimate.conversionDestination === 'contract'
           ? 'La periodicidad se aplica a todo el presupuesto.'
@@ -89,6 +100,23 @@ export function EstimateSectionPriceEditor({
           frequency={frequency}
         />
       </div>
+    </div>
+  )
+}
+
+function BreakdownRow({
+  label,
+  cents,
+  total = false,
+}: {
+  label: string
+  cents: number
+  total?: boolean
+}) {
+  return (
+    <div className={total ? 'border-t pt-1 font-semibold sm:border-t-0 sm:pt-0' : ''}>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{formatEuros(cents)}</dd>
     </div>
   )
 }

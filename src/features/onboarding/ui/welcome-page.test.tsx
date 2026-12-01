@@ -31,6 +31,7 @@ vi.mock('@/features/auth', () => ({
 }))
 vi.mock('@/features/billing', async () => ({
   ...(await import('@/features/billing/domain/plans')),
+  ...(await import('@/features/billing/domain/standard-offer')),
   billingCatalogQuery: { queryKey: ['catalog'] },
   billingPreviewQuery: () => ({ queryKey: ['agreement'] }),
   subscriptionTaxQuery: () => ({ queryKey: ['subscription-tax'] }),

@@ -57,7 +57,16 @@ import { isReversedIssuePeriod, type IssuePeriod } from '../domain/invoice-issue
 import { InvoiceDrafts } from './invoice-drafts'
 import { InvoiceIssuePeriodFields } from './invoice-issue-period-fields'
 import { invoiceTabs, type InvoiceTab } from './invoices-tabs'
+import { SelectedInvoiceDraft } from './selected-invoice-draft'
 import { VisitBillingReviews } from './visit-billing-reviews'
+import { WorkBillingQueue } from './work-billing-queue'
+
+const invoiceTabLabels: Record<InvoiceTab, string> = {
+  emitidas: 'Emitidas',
+  trabajos: 'Por facturar',
+  borradores: 'Borradores',
+  visitas: 'Visitas pendientes',
+}
 
 const statusConfig: Record<
   InvoiceStatus,
@@ -326,13 +335,9 @@ export function InvoicesPage() {
       <WorkspacePageTabs>
         <Tabs selectedKey={tab} onSelectionChange={(key) => selectTab(key as InvoiceTab)}>
           <TabsList aria-label="Secciones de facturación">
-            {(canReviewBilling ? invoiceTabs : ['emitidas']).map((id) => (
+            {(canReviewBilling ? invoiceTabs : (['emitidas'] as const)).map((id) => (
               <TabsTrigger key={id} id={id}>
-                {id === 'emitidas'
-                  ? 'Emitidas'
-                  : id === 'borradores'
-                    ? 'Borradores'
-                    : 'Visitas pendientes'}
+                {invoiceTabLabels[id]}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -670,8 +675,35 @@ export function InvoicesPage() {
         </section>
       ) : null}
 
-      {tenantId && tab === 'borradores' ? <InvoiceDrafts tenantId={tenantId} /> : null}
-      {tenantId && tab === 'visitas' ? <VisitBillingReviews tenantId={tenantId} /> : null}
+      {tenantId && tab === 'trabajos' && session?.userId ? (
+        <WorkBillingQueue
+          key={`${tenantId}:${session.userId}:${search.trabajo ?? ''}`}
+          tenantId={tenantId}
+          userId={session.userId}
+          {...(search.trabajo ? { workId: search.trabajo } : {})}
+        />
+      ) : null}
+      {tenantId && tab === 'borradores' ? (
+        search.borrador && search.fuente && session?.userId ? (
+          <SelectedInvoiceDraft
+            key={`${tenantId}:${session.userId}:${search.fuente}:${search.borrador}`}
+            tenantId={tenantId}
+            userId={session.userId}
+            source={search.fuente}
+            draftId={search.borrador}
+          />
+        ) : (
+          <InvoiceDrafts tenantId={tenantId} />
+        )
+      ) : null}
+      {tenantId && tab === 'visitas' && session?.userId ? (
+        <VisitBillingReviews
+          key={`${tenantId}:${session.userId}:${search.visita ?? ''}`}
+          tenantId={tenantId}
+          userId={session.userId}
+          {...(search.visita ? { visitId: search.visita } : {})}
+        />
+      ) : null}
     </div>
   )
 }

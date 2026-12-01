@@ -18,6 +18,27 @@ function pattern(query: string) {
 
 export async function searchRecords(client: SupabaseClient, tenantId: string, input: SearchInput) {
   const { type, query, clientId, status, recordId } = input
+  if (type === 'clientes') {
+    const { data, error } = await client.rpc('search_lia_clients', {
+      p_tenant_id: tenantId,
+      p_query: query,
+      p_record_id: recordId ?? null,
+    })
+    if (!error) {
+      const rows = (data ?? []) as (Row & { notes_truncated: boolean })[]
+      return {
+        type,
+        matches: rows.slice(0, limit).map(({ notes_truncated, ...row }) => ({
+          ...row,
+          notesTruncated: notes_truncated,
+        })),
+        truncated: rows.length > limit,
+      }
+    }
+    // An old deployment can still serve clients while the new RPC is being rolled out.
+    // Never mask a permission error or database failure as an ordinary empty search.
+    if (error.code !== 'PGRST202') throw new Error('No se pudieron consultar los datos.')
+  }
   const columns =
     type === 'clientes'
       ? 'id,name,tax_id,email,phone,address,billing_address,notes'

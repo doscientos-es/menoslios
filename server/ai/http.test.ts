@@ -88,6 +88,21 @@ describe('AI HTTP boundary', () => {
     expect(generate).not.toHaveBeenCalled()
   })
 
+  it('uses the existing office-only document credit gate for supplier imports', async () => {
+    const { handler, reserve, generate } = setup()
+    const supplier = {
+      task: 'supplier-catalog',
+      document: { mimeType: 'application/pdf', data: Buffer.from('%PDF-test').toString('base64') },
+    }
+    const body = JSON.stringify({ tenantId, request: supplier })
+    reserve.mockResolvedValueOnce('forbidden')
+    expect((await invoke(handler, { body })).status).toBe(403)
+    expect(reserve).toHaveBeenLastCalledWith(tenantId, 'user-id', 'receipt')
+    expect(generate).not.toHaveBeenCalled()
+    expect((await invoke(handler, { body })).status).toBe(200)
+    expect(generate).toHaveBeenLastCalledWith(supplier)
+  })
+
   it('rejects malformed input and forged documents before reserving', async () => {
     const { handler, reserve, generate } = setup()
     const invalid = {

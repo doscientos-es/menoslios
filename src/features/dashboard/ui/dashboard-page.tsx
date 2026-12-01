@@ -1,10 +1,12 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
+import { ArrowRight } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { saveDashboardConfig } from '@/features/dashboard/application/dashboard-actions'
 import { isCollectionOverdue } from '@/features/invoices'
+import { FirstWorkGuide } from '@/features/onboarding'
 import { estimateTotalCents, paidForEstimate } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import { monthlySeries } from '@/shared/domain/stats'
@@ -12,11 +14,12 @@ import type { TenantData } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { useSaveStatus, useTenantData } from '@/shared/store/store'
 import { EmptyHint } from '@/shared/ui/chart-card'
-import { DashboardLayoutEditor, DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
+import { DashboardLayoutEditor } from '@/shared/ui/dashboard-layout-editor'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { StatCard } from '@/shared/ui/stat-card'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { useDashboardLayout } from '@/shared/ui/use-dashboard-layout'
+import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import {
   dashboardConfigFrom,
@@ -90,16 +93,15 @@ function DashboardContent({
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <DashboardPageHeading
-        title={<>Hola, {tenant.name}</>}
-        editor={editor}
+    <div className="space-y-4 md:space-y-6" data-dashboard-editing={editor.editing || undefined}>
+      <WorkspacePageHeading
+        title="Resumen"
         actions={
           <Link
             to="/presupuestos"
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors max-md:min-h-11"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring hidden items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-2 md:inline-flex"
           >
-            Ver presupuestos
+            Ver presupuestos <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         }
       />
@@ -108,40 +110,26 @@ function DashboardContent({
         <OfficeTodayPanel
           key={session.userId}
           tenantId={tenant.id}
+          userId={session.userId}
           today={today}
+          estimatesWaiting={open.length}
+          overdueCount={overdue.length}
           overdueTotal={overdueTotal}
         />
       ) : null}
 
-      {!clients.length || !estimates.length ? (
-        <section className="border-primary/20 bg-primary/5 space-y-2 rounded-xl border p-4">
-          <h2 className="font-semibold">Tus primeros pasos</h2>
-          <p className="text-muted-foreground text-sm">
-            Avanza a tu ritmo. En la puesta en marcha podemos ayudarte a importar tu Excel.
-          </p>
-          <ol className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {!clients.length ? (
-              <li>
-                <Link className="text-primary font-semibold underline" to="/clientes">
-                  1. Añade o importa tus clientes
-                </Link>
-              </li>
-            ) : null}
-            {!estimates.length ? (
-              <li>
-                <Link className="text-primary font-semibold underline" to="/presupuestos">
-                  2. Prepara tu primer presupuesto
-                </Link>
-              </li>
-            ) : null}
-          </ol>
-        </section>
+      {session?.role === 'admin' &&
+      session.tenantId === tenant.id &&
+      session.userId &&
+      (!clients.length || !estimates.length) ? (
+        <FirstWorkGuide tenantId={tenant.id} userId={session.userId} />
       ) : null}
 
       <DashboardLayoutEditor
         label="Bloques del resumen"
         editor={editor}
         options={dashboardWidgets}
+        actionsAtEnd
         notice={
           saveStatus.state === 'saving'
             ? 'Guardando tu resumen…'

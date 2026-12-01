@@ -4,10 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { EmptyPanel, PageLoading } from './page-states'
 
 describe('page feedback', () => {
-  it('announces loading while keeping decorative placeholders hidden', () => {
-    const html = renderToStaticMarkup(<PageLoading />)
-    expect(html).toContain('<output>Preparando tu espacio…</output>')
-    expect(html).toMatch(/<output[^>]+data-slot="spinner"[^>]+aria-hidden="true"/)
+  it.each([
+    ['content', 'Cargando pantalla…'],
+    ['workspace', 'Preparando tu espacio…'],
+  ] as const)('announces the %s skeleton without a second visible loader', (layout, message) => {
+    const html = renderToStaticMarkup(<PageLoading layout={layout} />)
+    expect(html).toContain(`<output class="sr-only">${message}</output>`)
+    expect(html).not.toContain('data-slot="spinner"')
     expect(html).toMatch(/aria-hidden="true" data-slot="skeleton"/)
     expect(html).toContain('grid-cols-2')
   })

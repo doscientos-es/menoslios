@@ -15,6 +15,25 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.user-frame .user-frame__topbar {
+  display: block;
+  min-height: 0;
+  padding-block: 0;
+}
+
+.user-frame__topbar:not(
+  :has(.workspace-topbar__heading:not(:empty), .workspace-topbar__tabs:not(:empty))
+) {
+  display: none;
+}
+
+.user-frame__topbar .workspace-topbar__heading:not(:empty) {
+  display: grid;
+  min-height: 3.75rem;
+  align-content: center;
+  padding-block: 0.625rem;
+}
+
 .user-frame__page {
   width: min(100%, 88rem);
   margin-inline: auto;

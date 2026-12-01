@@ -41,8 +41,7 @@ describe('Menos Líos install identity', () => {
     expect(html).toContain(
       'rel="apple-touch-icon" sizes="180x180" href="/menoslios-pwa-apple-180.png"',
     )
-    expect(
-      readFileSync(new URL(`../../../public${brand.mark}`, import.meta.url), 'utf8'),
-    ).toContain(manifest.theme_color)
+    const mark = readFileSync(new URL(`../../../public${brand.mark}`, import.meta.url), 'utf8')
+    expect(mark.toLowerCase()).toContain(manifest.theme_color.toLowerCase())
   })
 })
