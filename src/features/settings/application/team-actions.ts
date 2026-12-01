@@ -123,12 +123,17 @@ async function inviteErrorMessage(context: unknown): Promise<string> {
   if (!(context instanceof Response)) return fallback
   if (context.status === 401) return 'Tu sesión ha caducado. Inicia sesión de nuevo.'
   if (context.status === 403) return 'No tienes permiso para invitar a esta persona.'
-  if (context.status === 400) return 'Revisa el correo y el rol de la persona.'
-  if (context.status === 409) {
+  if (context.status === 400 || context.status === 409) {
     const body: unknown = await context.json().catch(() => null)
-    if (body && typeof body === 'object' && 'error' in body && body.error === 'plan_limit') {
-      return 'Has alcanzado el límite de personas de tu plan.'
+    const code = body && typeof body === 'object' && 'error' in body ? body.error : null
+    if (context.status === 400) {
+      return code === 'worker_data_invalid'
+        ? 'Revisa el DNI y el teléfono de la persona.'
+        : 'Revisa el correo y el rol de la persona.'
     }
+    if (code === 'plan_limit') return 'Has alcanzado el límite de personas de tu plan.'
+    if (code === 'member_exists')
+      return 'La persona ya pertenece al equipo. Edita sus datos en su ficha.'
   }
   return fallback
 }

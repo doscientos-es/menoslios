@@ -164,6 +164,17 @@ describe('inviteMember', () => {
     })
   })
 
+  it.each([
+    [400, 'worker_data_invalid', 'Revisa el DNI y el teléfono de la persona.'],
+    [409, 'member_exists', 'La persona ya pertenece al equipo. Edita sus datos en su ficha.'],
+  ])('explains invitation-specific validation (%i %s)', async (status, error, message) => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { context: Response.json({ error }, { status }) },
+    })
+    expect(await inviteMember(input)).toEqual({ ok: false, message })
+  })
+
   it('does not report success when the invitation response is missing or invalid', async () => {
     for (const data of [null, {}, { status: 'unknown' }]) {
       invoke.mockResolvedValueOnce({ data, error: null })
