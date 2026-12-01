@@ -155,6 +155,17 @@ export function WorkOrderDetailPage({
         </PageHeaderHeading>
         <PageHeaderActions>
           <WorkStatusBadge status={order.status} />
+          {order.status === 'completed' &&
+          session?.tenantId === tenant.id &&
+          session.role === 'admin' ? (
+            <Link
+              to="/facturas"
+              search={{ tab: 'trabajos', trabajo: order.id }}
+              className="text-primary text-sm font-medium underline"
+            >
+              Revisar facturación
+            </Link>
+          ) : null}
           <Link
             to="/trabajos"
             search={{ tab: 'anteriores' }}

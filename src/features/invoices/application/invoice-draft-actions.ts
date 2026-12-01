@@ -6,6 +6,7 @@ export {
   issueInvoiceDraft,
   listOpenInvoiceDrafts,
   listOpenMilestoneDraftsForEstimate,
+  loadOpenInvoiceDraft,
   updateInvoiceDraft,
 } from '../infrastructure/invoice-draft-repository'
 

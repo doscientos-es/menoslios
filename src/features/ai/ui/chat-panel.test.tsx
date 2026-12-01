@@ -146,7 +146,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }))
 vi.mock('@/features/auth', () => ({
-  useSession: () => ({ role: mocks.role }),
+  useSession: () => ({ role: mocks.role, tenantId: 'tenant', userId: 'user' }),
   can: (role: string) => role === 'admin',
 }))
 vi.mock('@/features/estimates/application/save-chat-estimate', () => ({
@@ -284,6 +284,33 @@ it('does not offer inventory suggestions when the module is unavailable', () => 
   mocks.inventory = false
   const { html } = render()
   expect(html).not.toContain('Consultar inventario')
+})
+
+it('offers the billing review to office users without sending the queue to the model', () => {
+  const { html } = render()
+  expect(html).toContain('Ver trabajos por facturar')
+  mocks.onToolCall?.({
+    toolCall: { toolName: 'mostrar_trabajos_por_facturar', toolCallId: 'billing', input: {} },
+  })
+  expect(mocks.output).toHaveBeenLastCalledWith({
+    tool: 'mostrar_trabajos_por_facturar',
+    toolCallId: 'billing',
+    output: { estado: 'La tarjeta consulta los datos en la app; no se ha modificado nada.' },
+  })
+  mocks.role = 'user'
+  expect(render().html).not.toContain('Ver trabajos por facturar')
+  mocks.onToolCall?.({
+    toolCall: {
+      toolName: 'mostrar_trabajos_por_facturar',
+      toolCallId: 'billing-unauthorized',
+      input: {},
+    },
+  })
+  expect(mocks.output).toHaveBeenLastCalledWith({
+    tool: 'mostrar_trabajos_por_facturar',
+    toolCallId: 'billing-unauthorized',
+    output: { estado: 'No disponible con este acceso.' },
+  })
 })
 
 it('handles an exhausted or unavailable allowance without inventing a balance', () => {

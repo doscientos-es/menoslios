@@ -65,11 +65,13 @@ export function ChatWelcome({
   clients,
   estimates,
   inventory,
+  workBilling = false,
 }: {
   onSuggest: (prompt: string) => void
   clients: boolean
   estimates: boolean
   inventory: boolean
+  workBilling?: boolean
 }) {
   const suggestions = [
     ...(clients
@@ -86,6 +88,15 @@ export function ChatWelcome({
           {
             label: 'Preparar un presupuesto',
             prompt: 'Ayúdame a preparar un presupuesto',
+            icon: FileText,
+          },
+        ]
+      : []),
+    ...(workBilling
+      ? [
+          {
+            label: 'Ver trabajos por facturar',
+            prompt: '¿Qué trabajos terminados quedan por facturar?',
             icon: FileText,
           },
         ]

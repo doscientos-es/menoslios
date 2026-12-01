@@ -12,6 +12,8 @@ export const searchRecordsSchema = z.object({
   status: z.enum(['draft', 'sent', 'accepted', 'rejected']).nullable().optional(),
 })
 
+export const showWorkBillingSchema = z.object({}).strict()
+
 export const clientProposalSchema = z.object({
   name: z.string().trim().min(1).max(formLimits.clientName),
   taxId: z.string().max(formLimits.taxId).nullable(),

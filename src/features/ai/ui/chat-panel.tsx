@@ -32,6 +32,7 @@ import {
   estimateLineEditSchema,
   inventoryProposalSchema,
   searchRecordsSchema,
+  showWorkBillingSchema,
   type ClientProposal,
   type EstimateDraftProposal,
 } from '../domain/chat-tools'
@@ -50,6 +51,7 @@ import {
   ChatWelcome,
 } from './chat-presentation'
 import { ChatSearchResults, emptySearchFallbacks } from './chat-search-results'
+import { ChatWorkBillingCard } from './chat-work-billing-card'
 import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-proposal-presentation'
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
@@ -86,6 +88,10 @@ export function AiChatPanel({
   const estimateReviews = useEstimateReviews()
   const data = useTenantData()
   const session = useSession()
+  const canReviewWorkBilling =
+    session?.tenantId === tenantId &&
+    session.userId === userId &&
+    can(session.role, 'invoices:write')
   const procurement = useModuleEnabled(tenantId, 'procurement')
   const [applied, setApplied] = useState<Set<string>>(() => new Set())
   const [applyError, setApplyError] = useState('')
@@ -211,12 +217,26 @@ export function AiChatPanel({
             part.type === 'tool-proponer_precios_catalogo' ||
             part.type === 'tool-proponer_edicion_partida' ||
             part.type === 'tool-proponer_partidas' ||
-            part.type === 'tool-proponer_presupuesto',
+            part.type === 'tool-proponer_presupuesto' ||
+            part.type === 'tool-mostrar_trabajos_por_facturar',
         ) &&
         lastAssistantMessageIsCompleteWithToolCalls({ messages })
       )
     },
     onToolCall: ({ toolCall }) => {
+      if (toolCall.toolName === 'mostrar_trabajos_por_facturar') {
+        void chat.addToolOutput({
+          tool: toolCall.toolName,
+          toolCallId: toolCall.toolCallId,
+          output: {
+            estado:
+              canReviewWorkBilling && showWorkBillingSchema.safeParse(toolCall.input).success
+                ? 'La tarjeta consulta los datos en la app; no se ha modificado nada.'
+                : 'No disponible con este acceso.',
+          },
+        })
+        return
+      }
       if (
         toolCall.toolName === 'proponer_cliente' ||
         toolCall.toolName === 'proponer_edicion_cliente' ||
@@ -727,6 +747,7 @@ export function AiChatPanel({
                 clients={can(session?.role, 'clients:read')}
                 estimates={can(session?.role, 'estimates:write')}
                 inventory={procurement && can(session?.role, 'catalog:read')}
+                workBilling={canReviewWorkBilling}
               />
             ) : null}
             {chat.messages.map((message) => (
@@ -769,6 +790,25 @@ export function AiChatPanel({
                         />
                       </div>
                     ) : null
+                  if (
+                    part.type === 'tool-mostrar_trabajos_por_facturar' &&
+                    (part.state === 'input-available' || part.state === 'output-available') &&
+                    showWorkBillingSchema.safeParse(part.input).success
+                  )
+                    return canReviewWorkBilling ? (
+                      <ChatWorkBillingCard
+                        key={part.toolCallId}
+                        tenantId={tenantId}
+                        userId={userId}
+                        onOpen={() => {
+                          if (mobile) onOpenChange(false, false)
+                        }}
+                      />
+                    ) : (
+                      <p key={part.toolCallId} className="text-muted-foreground text-sm">
+                        Solo la oficina autorizada puede revisar los trabajos por facturar.
+                      </p>
+                    )
                   if (part.type === 'tool-buscar' && part.state === 'output-available')
                     return (
                       <ChatSearchResults
