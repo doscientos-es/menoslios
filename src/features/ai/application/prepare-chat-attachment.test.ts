@@ -42,7 +42,7 @@ it('converts audio to bounded mono PCM WAV and releases the decoder', async () =
   vi.stubGlobal(
     'AudioContext',
     class {
-      decodeAudioData = async () => ({ duration: 1 })
+      decodeAudioData = async () => ({ duration: 30 })
       close = close
     },
   )
@@ -54,29 +54,29 @@ it('converts audio to bounded mono PCM WAV and releases the decoder', async () =
         return { buffer: null, connect() {}, start() {} }
       }
       async startRendering() {
-        return { getChannelData: () => new Float32Array(16_000) }
+        return { getChannelData: () => new Float32Array(480_000) }
       }
     },
   )
   const result = await prepareChatAudio(new Blob(['audio']))
   const view = new DataView(await result.arrayBuffer())
   expect(result.type).toBe('audio/wav')
-  expect(result.size).toBe(32_044)
+  expect(result.size).toBe(960_044)
   expect(view.getUint32(24, true)).toBe(16_000)
   expect(view.getUint16(22, true)).toBe(1)
   expect(close).toHaveBeenCalledOnce()
 })
 
-it('rejects recordings over 15 seconds before resampling and closes the decoder', async () => {
+it('rejects recordings over 30 seconds before resampling and closes the decoder', async () => {
   const close = vi.fn(async () => {})
   vi.stubGlobal(
     'AudioContext',
     class {
-      decodeAudioData = async () => ({ duration: 15.1 })
+      decodeAudioData = async () => ({ duration: 30.1 })
       close = close
     },
   )
-  await expect(prepareChatAudio(new Blob(['audio']))).rejects.toThrow('15 segundos')
+  await expect(prepareChatAudio(new Blob(['audio']))).rejects.toThrow('30 segundos')
   expect(close).toHaveBeenCalledOnce()
 })
 
