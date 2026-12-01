@@ -16,7 +16,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { describePageFailure, isAppAssetLoadFailure } from '@/shared/lib/app-error-feedback'
-import { tryPageUpdate } from '@/shared/lib/page-update-recovery'
+import { browserBuildVersion, tryBrowserPageUpdate } from '@/shared/lib/browser-page-update'
 import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
 import { getSaveStatus } from '@/shared/store/store'
 
@@ -58,10 +58,7 @@ export function PageError({ error }: { error: unknown }) {
   const offline = !useBrowserOnline()
   const feedback = describePageFailure(error, offline)
   const [checked, setChecked] = useState<{ error: unknown } | null>(null)
-  const build =
-    typeof document === 'undefined'
-      ? null
-      : document.querySelector<HTMLMetaElement>('meta[name="menoslios-build"]')?.content
+  const build = browserBuildVersion()
   const canCheck = !!build && !offline && isAppAssetLoadFailure(error)
   const checking = canCheck && checked?.error !== error
 
@@ -72,28 +69,11 @@ export function PageError({ error }: { error: unknown }) {
     const finish = () => {
       if (!controller.signal.aborted) setChecked({ error })
     }
-    void tryPageUpdate({
+    void tryBrowserPageUpdate(
       build,
-      signal: controller.signal,
-      canReload: () => browserOnline() && getSaveStatus().state === 'saved',
-      loadLatest: async (signal) => {
-        const response = await fetch('/build-version.json', {
-          cache: 'no-store',
-          redirect: 'error',
-          signal: AbortSignal.any([signal, AbortSignal.timeout(1500)]),
-        })
-        if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
-          return null
-        const payload = (await response.json()) as { version?: unknown } | null
-        return payload?.version
-      },
-      claim: (key) => {
-        if (sessionStorage.getItem(key)) return false
-        sessionStorage.setItem(key, '1')
-        return true
-      },
-      reload: () => window.location.reload(),
-    }).then((started) => {
+      controller.signal,
+      () => browserOnline() && getSaveStatus().state === 'saved',
+    ).then((started) => {
       if (controller.signal.aborted) return
       if (started) waitForNavigation = window.setTimeout(finish, 2500)
       else finish()
