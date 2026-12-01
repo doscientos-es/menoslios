@@ -38,3 +38,23 @@ export function onboardingDestination(
   if (path === '/bienvenida') return pending ? null : '/'
   return pending ? '/bienvenida' : null
 }
+
+const sandboxStatusSchema = z.object({
+  status: z.enum(['ready', 'pending', 'succeeded', 'failed', 'expired', 'unavailable']).nullable(),
+})
+
+export const onboardingSandboxQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ['onboarding-sandbox', tenantId],
+    retry: false,
+    staleTime: 0,
+    refetchInterval: (query) => (query.state.data === 'pending' ? 3500 : false),
+    queryFn: async () => {
+      const { data, error } = await createBrowserSupabaseClient().functions.invoke('billing', {
+        body: { action: 'onboarding-sandbox-status', tenantId },
+      })
+      const parsed = sandboxStatusSchema.safeParse(data)
+      if (error || !parsed.success) throw new AppCheckError('onboarding')
+      return parsed.data.status
+    },
+  })

@@ -18,8 +18,17 @@ Configura esos valores solo en los secretos de Edge Functions
 `REDSYS_ENVIRONMENT`; `REDSYS_CURRENCY` vale 978 por defecto). Configura
 también `REDSYS_REFERENCE_KEY`, separada de la clave de firma, para cifrar las
 referencias (genera al menos 32 bytes aleatorios y usa su Base64). No rotarla sin un plan de migración para tarjetas ya vinculadas.
-En test, no utilizar el webhook de producción: bloquea avisos de sandbox y
-no genera facturas de prueba.
+Durante la preapertura, solo un superadmin propietario de un alta nueva sin
+condiciones pactadas puede iniciar un pago de prueba. Si no hay datos bancarios
+configurados, usa el comercio genérico documentado por Redsys; si se configuran,
+deben estar completos y corresponder a `REDSYS_ENVIRONMENT=test`. Se desactiva
+con `MENOSLIOS_ONBOARDING_SANDBOX=false`, en entorno `prod` o al habilitar
+`MENOSLIOS_ONBOARDING_PAYMENTS_LIVE=true`.
+
+Las notificaciones de prueba van a `redsys-webhook?mode=test` y solo actualizan
+el resultado en el alta. No se guardan referencias de tarjeta, no se activa la
+empresa, no se reserva una cita y no se crean cobros, facturas ni renovaciones
+reales. La URL de retorno nunca confirma el pago.
 
 ### Confirmación de email de un presupuesto desde el asistente
 

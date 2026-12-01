@@ -47,6 +47,36 @@ const callback = (overrides: Record<string, string> = {}) => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('uses the public Redsys fixture only before real launch and requests no token in sandbox checkout', async () => {
+  const { readOnboardingSandboxConfig } = await import('./redsys-onboarding-sandbox')
+  const env = new Map<string, string>()
+  vi.stubGlobal('Deno', { env: { get: (name: string) => env.get(name) } })
+  const sandbox = readOnboardingSandboxConfig()
+  expect(sandbox?.environment).toBe('test')
+  if (!sandbox) throw new Error('Expected sandbox fixture')
+  const form = firstPaymentForm({
+    config: sandbox,
+    order,
+    amountCents: 5300,
+    notifyUrl: 'https://example.test/notify?mode=test',
+    okUrl: 'https://example.test/bienvenida?pago=prueba',
+    koUrl: 'https://example.test/bienvenida?pago=prueba',
+    requestReference: false,
+  })
+  expect(form.url).toBe('https://sis-t.redsys.es:25443/sis/realizarPago')
+  const parameters = JSON.parse(Buffer.from(form.merchantParameters, 'base64url').toString())
+  expect(parameters).not.toHaveProperty('DS_MERCHANT_IDENTIFIER')
+  expect(parameters).not.toHaveProperty('DS_MERCHANT_COF_INI')
+  env.set('REDSYS_MERCHANT_CODE', '123456789')
+  expect(readOnboardingSandboxConfig()).toBeNull()
+  env.delete('REDSYS_MERCHANT_CODE')
+  env.set('REDSYS_ENVIRONMENT', 'prod')
+  expect(readOnboardingSandboxConfig()).toBeNull()
+  env.set('REDSYS_ENVIRONMENT', 'test')
+  env.set('MENOSLIOS_ONBOARDING_PAYMENTS_LIVE', 'true')
+  expect(readOnboardingSandboxConfig()).toBeNull()
+})
+
 describe('Redsys subscription provider', () => {
   it('allows only the exact configured application origins', () => {
     const current = 'https://app.menoslios.com'
