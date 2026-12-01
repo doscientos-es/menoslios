@@ -13,6 +13,7 @@ import {
 } from '../application/visit-photo-actions'
 import {
   listPendingVisitPhotos,
+  listenForPendingVisitPhotoChanges,
   removePendingVisitPhoto,
   savePendingVisitPhoto,
   visitPhotoQueueKey,
@@ -56,24 +57,31 @@ export function VisitPhotosPanel({
 
   useEffect(() => {
     let active = true
-    void listPendingVisitPhotos(userId, tenantId, visitId)
-      .then((items) => {
-        if (active) {
-          setPending(items)
-          setQueueError(null)
-        }
-      })
-      .catch((error: unknown) => {
-        if (active)
-          setQueueError(
-            error instanceof Error ? error.message : 'No se pudo abrir la cola de fotos.',
-          )
-      })
-      .finally(() => {
-        if (active) setLoadedScope(scope)
-      })
+    let generation = 0
+    function reload() {
+      const current = ++generation
+      void listPendingVisitPhotos(userId, tenantId, visitId)
+        .then((items) => {
+          if (active && current === generation) {
+            setPending(items)
+            setQueueError(null)
+          }
+        })
+        .catch((error: unknown) => {
+          if (active && current === generation)
+            setQueueError(
+              error instanceof Error ? error.message : 'No se pudo abrir la cola de fotos.',
+            )
+        })
+        .finally(() => {
+          if (active && current === generation) setLoadedScope(scope)
+        })
+    }
+    const unsubscribe = listenForPendingVisitPhotoChanges(reload)
+    reload()
     return () => {
       active = false
+      unsubscribe()
     }
   }, [userId, tenantId, visitId, scope])
 

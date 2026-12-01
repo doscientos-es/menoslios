@@ -22,13 +22,20 @@ import { decodeChatAudio, validateChatAttachments } from './chat-attachments.js'
 import { chatTools, type streamChat } from './chat-provider.js'
 import { ChatTranscriptionError } from './chat-transcription.js'
 
+type Reservation = 'allowed' | 'forbidden' | 'limit'
+
 type Dependencies = {
   origin: string
   audioAllowed?: boolean
   transcribe?: (recording: Buffer, signal: AbortSignal) => Promise<string>
   transcribeDictation?: (recording: Buffer, signal: AbortSignal) => Promise<string>
   authenticate: (token: string) => Promise<string | null>
-  reserve: (tenantId: string, userId: string) => Promise<'allowed' | 'forbidden' | 'limit'>
+  reserve: (tenantId: string, userId: string) => Promise<Reservation>
+  reserveVisitDictation?: (
+    tenantId: string,
+    userId: string,
+    visitId: string,
+  ) => Promise<Reservation>
   stream: (
     messages: UIMessage[],
     context: ChatContext,
@@ -73,6 +80,7 @@ const dictationEnvelope = z
     mode: z.literal('dictation'),
     tenantId: z.string().uuid(),
     audio: z.string(),
+    visitId: z.string().uuid().optional(),
   })
   .strict()
 
@@ -114,11 +122,13 @@ export function createChatHandler(dependencies: Dependencies) {
     let context: ChatContext = null
     let audio: Awaited<ReturnType<typeof validateChatAttachments>>
     let dictation: Buffer | undefined
+    let visitId: string | undefined
     const attempt = dictationEnvelope.safeParse(body)
     if (attempt.success) {
       if (!dependencies.transcribeDictation)
         return reply(response, 503, { error: 'dictation_unavailable' })
       tenantId = attempt.data.tenantId
+      visitId = attempt.data.visitId
       try {
         dictation = decodeChatAudio(attempt.data.audio)
       } catch {
@@ -178,9 +188,13 @@ export function createChatHandler(dependencies: Dependencies) {
       }
     }
 
-    let reservation: 'allowed' | 'forbidden' | 'limit'
+    let reservation: Reservation
     try {
-      reservation = await dependencies.reserve(tenantId, userId)
+      reservation = visitId
+        ? dependencies.reserveVisitDictation
+          ? await dependencies.reserveVisitDictation(tenantId, userId, visitId)
+          : 'forbidden'
+        : await dependencies.reserve(tenantId, userId)
     } catch {
       return reply(response, 503, { error: 'unavailable' })
     }

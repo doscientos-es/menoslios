@@ -43,7 +43,15 @@ async function withStore<T>(
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, mode)
-    const request = action(transaction.objectStore(storeName))
+    let request: IDBRequest<T>
+    try {
+      request = action(transaction.objectStore(storeName))
+    } catch (error) {
+      transaction.abort()
+      database.close()
+      reject(error)
+      return
+    }
     let result: T
     request.onsuccess = () => {
       result = request.result
@@ -113,4 +121,21 @@ export async function countPendingVisitPhotos(userId: string, tenantId: string) 
     counts.set(visitId, (counts.get(visitId) ?? 0) + 1)
   }
   return counts
+}
+
+const visitPhotosChanged = 'menoslios:visit-photo-queue-changed'
+
+export function listenForPendingVisitPhotoChanges(callback: () => void) {
+  window.addEventListener(visitPhotosChanged, callback)
+  return () => window.removeEventListener(visitPhotosChanged, callback)
+}
+
+/** A single local transaction. Nothing is uploaded or queued for automatic delivery. */
+export async function savePendingVisitPhotoBatch(photos: readonly PendingVisitPhoto[]) {
+  const [first, ...rest] = photos
+  if (!first) return
+  await withStore<IDBValidKey>('readwrite', (store) => {
+    return rest.reduce((_, photo) => store.add(photo), store.add(first))
+  })
+  window.dispatchEvent(new Event(visitPhotosChanged))
 }

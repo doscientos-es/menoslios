@@ -14,7 +14,7 @@ type Props =
       mode?: 'local'
       onCloudFallback?: (() => void) | undefined
     }
-  | { mode: 'cloud'; dictation: ReturnType<typeof useCloudChatDictation> }
+  | { mode: 'cloud'; dictation: ReturnType<typeof useCloudChatDictation>; visitReport?: boolean }
 
 const cloudCopy = {
   idle: '',
@@ -63,7 +63,13 @@ export function ChatDictation(props: Props) {
             : 'Abriendo micrófono'
 
   const description = cloud
-    ? cloudCopy[cloud.phase]
+    ? props.mode === 'cloud' && props.visitReport
+      ? cloud.phase === 'intro'
+        ? 'El audio solo se enviará al proveedor de IA si pulsas Transcribir. Cuenta como una solicitud.'
+        : cloud.phase === 'ready'
+          ? 'Transcribe y revisa el texto antes de generar la propuesta. No se guardará el parte.'
+          : cloudCopy[cloud.phase]
+      : cloudCopy[cloud.phase]
     : listening
       ? local?.hint || 'Habla cuando quieras.'
       : phase === 'download' || phase === 'installing'

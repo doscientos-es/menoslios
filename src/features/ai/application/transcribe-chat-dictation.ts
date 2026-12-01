@@ -28,6 +28,7 @@ export async function transcribeChatDictation(
   tenantId: string,
   signal: AbortSignal,
   onRequest: () => void,
+  visitId?: string,
 ) {
   signal.throwIfAborted()
   const wav = await prepareChatAudio(blob)
@@ -43,7 +44,7 @@ export async function transcribeChatDictation(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${data.session.access_token}`,
     },
-    body: JSON.stringify({ mode: 'dictation', tenantId, audio }),
+    body: JSON.stringify({ mode: 'dictation', tenantId, audio, ...(visitId ? { visitId } : {}) }),
     signal,
   }).finally(onRequest)
   if (!response.ok)

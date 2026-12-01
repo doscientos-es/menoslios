@@ -438,6 +438,25 @@ export function VisitReportEditor({
             <output className="text-muted-foreground block text-sm empty:sr-only">
               {templateApplied ? 'Plantilla copiada al parte de esta visita.' : ''}
             </output>
+            {!closed ? (
+              <VisitReportAiDraft
+                key={`ai:${key}`}
+                tenantId={tenantId}
+                visitId={visit.id}
+                userId={userId}
+                online={online}
+                hasConfirmedReport={serverReportConfirmed}
+                editable={
+                  canEdit &&
+                  !conflict &&
+                  !queued &&
+                  session?.tenantId === tenantId &&
+                  session.userId === userId
+                }
+                data={data}
+                onApply={change}
+              />
+            ) : null}
             <div className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-1">
                 <h3
@@ -571,16 +590,6 @@ export function VisitReportEditor({
                   maxLength={visitReportNotesLimit}
                   disabled={!canEdit}
                   onAppend={(notes) => change({ ...data, notes })}
-                />
-                <VisitReportAiDraft
-                  key={`ai:${key}`}
-                  tenantId={tenantId}
-                  visitId={visit.id}
-                  userId={userId}
-                  online={online}
-                  editable={canEdit && !conflict && !queued && serverReportConfirmed}
-                  data={data}
-                  onApply={change}
                 />
                 <TextareaField
                   label="Recomendaciones al cliente"

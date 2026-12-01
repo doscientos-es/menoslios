@@ -15,6 +15,8 @@ export { useEstimateReviews } from './ui/estimate-reviews-context'
 export { ReceiptAiReview } from './ui/receipt-ai-review'
 export { requestVisitReportSuggestion, useAiVisitReportAccess } from './application/visit-report-ai'
 export {
+  visitReportDetailLimit,
+  visitReportPhotoLimit,
   visitReportSourceLimit,
   visitReportSuggestionLimit,
   type VisitReportSuggestion,
@@ -28,3 +30,5 @@ export async function suggestReminderTone(
   const { requestReminderTone } = await import('./infrastructure/request-reminder-tone')
   return requestReminderTone(tenantId, instruction, signal)
 }
+
+export { VisitReportVoice } from './ui/visit-report-voice'
