@@ -34,6 +34,7 @@ async function run() {
       })
       let mutations = 0
       let brokenCatalog = width === 1280
+      let brokenModules = width === 1280
       await context.route('**/*', async (route) => {
         const request = route.request()
         const url = new URL(request.url())
@@ -59,7 +60,14 @@ async function run() {
             ? json({ message: 'Fallo simulado', code: '500' }, 500)
             : json(catalog)
         if (url.pathname.endsWith('/billing_module_catalog'))
-          return json([{ code: 'ai', monthly_cents: 375, yearly_cents: 4500 }])
+          return brokenModules
+            ? json({ message: 'Fallo simulado', code: '500' }, 500)
+            : json([
+                { code: 'ai', monthly_cents: 375, yearly_cents: 4500 },
+                { code: 'workers', monthly_cents: 900, yearly_cents: 9000 },
+                { code: 'procurement', monthly_cents: 1500, yearly_cents: 15000 },
+                { code: 'mcp', monthly_cents: 900, yearly_cents: 9000 },
+              ])
         return json([])
       })
       const page = await context.newPage()
@@ -69,23 +77,28 @@ async function run() {
         const sizes = await page.locator('html').evaluate((el) => [el.scrollWidth, el.clientWidth])
         assert.equal(sizes[0], sizes[1])
       }
-      const retry = page.getByRole('button', { name: 'Reintentar' })
+      const retry = page.getByRole('button', { name: 'Reintentar precios', exact: true })
       if (brokenCatalog) {
         await retry.waitFor()
         brokenCatalog = false
         await retry.click()
       }
-      await page.getByText(/348(?:,00)?\s*€/).waitFor()
+      const total = page.getByText('Total estimado', { exact: true }).locator('..')
+      const expectTotal = async (value) => await total.getByText(value).waitFor()
+      await expectTotal(/^348(?:,00)?\s*€$/)
+      await page
+        .getByText(/^Se cobran 348(?:,00)?\s*€ sin IVA en un único pago al año\.$/)
+        .waitFor()
       assert.ok(
         await page.getByText('Dos meses de ahorro en la cuota base.', { exact: false }).isVisible(),
       )
       assert.equal(await page.getByText('Ábaco', { exact: true }).count(), 0)
       await page.getByRole('radio', { name: 'Mensual' }).check()
-      await page.getByText(/^34,80\s*€$/).waitFor()
+      await expectTotal(/^34,80\s*€$/)
       await page.getByRole('button', { name: 'Añadir una plaza' }).click()
-      await page.getByText(/^42,80\s*€$/).waitFor()
+      await expectTotal(/^42,80\s*€$/)
       await page.getByRole('radio', { name: 'Anual' }).check()
-      await page.getByText(/^444(?:,00)?\s*€$/).waitFor()
+      await expectTotal(/^444(?:,00)?\s*€$/)
       await noOverflow()
       if (width !== 1280) {
         const cdp = await context.newCDPSession(page)
@@ -103,8 +116,29 @@ async function run() {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
         await page.waitForFunction(() => window.scrollY > 100)
       }
-      await page.getByText('Ver módulos opcionales', { exact: true }).click()
-      await page.getByText('Asistente de IA', { exact: true }).waitFor()
+      if (brokenModules) {
+        const retryModules = page.getByRole('button', { name: 'Reintentar módulos', exact: true })
+        await retryModules.waitFor()
+        brokenModules = false
+        await retryModules.click()
+      }
+      const optional = page.getByRole('group', { name: 'Módulos opcionales' })
+      const ai = optional.getByRole('checkbox', { name: /^Lía/ })
+      await ai.check()
+      await expectTotal(/^489(?:,00)?\s*€$/)
+      await page.getByText('Lía · 1 licencia', { exact: true }).waitFor()
+      await optional.getByRole('checkbox', { name: /^Trabajadores/ }).check()
+      const procurement = optional.getByRole('checkbox', { name: /^Proveedores/ })
+      await procurement.check()
+      await expectTotal(/^729(?:,00)?\s*€$/)
+      assert.equal(await optional.getByText('MCP', { exact: true }).count(), 0)
+      await page.getByRole('radio', { name: 'Mensual' }).check()
+      await expectTotal(/^70,55\s*€$/)
+      await procurement.uncheck()
+      await expectTotal(/^55,55\s*€$/)
+      await page.getByRole('radio', { name: 'Anual' }).check()
+      await expectTotal(/^579(?:,00)?\s*€$/)
+      await noOverflow()
       await page.getByText('¿Cuándo se renueva? ¿Y si quiero cancelar?', { exact: true }).click()
       await page.getByText(/El plan se renueva al acabar cada periodo/).waitFor()
       const animation = await page
