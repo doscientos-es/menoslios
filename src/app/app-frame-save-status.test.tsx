@@ -242,6 +242,31 @@ describe('estado de guardado en la aplicación', () => {
     }
   })
 
+  it('puts hidden permitted desktop links in a collapsed Otros section, without changing mobile shortcuts', () => {
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () =>
+          JSON.stringify({ desktopHidden: ['/clientes', '/trabajos'], mobile: ['/clientes'] }),
+      },
+    })
+    state.canReadWork = false
+    try {
+      const html = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
+      const desktop = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
+      const others = desktop.slice(desktop.indexOf('<details'))
+      expect(others).toMatch(/^<details(?=[^>]*>)(?![^>]* open)[^>]*><summary/)
+      expect(others).toContain('Otros')
+      expect(others).toContain('href="/clientes"')
+      expect(desktop.match(/href="\/clientes"/g)).toHaveLength(1)
+      expect(desktop).not.toContain('href="/trabajos"')
+      const mobile = html.slice(html.indexOf('aria-label="Navegación móvil"'))
+      expect(mobile).toContain('href="/clientes"')
+    } finally {
+      state.canReadWork = true
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('places settings in the sidebar footer instead of the main navigation', () => {
     const html = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
     const sidebarNav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))

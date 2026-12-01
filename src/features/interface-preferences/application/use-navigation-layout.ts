@@ -19,11 +19,13 @@ export type MobileDestination = Destination & { icon: ReactNode; mobileLabel?: s
 export type NavigationLayout = {
   mobile: readonly MobileDestination[]
   desktop: readonly NavigationGroup[]
+  desktopHidden: readonly Destination[]
   choices: readonly Destination[]
   setShortcut: (index: number, to: string) => void
   moveShortcut: (to: string, index: number) => void
   setDesktopGroups: (ids: string[]) => void
   setDesktopItems: (ids: string[]) => void
+  setDesktopVisibility: (to: string, visible: boolean) => void
   resetMobile: () => void
   resetDesktop: () => void
 }
@@ -84,7 +86,14 @@ export function useNavigationLayout<T extends MobileDestination>({
     setDesktopItems(ids: string[]) {
       update({ desktopItems: keepHiddenOrder(ids, prefs.desktopItems) })
     },
+    setDesktopVisibility(to: string, visible: boolean) {
+      if (!groups.some((group) => group.items.some((item) => item.to === to))) return
+      const hidden = new Set(prefs.desktopHidden)
+      if (visible) hidden.delete(to)
+      else hidden.add(to)
+      update({ desktopHidden: [...hidden] })
+    },
     resetMobile: () => update({ mobile: [] }),
-    resetDesktop: () => update({ desktopGroups: [], desktopItems: [] }),
+    resetDesktop: () => update({ desktopGroups: [], desktopItems: [], desktopHidden: [] }),
   }
 }
