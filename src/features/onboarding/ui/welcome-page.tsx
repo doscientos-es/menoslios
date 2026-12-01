@@ -73,7 +73,9 @@ function CompanyWelcome({
   const router = useRouter()
   const navigate = useNavigate()
   const [returnedFromTest, setReturnedFromTest] = useState(
-    () => new URLSearchParams(location.search).get('pago') === 'prueba',
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('pago') === 'prueba',
   )
   const [step, setStep] = useState(returnedFromTest ? 2 : 0)
   const stage = status.data?.stage
