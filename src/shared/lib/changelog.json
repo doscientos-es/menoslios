@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.86",
+      "date": "2026-12-01",
+      "title": "v0.0.86",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add new iso.svg image asset"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "b0bd596230c19c72f659a08c2bea477ac1b12a8f",
+          "type": "feat",
+          "scope": "svg",
+          "breaking": false,
+          "description": "Add new iso.svg image asset"
+        }
+      ]
+    },
+    {
       "version": "0.0.85",
       "date": "2026-12-01",
       "title": "v0.0.85",
