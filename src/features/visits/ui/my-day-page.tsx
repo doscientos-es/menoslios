@@ -26,6 +26,7 @@ import { calendarDate, moveDays, todayInMadrid } from '@/shared/lib/date-range'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
 import { WorkerLoading, WorkerState } from '@/shared/ui/worker-state'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { visitEvidenceAnchor, type EvidenceKind } from '../application/pending-visit-evidence'
 import { listAssignedVisitArrivals } from '../application/staff-arrival-actions'
@@ -501,6 +502,22 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
 
   return (
     <div className="worker-page space-y-6">
+      <WorkspacePageHeading title="Mi jornada" />
+      <WorkspacePageTabs>
+        <fieldset className="workspace-view-switcher">
+          <legend className="sr-only">Vista de mi jornada</legend>
+          {dayViews.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => changeView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      </WorkspacePageTabs>
       {linkCompanyMismatch ? (
         <p role="alert">Esta visita pertenece a otra empresa. Cambia de empresa para verla.</p>
       ) : calendarVisit && calendarVisit.fecha === date && visits.isSuccess && !linkedVisit ? (
@@ -508,76 +525,54 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           No se encuentra esta visita en tu jornada. Puede haber cambiado de fecha o asignación.
         </p>
       ) : null}
-      <header className="worker-hero flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h1 className="worker-title">Mi jornada</h1>
-          {dayOpen ? (
-            <time
-              dateTime={date}
-              className="text-muted-foreground block text-sm first-letter:uppercase"
+      {dayOpen ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <time
+            dateTime={date}
+            className="text-muted-foreground block text-sm first-letter:uppercase"
+          >
+            {longDay.format(calendarDate(date))}
+          </time>
+          <div className="worker-day-controls">
+            <Button
+              variant="outline"
+              className="min-h-10"
+              onPress={() => goToDate(todayInMadrid())}
             >
-              {longDay.format(calendarDate(date))}
-            </time>
-          ) : null}
-        </div>
-        <div className="worker-day-controls">
-          <fieldset className="border-border bg-card grid w-full grid-cols-4 rounded-lg border p-1 sm:flex sm:w-auto">
-            <legend className="sr-only">Vista de mi jornada</legend>
-            {dayViews.map(([key, label]) => (
-              <Button
-                key={key}
-                size="sm"
-                className="min-h-11 max-sm:px-1 max-sm:text-xs"
-                variant={view === key ? 'default' : 'ghost'}
-                aria-pressed={view === key}
-                onPress={() => changeView(key)}
-              >
-                {label}
-              </Button>
-            ))}
-          </fieldset>
-          {dayOpen ? (
-            <>
+              Hoy
+            </Button>
+            <div className="worker-day-picker">
               <Button
                 variant="outline"
-                className="min-h-10"
-                onPress={() => goToDate(todayInMadrid())}
+                className="size-10 p-0"
+                aria-label="Día anterior"
+                onPress={() => goToDate((current) => moveDays(current, -1))}
               >
-                Hoy
+                <CaretLeftIcon aria-hidden="true" />
               </Button>
-              <div className="worker-day-picker">
-                <Button
-                  variant="outline"
-                  className="size-10 p-0"
-                  aria-label="Día anterior"
-                  onPress={() => goToDate((current) => moveDays(current, -1))}
-                >
-                  <CaretLeftIcon aria-hidden="true" />
-                </Button>
-                <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
-                  <span className="sr-only">Día</span>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(event) => {
-                      if (event.target.value) goToDate(event.target.value)
-                    }}
-                    className="border-input bg-background h-10 w-full min-w-0 rounded-lg border px-3 py-2"
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  className="size-10 p-0"
-                  aria-label="Día siguiente"
-                  onPress={() => goToDate((current) => moveDays(current, 1))}
-                >
-                  <CaretRightIcon aria-hidden="true" />
-                </Button>
-              </div>
-            </>
-          ) : null}
+              <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
+                <span className="sr-only">Día</span>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(event) => {
+                    if (event.target.value) goToDate(event.target.value)
+                  }}
+                  className="border-input bg-background h-10 w-full min-w-0 rounded-lg border px-3 py-2"
+                />
+              </label>
+              <Button
+                variant="outline"
+                className="size-10 p-0"
+                aria-label="Día siguiente"
+                onPress={() => goToDate((current) => moveDays(current, 1))}
+              >
+                <CaretRightIcon aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
         </div>
-      </header>
+      ) : null}
       {featuredVisit ? (
         <WorkerDayHighlight
           visit={featuredVisit}

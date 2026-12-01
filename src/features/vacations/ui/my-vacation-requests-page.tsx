@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { useSession } from '@/features/auth'
 import { FormDialog } from '@/shared/ui/form-dialog'
 import { WorkerLoading, WorkerState } from '@/shared/ui/worker-state'
+import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import {
   listVacationRequests,
@@ -89,12 +90,10 @@ export function MyVacationRequestsPage() {
 
   return (
     <div className="worker-page mx-auto max-w-4xl space-y-6">
-      <header className="worker-hero flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="worker-title">Mis ausencias</h1>
-        </div>
-        <Button onPress={() => setRequestOpen(true)}>Solicitar ausencia</Button>
-      </header>
+      <WorkspacePageHeading
+        title="Mis ausencias"
+        actions={<Button onPress={() => setRequestOpen(true)}>Solicitar ausencia</Button>}
+      />
 
       {tenantId ? <VacationDecisionNotices tenantId={tenantId} /> : null}
 

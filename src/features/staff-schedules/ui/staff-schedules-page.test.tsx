@@ -285,7 +285,7 @@ describe('staff schedule access and availability', () => {
       role: 'user',
     })
     const html = renderToStaticMarkup(<StaffSchedulesPage />)
-    expect(html).toContain('Mi horario')
+    expect(html).toContain('<div class="workspace-page-heading"><h1>Mi horario</h1></div>')
     expect(html).toContain('Electricidad')
     expect(html).toMatch(/<button[^>]*aria-label="Descargar PDF"[^>]*disabled/)
     expect(html).not.toContain('Luis')
