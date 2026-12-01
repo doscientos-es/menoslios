@@ -10,6 +10,7 @@ export type PendingVisitIncident = {
 }
 
 const prefix = 'abaco:visit-incident-queue:v1:'
+const changedEvent = 'menoslios:visit-incident-queue-changed'
 
 export function visitIncidentQueueKey(userId: string, tenantId: string, visitId: string) {
   return `${prefix}${userId}:${tenantId}:${visitId}`
@@ -36,9 +37,22 @@ export function readVisitIncidentQueue(key: string): PendingVisitIncident[] {
 export function writeVisitIncidentQueue(key: string, queue: PendingVisitIncident[]) {
   try {
     localStorage.setItem(key, JSON.stringify(queue))
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(changedEvent))
     return true
   } catch {
     return false
+  }
+}
+
+export function listenForPendingVisitIncidentChanges(listener: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key.startsWith(prefix)) listener()
+  }
+  window.addEventListener('storage', onStorage)
+  window.addEventListener(changedEvent, listener)
+  return () => {
+    window.removeEventListener('storage', onStorage)
+    window.removeEventListener(changedEvent, listener)
   }
 }
 

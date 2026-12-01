@@ -87,6 +87,7 @@ export function firstPaymentForm(args: {
   notifyUrl: string
   okUrl: string
   koUrl: string
+  requestReference?: boolean
 }) {
   const { config, order } = args
   if (!orderPattern.test(order) || !Number.isInteger(args.amountCents) || args.amountCents <= 0) {
@@ -102,9 +103,11 @@ export function firstPaymentForm(args: {
     DS_MERCHANT_URLOK: args.okUrl,
     DS_MERCHANT_URLKO: args.koUrl,
     DS_MERCHANT_TRANSACTIONTYPE: '0',
-    DS_MERCHANT_IDENTIFIER: 'REQUIRED',
-    DS_MERCHANT_COF_INI: 'S',
-    DS_MERCHANT_COF_TYPE: 'R',
+    ...(args.requestReference !== false && {
+      DS_MERCHANT_IDENTIFIER: 'REQUIRED',
+      DS_MERCHANT_COF_INI: 'S',
+      DS_MERCHANT_COF_TYPE: 'R',
+    }),
   })
   return {
     url: `${baseUrl(config)}/realizarPago`,

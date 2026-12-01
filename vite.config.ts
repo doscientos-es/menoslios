@@ -7,11 +7,16 @@ import { defineConfig } from 'vite'
 
 import { interventionIntakeEntry } from './scripts/intervention-intake-entry'
 import { pwaPlugin } from './scripts/pwa-plugin'
+import { routeChunkRecovery } from './scripts/route-chunk-recovery'
 
 export default defineConfig({
   plugins: [
     interventionIntakeEntry(),
-    TanStackRouterVite({ autoCodeSplitting: true, routeFileIgnorePattern: '\\.test\\.[jt]sx?$' }),
+    TanStackRouterVite({
+      autoCodeSplitting: true,
+      routeFileIgnorePattern: '\\.test\\.[jt]sx?$',
+    }),
+    routeChunkRecovery(),
     react(),
     tailwindcss(),
     pwaPlugin(),

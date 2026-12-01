@@ -34,6 +34,7 @@ import { isCollectionOverdue } from '../domain/invoice-collection'
 import { invoiceReminderFacts } from '../domain/invoice-reminder'
 import { InvoiceDocument } from './invoice-document'
 import { InvoicePaymentHistory } from './invoice-payment-history'
+import { InvoicePublicLinkManager } from './invoice-public-link-manager'
 import { InvoiceReminderDialog } from './invoice-reminder-dialog'
 
 const statusConfig: Record<
@@ -214,6 +215,9 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
           ) : null}
           <PaymentForm key={invoice.paidCents} invoice={invoice} />
           <InvoicePaymentHistory tenantId={invoice.tenantId} invoiceId={invoice.id} />
+          {can(session?.role, 'invoices:write') ? (
+            <InvoicePublicLinkManager invoice={invoice} client={client} tenant={tenant} />
+          ) : null}
         </aside>
       </div>
     </div>

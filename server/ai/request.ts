@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
+import { maxChatImageBytes } from '../../src/features/ai/domain/chat-attachment-limits.js'
 import type { AiDocument, AiRequest } from '../../src/features/ai/domain/requests'
-import { visitReportSourceLimit } from '../../src/features/ai/domain/visit-report-suggestion.js'
+import { supplierCatalogSourceSchema } from '../../src/features/ai/domain/supplier-catalog-suggestion.js'
+import {
+  visitReportPhotoLimit,
+  visitReportSourceLimit,
+} from '../../src/features/ai/domain/visit-report-suggestion.js'
 
 export type { AiRequest } from '../../src/features/ai/domain/requests'
 
@@ -15,9 +20,27 @@ const requestInput = z.discriminatedUnion('task', [
   z.object({ task: z.literal('receipt'), document: documentInput }).strict(),
   z
     .object({
+      task: z.literal('supplier-catalog'),
+      supplier: supplierCatalogSourceSchema.optional(),
+      document: documentInput.extend({ mimeType: z.literal('application/pdf') }),
+    })
+    .strict(),
+  z
+    .object({
       task: z.literal('visit-report'),
       visitId: z.string().uuid(),
-      note: z.string().max(visitReportSourceLimit).trim().min(1),
+      note: z.string().max(visitReportSourceLimit).trim(),
+      images: z
+        .array(
+          z
+            .object({
+              mimeType: z.literal('image/jpeg'),
+              data: z.string().max(Math.ceil(maxChatImageBytes / 3) * 4),
+            })
+            .strict(),
+        )
+        .max(visitReportPhotoLimit)
+        .optional(),
     })
     .strict(),
   z
@@ -34,7 +57,11 @@ export function parseAiRequest(input: unknown): AiRequest {
   const parsed = requestInput.safeParse(input)
   if (!parsed.success) throw new Error('ai_invalid_input')
   const request = parsed.data
-  if (request.task === 'visit-report') return request
+  if (request.task === 'visit-report') {
+    if (!request.note && !request.images?.length) throw new Error('ai_invalid_input')
+    for (const image of request.images ?? []) validateDocument(image)
+    return request
+  }
   if (
     request.task === 'estimate' &&
     (request.messages.length !== 1 ||

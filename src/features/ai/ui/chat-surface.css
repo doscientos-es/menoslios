@@ -1,0 +1,42 @@
+.ai-chat-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  block-size: 100svh;
+  min-inline-size: 0;
+}
+
+.ai-chat-workspace {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.ai-chat-surface {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@media (width >= 64rem) {
+  .ai-chat-layout[data-dock-open] {
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 29vw, 27rem);
+  }
+
+  .ai-chat-surface {
+    grid-column: 2;
+    grid-row: 1;
+    border-inline-start: 1px solid var(--border);
+  }
+}
+
+@media (width < 64rem) {
+  .ai-chat-surface {
+    position: fixed;
+    z-index: 50;
+    inset-inline: 0;
+    inset-block-start: var(--ai-chat-viewport-top, 0px);
+    block-size: var(--ai-chat-viewport-height, 100dvh);
+  }
+}

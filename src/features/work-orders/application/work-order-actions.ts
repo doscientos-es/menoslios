@@ -1,4 +1,16 @@
 /** Application boundary for work orders. Postgres owns conversion and lifecycle commands. */
+import { queryOptions } from '@tanstack/react-query'
+
+import { countWorkOrdersPendingScheduling } from '../infrastructure/work-order-repository'
+
+export const pendingWorkSchedulingQuery = (tenantId: string) =>
+  queryOptions({
+    queryKey: ['work-orders-pending-scheduling', tenantId],
+    queryFn: () => countWorkOrdersPendingScheduling(tenantId),
+    staleTime: 30_000,
+    retry: false,
+  })
+
 export {
   convertAcceptedEstimate,
   findWorkOrderForEstimate,
@@ -6,6 +18,7 @@ export {
   loadWorkMemberOptions,
   loadWorkTargetOptions,
   loadWorkOrder,
+  setWorkOrderServiceLocation,
   transitionWorkOrder,
   updateWorkOrderPlan,
 } from '../infrastructure/work-order-repository'
@@ -31,6 +44,7 @@ export {
   loadWorkCostSummary,
   recordWorkCost,
   reverseWorkCost,
+  reviewWorkCosts,
 } from '../infrastructure/work-cost-repository'
 export type { WorkCostEntry, WorkCostKind } from '../infrastructure/work-cost-repository'
 export {

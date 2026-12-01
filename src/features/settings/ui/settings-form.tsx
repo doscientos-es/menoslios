@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
 
+import {
+  isValidContactEmail,
+  isValidContactPhone,
+  isValidTaxIdentifier,
+} from '@/shared/domain/contact-validation'
 import type { Tenant } from '@/shared/domain/types'
 
 /** Company and operating defaults, kept as text while being edited. */
@@ -76,10 +81,11 @@ export function companySettingsValid(form: Form) {
     form.name.trim() !== '' &&
     form.name.length <= 120 &&
     form.legalName.length <= 160 &&
-    form.taxId.length <= 32 &&
+    isValidTaxIdentifier(form.taxId) &&
     form.email.length <= 254 &&
-    (form.email === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) &&
+    isValidContactEmail(form.email) &&
     form.phone.length <= 32 &&
+    isValidContactPhone(form.phone) &&
     form.address.length <= 300 &&
     form.postalCode.length <= 20 &&
     form.city.length <= 100 &&

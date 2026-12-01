@@ -19,6 +19,7 @@ export const router = createRouter({
   defaultPreload: 'intent',
   defaultPendingComponent: PageLoading,
   defaultPendingMs: 150,
+  defaultPendingMinMs: 180,
   defaultErrorComponent: PageError,
   defaultNotFoundComponent: () => <PageNotFound />,
   scrollRestoration: true,

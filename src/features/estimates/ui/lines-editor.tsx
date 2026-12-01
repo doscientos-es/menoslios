@@ -11,14 +11,15 @@ import {
   toast,
 } from '@doscientos/ui'
 import { ArrowDown, ArrowUp, Copy, DotsThree, Trash } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { clampPercent, lineNetCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
-import { formatEuros, lineTotal } from '@/shared/domain/money'
+import { formatEuros, lineTotal, parseOptionalUnitPrice } from '@/shared/domain/money'
 import type { CatalogItem, Estimate, EstimateLine } from '@/shared/domain/types'
 import { newId } from '@/shared/store/store'
 import { SelectField } from '@/shared/ui/form'
+import { FormDialog } from '@/shared/ui/form-dialog'
 
 import { usePatchEstimate } from './estimate-draft-context'
 import { PriceInput } from './price-input'
@@ -76,7 +77,15 @@ export function LinesEditor({
   onChange?: (lines: EstimateLine[]) => void
 }) {
   const patchEstimate = usePatchEstimate()
+  const pendingPriceId = useId()
   const [query, setQuery] = useState('')
+  const [unpricedItemId, setUnpricedItemId] = useState<string | null>(null)
+  const [pendingPrice, setPendingPrice] = useState('')
+  const unpricedItem = catalog.find(({ id }) => id === unpricedItemId)
+  const proposedPrice = parseOptionalUnitPrice(
+    pendingPrice,
+    Math.round(formLimits.monetaryAmount * 100),
+  )
 
   function setLines(lines: EstimateLine[]) {
     if (onChange && lines.length > 500) {
@@ -118,9 +127,7 @@ export function LinesEditor({
     setLines(estimate.lines.filter((line) => line.id !== id))
   }
 
-  function addFromCatalog(itemId: string) {
-    const item = catalog.find((c) => c.id === itemId)
-    if (!item) return
+  function addFromCatalog(item: CatalogItem, unitPriceCents: number) {
     setLines([
       ...estimate.lines,
       {
@@ -130,7 +137,7 @@ export function LinesEditor({
         kind: item.kind,
         unit: item.unit,
         quantity: 1,
-        unitPriceCents: item.unitPriceCents,
+        unitPriceCents,
         discountPercent: 0,
       },
     ])
@@ -155,7 +162,16 @@ export function LinesEditor({
   function addFromPicker(key: string | number | null) {
     if (key === null) return
     if (key === FREE_KEY) addFree(query.trim())
-    else addFromCatalog(String(key))
+    else {
+      const item = catalog.find(({ id }) => id === key)
+      if (!item) return
+      if (item.unitPriceCents === null) {
+        setPendingPrice('')
+        setUnpricedItemId(item.id)
+      } else {
+        addFromCatalog(item, item.unitPriceCents)
+      }
+    }
     setQuery('')
   }
 
@@ -164,7 +180,10 @@ export function LinesEditor({
     ...catalog.map((item) => ({
       key: item.id,
       label: item.name,
-      meta: `${formatEuros(item.unitPriceCents)} / ${item.unit}`,
+      meta:
+        item.unitPriceCents === null
+          ? 'Sin precio'
+          : `${formatEuros(item.unitPriceCents)} / ${item.unit}`,
     })),
   ]
 
@@ -378,6 +397,44 @@ export function LinesEditor({
           </Button>
         </div>
       </div>
+      {unpricedItem ? (
+        <FormDialog
+          open
+          compact
+          onOpenChange={(open) => {
+            if (!open) setUnpricedItemId(null)
+          }}
+          title="Pon el precio de la partida"
+          description={`${unpricedItem.name} no tiene precio en el catálogo. Este importe solo se aplica a este presupuesto.`}
+          submitLabel="Añadir partida"
+          submitDisabled={!proposedPrice.ok || proposedPrice.cents === null}
+          onSubmit={() => {
+            if (!proposedPrice.ok || proposedPrice.cents === null) return
+            addFromCatalog(unpricedItem, proposedPrice.cents)
+            setUnpricedItemId(null)
+          }}
+        >
+          <div className="space-y-1.5 sm:col-span-2">
+            <label htmlFor={pendingPriceId} className="block text-sm font-medium">
+              Precio unitario (€ sin IVA)
+            </label>
+            <Input
+              id={pendingPriceId}
+              placeholder="Ej. 25,00"
+              value={pendingPrice}
+              maxLength={18}
+              inputMode="decimal"
+              required
+              aria-invalid={!proposedPrice.ok}
+              aria-describedby={`${pendingPriceId}-error`}
+              onChange={(event) => setPendingPrice(event.target.value)}
+            />
+            <p id={`${pendingPriceId}-error`} className="text-muted-foreground text-xs">
+              {!proposedPrice.ok ? 'Introduce un importe válido en euros.' : ''}
+            </p>
+          </div>
+        </FormDialog>
+      ) : null}
     </div>
   )
 }

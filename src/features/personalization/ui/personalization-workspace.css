@@ -45,4 +45,46 @@
       gap: 1.25rem;
     }
   }
+
+  @media screen and (max-width: 47.999rem), screen and (max-height: 44rem) {
+    .admin-frame:has(.personalization-preview-page) {
+      height: 100dvh;
+      min-height: 0;
+    }
+
+    .admin-frame [data-slot='app-shell-main']:has(.personalization-preview-page) {
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .admin-frame [data-slot='app-shell-content']:has(> .personalization-preview-page) {
+      flex: none;
+      overflow: visible;
+    }
+
+    .personalization-preview-page {
+      display: block;
+      flex: none;
+    }
+
+    .personalization-workspace {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+      min-height: auto;
+    }
+
+    .personalization-workspace > aside {
+      order: -1;
+      flex: none;
+      overflow: visible;
+    }
+
+    .personalization-workspace__scroll {
+      flex: none;
+      overflow: visible;
+      overscroll-behavior: auto;
+      scrollbar-gutter: auto;
+    }
+  }
 }

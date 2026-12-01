@@ -9,6 +9,10 @@ import {
   type ReceiptSuggestion,
 } from '../domain/suggestions'
 import {
+  supplierCatalogSuggestionSchema,
+  type SupplierCatalogSuggestion,
+} from '../domain/supplier-catalog-suggestion'
+import {
   visitReportSuggestionSchema,
   type VisitReportSuggestion,
 } from '../domain/visit-report-suggestion'
@@ -35,6 +39,11 @@ export function requestSuggestion(
   tenantId: string,
   request: Extract<AiRequest, { task: 'estimate' }>,
 ): Promise<EstimateSuggestion>
+export function requestSuggestion(
+  tenantId: string,
+  request: Extract<AiRequest, { task: 'supplier-catalog' }>,
+  signal?: AbortSignal,
+): Promise<SupplierCatalogSuggestion>
 export function requestSuggestion(
   tenantId: string,
   request: Extract<AiRequest, { task: 'visit-report' }>,
@@ -76,9 +85,11 @@ export async function requestSuggestion(
   const parsed = (
     request.task === 'receipt'
       ? receiptSuggestionSchema
-      : request.task === 'visit-report'
-        ? visitReportSuggestionSchema
-        : estimateSuggestionSchema
+      : request.task === 'supplier-catalog'
+        ? supplierCatalogSuggestionSchema
+        : request.task === 'visit-report'
+          ? visitReportSuggestionSchema
+          : estimateSuggestionSchema
   ).safeParse(suggestion)
   if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
   return parsed.data

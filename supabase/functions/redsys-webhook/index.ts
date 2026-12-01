@@ -4,6 +4,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+import { readOnboardingSandboxConfig } from '../_shared/redsys-onboarding-sandbox.ts'
 import {
   isSuccess,
   readNotification,
@@ -16,7 +17,8 @@ Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response('Método no permitido', { status: 405 })
   const url = Deno.env.get('SUPABASE_URL')
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const config = readRedsysConfig()
+  const sandbox = new URL(request.url).searchParams.get('mode') === 'test'
+  const config = sandbox ? readOnboardingSandboxConfig() : readRedsysConfig()
   if (!url || !serviceKey || !config) return new Response('Sin configurar', { status: 500 })
 
   let parameters = ''
@@ -33,8 +35,8 @@ Deno.serve(async (request) => {
     signature = typeof rawSignature === 'string' ? rawSignature : ''
   }
 
-  // Sandbox notifications must never settle rows or enqueue invoices in this project.
-  if (config.environment !== 'prod') return new Response('Entorno de prueba', { status: 409 })
+  if (config.environment !== (sandbox ? 'test' : 'prod'))
+    return new Response('Entorno de prueba', { status: 409 })
 
   const notice = readNotification(config, parameters, signature)
   if (!notice) return new Response('Firma no válida', { status: 400 })
@@ -47,6 +49,17 @@ Deno.serve(async (request) => {
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } })
+  if (sandbox) {
+    // The test merchant never settles a billing payment, even with a valid signature.
+    const { error } = await admin.rpc('confirm_redsys_onboarding_test', {
+      p_order: notice.order,
+      p_amount: notice.amountCents,
+      p_success: isSuccess(notice.code),
+    })
+    return error
+      ? new Response('No se pudo confirmar la prueba', { status: 500 })
+      : new Response('ok', { status: 200 })
+  }
   const { data: payment, error: paymentError } = await admin
     .from('billing_payments')
     .select('amount_cents')

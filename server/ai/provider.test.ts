@@ -83,6 +83,79 @@ describe('AI provider configuration', () => {
 
 describe('direct SDK providers', () => {
   it.each([google, openai])(
+    'reviews PDF material lines using $provider without creating catalog values',
+    async (config) => {
+      const suggestion = {
+        supplier: 'obramat',
+        truncated: false,
+        lines: [
+          {
+            reference: '10462795',
+            name: 'Rollo de protección',
+            unit: 'ud',
+            netUnitCostCents: null,
+          },
+        ],
+      }
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          response(config.provider === 'google' ? { totalTokens: 100 } : { input_tokens: 100 }),
+        )
+        .mockResolvedValueOnce(
+          response(
+            config.provider === 'google' ? googleOutput(suggestion) : openaiOutput(suggestion),
+          ),
+        )
+      await expect(
+        generateSuggestion({ task: 'supplier-catalog', document: pdf }, config, fetcher),
+      ).resolves.toEqual(suggestion)
+      expect(fetcher.mock.calls[1]?.[1]?.body).toContain(pdf.data)
+    },
+  )
+
+  it('rejects returned lines for a PDF whose issuer was not recognized', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(response({ totalTokens: 100 }))
+      .mockResolvedValueOnce(
+        response(
+          googleOutput({
+            supplier: null,
+            truncated: false,
+            lines: [{ reference: null, name: 'Un producto', unit: 'ud', netUnitCostCents: 200 }],
+          }),
+        ),
+      )
+    await expect(
+      generateSuggestion({ task: 'supplier-catalog', document: pdf }, google, fetcher),
+    ).rejects.toThrow('ai_provider_response_invalid')
+  })
+
+  it('accepts a direct Leroy Merlin invoice and rejects a different recognized issuer', async () => {
+    const lines = [{ reference: '12345', name: 'Cable', unit: 'pack', netUnitCostCents: 4800 }]
+    const request = {
+      task: 'supplier-catalog' as const,
+      supplier: 'leroy-merlin' as const,
+      document: pdf,
+    }
+    for (const supplier of ['leroy-merlin', 'obramat']) {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(response({ totalTokens: 100 }))
+        .mockResolvedValueOnce(response(googleOutput({ supplier, lines, truncated: false })))
+      await expect(generateSuggestion(request, google, fetcher)).resolves.toEqual(
+        supplier === 'leroy-merlin'
+          ? { supplier, lines, truncated: false }
+          : { supplier: null, lines: [], truncated: false },
+      )
+      expect(fetcher.mock.calls[1]?.[1]?.body).toContain('no Marketplace')
+    }
+    expect(() => parseAiRequest({ ...request, supplier: 'marketplace' })).toThrow(
+      'ai_invalid_input',
+    )
+  })
+  it.each([google, openai])(
     'generates a validated text estimate with $provider',
     async (config) => {
       const suggestion = {
@@ -120,11 +193,18 @@ describe('direct SDK providers', () => {
   )
 
   it.each([google, openai])(
-    'generates a structured review with $provider using only the scoped visit title and note',
+    'generates a structured review with $provider using the scoped title and selected evidence',
     async (config) => {
-      const suggestion = { workDone: 'Filtro limpio.', incidents: '', nextActions: '' }
+      const suggestion = {
+        workDone: 'Filtro limpio.',
+        incidents: '',
+        nextActions: '',
+        duration: '45 minutos',
+        materials: '',
+      }
       const visitId = '00000000-0000-4000-8000-000000000510'
-      const note = 'limpié el filtro'
+      const note = 'limpié el filtro. tardé 45 minutos'
+      const jpeg = { mimeType: 'image/jpeg' as const, data: '/9j/2Q==' }
       const fetcher = vi
         .fn()
         .mockResolvedValueOnce(
@@ -136,13 +216,19 @@ describe('direct SDK providers', () => {
           ),
         )
       await expect(
-        generateSuggestion({ task: 'visit-report', visitId, note }, config, fetcher, 'Revisión'),
+        generateSuggestion(
+          { task: 'visit-report', visitId, note, images: [jpeg] },
+          config,
+          fetcher,
+          'Revisión',
+        ),
       ).resolves.toEqual(suggestion)
       const providerBody = fetcher.mock.calls[1]?.[1]?.body
       expect(providerBody).toContain('Revisión')
       expect(providerBody).toContain(note)
       expect(providerBody).not.toContain(visitId)
-      expect(providerBody).toContain('no inventes horas')
+      expect(providerBody).toContain(jpeg.data)
+      expect(providerBody).toContain('No deduzcas tiempo')
     },
   )
 
@@ -326,5 +412,65 @@ describe('direct SDK providers', () => {
       }),
     ).toThrow('ai_invalid_input')
     expect(fetcher).not.toHaveBeenCalled()
+  })
+})
+
+it('allows two selected JPEG images or a note and rejects an empty or oversized visit request', () => {
+  const request = {
+    task: 'visit-report',
+    visitId: '00000000-0000-4000-8000-000000000510',
+    note: ' ',
+  }
+  const jpeg = { mimeType: 'image/jpeg', data: '/9j/2Q==' }
+  expect(parseAiRequest({ ...request, images: [jpeg, jpeg] })).toMatchObject({
+    note: '',
+    images: [jpeg, jpeg],
+  })
+  expect(parseAiRequest({ ...request, note: 'Filtro limpiado.' })).toMatchObject({
+    note: 'Filtro limpiado.',
+  })
+  expect(() => parseAiRequest(request)).toThrow('ai_invalid_input')
+  expect(() => parseAiRequest({ ...request, images: [pdf] })).toThrow('ai_invalid_input')
+  expect(() => parseAiRequest({ ...request, images: [jpeg, jpeg, jpeg] })).toThrow(
+    'ai_invalid_input',
+  )
+  expect(() => parseAiRequest({ ...request, images: [{ ...jpeg, data: 'YWJj' }] })).toThrow(
+    'ai_invalid_input',
+  )
+})
+
+it('cannot report work, duration or materials as done from photos alone', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(response({ totalTokens: 100 }))
+    .mockResolvedValueOnce(
+      response(
+        googleOutput({
+          workDone: 'Revisión realizada',
+          incidents: 'En la foto se ve una tapa abierta.',
+          duration: '45 min',
+          materials: 'Dos filtros',
+          nextActions: 'Programar otra revisión',
+        }),
+      ),
+    )
+  await expect(
+    generateSuggestion(
+      {
+        task: 'visit-report',
+        visitId: '00000000-0000-4000-8000-000000000510',
+        note: '',
+        images: [{ mimeType: 'image/jpeg', data: '/9j/2Q==' }],
+      },
+      google,
+      fetcher,
+      'Revisión',
+    ),
+  ).resolves.toEqual({
+    workDone: '',
+    incidents: 'En la foto se ve una tapa abierta.',
+    duration: '',
+    materials: '',
+    nextActions: '',
   })
 })

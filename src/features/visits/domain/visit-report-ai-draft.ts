@@ -20,12 +20,20 @@ function append(existing: string, text: string) {
   return existing + separator + next
 }
 
-export function appendVisitReportSuggestion(current: NoteFields, proposal: VisitReportSuggestion) {
+export function appendVisitReportSuggestion(
+  current: NoteFields,
+  proposal: Pick<VisitReportSuggestion, 'workDone' | 'incidents' | 'nextActions'> &
+    Partial<Pick<VisitReportSuggestion, 'duration' | 'materials'>>,
+) {
   const incident = proposal.incidents.trim()
-  const notes = append(
-    append(current.notes, proposal.workDone),
+  const duration = proposal.duration?.trim()
+  const materials = proposal.materials?.trim()
+  const notes = [
+    proposal.workDone,
+    duration ? 'Tiempo empleado: ' + duration : '',
+    materials ? 'Material utilizado: ' + materials : '',
     incident ? 'Incidencias: ' + incident : '',
-  )
+  ].reduce(append, current.notes)
   const previousActions = current.next_actions ?? ''
   const nextActions = append(previousActions, proposal.nextActions)
   return {

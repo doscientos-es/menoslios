@@ -70,7 +70,14 @@ export function monthlyChartOption(data: MonthPoint[], format: MonthlyChartForma
     series: monthlySeriesLegend.map(({ key, label: name, color }) => {
       const values = { name, data: data.map((month) => month[key]), itemStyle: { color } }
       if (format === 'bars') {
-        return { ...values, type: 'bar', barMaxWidth: 22, itemStyle: { color, borderRadius: 3 } }
+        return {
+          ...values,
+          type: 'bar',
+          barMaxWidth: 22,
+          itemStyle: { color, borderRadius: 3 },
+          // The SVG can resolve the theme token, but ECharts' default emphasis color lift cannot.
+          emphasis: { itemStyle: { color } },
+        }
       }
       return {
         ...values,
@@ -125,7 +132,12 @@ export function categoryChartOption(
     }
   }
 
-  const pie = { type: 'pie', label: { show: false }, emphasis: { scale: false } } as const
+  const pie = {
+    type: 'pie',
+    label: { show: false },
+    emphasis: { scale: false, focus: 'self', itemStyle: { opacity: 1 } },
+    blur: { itemStyle: { opacity: 1 } },
+  } as const
   if (format !== 'radial') {
     return {
       ...shared,

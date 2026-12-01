@@ -66,8 +66,17 @@
   color: var(--foreground);
 }
 .event-calendar__day-header button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   border-radius: 0.35rem;
+}
+.event-calendar__day-header button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .event-calendar__day-header[data-today='true'] {
   color: var(--foreground);

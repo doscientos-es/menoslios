@@ -2,6 +2,9 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   FilterBar,
   IconButton,
   Input,
@@ -14,11 +17,13 @@ import {
 import { UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
+import { supplierCatalogSources, useAiAccess, type SupplierCatalogSource } from '@/features/ai'
+import { useSession } from '@/features/auth'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
-import { centsToInput, formatEuros, parseEuros } from '@/shared/domain/money'
+import { centsToInput, formatEuros, parseOptionalUnitPrice } from '@/shared/domain/money'
 import type { CatalogItem, CatalogKind } from '@/shared/domain/types'
 import { newId, updateTenantData, useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
@@ -32,11 +37,19 @@ import { RowActions, TableRowActions } from '@/shared/ui/table-row-actions'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
-import { catalogImportSchema, catalogKeys } from '../application/catalog-import'
+import { saveCatalogItem, saveCatalogItems } from '../application/catalog-actions'
+import {
+  catalogImportSchema,
+  catalogKeys,
+  prepareCatalogImports,
+  type CatalogInput,
+} from '../application/catalog-import'
 import { listInventory } from '../application/inventory-actions'
 import { findCatalogItems } from '../domain/catalog-filter'
+import { catalogReferenceError } from '../domain/catalog-reference'
 import { InventoryDialog } from './inventory-dialog'
 import { MaterialShortages } from './material-shortages'
+import { SupplierCatalogImportDialog } from './supplier-catalog-import-dialog'
 
 const kindLabels: Record<CatalogKind, string> = {
   material: 'Material',
@@ -57,6 +70,11 @@ const empty = {
 
 export function CatalogPage() {
   const { catalog, tenant } = useTenantData()
+  const session = useSession()
+  const supplierImportAccess = useAiAccess(
+    tenant.id,
+    session?.role === 'admin' ? session.userId : undefined,
+  )
   const procurement = useModuleEnabled(tenant.id, 'procurement')
   const columns = useTableColumns('catalogo', [
     { id: 'sku', label: 'Ref.' },
@@ -74,6 +92,7 @@ export function CatalogPage() {
   const search = useSearch({ from: '/catalogo' })
   const query = search.q ?? ''
   const zeroPriceOnly = search.precio === 'cero'
+  const unpricedOnly = search.precio === 'sin-precio'
   const setQuery = (q: string) =>
     void navigate({
       search: (current) => ({
@@ -82,33 +101,50 @@ export function CatalogPage() {
       }),
       replace: true,
     })
-  const setZeroPriceOnly = (checked: boolean) =>
+  const setPriceFilter = (value: string) =>
     void navigate({
       search: (current) => ({
         ...(current.q ? { q: current.q } : {}),
-        ...(checked ? { precio: 'cero' as const } : {}),
+        ...(value === 'cero' || value === 'sin-precio' ? { precio: value } : {}),
       }),
       replace: true,
     })
   const [kindFilter, setKindFilter] = useState<'all' | CatalogKind>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [supplierImport, setSupplierImport] = useState<SupplierCatalogSource | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(empty)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const saveRunning = useRef(false)
+  const pendingImport = useRef<{
+    tenantId: string
+    values: CatalogInput[]
+    items: CatalogItem[]
+  } | null>(null)
+  const price = parseOptionalUnitPrice(form.price, Math.round(formLimits.monetaryAmount * 100))
+  const editing = catalog.find((item) => item.id === editingId)
+  const referenceError = catalogReferenceError(form.sku, catalog, editing)
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
   const [stockItem, setStockItem] = useState<CatalogItem | null>(null)
 
   const [categoryFilter, setCategoryFilter] = useState('all')
   const categories = [...new Set(catalog.map((item) => item.category).filter(Boolean))].sort()
 
-  const { items: visible, zeroPriceCount } = findCatalogItems(catalog, {
+  const { items: visible, unpricedCount } = findCatalogItems(catalog, {
     query,
     kind: kindFilter,
     category: categoryFilter,
     zeroPriceOnly,
+    unpricedOnly,
   })
-  const pager = usePagination(visible, `${query}|${kindFilter}|${categoryFilter}|${zeroPriceOnly}`)
-  const filtered = query || kindFilter !== 'all' || categoryFilter !== 'all' || zeroPriceOnly
+  const pager = usePagination(
+    visible,
+    `${query}|${kindFilter}|${categoryFilter}|${search.precio ?? ''}`,
+  )
+  const filtered =
+    query || kindFilter !== 'all' || categoryFilter !== 'all' || zeroPriceOnly || unpricedOnly
 
   function clearFilters() {
     void navigate({ search: {}, replace: true })
@@ -118,54 +154,77 @@ export function CatalogPage() {
 
   function set<K extends keyof typeof empty>(key: K, value: (typeof empty)[K]) {
     setForm((previous) => ({ ...previous, [key]: value }))
+    setSaveError('')
   }
 
   function reset() {
+    setSaveError('')
     setDialogOpen(false)
     setForm(empty)
     setEditingId(null)
   }
 
   function create() {
+    setSaveError('')
     setForm(empty)
     setEditingId(null)
     setDialogOpen(true)
   }
 
-  function save() {
-    const priceCents = parseEuros(form.price)
+  async function save() {
+    if (saveRunning.current) return
+    if (editingId && !editing) {
+      setSaveError('El artículo ya no está en el catálogo.')
+      return
+    }
     if (
       !form.name.trim() ||
       form.name.trim().length > formLimits.catalogName ||
-      form.sku.trim().length > formLimits.sku ||
+      referenceError !== null ||
       form.category.trim().length > formLimits.category ||
       form.unit.trim().length > formLimits.unit ||
-      priceCents < 0 ||
-      priceCents > formLimits.monetaryAmount * 100
+      !price.ok
     )
       return
     const values = {
-      sku: form.sku.trim(),
+      sku: editing?.sku === form.sku ? editing.sku : form.sku.trim(),
       name: form.name.trim(),
       kind: form.kind,
       category: form.category.trim(),
       unit: form.unit.trim() || 'ud',
-      unitPriceCents: priceCents,
+      unitPriceCents: price.cents,
     }
-    updateTenantData((data) => {
-      if (editingId) {
-        return {
-          ...data,
-          catalog: data.catalog.map((i) => (i.id === editingId ? { ...i, ...values } : i)),
-        }
+    saveRunning.current = true
+    setSaving(true)
+    setSaveError('')
+    try {
+      await saveCatalogItem(
+        { id: editingId ?? newId(), tenantId: tenant.id, ...values },
+        editing?.sku,
+      )
+      reset()
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar el artículo.')
+    } finally {
+      saveRunning.current = false
+      setSaving(false)
+    }
+  }
+
+  async function importCatalog(values: CatalogInput[]) {
+    if (pendingImport.current?.values !== values || pendingImport.current.tenantId !== tenant.id) {
+      pendingImport.current = {
+        tenantId: tenant.id,
+        values,
+        items: prepareCatalogImports(values, catalog, tenant.id, newId),
       }
-      const item: CatalogItem = { id: newId(), tenantId: tenant.id, ...values }
-      return { ...data, catalog: [item, ...data.catalog] }
-    })
-    reset()
+    }
+    await saveCatalogItems(tenant.id, pendingImport.current.items, true)
+    pendingImport.current = null
   }
 
   function edit(item: CatalogItem) {
+    setSaveError('')
     setDialogOpen(true)
     setEditingId(item.id)
     setForm({
@@ -174,7 +233,7 @@ export function CatalogPage() {
       kind: item.kind,
       category: item.category,
       unit: item.unit,
-      price: centsToInput(item.unitPriceCents),
+      price: item.unitPriceCents === null ? '' : centsToInput(item.unitPriceCents),
     })
   }
 
@@ -184,13 +243,31 @@ export function CatalogPage() {
         title={procurement ? 'Catálogo e inventario' : 'Catálogo'}
         actions={
           <>
-            <IconButton
-              label="Importar de Excel"
-              variant="outline"
-              onPress={() => setImportOpen(true)}
-            >
-              <UploadSimple aria-hidden="true" className="size-4" />
-            </IconButton>
+            {supplierImportAccess.data ? (
+              <DropdownMenuTrigger>
+                <Button aria-label="Importar catálogo" variant="outline">
+                  <UploadSimple aria-hidden="true" className="size-4" /> Importar
+                </Button>
+                <DropdownMenuContent placement="bottom end">
+                  <DropdownMenuItem onAction={() => setImportOpen(true)}>
+                    Excel o CSV
+                  </DropdownMenuItem>
+                  {(['obramat', 'leroy-merlin'] as const).map((supplier) => (
+                    <DropdownMenuItem key={supplier} onAction={() => setSupplierImport(supplier)}>
+                      PDF de {supplierCatalogSources[supplier].name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenuTrigger>
+            ) : (
+              <IconButton
+                label="Importar de Excel"
+                variant="outline"
+                onPress={() => setImportOpen(true)}
+              >
+                <UploadSimple aria-hidden="true" className="size-4" />
+              </IconButton>
+            )}
             <Button onPress={create}>Nuevo artículo</Button>
           </>
         }
@@ -211,19 +288,23 @@ export function CatalogPage() {
 
       <ImportDialog
         open={importOpen}
-        onClose={() => setImportOpen(false)}
+        onClose={() => {
+          pendingImport.current = null
+          setImportOpen(false)
+        }}
         schema={catalogImportSchema}
         existingKeys={catalogKeys(catalog)}
-        onImport={(values) =>
-          updateTenantData((data) => ({
-            ...data,
-            catalog: [
-              ...values.map((v) => ({ id: newId(), tenantId: data.tenant.id, ...v })),
-              ...data.catalog,
-            ],
-          }))
-        }
+        onImport={importCatalog}
       />
+      {supplierImport && supplierImportAccess.data ? (
+        <SupplierCatalogImportDialog
+          key={`${tenant.id}:${supplierImport}`}
+          tenantId={tenant.id}
+          supplier={supplierImport}
+          catalog={catalog}
+          onClose={() => setSupplierImport(null)}
+        />
+      ) : null}
 
       <FormDialog
         open={dialogOpen}
@@ -234,10 +315,11 @@ export function CatalogPage() {
         submitDisabled={
           !form.name.trim() ||
           form.name.trim().length > formLimits.catalogName ||
-          parseEuros(form.price) < 0 ||
-          parseEuros(form.price) > formLimits.monetaryAmount * 100
+          referenceError !== null ||
+          !price.ok
         }
-        onSubmit={save}
+        isSubmitting={saving}
+        onSubmit={() => void save()}
       >
         <TextField
           label="Nombre"
@@ -253,10 +335,17 @@ export function CatalogPage() {
         />
         <TextField
           label="Referencia"
+          required={!editing || !!editing.sku.trim()}
           maxLength={formLimits.sku}
           placeholder="MAT-001"
           icon={fieldIcons.hash}
-          helper="Tu código interno."
+          helper={
+            referenceError && form.sku.trim()
+              ? referenceError
+              : editing && !editing.sku.trim()
+                ? 'Este artículo aún no tiene referencia. Puedes asignarla ahora.'
+                : 'Tu código interno, único en esta empresa.'
+          }
           value={form.sku}
           onChange={(v) => set('sku', v)}
         />
@@ -283,15 +372,24 @@ export function CatalogPage() {
           onChange={(v) => set('unit', v)}
         />
         <TextField
-          label="Precio unitario (€, sin IVA)"
+          label="Precio unitario (€, sin IVA, opcional)"
           maxLength={18}
           className="sm:col-span-2"
-          placeholder="0,00"
+          placeholder="Sin precio"
           icon={fieldIcons.euro}
-          helper="El IVA se añade al crear el presupuesto."
+          helper={
+            !price.ok
+              ? 'Introduce un importe válido en euros.'
+              : 'Si lo dejas vacío, lo indicarás al añadir una partida.'
+          }
           value={form.price}
           onChange={(v) => set('price', v)}
         />
+        {saveError ? (
+          <p role="alert" className="text-destructive text-sm sm:col-span-2">
+            {saveError}
+          </p>
+        ) : null}
       </FormDialog>
 
       <div className="space-y-2">
@@ -312,15 +410,18 @@ export function CatalogPage() {
             options={[{ value: 'all', label: 'Todos los tipos' }, ...kindOptions]}
             onChange={(v) => setKindFilter(v as 'all' | CatalogKind)}
           />
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              className="accent-primary size-4"
-              checked={zeroPriceOnly}
-              onChange={(event) => setZeroPriceOnly(event.target.checked)}
-            />
-            Solo precio cero
-          </label>
+          <SelectField
+            label="Filtrar por precio"
+            hideLabel
+            className="sm:w-44"
+            value={search.precio ?? 'all'}
+            options={[
+              { value: 'all', label: 'Todos los precios' },
+              { value: 'sin-precio', label: 'Sin precio' },
+              { value: 'cero', label: 'Precio 0 €' },
+            ]}
+            onChange={setPriceFilter}
+          />
           <FilterDisclosure activeCount={Number(categoryFilter !== 'all')}>
             <SelectField
               label="Filtrar por categoría"
@@ -340,10 +441,9 @@ export function CatalogPage() {
           ) : null}
         </FilterBar>
 
-        {catalog.length ? (
+        {unpricedCount > 0 ? (
           <output className="text-muted-foreground block text-sm">
-            {zeroPriceCount}{' '}
-            {zeroPriceCount === 1 ? 'artículo con precio cero' : 'artículos con precio cero'}
+            {unpricedCount} {unpricedCount === 1 ? 'artículo sin precio' : 'artículos sin precio'}
             {query || kindFilter !== 'all' || categoryFilter !== 'all' ? ' con estos filtros' : ''}
           </output>
         ) : null}
@@ -354,7 +454,7 @@ export function CatalogPage() {
           <EmptyPanel
             icon={fieldIcons.tag}
             title="Tu catálogo está vacío"
-            description="Guarda aquí tus materiales y tu mano de obra con su precio. Así los añades a un presupuesto en un clic."
+            description="Guarda tus materiales y tu mano de obra. Puedes fijar el precio al añadirlos a un presupuesto."
           >
             <Button onPress={create}>+ Añadir el primer artículo</Button>
           </EmptyPanel>
@@ -389,7 +489,7 @@ export function CatalogPage() {
                     </p>
                   </div>
                   <p className="shrink-0 text-right font-semibold tabular-nums">
-                    {formatEuros(item.unitPriceCents)}
+                    {item.unitPriceCents === null ? 'Sin precio' : formatEuros(item.unitPriceCents)}
                     <span className="text-muted-foreground block text-xs font-normal">
                       / {item.unit}
                     </span>
@@ -460,7 +560,9 @@ export function CatalogPage() {
                       ),
                       price: (
                         <TableCell className="text-right tabular-nums">
-                          {formatEuros(item.unitPriceCents)} / {item.unit}
+                          {item.unitPriceCents === null
+                            ? 'Sin precio'
+                            : `${formatEuros(item.unitPriceCents)} / ${item.unit}`}
                         </TableCell>
                       ),
                     }}

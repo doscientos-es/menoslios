@@ -63,17 +63,22 @@ export function CompanyFiscalTerritory({
         <p>
           Detectado por código postal: <strong>{subscriptionTerritories[tax.detected]}</strong>.
         </p>
+        {tax.declared ? (
+          <p>
+            Declarado por la empresa: <strong>{subscriptionTerritories[tax.declared]}</strong>.
+          </p>
+        ) : null}
         <p className="text-muted-foreground">
           {tax.status === 'ready'
             ? 'Puede usar el circuito de IVA general.'
             : tax.status === 'outside_iva'
-              ? 'Fuera del IVA peninsular. El circuito actual no puede emitir esta suscripción.'
+              ? 'Fuera del territorio de aplicación del IVA. El circuito actual no puede emitir esta suscripción.'
               : 'Pendiente de revisión fiscal. No se permiten cobros con los datos actuales.'}
         </p>
       </div>
       <PlatformField
         label="Territorio fiscal"
-        hint="Si no coincide con la dirección, no se cobrará. Corrige primero la dirección fiscal guardada, si procede."
+        hint="Si el código postal, el territorio declarado o el territorio elegido aquí no coinciden, no se cobrará. Pide a la empresa que revise sus datos fiscales."
       >
         {(control) => (
           <PlatformSelect

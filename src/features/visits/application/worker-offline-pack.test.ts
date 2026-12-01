@@ -6,6 +6,7 @@ import {
   purgeWorkerOfflinePackForSession,
   purgeWorkerOfflinePackForVerifiedScope,
   readWorkerOfflinePack,
+  readWorkerOfflinePackOptions,
   readWorkerOfflinePackForSdk,
   removeWorkerOfflinePack,
   saveWorkerOfflinePack,
@@ -79,6 +80,25 @@ describe('prepared offline device copy', () => {
       notifyOnReceipt: true,
       date: fixture.date,
       preparedAt: expect.any(Number),
+    })
+  })
+
+  it('persists delivery preferences before preparing a day and isolates them by user and company', () => {
+    expect(
+      updateWorkerOfflinePackOptions('u', 'a', { autoSend: true, notifyOnReceipt: true }),
+    ).toBe(true)
+    expect(readWorkerOfflinePackOptions('u', 'a')).toEqual({
+      autoSend: true,
+      notifyOnReceipt: true,
+    })
+    expect(readWorkerOfflinePack()).toBeNull()
+    expect(readWorkerOfflinePackOptions('another-user', 'a')).toBeNull()
+    expect(readWorkerOfflinePackOptions('u', 'another-company')).toBeNull()
+
+    expect(updateWorkerOfflinePackOptions('u', 'another-company', { autoSend: false })).toBe(true)
+    expect(readWorkerOfflinePackOptions('u', 'a')).toEqual({
+      autoSend: true,
+      notifyOnReceipt: true,
     })
   })
 

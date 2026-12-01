@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(21);
 
 insert into public.tenants (id, name) values
   ('40000000-0000-4000-8000-000000000001', 'Empresa de trabajos'),
@@ -69,6 +69,48 @@ select is((select count(*) from public.work_orders), 1::bigint,
   'Retries never create another work order');
 select is((select count(*) from public.work_order_events), 1::bigint,
   'Conversion writes one audit event');
+insert into public.service_locations (
+  id, tenant_id, client_id, name, kind, address
+) values
+  ('40000000-0000-4000-8000-000000000015',
+    '40000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000003', 'Centro principal', 'service', 'Calle Mayor 12'),
+  ('40000000-0000-4000-8000-000000000016',
+    '40000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000003', 'Dirección de facturación', 'billing', 'Apartado 4');
+select set_config('test.location_version', public.set_work_order_service_location(
+  '40000000-0000-4000-8000-000000000001',
+  current_setting('test.work_id')::uuid,
+  (select updated_at from public.work_orders
+    where id = current_setting('test.work_id')::uuid),
+  '40000000-0000-4000-8000-000000000015',
+  '40000000-0000-4000-8000-000000000017'
+)::text, true);
+select is((select location_id::text from public.work_orders
+  where id = current_setting('test.work_id')::uuid),
+  '40000000-0000-4000-8000-000000000015',
+  'The accepted work order keeps the selected service centre');
+select is(public.set_work_order_service_location(
+  '40000000-0000-4000-8000-000000000001',
+  current_setting('test.work_id')::uuid,
+  (select updated_at from public.work_orders
+    where id = current_setting('test.work_id')::uuid),
+  '40000000-0000-4000-8000-000000000015',
+  '40000000-0000-4000-8000-000000000017'
+)::text, current_setting('test.location_version'),
+  'Retrying the same location operation returns its original result');
+select throws_ok(
+  $$select public.set_work_order_service_location(
+    '40000000-0000-4000-8000-000000000001',
+    current_setting('test.work_id')::uuid,
+    (select updated_at from public.work_orders
+      where id = current_setting('test.work_id')::uuid),
+    '40000000-0000-4000-8000-000000000016',
+    '40000000-0000-4000-8000-000000000018')$$,
+  'P0409', 'Elige un centro de servicio activo del cliente',
+  'A billing-only address cannot be used to schedule a work order');
+select is((select count(*) from public.work_order_events), 2::bigint,
+  'Selecting a centre adds one immutable audit event');
 select set_config('test.work_version', (
   select updated_at::text from public.work_orders
   where id = current_setting('test.work_id')::uuid
@@ -97,7 +139,7 @@ select throws_ok(
     'completed', '40000000-0000-4000-8000-000000000013')$$,
   'P0409', 'El trabajo cambió en otra sesión; recarga la ficha',
   'A stale transition cannot overwrite newer progress');
-select is((select count(*) from public.work_order_events), 2::bigint,
+select is((select count(*) from public.work_order_events), 3::bigint,
   'The status transition adds one audit event');
 select throws_ok(
   $$select public.transition_work_order(

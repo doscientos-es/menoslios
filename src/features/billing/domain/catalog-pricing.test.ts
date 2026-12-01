@@ -36,7 +36,8 @@ describe('catalogue quotes', () => {
   it.each([
     [1, 3480, 34800],
     [3, 5080, 54000],
-    [200, 162680, 1945200],
+    [201, 163480, 1954800],
+    [1000, 802680, 9625200],
   ])(
     'prices %s people with one included and annual seats billed for 12 months',
     (seats, monthly, yearly) => {
@@ -63,7 +64,9 @@ describe('catalogue quotes', () => {
     const catalog = [...rates, standard]
     expect(smallestRateFor(catalog, 5)).toMatchObject({ plan: 'standard', seats: 5 })
     expect(catalogRateForCapacity(catalog, 'standard', 0)).toBeNull()
-    expect(catalogRateForCapacity(catalog, 'standard', 201)).toBeNull()
+    expect(catalogRateForCapacity(catalog, 'standard', 1001)).toBeNull()
+    expect(catalogRateForCapacity(catalog, 'scale', 16.5)).toBeNull()
+    expect(catalogRateForCapacity(catalog, 'scale', 1001)).toBeNull()
     expect(catalogRateForCapacity(catalog, 'standard', 1.5)).toBeNull()
   })
 
@@ -75,7 +78,9 @@ describe('catalogue quotes', () => {
     [16, 16],
     [17, 17],
     [200, 200],
-    [201, null],
+    [201, 201],
+    [1000, 1000],
+    [1001, null],
     [16.5, null],
   ])(
     'recommends the smallest fitting tier for %s people even with unordered rates',

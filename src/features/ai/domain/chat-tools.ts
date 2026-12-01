@@ -5,12 +5,14 @@ import type { Estimate } from '../../../shared/domain/types.js'
 import { estimateSuggestionSchema } from './suggestions.js'
 
 export const searchRecordsSchema = z.object({
-  type: z.enum(['clientes', 'presupuestos', 'inventario']),
+  type: z.enum(['clientes', 'presupuestos', 'inventario', 'catalogo']),
   query: z.string().trim().max(formLimits.searchQuery),
   recordId: z.string().uuid().nullable().optional(),
   clientId: z.string().uuid().nullable().optional(),
   status: z.enum(['draft', 'sent', 'accepted', 'rejected']).nullable().optional(),
 })
+
+export const showWorkBillingSchema = z.object({}).strict()
 
 export const clientProposalSchema = z.object({
   name: z.string().trim().min(1).max(formLimits.clientName),
@@ -53,6 +55,11 @@ export const catalogCreateProposalSchema = z.object({
     )
     .min(1)
     .max(60),
+})
+
+export const catalogReferenceProposalSchema = z.object({
+  catalogItemId: z.string().uuid(),
+  sku: z.string().trim().min(1).max(formLimits.sku),
 })
 
 export const catalogPriceProposalSchema = z.object({

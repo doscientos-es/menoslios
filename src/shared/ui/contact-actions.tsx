@@ -1,6 +1,76 @@
-import { MapPinIcon } from '@phosphor-icons/react'
+import { Button } from '@doscientos/ui'
+import { CopySimple, MapPinIcon } from '@phosphor-icons/react'
+import { useRef, useState } from 'react'
 
 import { contactWhatsappLink, visitMapsLink } from '@/shared/lib/contact-links'
+
+export function ClientContactAction({
+  value,
+  href,
+  openLabel,
+  copyLabel,
+  copyAriaLabel,
+  helper,
+}: {
+  value: string
+  href?: string | null
+  openLabel: string
+  copyLabel: string
+  copyAriaLabel: string
+  helper: string
+}) {
+  const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle')
+  const copying = useRef(false)
+
+  async function copyContact() {
+    if (copying.current) return
+    copying.current = true
+    setStatus('copying')
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(value)
+      setStatus('copied')
+    } catch {
+      setStatus('failed')
+    } finally {
+      copying.current = false
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        {href ? (
+          <a
+            href={href}
+            className="text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:ring-2"
+          >
+            {openLabel}
+          </a>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          aria-label={copyAriaLabel}
+          isDisabled={status === 'copying'}
+          onPress={() => void copyContact()}
+        >
+          <CopySimple aria-hidden="true" />
+          {copyLabel}
+        </Button>
+      </div>
+      <p className="text-muted-foreground text-xs">{helper}</p>
+      <div aria-live="polite" aria-atomic="true" className="text-xs">
+        {status === 'copied' ? <p className="text-muted-foreground">Dato copiado.</p> : null}
+        {status === 'failed' ? (
+          <p className="text-destructive">No se pudo copiar. Selecciona el dato para copiarlo.</p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
 
 export function VisitMapsAction({
   address,

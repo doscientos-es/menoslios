@@ -14,7 +14,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from '@doscientos/ui'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 
 /**
  * Modal form for create/edit flows. Scrolls inside the viewport, submits with Enter
@@ -26,6 +26,7 @@ export function FormDialog({
   title,
   description,
   submitLabel,
+  submitHelp,
   submitDisabled = false,
   isSubmitting = false,
   isDirty = false,
@@ -39,6 +40,7 @@ export function FormDialog({
   title: string
   description?: string
   submitLabel: string
+  submitHelp?: string | undefined
   submitDisabled?: boolean
   isSubmitting?: boolean
   isDirty?: boolean
@@ -48,6 +50,7 @@ export function FormDialog({
   children: ReactNode
 }) {
   const [discardOpen, setDiscardOpen] = useState(false)
+  const submitHelpId = useId()
 
   function requestOpenChange(next: boolean) {
     if (isSubmitting) return
@@ -82,6 +85,15 @@ export function FormDialog({
               {children}
             </fieldset>
             <DialogFooter className="border-border border-t pt-4">
+              {submitHelp ? (
+                <p
+                  id={submitHelpId}
+                  role="status"
+                  className="text-muted-foreground basis-full text-xs sm:mr-auto"
+                >
+                  {submitHelp}
+                </p>
+              ) : null}
               <Button
                 variant="outline"
                 isDisabled={isSubmitting}
@@ -89,7 +101,11 @@ export function FormDialog({
               >
                 Cancelar
               </Button>
-              <Button type="submit" isDisabled={submitDisabled || isSubmitting}>
+              <Button
+                type="submit"
+                {...(submitHelp ? { 'aria-describedby': submitHelpId } : {})}
+                isDisabled={submitDisabled || isSubmitting}
+              >
                 {submitLabel}
               </Button>
             </DialogFooter>

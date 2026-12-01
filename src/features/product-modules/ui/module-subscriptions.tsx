@@ -52,6 +52,7 @@ export function ModuleSubscriptions({
   tenantId,
   active,
   courtesy = false,
+  external = false,
   blocked = false,
   period,
   plan,
@@ -64,6 +65,7 @@ export function ModuleSubscriptions({
   tenantId: string
   active: boolean
   courtesy?: boolean
+  external?: boolean
   blocked?: boolean
   period?: ModulePeriod | undefined
   plan?: string | undefined
@@ -149,9 +151,11 @@ export function ModuleSubscriptions({
         {detail ? modules[detail.code].name : 'Módulos opcionales'}
       </h3>
       <p className="text-muted-foreground text-sm">
-        {courtesy
-          ? 'Los cambios de cortesía son inmediatos y no generan cobros.'
-          : `El suplemento se añade a la cuota de la empresa. El acceso cambia ${timing}, tras confirmar el pago. No se borran datos.`}
+        {external
+          ? 'Superadmin puede habilitar módulos sin generar cargos en la app.'
+          : courtesy
+            ? 'Los cambios de cortesía son inmediatos y no generan cobros.'
+            : `El suplemento se añade a la cuota de la empresa. El acceso cambia ${timing}, tras confirmar el pago. No se borran datos.`}
       </p>
       {blocked ? (
         <Alert variant="warning">
@@ -230,6 +234,7 @@ export function ModuleSubscriptions({
             const modulePrice = item && (enabled || pending === true) ? item : rate
             const surcharge =
               courtesy ||
+              external ||
               gifted ||
               included ||
               includedNext ||
@@ -278,7 +283,11 @@ export function ModuleSubscriptions({
                   {scheduled ? <p>{scheduled}.</p> : null}
                 </div>
                 {detail && !detail.editing && !blocked ? detail.editLink : null}
-                {!detail && (!included || selectForStandard) && !includedNext && !gifted ? (
+                {!external &&
+                !detail &&
+                (!included || selectForStandard) &&
+                !includedNext &&
+                !gifted ? (
                   <Button
                     variant="outline"
                     aria-label={`${actionLabel}: ${module.name}`}

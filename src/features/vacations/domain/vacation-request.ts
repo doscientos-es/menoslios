@@ -59,3 +59,8 @@ export function isValidVacationPeriod(startDate: string, endDate: string): boole
 export function isValidAbsencePeriod(startDate: string, endDate: string): boolean {
   return isDateOnly(startDate) && (endDate === '' || (isDateOnly(endDate) && startDate <= endDate))
 }
+
+export function absenceEndDateError(startDate: string, endDate: string): string | null {
+  if (!startDate || !endDate || !isDateOnly(startDate) || !isDateOnly(endDate)) return null
+  return endDate < startDate ? 'La fecha de fin debe ser igual o posterior al inicio.' : null
+}

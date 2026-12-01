@@ -11,9 +11,10 @@ import {
 } from '@doscientos/ui'
 import { Archive, ArrowCounterClockwise, PencilSimple, UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 
+import { useSession } from '@/features/auth'
 import { formLimits } from '@/shared/domain/form-limits'
 import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import type { Client } from '@/shared/domain/types'
@@ -28,7 +29,10 @@ import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { clientImportSchema, clientKeys } from '../application/client-import'
 import { clientTypesQuery } from '../application/client-types'
+import { contactsStatusQuery } from '../application/google-contacts-status'
+import { ClientImportOptionsDialog, type ClientImportOption } from './client-import-options-dialog'
 import { DirectoryWorkbookDialog } from './directory-workbook-dialog'
+import { GoogleContactsDialog } from './google-contacts-dialog'
 
 const clientColumns = [
   { id: 'name', label: 'Cliente', required: true },
@@ -68,12 +72,16 @@ function ClientActions({
 export function ClientsPage() {
   const { clients, tenant } = useTenantData()
   const types = useQuery(clientTypesQuery(tenant.id))
+  const contacts = useQuery(contactsStatusQuery(tenant.id, useSession()?.userId))
   const navigate = useNavigate()
   const [importOpen, setImportOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [toArchive, setToArchive] = useState<Client | null>(null)
   const [workbookOpen, setWorkbookOpen] = useState(false)
+  const [contactsOpen, setContactsOpen] = useState(false)
+  const [importOptionsOpen, setImportOptionsOpen] = useState(false)
+  const contactsCallback = useSearch({ from: '/clientes/' }).contacts
   const keysForImport = importOpen ? clientKeys(clients, tenant.id) : undefined
 
   const visible = clients.filter(
@@ -87,6 +95,13 @@ export function ClientsPage() {
 
   function create() {
     void navigate({ to: '/clientes/nuevo' })
+  }
+
+  function chooseImport(option: ClientImportOption) {
+    setImportOptionsOpen(false)
+    if (option === 'clients') setImportOpen(true)
+    if (option === 'workbook') setWorkbookOpen(true)
+    if (option === 'google') setContactsOpen(true)
   }
 
   function edit(client: Client) {
@@ -108,16 +123,12 @@ export function ClientsPage() {
         title="Clientes"
         actions={
           <>
-            <IconButton
-              label="Importar de Excel"
+            <Button
+              aria-label="Importar"
               variant="outline"
-              isDisabled={!types.data?.length}
-              onPress={() => setImportOpen(true)}
+              onPress={() => setImportOptionsOpen(true)}
             >
-              <UploadSimple aria-hidden="true" className="size-4" />
-            </IconButton>
-            <Button variant="outline" onPress={() => setWorkbookOpen(true)}>
-              Importar clientes y centros
+              <UploadSimple aria-hidden="true" className="size-4" /> Importar
             </Button>
             <Button onPress={create}>Nuevo cliente</Button>
           </>
@@ -148,6 +159,28 @@ export function ClientsPage() {
         </p>
       ) : null}
 
+      {importOptionsOpen ? (
+        <ClientImportOptionsDialog
+          open
+          onClose={() => setImportOptionsOpen(false)}
+          onSelect={chooseImport}
+          canImportClients={Boolean(types.data?.length) && !types.isError}
+          googleAvailable={contacts.data?.enabled === true && !contacts.isError}
+          googleLoading={contacts.isPending}
+        />
+      ) : null}
+      {contactsOpen || contactsCallback ? (
+        <GoogleContactsDialog
+          open
+          tenantId={tenant.id}
+          returnTo="clients"
+          callbackError={contactsCallback === 'error'}
+          onClose={() => {
+            setContactsOpen(false)
+            if (contactsCallback) void navigate({ to: '/clientes', search: {}, replace: true })
+          }}
+        />
+      ) : null}
       {workbookOpen ? (
         <DirectoryWorkbookDialog
           key={tenant.id}

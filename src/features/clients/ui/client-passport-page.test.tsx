@@ -173,6 +173,12 @@ describe('client service centres', () => {
     const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('tel:+34612345678')
     expect(html).toContain('mailto:cliente@example.test')
+    expect(html).toContain('Llamar')
+    expect(html).toContain('Abrir correo')
+    expect(html).toContain('Copiar teléfono de Client TEST')
+    expect(html).toContain('Copiar correo de Client TEST')
+    expect(html).toContain('si no hay una compatible, copia el número')
+    expect(html).toContain('el mensaje no se envía desde Menos Líos')
     expect(html).toContain('https://wa.me/34612345678?text=')
     expect(html).toContain('https://wa.me/442079460958?text=')
     expect(html).toContain('Podrás revisar y editar el mensaje en WhatsApp antes de enviarlo.')
@@ -180,6 +186,28 @@ describe('client service centres', () => {
     expect(html).toContain('destination=Calle+%C3%81vila+4%2C+05001%2C+%C3%81vila')
     expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(3)
     expect(html).not.toMatch(/href="[^"]*(?:Reception|Cleaning|Call\+ahead)/)
+  })
+
+  it('copies contact details as a fallback and never claims to send or place a call', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: mocks.clipboardWrite } })
+    try {
+      const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
+      expect(html).toContain('Se abrirá la aplicación de llamadas del dispositivo')
+      expect(html).toContain('el mensaje no se envía desde Menos Líos')
+
+      mocks.clipboardWrite.mockResolvedValue(undefined)
+      mocks.actions.get('Copiar teléfono de Client TEST')?.()
+      expect(mocks.clipboardWrite).toHaveBeenCalledWith('612 345 678')
+      await Promise.resolve()
+      expect(mocks.setCopy).toHaveBeenCalledWith('copied')
+
+      mocks.actions.get('Copiar correo de Client TEST')?.()
+      expect(mocks.clipboardWrite).toHaveBeenLastCalledWith('cliente@example.test')
+      await Promise.resolve()
+      expect(mocks.setCopy).toHaveBeenLastCalledWith('copied')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('prioritizes centre coordinates without hiding the original address', () => {
@@ -245,6 +273,8 @@ describe('client service centres', () => {
     expect(html).not.toContain('Copiar dirección')
     expect(html).toContain(' · Ávila')
     expect(html).not.toContain('https://wa.me/')
+    expect(html).not.toContain('href="tel:')
+    expect(html).toContain('Copiar teléfono de Ana')
     expect(html).not.toContain('https://www.google.com/maps/')
   })
 

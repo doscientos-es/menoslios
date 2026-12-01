@@ -1,15 +1,27 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { requirePermission } from '@/features/auth'
+import { can, sessionQuery } from '@/features/auth'
 import { PersonalizationPage } from '@/features/personalization'
 
 export const Route = createFileRoute('/personalizar')({
-  beforeLoad: requirePermission('settings:write'),
+  beforeLoad: async ({ context, search }) => {
+    const session = await context.queryClient.ensureQueryData(sessionQuery)
+    if (can(session?.role, 'settings:write')) return
+    if (can(session?.role, 'settings:personal') && search.tab === 'interfaz') return
+    if (can(session?.role, 'settings:personal')) {
+      throw redirect({ to: '/personalizar', search: { tab: 'interfaz' }, replace: true })
+    }
+    throw redirect({ to: '/', replace: true })
+  },
   validateSearch: (
     search: Record<string, unknown>,
-  ): { tab?: 'marca' | 'documentos' | 'correos' | 'listas' } => {
+  ): { tab?: 'interfaz' | 'marca' | 'documentos' | 'correos' | 'listas' } => {
     const tab = search.tab
-    return tab === 'marca' || tab === 'documentos' || tab === 'correos' || tab === 'listas'
+    return tab === 'interfaz' ||
+      tab === 'marca' ||
+      tab === 'documentos' ||
+      tab === 'correos' ||
+      tab === 'listas'
       ? { tab }
       : {}
   },

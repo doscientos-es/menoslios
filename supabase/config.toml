@@ -41,6 +41,9 @@ verify_jwt = false
 [functions.public-visit-report]
 verify_jwt = false
 
+[functions.public-invoice]
+verify_jwt = false
+
 [functions.visit-report-email-worker]
 verify_jwt = false
 

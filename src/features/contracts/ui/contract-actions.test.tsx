@@ -10,9 +10,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ServiceContract } from '../application/contract-actions'
-import type {
-  ContractAssignmentDraft,
-  ContractSignatureSetup,
+import {
+  initialContractAssignments,
+  type ContractAssignmentDraft,
+  type ContractSignatureSetup,
 } from '../domain/contract-task-assignment'
 import { ContractActions } from './contract-actions'
 
@@ -20,6 +21,7 @@ type Dialog = {
   open: boolean
   children: ReactElement<{ children: ReactNode }>
   title: string
+  submitHelp?: string
   onSubmit: () => void
   submitDisabled: boolean
   isSubmitting: boolean
@@ -204,6 +206,7 @@ describe('contract row actions and signature dialog', () => {
         },
       ],
     })
+    expect(mocks.dialog?.submitHelp).toBeUndefined()
     expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['service-contracts', 'tenant-1'] })
     expect(mocks.invalidate).toHaveBeenCalledWith({
       queryKey: ['service-contract', 'tenant-1', 'contract-1'],
@@ -227,7 +230,77 @@ describe('contract row actions and signature dialog', () => {
     render()
     mocks.actions.get('Marcar como firmado')?.()
     render()
+    if (state === 'loading')
+      expect(mocks.dialog?.submitHelp).toBe(
+        'Espera a que se carguen los trabajos y las tareas para poder firmar.',
+      )
+    if (state === 'error')
+      expect(mocks.dialog?.submitHelp).toBe(
+        'No se pudieron cargar los trabajos y las tareas. Reintenta antes de firmar.',
+      )
     expect(mocks.dialog?.submitDisabled).toBe(true)
+    if (state === 'unassigned')
+      expect(mocks.dialog?.submitHelp).toBe(
+        'Asigna personas o un equipo disponible a todos los trabajos y tareas.',
+      )
+    mocks.dialog?.onSubmit()
+    expect(mocks.record).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no work', 'Añade al menos un trabajo al contrato antes de firmar.'],
+    ['unlinked task', 'Asocia cada tarea a un trabajo del contrato.'],
+    ['missing owner', 'Asigna personas o un equipo disponible a todos los trabajos y tareas.'],
+    ['invalid schedule', 'Revisa la fecha, los días, la hora y la duración de cada tarea.'],
+  ])('shows why signing is blocked when setup has %s', (state, help) => {
+    const setup = mocks.setup
+    if (!setup) throw new Error('Expected signature setup')
+    if (state === 'no work') setup.jobs = []
+    if (state === 'unlinked task')
+      setup.jobs.push({
+        id: 'job-2',
+        title: 'Jardín',
+        assigned_user_id: 'person-1',
+        work_team_id: null,
+      })
+    if (state === 'missing owner') {
+      const job = setup.jobs[0]
+      if (job) job.assigned_user_id = null
+    }
+    if (state === 'invalid schedule')
+      setup.assignments = [
+        {
+          task_key: 'service:s1:r1',
+          job_id: 'job-1',
+          assigned_user_ids: ['person-1'],
+          work_team_id: null,
+          schedule: {
+            frequency: 'weekly',
+            anchor_on: '',
+            weekdays: [],
+            start_minute: 540,
+            duration_minutes: 60,
+          },
+        },
+      ]
+    render()
+    mocks.actions.get('Marcar como firmado')?.()
+    render()
+    expect(mocks.dialog?.submitDisabled).toBe(true)
+    expect(mocks.dialog?.submitHelp).toBe(help)
+    mocks.dialog?.onSubmit()
+    expect(mocks.record).not.toHaveBeenCalled()
+  })
+
+  it('explains that every task must be reviewed before signing', () => {
+    render()
+    mocks.actions.get('Marcar como firmado')?.()
+    render()
+    const drafts = mocks.setup ? initialContractAssignments(mocks.setup) : []
+    mocks.changeAssignments?.(drafts.slice(0, 1))
+    render()
+    expect(mocks.dialog?.submitDisabled).toBe(true)
+    expect(mocks.dialog?.submitHelp).toBe('Revisa todas las tareas y trabajos del contrato.')
     mocks.dialog?.onSubmit()
     expect(mocks.record).not.toHaveBeenCalled()
   })

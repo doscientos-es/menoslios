@@ -1,6 +1,1097 @@
 {
   "releases": [
     {
+      "version": "0.0.88",
+      "date": "2026-12-01",
+      "title": "v0.0.88",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add validation for client identifiers and improve form handling"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "4877265d8244b2995df505c18055b04d4b84f35d",
+          "type": "feat",
+          "scope": "clients",
+          "breaking": false,
+          "description": "Add validation for client identifiers and improve form handling"
+        }
+      ]
+    },
+    {
+      "version": "0.0.87",
+      "date": "2026-12-01",
+      "title": "v0.0.87",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Complete Abaco workflow improvements",
+            "Enhance vacation management and coverage UI components"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "1ce9eb5b9f37cc52b2cb85d06ebdb482b857a0fd",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Complete Abaco workflow improvements"
+        },
+        {
+          "sha": "a095678654012b55187889a9b4ec965b836e918a",
+          "type": "feat",
+          "scope": "vacations",
+          "breaking": false,
+          "description": "Enhance vacation management and coverage UI components"
+        }
+      ]
+    },
+    {
+      "version": "0.0.86",
+      "date": "2026-12-01",
+      "title": "v0.0.86",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add new iso.svg image asset"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "b0bd596230c19c72f659a08c2bea477ac1b12a8f",
+          "type": "feat",
+          "scope": "svg",
+          "breaking": false,
+          "description": "Add new iso.svg image asset"
+        }
+      ]
+    },
+    {
+      "version": "0.0.85",
+      "date": "2026-12-01",
+      "title": "v0.0.85",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-174: permite elegir el territorio fiscal de la suscripción (#155)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "aa40ca7b58f845360c80cdc9810b0410945ff342",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-174: permite elegir el territorio fiscal de la suscripción (#155)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.84",
+      "date": "2026-12-01",
+      "title": "v0.0.84",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Renueva los créditos de Lía desde su activación (#154)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2afd8789190c7bc1acabff8ca82ad1cf51c520d1",
+          "type": "fix",
+          "scope": "DEV-172",
+          "breaking": false,
+          "description": "Renueva los créditos de Lía desde su activación (#154)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.83",
+      "date": "2026-12-01",
+      "title": "v0.0.83",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Desglosa y permite configurar el plan en la página de precios (#153)",
+            "DEV-168: permite probar el alta con Redsys sin cobro real (#150)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c40f526c966ade2ca0249db4e28278c88eeb6fac",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Desglosa y permite configurar el plan en la página de precios (#153)"
+        },
+        {
+          "sha": "8aef88af98f953049766a62423fd45274fcbb2a9",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-168: permite probar el alta con Redsys sin cobro real (#150)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.82",
+      "date": "2026-12-01",
+      "title": "v0.0.82",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-170: ordena la ficha de trabajador (#151)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Recupera la apertura de Lía tras una actualización (#152)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0c1f8bec47f6a5b4f36725fb3d4b141b1415ce84",
+          "type": "fix",
+          "scope": "DEV-171",
+          "breaking": false,
+          "description": "Recupera la apertura de Lía tras una actualización (#152)"
+        },
+        {
+          "sha": "27a4eb88640789617f7e7f56529a48dd94239a1f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-170: ordena la ficha de trabajador (#151)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.81",
+      "date": "2026-12-01",
+      "title": "v0.0.81",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Guarda el DNI al invitar trabajadores (#149)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "af5b371746f4d619e1512484a865165d4d6a289f",
+          "type": "fix",
+          "scope": "DEV-169",
+          "breaking": false,
+          "description": "Guarda el DNI al invitar trabajadores (#149)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.80",
+      "date": "2026-12-01",
+      "title": "v0.0.80",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Agrupa en Otros los módulos ocultos de la barra lateral (DEV-167) (#148)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Amplía a 30 segundos el audio de Lía (#147)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "fee07ff701b70d6a910f09ed66cc866b55df1846",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Agrupa en Otros los módulos ocultos de la barra lateral (DEV-167) (#148)"
+        },
+        {
+          "sha": "97455f33339739b41e0e84dca778b94d9bb25233",
+          "type": "fix",
+          "scope": "DEV-166",
+          "breaking": false,
+          "description": "Amplía a 30 segundos el audio de Lía (#147)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.79",
+      "date": "2026-12-01",
+      "title": "v0.0.79",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Permite importar facturas de Leroy Merlin al catálogo (DEV-165) (#146)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "934eb1ef6e9c12d4e7aa35bcf3b8843e58a19282",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite importar facturas de Leroy Merlin al catálogo (DEV-165) (#146)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.78",
+      "date": "2026-12-01",
+      "title": "v0.0.78",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Importa materiales de un PDF de OBRAMAT (DEV-163)",
+            "Permite artículos sin precio y pide el importe en la partida (DEV-164)",
+            "Permite artículos sin precio y pide el importe en la partida (DEV-164)",
+            "Importa materiales de un PDF de OBRAMAT (DEV-163)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Permite importar materiales sin precio de venta (DEV-163)",
+            "Enlaza las etiquetas de la importación PDF (DEV-163)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c2cd60b969fc508c08a44014c1c22c3102e1c023",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Importa materiales de un PDF de OBRAMAT (DEV-163)"
+        },
+        {
+          "sha": "f4d7cd9d7b9e491e7af1e7d0a8464a6773f9d404",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite artículos sin precio y pide el importe en la partida (DEV-164)"
+        },
+        {
+          "sha": "ce99af1fb86e956453c39e84de193584328bab3b",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite importar materiales sin precio de venta (DEV-163)"
+        },
+        {
+          "sha": "e75734916cc777c3d100c5b5fe30ba10f40a54ac",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite artículos sin precio y pide el importe en la partida (DEV-164)"
+        },
+        {
+          "sha": "79cfde11f75784378601bb32ed1e972246bea0c5",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Enlaza las etiquetas de la importación PDF (DEV-163)"
+        },
+        {
+          "sha": "2d1ec0634e61eec41c80c797cac20432aee6e07d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Importa materiales de un PDF de OBRAMAT (DEV-163)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.77",
+      "date": "2026-12-01",
+      "title": "v0.0.77",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Muestra trabajos pendientes de facturar y sus borradores (DEV-161)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "3cf1046f296897b5ad4cb6a6c801929ca4d1ac7f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Muestra trabajos pendientes de facturar y sus borradores (DEV-161)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.76",
+      "date": "2026-12-01",
+      "title": "v0.0.76",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Prepara partes con voz y fotos con Lía (DEV-162)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "29742efe71cdd09f895157185a150307a8d41b8f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prepara partes con voz y fotos con Lía (DEV-162)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.75",
+      "date": "2026-12-01",
+      "title": "v0.0.75",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Destaca las visitas y los partes del día (DEV-160)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c2af581b98cd3c61e9eb3329ecc78ef356051e3c",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Destaca las visitas y los partes del día (DEV-160)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.74",
+      "date": "2026-12-01",
+      "title": "v0.0.74",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Unifica la topbar y compacta las vistas de jornada (DEV-159)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "42bdfdc1dd5b073c5af4da88d7f8a4f12be68711",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Unifica la topbar y compacta las vistas de jornada (DEV-159)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.73",
+      "date": "2026-11-30",
+      "title": "v0.0.73",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mantiene el layout al abrir un presupuesto"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d2dff34a2e7673795814c256b36dadc466c44e5d",
+          "type": "fix",
+          "scope": "DEV-158",
+          "breaking": false,
+          "description": "Mantiene el layout al abrir un presupuesto"
+        }
+      ]
+    },
+    {
+      "version": "0.0.72",
+      "date": "2026-11-30",
+      "title": "v0.0.72",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mejora las fichas de clientes en Lía (#137)",
+            "Consolidate client import options"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Conserva el traspaso de presupuesto de Lía",
+            "Ensancha el menú de adjuntos de Lía",
+            "Recupera la apertura de Lía sin recargar"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "14faa5c8fa760119870f47536e1ac8d530121379",
+          "type": "fix",
+          "scope": "DEV-157",
+          "breaking": false,
+          "description": "Conserva el traspaso de presupuesto de Lía"
+        },
+        {
+          "sha": "6980d962f2e1a8231f2fded936815c8697f52bdb",
+          "type": "feat",
+          "scope": "DEV-156",
+          "breaking": false,
+          "description": "Mejora las fichas de clientes en Lía (#137)"
+        },
+        {
+          "sha": "0b1ed1916e005d70615ef9bd2f6ff041ce38ad0e",
+          "type": "fix",
+          "scope": "DEV-155",
+          "breaking": false,
+          "description": "Ensancha el menú de adjuntos de Lía"
+        },
+        {
+          "sha": "3aea1fe1d290d2ba6d563bd5fb21180c4cbb9c98",
+          "type": "fix",
+          "scope": "DEV-154",
+          "breaking": false,
+          "description": "Recupera la apertura de Lía sin recargar"
+        },
+        {
+          "sha": "dc6af272dde9a8c162a8154410059eb58463fb50",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Consolidate client import options"
+        }
+      ]
+    },
+    {
+      "version": "0.0.71",
+      "date": "2026-11-30",
+      "title": "v0.0.71",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Import Google contacts in a dialog"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "10efd1bef9dc817f9b24a8813c56f6d3680efb08",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Import Google contacts in a dialog"
+        }
+      ]
+    },
+    {
+      "version": "0.0.70",
+      "date": "2026-11-30",
+      "title": "v0.0.70",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Enhance UI with footer and import options"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6342240fc51fb76d2b3162dfa6e87e711d8346fc",
+          "type": "feat",
+          "scope": "google-contacts-settings",
+          "breaking": false,
+          "description": "Enhance UI with footer and import options"
+        }
+      ]
+    },
+    {
+      "version": "0.0.69",
+      "date": "2026-11-30",
+      "title": "v0.0.69",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Refactor navigation structure and add tests",
+            "Implement account menu component for user actions",
+            "Enhance AI test settings UI with new components",
+            "Enhance user account menu with company switching options"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Allow contacts authentication on Cloudflare"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "26b654221f8b701a55dbb8552925ed1765b4fffa",
+          "type": "feat",
+          "scope": "navigation",
+          "breaking": false,
+          "description": "Refactor navigation structure and add tests"
+        },
+        {
+          "sha": "d1bef0f1807cc210d1e0f3816977660f0fcf1851",
+          "type": "feat",
+          "scope": "account-menu",
+          "breaking": false,
+          "description": "Implement account menu component for user actions"
+        },
+        {
+          "sha": "fc4bcae74e0abdc37c80e7fe0b916d17ccda11f1",
+          "type": "feat",
+          "scope": "ai-test-settings",
+          "breaking": false,
+          "description": "Enhance AI test settings UI with new components"
+        },
+        {
+          "sha": "cd4acfe5964c853e3c0d95381c0a3b071af841cb",
+          "type": "feat",
+          "scope": "account-menu",
+          "breaking": false,
+          "description": "Enhance user account menu with company switching options"
+        },
+        {
+          "sha": "a37f35ebf31be7024ed8543ea1f0f509ef01e144",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Allow contacts authentication on Cloudflare"
+        }
+      ]
+    },
+    {
+      "version": "0.0.68",
+      "date": "2026-11-30",
+      "title": "v0.0.68",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Simplify Google Contacts selection"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2a603dcf2ea838108dbf0e47e02a924b0fded2d9",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplify Google Contacts selection"
+        }
+      ]
+    },
+    {
+      "version": "0.0.67",
+      "date": "2026-11-30",
+      "title": "v0.0.67",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Allow Google Contacts requests with no-referrer"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "51c81bd4e3f864a810b39954d510eb9658765536",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Allow Google Contacts requests with no-referrer"
+        }
+      ]
+    },
+    {
+      "version": "0.0.66",
+      "date": "2026-11-30",
+      "title": "v0.0.66",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Agenda diaria móvil y avisos verificados (#131)",
+            "La visita y el parte primero en Mi jornada (#133)",
+            "Prioriza el siguiente paso en oficina (#134)",
+            "Permitir contratar hasta 1.000 plazas (DEV-148) (#130)",
+            "Presenta presupuestos claros y revisables en Lía (#132)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6c2d3d515b988fb741e17dd33ab80934f3aba644",
+          "type": "feat",
+          "scope": "DEV-151",
+          "breaking": false,
+          "description": "Agenda diaria móvil y avisos verificados (#131)"
+        },
+        {
+          "sha": "fdece03b0842d10b66fa8497d65be635c1aca43e",
+          "type": "feat",
+          "scope": "DEV-149",
+          "breaking": false,
+          "description": "La visita y el parte primero en Mi jornada (#133)"
+        },
+        {
+          "sha": "caed400d9106f6bf087be94483fad195cb358d8d",
+          "type": "feat",
+          "scope": "DEV-152",
+          "breaking": false,
+          "description": "Prioriza el siguiente paso en oficina (#134)"
+        },
+        {
+          "sha": "9ffb7e8e66fd0815db421a95ecf0601234311c71",
+          "type": "feat",
+          "scope": "billing",
+          "breaking": false,
+          "description": "Permitir contratar hasta 1.000 plazas (DEV-148) (#130)"
+        },
+        {
+          "sha": "d9dfc565606041adc91aee6f0a2aff5694a617df",
+          "type": "feat",
+          "scope": "DEV-150",
+          "breaking": false,
+          "description": "Presenta presupuestos claros y revisables en Lía (#132)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.65",
+      "date": "2026-11-30",
+      "title": "v0.0.65",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Desbloquea planear desde presupuestos aceptados (#129)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d1c02cb2f0a108b08b74ba2875157e7f2e83cbf3",
+          "type": "fix",
+          "scope": "DEV-145",
+          "breaking": false,
+          "description": "Desbloquea planear desde presupuestos aceptados (#129)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.64",
+      "date": "2026-11-30",
+      "title": "v0.0.64",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Aclara y amplía la búsqueda de Lía (#128)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c35afeb5ba45fde3ff733fda0dc51152d53b3ba9",
+          "type": "feat",
+          "scope": "DEV-144",
+          "breaking": false,
+          "description": "Aclara y amplía la búsqueda de Lía (#128)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.63",
+      "date": "2026-11-30",
+      "title": "v0.0.63",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Usa el logo oficial de Contactos de Google (#127)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "119dac96cc0f41a931b44f315947a1ba9b409bdd",
+          "type": "fix",
+          "scope": "DEV-135",
+          "breaking": false,
+          "description": "Usa el logo oficial de Contactos de Google (#127)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.62",
+      "date": "2026-11-30",
+      "title": "v0.0.62",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Alta manual, cortesía y suscripción actual (DEV-138) (#121)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Verifica la versión antes de recargar una ruta (#126)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "505e4e827768ffbdd1b6f0cf7c6b9b9ed0cbedf6",
+          "type": "fix",
+          "scope": "DEV-143",
+          "breaking": false,
+          "description": "Verifica la versión antes de recargar una ruta (#126)"
+        },
+        {
+          "sha": "45cc255b8c22a63d767d90c87f132fe7705a56b4",
+          "type": "feat",
+          "scope": "superadmin",
+          "breaking": false,
+          "description": "Alta manual, cortesía y suscripción actual (DEV-138) (#121)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.61",
+      "date": "2026-11-30",
+      "title": "v0.0.61",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-142: referencias únicas y editables en el catálogo (#124)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Muestra Contactos de Google en Integraciones (#125)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "310fcf5f6c125e08053de1d51e4552b539d8562c",
+          "type": "fix",
+          "scope": "DEV-135",
+          "breaking": false,
+          "description": "Muestra Contactos de Google en Integraciones (#125)"
+        },
+        {
+          "sha": "ccb90624b5e1c5d7b6912bc400627c49bea596dc",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-142: referencias únicas y editables en el catálogo (#124)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.60",
+      "date": "2026-11-30",
+      "title": "v0.0.60",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Conserva las propuestas al continuar el chat (#122)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6bd37611fb4dc5c66635bc1ad01b4fe6cd3f1a5b",
+          "type": "fix",
+          "scope": "DEV-141",
+          "breaking": false,
+          "description": "Conserva las propuestas al continuar el chat (#122)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.59",
+      "date": "2026-11-30",
+      "title": "v0.0.59",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-140: hacer accionables las partidas de presupuesto que propone Lía (#123)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "5d17c5d888b186d86e49b908a8e107978840f27d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-140: hacer accionables las partidas de presupuesto que propone Lía (#123)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.58",
+      "date": "2026-11-30",
+      "title": "v0.0.58",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Ofrece dictado con IA cuando el local no funciona (#120)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d484fac1bcfb3c35c200c6c79728dbc8c7612e82",
+          "type": "feat",
+          "scope": "DEV-139",
+          "breaking": false,
+          "description": "Ofrece dictado con IA cuando el local no funciona (#120)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.57",
+      "date": "2026-11-30",
+      "title": "v0.0.57",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Importar clientes seleccionados desde Google Contacts (#118)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mantiene visibles las barras del gráfico al interactuar (#119)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "1d5e157e42067ff4e3aad1ed9554d00affe7c8dd",
+          "type": "feat",
+          "scope": "DEV-135",
+          "breaking": false,
+          "description": "Importar clientes seleccionados desde Google Contacts (#118)"
+        },
+        {
+          "sha": "a2e3be76bd591e34236e5be7904e9364dd6930d4",
+          "type": "fix",
+          "scope": "DEV-137",
+          "breaking": false,
+          "description": "Mantiene visibles las barras del gráfico al interactuar (#119)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.56",
+      "date": "2026-11-30",
+      "title": "v0.0.56",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Fija la cuota anual en 348 euros (#117)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2eb017467e9ddb1ed8d29e21c1bb52fd3422305f",
+          "type": "fix",
+          "scope": "DEV-136",
+          "breaking": false,
+          "description": "Fija la cuota anual en 348 euros (#117)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.55",
+      "date": "2026-11-30",
+      "title": "v0.0.55",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Respuesta visual del micrófono y del dictado (#116)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "f30f87ff32a972bf4829670e9261b7f523cab97b",
+          "type": "fix",
+          "scope": "DEV-130",
+          "breaking": false,
+          "description": "Respuesta visual del micrófono y del dictado (#116)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.54",
+      "date": "2026-11-30",
+      "title": "v0.0.54",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Presenta a Lía en la app (#114)",
+            "Dictado en directo con subtítulos en el chat (#111)",
+            "Abre el asistente al instante en un panel lateral (#113)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Simplifica la cabecera y la personalización en Inicio (#115)",
+            "Abre la cámara del escritorio desde el chat (#112)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0bb4ea44839e952912a243ab7d6d1ed46eba2972",
+          "type": "fix",
+          "scope": "DEV-129",
+          "breaking": false,
+          "description": "Simplifica la cabecera y la personalización en Inicio (#115)"
+        },
+        {
+          "sha": "dad38b185f96631a792abf3e657be2554ed69313",
+          "type": "feat",
+          "scope": "DEV-127",
+          "breaking": false,
+          "description": "Presenta a Lía en la app (#114)"
+        },
+        {
+          "sha": "5feb4b1f3c6d44547f492755344567287b211e35",
+          "type": "feat",
+          "scope": "DEV-124",
+          "breaking": false,
+          "description": "Dictado en directo con subtítulos en el chat (#111)"
+        },
+        {
+          "sha": "176bf89678e84f369eaf336e6a182fa481f8e3f7",
+          "type": "feat",
+          "scope": "DEV-126",
+          "breaking": false,
+          "description": "Abre el asistente al instante en un panel lateral (#113)"
+        },
+        {
+          "sha": "f90ada04080777ca0857dcb2b5e7e791bd687be3",
+          "type": "fix",
+          "scope": "DEV-125",
+          "breaking": false,
+          "description": "Abre la cámara del escritorio desde el chat (#112)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.53",
+      "date": "2026-11-30",
+      "title": "v0.0.53",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Update additional person pricing and clarify offer details",
+            "Update standard plan pricing to 39 EUR monthly"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2f0f240e35cb7cc24116341a3c34345a980298b3",
+          "type": "feat",
+          "scope": "pricing",
+          "breaking": false,
+          "description": "Update additional person pricing and clarify offer details"
+        },
+        {
+          "sha": "a32afdbb53d1c39832bde31cee6514d11706dc2d",
+          "type": "feat",
+          "scope": "pricing",
+          "breaking": false,
+          "description": "Update standard plan pricing to 39 EUR monthly"
+        }
+      ]
+    },
+    {
+      "version": "0.0.52",
+      "date": "2026-11-30",
+      "title": "v0.0.52",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Arreglar adjuntos y streaming del asistente (#110)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "1b9eea7fc5e2674e412136a5ce293ff56cbd83c5",
+          "type": "fix",
+          "scope": "DEV-123",
+          "breaking": false,
+          "description": "Arreglar adjuntos y streaming del asistente (#110)"
+        }
+      ]
+    },
+    {
       "version": "0.0.51",
       "date": "2026-11-30",
       "title": "v0.0.51",

@@ -16,6 +16,21 @@ export function contactWhatsappNumber(phone: string | null | undefined): string 
   return /^[1-9]\d{7,14}$/.test(digits) ? digits : null
 }
 
+export function contactEmailAddress(email: string | null | undefined): string | null {
+  const value = email?.trim() ?? ''
+  return /^[^@\s?&#]+@[^@\s?&#]+$/.test(value) ? value : null
+}
+
+export function contactTelLink(phone: string | null | undefined): string | null {
+  const number = contactWhatsappNumber(phone)
+  return number ? `tel:+${number}` : null
+}
+
+export function contactMailtoLink(email: string | null | undefined): string | null {
+  const address = contactEmailAddress(email)
+  return address ? `mailto:${address}` : null
+}
+
 export function contactWhatsappLink(phone: string | null | undefined): string | null {
   const number = contactWhatsappNumber(phone)
   if (!number) return null

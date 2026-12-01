@@ -47,6 +47,41 @@ const callback = (overrides: Record<string, string> = {}) => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('uses the public Redsys fixture only before real launch and requests no token in sandbox checkout', async () => {
+  const { readOnboardingSandboxConfig } = await import('./redsys-onboarding-sandbox')
+  const env = new Map<string, string>()
+  vi.stubGlobal('Deno', { env: { get: (name: string) => env.get(name) } })
+  const sandbox = readOnboardingSandboxConfig()
+  expect(sandbox?.environment).toBe('test')
+  if (!sandbox) throw new Error('Expected sandbox fixture')
+  const form = firstPaymentForm({
+    config: sandbox,
+    order,
+    amountCents: 5300,
+    notifyUrl: 'https://example.test/notify?mode=test',
+    okUrl: 'https://example.test/bienvenida?pago=prueba',
+    koUrl: 'https://example.test/bienvenida?pago=prueba',
+    requestReference: false,
+  })
+  expect(form.url).toBe('https://sis-t.redsys.es:25443/sis/realizarPago')
+  const parameters = JSON.parse(Buffer.from(form.merchantParameters, 'base64url').toString())
+  expect(parameters).not.toHaveProperty('DS_MERCHANT_IDENTIFIER')
+  expect(parameters).not.toHaveProperty('DS_MERCHANT_COF_INI')
+  env.set('REDSYS_MERCHANT_CODE', '123456789')
+  env.set('REDSYS_ENVIRONMENT', 'prod')
+  expect(readOnboardingSandboxConfig()).toBe(sandbox)
+  env.set('REDSYS_SANDBOX_MERCHANT_CODE', '123456789')
+  expect(readOnboardingSandboxConfig()).toBeNull()
+  env.set('REDSYS_SANDBOX_TERMINAL', '01')
+  env.set('REDSYS_SANDBOX_SECRET_KEY', 'bank-sandbox-only-fixture')
+  expect(readOnboardingSandboxConfig()).toMatchObject({
+    environment: 'test',
+    merchantCode: '123456789',
+  })
+  env.set('MENOSLIOS_ONBOARDING_PAYMENTS_LIVE', 'true')
+  expect(readOnboardingSandboxConfig()).toBeNull()
+})
+
 describe('Redsys subscription provider', () => {
   it('allows only the exact configured application origins', () => {
     const current = 'https://app.menoslios.com'
@@ -105,6 +140,28 @@ describe('Redsys subscription provider', () => {
       DS_MERCHANT_COF_TYPE: 'R',
       DS_MERCHANT_IDENTIFIER: 'REQUIRED',
     })
+  })
+
+  it('encodes the full annual amount for 1000 seats and modules in the signed sandbox form', () => {
+    const form = firstPaymentForm({
+      config,
+      order,
+      amountCents: 11_680_977,
+      notifyUrl: 'https://example.test/notify',
+      okUrl: 'https://example.test/bienvenida?pago=ok',
+      koUrl: 'https://example.test/bienvenida?pago=cancelado',
+    })
+    expect(new URL(form.url).hostname).toBe('sis-t.redsys.es')
+    expect(JSON.parse(Buffer.from(form.merchantParameters, 'base64url').toString())).toMatchObject({
+      DS_MERCHANT_AMOUNT: '11680977',
+      DS_MERCHANT_ORDER: order,
+      DS_MERCHANT_CURRENCY: '978',
+    })
+    const cipher = createCipheriv('aes-128-cbc', config.secretKey, Buffer.alloc(16))
+    const key = Buffer.concat([cipher.update(order, 'utf8'), cipher.final()]).toString('base64')
+    expect(form.signature).toBe(
+      createHmac('sha512', key).update(form.merchantParameters).digest('base64url'),
+    )
   })
 
   it('accepts a signed notification with the terminal in its numeric form', () => {

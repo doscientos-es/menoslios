@@ -100,7 +100,7 @@ export function WorkTeamsSection({ tenantId, people }: { tenantId: string; peopl
               />
               <div className="flex min-h-9 items-center">
                 <Checkbox isSelected={showArchived} onChange={setShowArchived}>
-                  Incluir archivados
+                  Archivados
                 </Checkbox>
               </div>
               <output className="text-muted-foreground flex min-h-9 items-center text-sm sm:ml-auto">

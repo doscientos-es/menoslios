@@ -94,8 +94,14 @@ describe('report review inbox', () => {
 
   it('opens the exact version and requires it to load before review', async () => {
     expect(render()).toContain('Visita · Cliente · versión 2')
+    expect(button('Revisar parte')).toMatchObject({
+      variant: 'default',
+      'aria-expanded': false,
+      'aria-controls': 'revisar-parte-version',
+    })
     button('Revisar parte').onPress()
-    render()
+    expect(render()).toContain('Parte cerrado')
+    expect(button('Ocultar parte')).toMatchObject({ variant: 'outline', 'aria-expanded': true })
     expect(mocks.reportProps).toHaveBeenCalledWith(
       expect.objectContaining({
         tenantId: 'company',

@@ -1,5 +1,5 @@
-import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
-import { ArrowDown, ArrowUp, Desktop } from '@phosphor-icons/react'
+import { Button, Card, CardContent, CardHeader, CardTitle, IconButton } from '@doscientos/ui'
+import { ArrowDown, ArrowUp, Desktop, Eye, EyeSlash } from '@phosphor-icons/react'
 import { useContext } from 'react'
 
 import { NavigationLayoutContext } from '../application/use-navigation-layout'
@@ -9,7 +9,12 @@ import { MobileBarSettings } from './mobile-bar-settings'
 export function InterfaceSettings() {
   const layout = useContext(NavigationLayoutContext)
   if (!layout) return null
-  const { desktop, setDesktopGroups, setDesktopItems } = layout
+  const { desktop, desktopHidden, setDesktopGroups, setDesktopItems, setDesktopVisibility } = layout
+  const linkSettings = {
+    hidden: new Set(desktopHidden.map((item) => item.to)),
+    onChange: setDesktopItems,
+    onVisibilityChange: setDesktopVisibility,
+  }
 
   return (
     <div className="grid gap-5">
@@ -25,12 +30,10 @@ export function InterfaceSettings() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground text-sm">
-            {desktop.length > 1
-              ? 'Ordena los grupos y los accesos de cada grupo.'
-              : 'Ordena los accesos de arriba abajo.'}
+            Ordena los accesos y usa el ojo para mover a «Otros» los que menos utilizas.
           </p>
           {desktop.length === 1 && desktop[0] ? (
-            <OrderedLinks items={desktop[0].items} onChange={setDesktopItems} />
+            <OrderedLinks items={desktop[0].items} {...linkSettings} />
           ) : (
             <ol className="space-y-2">
               {desktop.map((group, index) => (
@@ -52,12 +55,12 @@ export function InterfaceSettings() {
                       }
                     />
                   </div>
-                  {group.items.length > 1 ? (
+                  {group.items.length > 0 ? (
                     <details>
                       <summary className="text-muted-foreground cursor-pointer py-2 text-sm">
-                        Ordenar accesos de {group.label}
+                        Editar accesos de {group.label}
                       </summary>
-                      <OrderedLinks items={group.items} onChange={setDesktopItems} />
+                      <OrderedLinks items={group.items} {...linkSettings} />
                     </details>
                   ) : null}
                 </li>
@@ -65,7 +68,7 @@ export function InterfaceSettings() {
             </ol>
           )}
           <Button variant="outline" size="sm" onPress={layout.resetDesktop}>
-            Restaurar orden del ordenador
+            Restaurar barra lateral
           </Button>
         </CardContent>
       </Card>
@@ -75,32 +78,55 @@ export function InterfaceSettings() {
 
 function OrderedLinks({
   items,
+  hidden,
   onChange,
+  onVisibilityChange,
 }: {
   items: readonly Destination[]
+  hidden: ReadonlySet<string>
   onChange: (ids: string[]) => void
+  onVisibilityChange: (to: string, visible: boolean) => void
 }) {
   return (
     <ol className="divide-border divide-y">
-      {items.map((item, index) => (
-        <li key={item.to} className="flex items-center justify-between gap-2 py-1 text-sm">
-          <span>{item.label}</span>
-          <OrderButtons
-            label={item.label}
-            index={index}
-            count={items.length}
-            onMove={(direction) =>
-              onChange(
-                moveNavigationItem(
-                  items.map((entry) => entry.to),
-                  index,
-                  direction,
-                ),
-              )
-            }
-          />
-        </li>
-      ))}
+      {items.map((item, index) => {
+        const isHidden = hidden.has(item.to)
+        return (
+          <li key={item.to} className="flex items-center justify-between gap-2 py-1 text-sm">
+            <div className="min-w-0">
+              <span>{item.label}</span>
+              {isHidden ? (
+                <span className="text-muted-foreground block text-xs">En Otros</span>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <IconButton
+                variant="ghost"
+                label={isHidden ? `Mostrar ${item.label}` : `Ocultar ${item.label}`}
+                onPress={() => onVisibilityChange(item.to, isHidden)}
+              >
+                {isHidden ? <EyeSlash aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </IconButton>
+              {items.length > 1 ? (
+                <OrderButtons
+                  label={item.label}
+                  index={index}
+                  count={items.length}
+                  onMove={(direction) =>
+                    onChange(
+                      moveNavigationItem(
+                        items.map((entry) => entry.to),
+                        index,
+                        direction,
+                      ),
+                    )
+                  }
+                />
+              ) : null}
+            </div>
+          </li>
+        )
+      })}
     </ol>
   )
 }

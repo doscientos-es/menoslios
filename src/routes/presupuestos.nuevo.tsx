@@ -3,6 +3,8 @@ import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useEstimateReviews } from '@/features/ai'
 import { requirePermission } from '@/features/auth'
 import { EstimateCreatePage } from '@/features/estimates/ui/estimate-create-page'
+import { EstimateEditorLoading } from '@/features/estimates/ui/estimate-loading'
+import { useTenantData } from '@/shared/store/store'
 import { PageNotFound } from '@/shared/ui/page-states'
 
 export const Route = createFileRoute('/presupuestos/nuevo')({
@@ -17,13 +19,24 @@ export const Route = createFileRoute('/presupuestos/nuevo')({
     format: search.format === 'table' ? ('table' as const) : ('sections' as const),
     purpose: search.purpose === 'work' ? ('work' as const) : ('contract' as const),
   }),
+  pendingComponent: EstimateEditorLoading,
   component: CreateRoute,
 })
 
 function CreateRoute() {
   const search = Route.useSearch()
   const reviews = useEstimateReviews()
+  const { tenant, estimates } = useTenantData()
   const review = search.review ? reviews?.byDraftId(search.review) : undefined
+  if (
+    search.review &&
+    (review?.saved ||
+      estimates.some((item) => item.id === search.review && item.tenantId === tenant.id))
+  ) {
+    return (
+      <Navigate to="/presupuestos/$estimateId" params={{ estimateId: search.review }} replace />
+    )
+  }
   if (search.review && !review) {
     return (
       <PageNotFound
@@ -32,11 +45,6 @@ function CreateRoute() {
         backTo="/presupuestos"
         backLabel="Ver mis presupuestos"
       />
-    )
-  }
-  if (review?.saved) {
-    return (
-      <Navigate to="/presupuestos/$estimateId" params={{ estimateId: review.draftId }} replace />
     )
   }
   return (
