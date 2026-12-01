@@ -1,6 +1,6 @@
 import { Input, toast } from '@doscientos/ui'
 import { FilePdfIcon } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { readSupplierCatalogPdf } from '@/features/ai'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -26,6 +26,7 @@ export function SupplierCatalogImportDialog({
   catalog: readonly CatalogItem[]
   onClose: () => void
 }) {
+  const formId = useId()
   const [file, setFile] = useState<File | null>(null)
   const [rows, setRows] = useState<SupplierReviewRow[]>([])
   const [truncated, setTruncated] = useState(false)
@@ -126,12 +127,16 @@ export function SupplierCatalogImportDialog({
     >
       {!reviewing ? (
         <div className="space-y-2 sm:col-span-2">
-          <label className="border-border bg-muted/40 flex cursor-pointer flex-col gap-3 rounded-xl border border-dashed p-4 text-sm">
+          <label
+            htmlFor={`${formId}-pdf`}
+            className="border-border bg-muted/40 flex cursor-pointer flex-col gap-3 rounded-xl border border-dashed p-4 text-sm"
+          >
             <span className="flex items-center gap-2 font-medium">
               <FilePdfIcon aria-hidden="true" className="size-5" />
               Factura o presupuesto en PDF (hasta 2 MB)
             </span>
             <Input
+              id={`${formId}-pdf`}
               type="file"
               accept=".pdf,application/pdf"
               disabled={reading}
@@ -184,9 +189,13 @@ export function SupplierCatalogImportDialog({
                   </label>
                   {row.selected && !duplicate ? (
                     <div className="mt-2 grid gap-2 pl-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                      <label className="grid gap-1 text-xs font-medium">
+                      <label
+                        htmlFor={`${formId}-unit-${row.id}`}
+                        className="grid gap-1 text-xs font-medium"
+                      >
                         Unidad
                         <Input
+                          id={`${formId}-unit-${row.id}`}
                           aria-label={`Unidad de ${row.name}`}
                           value={row.unit ?? ''}
                           maxLength={formLimits.unit}
@@ -195,9 +204,13 @@ export function SupplierCatalogImportDialog({
                           onChange={(event) => update(row.id, { unit: event.target.value })}
                         />
                       </label>
-                      <label className="grid gap-1 text-xs font-medium">
+                      <label
+                        htmlFor={`${formId}-price-${row.id}`}
+                        className="grid gap-1 text-xs font-medium"
+                      >
                         Precio de venta · €/unidad sin IVA
                         <Input
+                          id={`${formId}-price-${row.id}`}
                           aria-label={`Precio de venta de ${row.name}`}
                           value={row.salePrice}
                           inputMode="decimal"
