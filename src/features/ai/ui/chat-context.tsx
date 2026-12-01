@@ -14,19 +14,27 @@ import {
 } from 'react'
 
 import type { Estimate } from '@/shared/domain/types'
-import { isAppAssetLoadFailure } from '@/shared/lib/app-error-feedback'
-import { useBrowserOnline } from '@/shared/lib/use-browser-online'
+import { AppAssetLoadError, isAppAssetLoadFailure } from '@/shared/lib/app-error-feedback'
+import { browserBuildVersion, tryBrowserPageUpdate } from '@/shared/lib/browser-page-update'
+import { browserOnline, useBrowserOnline } from '@/shared/lib/use-browser-online'
 import { getSaveStatus } from '@/shared/store/store'
 
 import { useAiAccess } from '../application/ai-access'
 import type { ClientProposal, ClientProposalProgress } from '../domain/chat-tools'
+import { consumeChatOpen, rememberChatOpen } from './chat-open-recovery'
 import { createChatPanelLoader } from './chat-panel-loader'
 import { EstimateReviewsProvider } from './estimate-reviews-context'
 
 import './chat-surface.css'
 
+class ChatPanelAssetLoadError extends AppAssetLoadError {}
+
 const loadAiChatPanel = createChatPanelLoader(() =>
-  import('./chat-panel').then((module) => ({ default: module.AiChatPanel })),
+  import('./chat-panel')
+    .then((module) => ({ default: module.AiChatPanel }))
+    .catch((cause: unknown) => {
+      throw isAppAssetLoadFailure(cause) ? new ChatPanelAssetLoadError(cause) : cause
+    }),
 )
 
 function newPanelAttempt(number: number) {
@@ -37,7 +45,7 @@ const narrowChatQuery = '(width < 64rem)'
 
 function warmAssistant() {
   // Skip fetching the engine until the user shows interest. Suspense handles opening/failures.
-  void loadAiChatPanel().catch(() => {})
+  if (browserOnline()) void loadAiChatPanel().catch(() => {})
 }
 
 const launcherPosition = 'fixed right-4 bottom-20 z-40 shadow-lg md:bottom-6'
@@ -94,6 +102,7 @@ function ScopedAiChatProvider({
   blockingDialogOpen = false,
 }: AiChatProviderProps) {
   const access = useAiAccess(tenantId, userId)
+  const scope = `${tenantId}:${userId}`
   const [open, setOpen] = useState(false)
   const [requested, setRequested] = useState(false)
   const [{ Panel, number: attempt }, setAttempt] = useState(() => newPanelAttempt(0))
@@ -123,6 +132,21 @@ function ScopedAiChatProvider({
         else fallbackLauncher.current?.focus()
       })
   }, [])
+
+  useEffect(() => {
+    if (!access.data || blockingDialogOpen) return
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        if (consumeChatOpen(sessionStorage, scope, window.location.pathname)) {
+          setRequested(true)
+          setAssistantOpen(true)
+        }
+      } catch {
+        // Storage is optional; the launcher still works after a manual refresh.
+      }
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [access.data, blockingDialogOpen, scope, setAssistantOpen])
 
   useEffect(() => {
     // The mobile dialog and an application dialog must not trap focus at the same time.
@@ -181,7 +205,12 @@ function ScopedAiChatProvider({
               shown ? (
                 <AiChatPlaceholder
                   mobile={mobile}
-                  failure={{ error, retry: retryPanel, retried: attempt > 0 }}
+                  failure={{
+                    error,
+                    retry: retryPanel,
+                    scope,
+                    canRecoverAutomatically: !blockingDialogOpen && !prompt && !estimate,
+                  }}
                   onClose={() => {
                     retryOnOpen.current = true
                     setAssistantOpen(false)
@@ -224,7 +253,12 @@ function AiChatPlaceholder({
   onClose,
 }: {
   mobile: boolean
-  failure?: { error: unknown; retry: () => void; retried: boolean }
+  failure?: {
+    error: unknown
+    retry: () => void
+    scope: string
+    canRecoverAutomatically: boolean
+  }
   onClose: () => void
 }) {
   const frame = useRef<HTMLElement>(null)
@@ -293,15 +327,71 @@ function AiChatPlaceholder({
 function AiChatOpenError({
   error,
   retry,
-  retried,
+  scope,
+  canRecoverAutomatically,
 }: {
   error: unknown
   retry: () => void
-  retried: boolean
+  scope: string
+  canRecoverAutomatically: boolean
 }) {
   const online = useBrowserOnline()
   const assetFailure = isAppAssetLoadFailure(error)
+  const build = browserBuildVersion()
+  const [checked, setChecked] = useState(false)
   const [saveWarning, setSaveWarning] = useState(false)
+  const canCheck =
+    online &&
+    error instanceof ChatPanelAssetLoadError &&
+    Boolean(build) &&
+    canRecoverAutomatically &&
+    onReadOnlyDashboard()
+  const checking = canCheck && !checked
+
+  function reloadAndReopen() {
+    try {
+      rememberChatOpen(sessionStorage, scope, window.location.pathname)
+    } catch {
+      // Reload still works if browser storage is blocked.
+    }
+    window.location.reload()
+  }
+
+  useEffect(() => {
+    if (!checking) return
+    const controller = new AbortController()
+    let navigationTimeout: number | undefined
+    const finish = () => {
+      if (!controller.signal.aborted) setChecked(true)
+    }
+    void tryBrowserPageUpdate(
+      build,
+      controller.signal,
+      () => browserOnline() && getSaveStatus().state === 'saved' && onReadOnlyDashboard(),
+      () => {
+        rememberChatOpen(sessionStorage, scope, window.location.pathname)
+        window.location.reload()
+      },
+    ).then((started) => {
+      if (controller.signal.aborted) return
+      if (started) navigationTimeout = window.setTimeout(finish, 2500)
+      else finish()
+    })
+    return () => {
+      controller.abort()
+      window.clearTimeout(navigationTimeout)
+    }
+  }, [build, checking, scope])
+
+  if (checking) {
+    return (
+      <div className="p-4">
+        <output className="text-muted-foreground text-sm">
+          Comprobando si Lía necesita actualizarse…
+        </output>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3 p-4">
@@ -310,35 +400,46 @@ function AiChatOpenError({
         <p className="text-muted-foreground">
           {!online
             ? 'Vuelve a conectarte para abrir Lía.'
-            : assetFailure && retried
-              ? 'Si sigue sin cargar, puedes volver a descargar la app.'
-              : assetFailure
-                ? 'No se pudo cargar el panel. Puedes reintentarlo aquí.'
-                : 'Puedes volver a abrir el panel sin salir de esta página.'}
+            : assetFailure
+              ? 'No se pudo descargar el panel. Si tienes cambios en esta página, guárdalos antes de recargar.'
+              : 'Puedes volver a abrir el panel sin salir de esta página.'}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onPress={retry} isDisabled={!online}>
-          Reintentar
-        </Button>
-        {online && assetFailure && retried ? (
+        {assetFailure ? (
           <Button
             type="button"
-            variant="outline"
+            isDisabled={!online}
             onPress={() => {
-              if (getSaveStatus().state === 'saved') window.location.reload()
+              if (getSaveStatus().state === 'saved') reloadAndReopen()
               else setSaveWarning(true)
             }}
           >
-            Recargar la app
+            Recargar y abrir Lía
           </Button>
-        ) : null}
+        ) : (
+          <Button type="button" onPress={retry} isDisabled={!online}>
+            Reintentar
+          </Button>
+        )}
       </div>
       {saveWarning ? (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           Guarda los cambios de esta página antes de recargar.
-        </p>
+        </output>
       ) : null}
     </div>
+  )
+}
+
+// Only the read-only dashboard can update itself. Forms and editors may keep
+// local input outside of the shared save queue.
+function onReadOnlyDashboard() {
+  return (
+    typeof document !== 'undefined' &&
+    window.location.pathname === '/' &&
+    !document.querySelector(
+      '[data-dashboard-editing], dialog[open], [role="dialog"]:not(.ai-chat-surface)',
+    )
   )
 }
