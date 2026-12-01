@@ -1,0 +1,166 @@
+import { milestoneAmounts } from '@/shared/domain/estimate'
+
+export type WorkDraftTarget =
+  | { source: 'milestone'; estimateId: string; milestoneId: string }
+  | { source: 'work_extra'; extraId: string }
+
+export type WorkBillingAction =
+  | { kind: 'review'; draftId: string; totalCents: number; source: WorkDraftTarget['source'] }
+  | { kind: 'prepare'; target: WorkDraftTarget }
+  | { kind: 'blocked'; reason: string }
+
+export type WorkBillingItem = { key: string; label: string; action: WorkBillingAction }
+
+export type WorkBillingCandidate = {
+  id: string
+  title: string
+  clientName: string | null
+  completedAt: string | null
+  items: WorkBillingItem[]
+}
+
+type Draft = { id: string; total_cents: number }
+type Milestone = { id: string; label: string; percent: number; position: number }
+type Extra = {
+  id: string
+  description: string
+  status: string
+  price_cents: number
+  vat_rate: number
+}
+type BillingOrigin = {
+  id: string
+  client_id: string
+  status: string
+  conversion_destination: string
+}
+
+const isBillableAmount = (cents: number) =>
+  Number.isSafeInteger(cents) && cents > 0 && cents <= 9_000_000_000_000_000
+
+export function classifyWorkBilling(input: {
+  clientId: string
+  originEstimateId: string | null
+  origin: BillingOrigin | undefined
+  agreedTotal: number | undefined
+  milestones: readonly Milestone[]
+  extras: readonly Extra[]
+  approvedExtraIds: ReadonlySet<string>
+  milestoneDrafts: ReadonlyMap<string, Draft>
+  extraDrafts: ReadonlyMap<string, Draft>
+  billedMilestones: ReadonlySet<string>
+  billedExtras: ReadonlySet<string>
+  hasUnallocatedInvoice: boolean
+}): WorkBillingItem[] {
+  const {
+    clientId,
+    originEstimateId,
+    origin,
+    agreedTotal,
+    milestones,
+    extras,
+    approvedExtraIds,
+    milestoneDrafts,
+    extraDrafts,
+    billedMilestones,
+    billedExtras,
+    hasUnallocatedInvoice,
+  } = input
+  const items: WorkBillingItem[] = []
+  function baseBlock(reason: string) {
+    items.push({ key: 'work', label: 'Trabajo', action: { kind: 'blocked', reason } })
+  }
+
+  if (!originEstimateId) {
+    baseBlock('Sin presupuesto aceptado vinculado. Comprueba el importe acordado con el cliente.')
+  } else if (!origin || origin.id !== originEstimateId || origin.client_id !== clientId) {
+    baseBlock('No se pudo verificar el presupuesto y el cliente de origen.')
+  } else if (hasUnallocatedInvoice) {
+    baseBlock('Ya hay una factura del presupuesto sin hito asociado. Comprueba qué cubre.')
+  } else if (origin.status !== 'accepted') {
+    baseBlock('El presupuesto vinculado no figura como aceptado.')
+  } else if (origin.conversion_destination !== 'work') {
+    baseBlock('El acuerdo se factura por periodo. Revisa los periodos del contrato.')
+  } else if (!milestones.length) {
+    baseBlock('El presupuesto no tiene plazos de pago facturables.')
+  } else {
+    const ordered = [...milestones].sort(
+      (left, right) => left.position - right.position || left.id.localeCompare(right.id),
+    )
+    const remaining = ordered.filter(({ id, percent }) => percent > 0 && !billedMilestones.has(id))
+    const completePaymentPlan =
+      ordered.every(({ percent }) => Number.isFinite(percent) && percent >= 0 && percent <= 100) &&
+      ordered.reduce((total, { percent }) => total + Math.round(percent * 100), 0) === 10_000
+    // Existing drafts already have the exact database amount. Reuse shared split
+    // only to determine whether there is payable value on a published full plan.
+    const priced =
+      agreedTotal !== undefined && isBillableAmount(agreedTotal) && completePaymentPlan
+        ? new Map(
+            milestoneAmounts(ordered, agreedTotal).map(({ id, amountCents }) => [id, amountCents]),
+          )
+        : undefined
+    for (const { id, label } of remaining) {
+      const draft = milestoneDrafts.get(id)
+      const amount = priced?.get(id)
+      if (!draft && amount === 0) continue
+      items.push({
+        key: id,
+        label: label || 'Hito de pago',
+        action: draft
+          ? {
+              kind: 'review',
+              source: 'milestone',
+              draftId: draft.id,
+              totalCents: draft.total_cents,
+            }
+          : amount !== undefined && isBillableAmount(amount)
+            ? {
+                kind: 'prepare',
+                target: { source: 'milestone', estimateId: originEstimateId, milestoneId: id },
+              }
+            : {
+                kind: 'blocked',
+                reason: completePaymentPlan
+                  ? 'No se pudo confirmar el importe publicado de este hito.'
+                  : 'El reparto de pagos del presupuesto está incompleto.',
+              },
+      })
+    }
+    if (!ordered.some(({ percent }) => percent > 0)) {
+      baseBlock('El presupuesto no tiene plazos de pago con importe asociado.')
+    }
+  }
+
+  for (const extra of extras) {
+    if (billedExtras.has(extra.id) || extra.status === 'rejected') continue
+    const draft = extraDrafts.get(extra.id)
+    const allowed = extra.status === 'approved' && approvedExtraIds.has(extra.id)
+    const gross = extra.price_cents + Math.round((extra.price_cents * extra.vat_rate) / 100)
+    items.push({
+      key: extra.id,
+      label: extra.description || 'Extra del trabajo',
+      action: !allowed
+        ? { kind: 'blocked', reason: 'Falta la aprobación registrada del extra.' }
+        : draft
+          ? {
+              kind: 'review',
+              source: 'work_extra',
+              draftId: draft.id,
+              totalCents: draft.total_cents,
+            }
+          : isBillableAmount(gross)
+            ? { kind: 'prepare', target: { source: 'work_extra', extraId: extra.id } }
+            : { kind: 'blocked', reason: 'El extra no tiene un importe facturable válido.' },
+    })
+  }
+  return items
+}
+
+export function workBillingReason(action: WorkBillingAction): string {
+  if (action.kind === 'blocked') return action.reason
+  const origin =
+    (action.kind === 'review' ? action.source : action.target.source) === 'milestone'
+      ? 'Hito de un presupuesto aceptado'
+      : 'Extra con aprobación registrada'
+  return `${origin}. ${action.kind === 'review' ? 'Borrador disponible.' : 'Se puede preparar el borrador.'}`
+}

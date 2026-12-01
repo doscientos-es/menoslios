@@ -164,6 +164,7 @@ export function createChatHandler(dependencies: Dependencies) {
                       'text',
                       'step-start',
                       'tool-buscar',
+                      'tool-mostrar_trabajos_por_facturar',
                       'tool-proponer_cliente',
                       'tool-proponer_edicion_cliente',
                       'tool-proponer_stock',

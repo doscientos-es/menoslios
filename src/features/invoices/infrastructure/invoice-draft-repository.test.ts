@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { issueInvoiceDraft, listOpenInvoiceDrafts } from './invoice-draft-repository'
+import {
+  issueInvoiceDraft,
+  listOpenInvoiceDrafts,
+  loadOpenInvoiceDraft,
+} from './invoice-draft-repository'
 
 const fetch = vi.hoisted(() => vi.fn<typeof globalThis.fetch>())
 vi.mock('@/shared/lib/supabase/client', async () => {
@@ -30,6 +34,21 @@ function getRequest() {
 
 describe('invoice draft repository', () => {
   beforeEach(() => fetch.mockReset())
+
+  it('only opens the exact open draft in the selected tenant and does not write', async () => {
+    fetch.mockResolvedValueOnce(Response.json([{ ...row, dueDate: null }]))
+    await expect(loadOpenInvoiceDraft('milestone', row.tenantId, row.id)).resolves.toEqual({
+      ...row,
+      source: 'milestone',
+      dueDate: '',
+    })
+    const request = getRequest()
+    const url = new URL(request.url)
+    expect(request.method).toBe('GET')
+    expect(url.searchParams.get('id')).toBe('eq.draft-1')
+    expect(url.searchParams.get('tenant_id')).toBe('eq.tenant-1')
+    expect(url.searchParams.get('status')).toBe('eq.draft')
+  })
 
   it.each([
     ['milestone', 'estimate_id'],
