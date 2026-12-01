@@ -1,6 +1,73 @@
 {
   "releases": [
     {
+      "version": "0.0.78",
+      "date": "2026-12-01",
+      "title": "v0.0.78",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Importa materiales de un PDF de OBRAMAT (DEV-163)",
+            "Permite artículos sin precio y pide el importe en la partida (DEV-164)",
+            "Permite artículos sin precio y pide el importe en la partida (DEV-164)",
+            "Importa materiales de un PDF de OBRAMAT (DEV-163)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Permite importar materiales sin precio de venta (DEV-163)",
+            "Enlaza las etiquetas de la importación PDF (DEV-163)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "c2cd60b969fc508c08a44014c1c22c3102e1c023",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Importa materiales de un PDF de OBRAMAT (DEV-163)"
+        },
+        {
+          "sha": "f4d7cd9d7b9e491e7af1e7d0a8464a6773f9d404",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite artículos sin precio y pide el importe en la partida (DEV-164)"
+        },
+        {
+          "sha": "ce99af1fb86e956453c39e84de193584328bab3b",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite importar materiales sin precio de venta (DEV-163)"
+        },
+        {
+          "sha": "e75734916cc777c3d100c5b5fe30ba10f40a54ac",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite artículos sin precio y pide el importe en la partida (DEV-164)"
+        },
+        {
+          "sha": "79cfde11f75784378601bb32ed1e972246bea0c5",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Enlaza las etiquetas de la importación PDF (DEV-163)"
+        },
+        {
+          "sha": "2d1ec0634e61eec41c80c797cac20432aee6e07d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Importa materiales de un PDF de OBRAMAT (DEV-163)"
+        }
+      ]
+    },
+    {
       "version": "0.0.77",
       "date": "2026-12-01",
       "title": "v0.0.77",

@@ -2,6 +2,20 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.78
+
+### Nuevas funciones
+
+- Importa materiales de un PDF de OBRAMAT (DEV-163)
+- Permite artículos sin precio y pide el importe en la partida (DEV-164)
+- Permite artículos sin precio y pide el importe en la partida (DEV-164)
+- Importa materiales de un PDF de OBRAMAT (DEV-163)
+
+### Correcciones
+
+- Permite importar materiales sin precio de venta (DEV-163)
+- Enlaza las etiquetas de la importación PDF (DEV-163)
+
 ## 2026-12-01 — v0.0.77
 
 ### Nuevas funciones
