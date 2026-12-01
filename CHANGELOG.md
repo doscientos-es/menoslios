@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.86
+
+### Nuevas funciones
+
+- Add new iso.svg image asset
+
 ## 2026-12-01 — v0.0.85
 
 ### Nuevas funciones
