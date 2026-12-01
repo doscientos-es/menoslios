@@ -47,7 +47,8 @@ describe('ordinary subscription issuance and access', () => {
       'supabase/tests/fixtures/ordinary-subscription-invoices.sql',
       'supabase/migrations/20261118213552_subscription_invoice_handoff.sql',
       'supabase/migrations/20261122220110_platform_invoice_issuer.sql',
-      'supabase/migrations/20261130114916_ordinary_subscription_invoices.sql',
+      'supabase/migrations/20261201095600_subscription_declared_territory.sql',
+      'supabase/migrations/20261201215000_ordinary_subscription_invoices.sql',
     ]) {
       await db.exec(await sql(path))
     }
@@ -57,7 +58,7 @@ describe('ordinary subscription issuance and access', () => {
       [tenant, owner, member],
     )
     await db.query(
-      "insert into public.subscription_billing_profiles values ($1,'Empresa de prueba','B87654321','Calle Cliente','08001','Barcelona','Barcelona','cliente@example.test')",
+      "insert into public.subscription_billing_profiles values ($1,'Empresa de prueba','B87654321','Calle Cliente','08001','Barcelona','Barcelona','cliente@example.test','mainland')",
       [tenant],
     )
   })
@@ -86,6 +87,12 @@ describe('ordinary subscription issuance and access', () => {
       'select payment_id from public.claim_subscription_invoice_handoff()',
     )
     expect(legacy.rows).toEqual([{ payment_id: id(1) }])
+    expect(
+      await one(
+        "select recipient ? 'declared_territory' result from app_private.subscription_invoice_handoffs where payment_id = $1",
+        [id(1)],
+      ),
+    ).toBe(false)
     expect(
       (await db.query('select payment_id from public.claim_subscription_invoice_handoff()')).rows,
     ).toHaveLength(0)

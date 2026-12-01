@@ -85,7 +85,7 @@ begin
       using errcode = '22023';
   end if;
   insert into app_private.subscription_invoice_handoffs(payment_id, recipient, ordinary_issuer)
-  select new.id, to_jsonb(profile) - 'tenant_id',
+  select new.id, to_jsonb(profile) - 'tenant_id' - 'declared_territory',
          case when enabled then issuer_snapshot - 'corrective_series' end
     from public.subscription_billing_profiles profile where profile.tenant_id = new.tenant_id;
   return new;

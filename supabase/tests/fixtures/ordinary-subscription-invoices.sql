@@ -20,3 +20,11 @@ create table public.billing_payments (
   net_cents integer, amount_cents integer, vat_percent integer
 );
 create function cron.schedule(name text, schedule text, command text) returns integer language sql as $$ select 1 $$;
+
+-- Existing prerequisites of the territory declaration migration; tax calculation is
+-- tested independently. The invoice test executes the real trigger migrations in order.
+create table app_private.subscription_tax_overrides (
+  tenant_id uuid primary key, postal_code text not null, territory text
+);
+create function app_private.spanish_subscription_territory(text) returns text
+language sql immutable as $$ select 'mainland'::text $$;
