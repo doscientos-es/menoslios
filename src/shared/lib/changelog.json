@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.80",
+      "date": "2026-12-01",
+      "title": "v0.0.80",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Agrupa en Otros los módulos ocultos de la barra lateral (DEV-167) (#148)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Amplía a 30 segundos el audio de Lía (#147)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "fee07ff701b70d6a910f09ed66cc866b55df1846",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Agrupa en Otros los módulos ocultos de la barra lateral (DEV-167) (#148)"
+        },
+        {
+          "sha": "97455f33339739b41e0e84dca778b94d9bb25233",
+          "type": "fix",
+          "scope": "DEV-166",
+          "breaking": false,
+          "description": "Amplía a 30 segundos el audio de Lía (#147)"
+        }
+      ]
+    },
+    {
       "version": "0.0.79",
       "date": "2026-12-01",
       "title": "v0.0.79",

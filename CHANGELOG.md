@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-01 — v0.0.80
+
+### Nuevas funciones
+
+- Agrupa en Otros los módulos ocultos de la barra lateral (DEV-167) (#148)
+
+### Correcciones
+
+- Amplía a 30 segundos el audio de Lía (#147)
+
 ## 2026-12-01 — v0.0.79
 
 ### Nuevas funciones
