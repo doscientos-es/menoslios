@@ -149,6 +149,6 @@
     width: 100%;
   }
   .worker-day-picker {
-    flex: 1 1 100%;
+    flex: 1 1 11rem;
   }
 }

@@ -142,6 +142,15 @@ afterEach(() => {
 })
 
 describe('navegación por días', () => {
+  it('uses the workspace title and a single selected view separate from the date controls', () => {
+    const html = renderToStaticMarkup(<MyDayPage />)
+    expect(html).toContain('<div class="workspace-page-heading"><h1>Mi jornada</h1></div>')
+    expect(html).toContain('<fieldset class="workspace-view-switcher">')
+    expect(html).toMatch(/aria-pressed="true">Día<\/button>/)
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(html.indexOf('</fieldset>')).toBeLessThan(html.indexOf('type="date"'))
+  })
+
   it('opens the linked assigned visit on its day, including a collapsed contract group', () => {
     mocks.visits = [{ ...visit, contract_id: 'contract', contract_title: 'Oficina' }]
     const html = renderToStaticMarkup(

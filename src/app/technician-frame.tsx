@@ -21,6 +21,7 @@ import { GlobalSearch, recentSectionScope, type SearchMode } from '@/features/gl
 import { NavigationLayoutContext, useNavigationLayout } from '@/features/interface-preferences'
 import { platformAccessQuery } from '@/features/superadmin'
 import { brand } from '@/shared/lib/brand'
+import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
 import { MobileBrandLink, SidebarLink, type NavItem } from './frame-navigation'
 import { MobileNavigation } from './mobile-navigation'
@@ -50,6 +51,8 @@ export function UserFrame({ children }: { children: ReactNode }) {
   const company = session?.companies.find((item) => item.id === session.tenantId)
   const userName = session?.fullName || session?.email || 'Usuario'
   const [searchMode, setSearchMode] = useState<SearchMode>(null)
+  const [headingTarget, setHeadingTarget] = useState<HTMLDivElement | null>(null)
+  const [tabsTarget, setTabsTarget] = useState<HTMLDivElement | null>(null)
   const navigationLayout = useNavigationLayout({
     tenantId: session?.tenantId ?? '',
     userId: session?.userId ?? '',
@@ -160,6 +163,10 @@ export function UserFrame({ children }: { children: ReactNode }) {
             }))}
           />
         </div>
+        <div className="workspace-topbar user-frame__topbar">
+          <div ref={setHeadingTarget} className="workspace-topbar__heading" />
+          <div ref={setTabsTarget} className="workspace-topbar__tabs" />
+        </div>
         <AppShellContent
           id="main-content"
           size="full"
@@ -172,9 +179,11 @@ export function UserFrame({ children }: { children: ReactNode }) {
           tabIndex={0}
         >
           <div className="user-frame__page">
-            <NavigationLayoutContext.Provider value={navigationLayout}>
-              {children}
-            </NavigationLayoutContext.Provider>
+            <WorkspaceChromeContext.Provider value={{ heading: headingTarget, tabs: tabsTarget }}>
+              <NavigationLayoutContext.Provider value={navigationLayout}>
+                {children}
+              </NavigationLayoutContext.Provider>
+            </WorkspaceChromeContext.Provider>
           </div>
         </AppShellContent>
       </AppShellMain>

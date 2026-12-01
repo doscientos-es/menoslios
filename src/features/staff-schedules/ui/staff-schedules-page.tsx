@@ -16,6 +16,7 @@ import { CalendarDetailsDialog } from '@/shared/ui/calendar-details-dialog'
 import { CalendarToolbar } from '@/shared/ui/calendar-toolbar'
 import { EventCalendar } from '@/shared/ui/event-calendar'
 import { WorkerLoading, WorkerState } from '@/shared/ui/worker-state'
+import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import {
   staffAbsencesQuery,
@@ -163,26 +164,31 @@ function ScheduleView({
     }
   }
 
+  const editAction =
+    admin && scopeIds?.length === 1 && people[0] && !loading && !failed ? (
+      <Button
+        className="mt-3"
+        variant="outline"
+        onPress={() => setEditingId(people[0]?.userId ?? null)}
+      >
+        Editar horario
+      </Button>
+    ) : null
+
   return (
     <div className={admin ? 'space-y-5' : 'worker-page staff-schedule-page space-y-6'}>
-      <header className={admin || embedded ? undefined : 'worker-hero'}>
-        {embedded ? (
-          <h2 className="sr-only">{title ?? 'Horarios'}</h2>
-        ) : (
-          <h1 className={admin ? 'text-xl font-semibold' : 'worker-title'}>
-            {title ?? (admin ? 'Horarios del equipo' : 'Mi horario')}
-          </h1>
-        )}
-        {admin && scopeIds?.length === 1 && people[0] && !loading && !failed ? (
-          <Button
-            className="mt-3"
-            variant="outline"
-            onPress={() => setEditingId(people[0]?.userId ?? null)}
-          >
-            Editar horario
-          </Button>
-        ) : null}
-      </header>
+      {embedded || admin ? (
+        <header>
+          {embedded ? (
+            <h2 className="sr-only">{title ?? 'Horarios'}</h2>
+          ) : (
+            <h1 className="text-xl font-semibold">{title ?? 'Horarios del equipo'}</h1>
+          )}
+          {editAction}
+        </header>
+      ) : (
+        <WorkspacePageHeading title={title ?? 'Mi horario'} />
+      )}
       {colors.isError ? (
         <output className="text-muted-foreground text-sm">
           No se pudieron cargar los colores personalizados; se muestran colores automáticos.
