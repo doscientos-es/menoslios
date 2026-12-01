@@ -3,13 +3,19 @@ import { ArrowUpRight, FileText, MagnifyingGlass, Package, Question } from '@pho
 import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 
-type Credits = { monthly_limit: number; monthly_used: number; extra_remaining: number }
+import type { AiCredits } from '../application/ai-access'
+
+const renewalDate = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'Europe/Madrid',
+})
 
 export function ChatCredits({
   credits,
   error,
 }: {
-  credits: Credits | null | undefined
+  credits: AiCredits | null | undefined
   error: boolean
 }) {
   const remaining = credits ? Math.max(0, credits.monthly_limit - credits.monthly_used) : 0
@@ -31,6 +37,14 @@ export function ChatCredits({
             value={Math.min(remaining, Math.max(1, credits.monthly_limit))}
             className="bg-muted [&::-moz-progress-bar]:bg-primary/70 [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary/70 mt-1.5 block h-1 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
           />
+          {credits.renews_at ? (
+            <p className="text-muted-foreground mt-1 text-xs">
+              Se renueva el{' '}
+              <time dateTime={credits.renews_at}>
+                {renewalDate.format(new Date(credits.renews_at))}
+              </time>
+            </p>
+          ) : null}
         </div>
       ) : (
         <span className="text-muted-foreground flex-1 text-xs">
