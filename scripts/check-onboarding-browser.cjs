@@ -11,8 +11,20 @@ const {
   validCalSignature,
 } = require('../supabase/functions/_shared/onboarding-cal.ts')
 const origin = 'http://127.0.0.1:4179'
-const sandbox = process.env.REDSYS_BROWSER_TEST === '1'
-const sandboxOrder = '1234ABCD1234'
+const { firstPaymentForm, newMerchantOrder } = require('../supabase/functions/_shared/redsys.ts')
+const realSandbox = process.env.REDSYS_ONBOARDING_SANDBOX === '1'
+const sandbox = realSandbox || process.env.REDSYS_BROWSER_TEST === '1'
+const sandboxOrder = realSandbox ? newMerchantOrder() : '1234ABCD1234'
+const fixtureSupabaseOrigin = 'http://localhost:54399'
+const sandboxCheckout = 'https://sis-t.redsys.es:25443/sis/realizarPago'
+// Public Redsys sandbox fixture; never sourced from the environment or production config.
+const sandboxConfig = {
+  currency: '978',
+  environment: 'test',
+  merchantCode: '999008881',
+  terminal: '01',
+  secretKey: 'sq7HjrUOBfKmC576ILgskD5srU870gJ7',
+}
 let tenant
 const user = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -78,7 +90,10 @@ const products = [
       : {}),
   })
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 860 } })
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 860 },
+      serviceWorkers: 'block',
+    })
     await context.addInitScript((s) => {
       if (!localStorage.getItem('sb-localhost-auth-token'))
         localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s))
@@ -86,6 +101,8 @@ const products = [
     let courtesy = false
     let showcase = false
     let paymentAttempts = 0
+    let sandboxForm
+    let sandboxResult
     const settlePayment = async (success) => {
       await db.query(
         "update public.billing_payments set status=$1 where tenant_id=$2 and status='pending'",
@@ -121,13 +138,50 @@ const products = [
       if (url.origin === origin) return route.continue()
       if (url.origin === 'https://cal.eu')
         return route.fulfill({ contentType: 'text/html', body: '<h1>Agenda simulada</h1>' })
-      if (sandbox && url.hostname === 'sis-t.redsys.es' && path === '/sis/realizarPago') {
+      if (realSandbox && url.href === sandboxCheckout) {
+        try {
+          assert.equal(request.method(), 'POST')
+          assert.equal(request.isNavigationRequest(), true)
+          assert.ok(sandboxForm)
+          const fields = new URLSearchParams(request.postData())
+          assert.equal([...fields].length, 3)
+          assert.deepEqual(Object.fromEntries(fields), {
+            Ds_SignatureVersion: sandboxForm.signatureVersion,
+            Ds_MerchantParameters: sandboxForm.merchantParameters,
+            Ds_Signature: sandboxForm.signature,
+          })
+          // Forward only the three known, signed form fields, with no redirects.
+          const response = await fetch(sandboxCheckout, {
+            method: 'POST',
+            body: fields,
+            redirect: 'error',
+            signal: AbortSignal.timeout(30_000),
+          })
+          assert.equal(response.status, 200, 'El TPV de pruebas no devolvió HTTP 200')
+          const body = Buffer.from(await response.arrayBuffer())
+          assert.match(body.toString('latin1'), /name=["']formTarjeta["']/i)
+          sandboxResult = { status: response.status }
+          // The provider page is observed, not operated: disallow all form submissions and scripts.
+          return route.fulfill({
+            status: response.status,
+            contentType: response.headers.get('content-type') || 'text/html',
+            headers: {
+              'content-security-policy': "default-src 'none'; form-action 'none'; base-uri 'none'",
+            },
+            body,
+          })
+        } catch (error) {
+          sandboxResult = { error }
+          return route.abort()
+        }
+      }
+      if (sandbox && url.href === sandboxCheckout) {
         return route.fulfill({
           status: 303,
           headers: { location: origin + '/bienvenida?pago=prueba' },
         })
       }
-      if (url.hostname !== 'localhost') return route.abort()
+      if (url.origin !== fixtureSupabaseOrigin) return route.abort()
       if (request.method() === 'OPTIONS') return json({})
       // The stub returns its short fixture page only once, like PostgREST.
       if (Number(url.searchParams.get('offset') ?? 0) > 0) return json([])
@@ -192,19 +246,36 @@ const products = [
           assert.equal(input.action, 'onboarding-sandbox-checkout')
           assert.equal(input.total, 81675)
           assert.deepEqual(input.modules.sort(), ['ai', 'workers'])
-          await value('select public.reserve_redsys_onboarding_test($1,$2,$3,$4,$5,$6,$7)', [
-            tenant,
-            user.id,
-            sandboxOrder,
-            input.interval,
-            input.seats,
-            input.total,
-            input.modules,
-          ])
+          const amountCents = await value(
+            'select public.reserve_redsys_onboarding_test($1,$2,$3,$4,$5,$6,$7)',
+            [
+              tenant,
+              user.id,
+              sandboxOrder,
+              input.interval,
+              input.seats,
+              input.total,
+              input.modules,
+            ],
+          )
           ++paymentAttempts
+          if (realSandbox) {
+            assert.equal(amountCents, input.total)
+            sandboxForm = firstPaymentForm({
+              config: sandboxConfig,
+              order: sandboxOrder,
+              amountCents,
+              notifyUrl: fixtureSupabaseOrigin + '/sandbox-callback-not-public',
+              okUrl: origin + '/bienvenida?pago=prueba',
+              koUrl: origin + '/bienvenida?pago=prueba',
+              requestReference: false,
+            })
+            assert.equal(sandboxForm.url, sandboxCheckout)
+            return json({ form: sandboxForm })
+          }
           return json({
             form: {
-              url: 'https://sis-t.redsys.es:25443/sis/realizarPago',
+              url: sandboxCheckout,
               signatureVersion: 'HMAC_SHA512_V2',
               merchantParameters: 'fixture',
               signature: 'fixture',
@@ -330,6 +401,31 @@ const products = [
         .getByRole('checkbox', { name: 'Confirmo la selección y quiero probar el pago.' })
         .check()
       await page.getByRole('button', { name: 'Pagar en Redsys de prueba' }).click()
+      if (realSandbox) {
+        try {
+          await page.waitForURL(sandboxCheckout, { timeout: 40_000, waitUntil: 'domcontentloaded' })
+          await page.locator('form[name="formTarjeta"] #card-number').waitFor({ state: 'attached' })
+        } catch (error) {
+          throw sandboxResult?.error || error
+        }
+        assert.equal(paymentAttempts, 1)
+        assert.equal(sandboxResult?.status, 200)
+        assert.equal(
+          await value('select public.redsys_onboarding_test_status($1,$2)', [tenant, user.id]),
+          'pending',
+        )
+        assert.equal(await value('select public.tenant_can_write($1)', [tenant]), false)
+        assert.equal(
+          await value('select count(*)::integer from public.billing_payments where tenant_id=$1', [
+            tenant,
+          ]),
+          0,
+        )
+        process.stdout.write(
+          'PASS: alta local → formulario oficial del TPV de pruebas (816,75 €), sin tarjeta ni activación.\n',
+        )
+        return
+      }
       await page.getByRole('heading', { name: 'Comprobando el pago de prueba' }).waitFor()
       assert.equal(paymentAttempts, 1)
       assert.equal(await page.getByText('Pago de prueba confirmado').count(), 0)

@@ -101,6 +101,29 @@ que emite la empresa.
   Con `FISCAL_BROWSER_TEST=1` comprueba solo la elección, el bloqueo y la corrección
   del territorio hasta el paso de confirmación de pago simulado.
 
+### Abrir el TPV real de pruebas desde el alta local
+
+Con el mismo Vite y las variables ficticias anteriores, ejecuta:
+
+```sh
+REDSYS_ONBOARDING_SANDBOX=1 node scripts/check-onboarding-browser.cjs
+```
+
+El clic en **Pagar en Redsys de prueba** del alta de Menos Líos reserva los 816,75 € de la
+selección ficticia en PGlite, genera el formulario con el comercio genérico de
+pruebas publicado por Redsys y envía el POST real solo a
+`https://sis-t.redsys.es:25443/sis/realizarPago`. Si la red usa un proxy de
+salida y tu Node lo admite, ejecuta también con `NODE_USE_ENV_PROXY=1`.
+
+La comprobación se detiene en la pantalla de tarjeta: no introduce tarjeta,
+no abre la agenda ni simula en esta modalidad un resultado del proveedor.
+El intento sigue pendiente en la tabla de pruebas, no se escribe un pago real, los módulos no se activan y no se usa ningún Supabase,
+Backoffice o cuenta real. El aviso del proveedor requiere su propio receptor
+HTTPS aislado; no uses el webhook de producción. Sin
+`REDSYS_ONBOARDING_SANDBOX=1`, la prueba no conecta con Redsys. Con `REDSYS_BROWSER_TEST=1` puedes
+simular el resultado del sandbox aislado; sin ninguno de los dos modos se
+prueba el flujo simulado completo de pago y cita.
+
 ## Menoslios: alta CRM y contexto para Gerard
 
 El alta confirmada de una empresa nueva genera un trabajo persistente de tipo
