@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.99",
+      "date": "2026-12-02",
+      "title": "v0.0.99",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Preserve cancellation for legacy MCP (#168)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "3864e43c540323e678a2b7d20568a672bb2fb4c0",
+          "type": "fix",
+          "scope": "billing",
+          "breaking": false,
+          "description": "Preserve cancellation for legacy MCP (#168)"
+        }
+      ]
+    },
+    {
       "version": "0.0.98",
       "date": "2026-12-02",
       "title": "v0.0.98",

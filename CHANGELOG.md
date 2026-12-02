@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.99
+
+### Correcciones
+
+- Preserve cancellation for legacy MCP (#168)
+
 ## 2026-12-02 — v0.0.98
 
 ### Nuevas funciones
