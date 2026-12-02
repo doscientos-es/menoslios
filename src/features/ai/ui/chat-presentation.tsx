@@ -16,6 +16,8 @@ import ReactMarkdown from 'react-markdown'
 import type { AiCredits } from '../application/ai-access'
 import type { PlanStep } from '../application/chat-plan'
 
+import './chat-enter.css'
+
 const renewalDate = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
   month: 'long',
@@ -239,12 +241,48 @@ export function ChatWelcome({
   )
 }
 
-export function ChatActivity({ children }: { children: ReactNode }) {
+/**
+ * What the assistant is doing now, under the lookups it already finished in this request.
+ * When the wait is long it says so and offers to stop.
+ */
+export function ChatActivity({
+  children,
+  steps = [],
+  slow = false,
+  onStop,
+}: {
+  children: ReactNode
+  steps?: readonly { id: string; label: string }[]
+  slow?: boolean
+  onStop?: () => void
+}) {
   return (
-    <output className="text-muted-foreground flex items-center gap-2 py-1 text-xs">
-      <Spinner aria-hidden="true" size="sm" speed="slow" className="text-primary" />
-      <span>{children}</span>
-    </output>
+    <div className="ai-chat-enter text-muted-foreground space-y-1 py-1 text-xs">
+      {steps.length ? (
+        <ul className="space-y-1">
+          {steps.map((step) => (
+            <li key={step.id} className="flex items-center gap-2">
+              <CheckCircle aria-hidden="true" weight="fill" className="text-primary size-4" />
+              <span>{step.label}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <output className="flex items-center gap-2">
+        <Spinner aria-hidden="true" size="sm" speed="slow" className="text-primary" />
+        <span>{children}</span>
+      </output>
+      {slow ? (
+        <p className="flex flex-wrap items-center gap-1">
+          Tarda más de lo normal.
+          {onStop ? (
+            <Button type="button" variant="ghost" size="sm" onPress={onStop}>
+              Parar
+            </Button>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -281,7 +319,7 @@ export function ChatMessage({
 
 export function ChatProposal({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-primary/25 bg-muted/35 min-w-0 overflow-hidden rounded-r-xl border-l-2 text-sm">
+    <section className="ai-chat-enter border-primary/25 bg-muted/35 min-w-0 overflow-hidden rounded-r-xl border-l-2 text-sm">
       <div className="px-4 pt-3">
         <h3 className="min-w-0 font-semibold break-words">{title}</h3>
       </div>

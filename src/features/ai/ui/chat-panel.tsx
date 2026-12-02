@@ -19,6 +19,7 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { newId, useTenantData } from '@/shared/store/store'
 
 import { useAiAccess, useAiCredits } from '../application/ai-access'
+import { chatActivity } from '../application/chat-activity'
 import { chatFailure } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { chatPlan } from '../application/chat-plan'
@@ -67,6 +68,7 @@ import { RecordProposal } from './record-proposal'
 import { useAssistantAutoSave } from './use-assistant-autosave'
 import { useChatPanelBehavior } from './use-chat-panel-behavior'
 import { useChatScroll } from './use-chat-scroll'
+import { useSlowWait } from './use-slow-wait'
 
 export function AiChatPanel({
   open,
@@ -314,13 +316,8 @@ export function AiChatPanel({
     latestMessage !== undefined && Boolean(proposalNotes.get(latestMessage.id)?.length)
   const searchFallbacks = emptySearchFallbacks(chat.messages, busy)
   const emptyInventory = emptyInventorySearches(chat.messages, busy)
-  const currentTool =
-    latestMessage?.role === 'assistant'
-      ? latestMessage.parts.find((part) => 'state' in part && part.state === 'input-streaming')
-      : undefined
-  const searching = chat.messages
-    .at(-1)
-    ?.parts.some((part) => part.type === 'tool-buscar' && part.state !== 'output-available')
+  const activity = useMemo(() => chatActivity(chat.messages), [chat.messages])
+  const slowWait = useSlowWait(busy, activity.label)
   // Recomputed only when something it reads changes, not on every streamed chunk of a reply.
   const savedEstimateIds = estimateReviews?.completedToolIds
   const plan = useMemo(
@@ -337,36 +334,6 @@ export function AiChatPanel({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [chat.messages, undoneClients, undoneDrafts, savedEstimateIds],
   )
-  const lastUser = [...chat.messages].reverse().find((message) => message.role === 'user')
-  const pendingImages =
-    lastUser?.parts.filter((part) => part.type === 'file' && part.mediaType === 'image/jpeg')
-      .length ?? 0
-  const pendingAudio = lastUser?.parts.some(
-    (part) => part.type === 'file' && part.mediaType === 'audio/wav',
-  )
-  const hasStreamingText =
-    latestMessage?.role === 'assistant' &&
-    latestMessage.parts.some(
-      (part) => part.type === 'text' && part.state === 'streaming' && part.text.length > 0,
-    )
-  const activity = searching
-    ? 'Buscando en Menos Líos…'
-    : currentTool?.type === 'tool-proponer_cliente'
-      ? 'Preparando los datos del cliente…'
-      : currentTool?.type === 'tool-proponer_materiales' ||
-          currentTool?.type === 'tool-proponer_referencia_catalogo' ||
-          currentTool?.type === 'tool-proponer_precios_catalogo'
-        ? 'Preparando la propuesta del catálogo…'
-        : currentTool?.type === 'tool-proponer_partidas' ||
-            currentTool?.type === 'tool-proponer_presupuesto'
-          ? 'Preparando las partidas…'
-          : pendingAudio && !hasStreamingText
-            ? 'Procesando el audio…'
-            : pendingImages && !hasStreamingText
-              ? pendingImages === 1
-                ? 'Analizando la foto…'
-                : `Analizando ${pendingImages} fotos…`
-              : 'Preparando respuesta…'
   const { messages, setMessages, clearError, sendMessage } = chat
   useEffect(() => {
     // A client saved from the review form or directly by the assistant resumes the request once.
@@ -1118,8 +1085,10 @@ export function AiChatPanel({
               </div>
             ))}
             <ChatPlan steps={plan} />
-            {busy && (searching || currentTool || (!hasStreamingText && !latestHasEstimateCard)) ? (
-              <ChatActivity>{activity}</ChatActivity>
+            {busy && (activity.inTool || (!activity.streamingText && !latestHasEstimateCard)) ? (
+              <ChatActivity steps={activity.done} slow={slowWait} onStop={() => void stop()}>
+                {activity.label}
+              </ChatActivity>
             ) : null}
             {failure ? (
               <div className="border-destructive/25 bg-destructive/5 flex items-start gap-2 rounded-xl border p-3">

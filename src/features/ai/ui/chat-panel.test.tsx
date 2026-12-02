@@ -394,7 +394,7 @@ it('shows when a real search is running', () => {
       ],
     },
   ]
-  expect(render().html).toContain('Buscando en Menos Líos…')
+  expect(render().html).toContain('Consultando «Mar» en los clientes…')
 })
 
 it('hides empty search chrome when the same-turn follow-up already explains it', async () => {
@@ -1073,7 +1073,7 @@ it('deduplicates only the settled proposal note and routine copy and hides the i
   )
   expect(html).toContain(question)
   expect(html).toContain('Incluye hasta 20 €')
-  expect(html).not.toContain('Preparando respuesta…')
+  expect(html).not.toContain('Pensando…')
   expect(html).toContain('Vista previa')
 })
 
@@ -1210,7 +1210,30 @@ it('shows partial answer text while streaming without the generic loading messag
   const { html } = render()
   expect(html).toContain('Texto parcial')
   expect(html).toContain('data-streaming-cursor')
-  expect(html).not.toContain('Preparando respuesta')
+  expect(html).not.toContain('Pensando…')
+})
+
+it('keeps finished lookups visible while the assistant is still thinking', () => {
+  mocks.status = 'streaming'
+  mocks.messages = [
+    { id: 'u', role: 'user', parts: [{ type: 'text', text: 'busca a Ana' }] },
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-buscar',
+          state: 'output-available',
+          toolCallId: 'c',
+          input: { type: 'clientes', query: 'Ana' },
+          output: { type: 'clientes', matches: [{ id: '1', name: 'Ana' }] },
+        },
+      ],
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Consultó «Ana» en los clientes · 1 resultado')
+  expect(html).toContain('Pensando…')
 })
 
 it('only handles a plain user submit and never sends from the chat', async () => {
