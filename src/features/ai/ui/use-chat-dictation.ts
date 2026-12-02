@@ -99,7 +99,7 @@ export function useChatDictation({
     }
   }
 
-  async function start() {
+  async function start(onUnavailable?: () => boolean) {
     const Recognition = browserDictation()
     const token = ++generation.current
     setNotice('')
@@ -114,6 +114,7 @@ export function useChatDictation({
       const available = await Recognition.available(localSpeechOptions)
       if (token !== generation.current) return
       if ((available === 'downloadable' || available === 'downloading') && Recognition.install) {
+        if (onUnavailable?.()) return
         setPhase('download')
         return
       }
@@ -153,6 +154,14 @@ export function useChatDictation({
       }
       recognition.onend = () => finish(attempt)
       recognition.onerror = ({ error }) => {
+        if (live.current !== attempt) return
+        if (
+          error === 'language-not-supported' &&
+          !attempt.speech.confirmed &&
+          !attempt.speech.provisional &&
+          onUnavailable?.()
+        )
+          return
         const problem =
           error === 'not-allowed' || error === 'service-not-allowed'
             ? 'Permite el micrófono en el navegador para dictar.'
@@ -169,6 +178,10 @@ export function useChatDictation({
     } catch (error) {
       if (token !== generation.current) return
       reset()
+      const micError =
+        error instanceof DOMException &&
+        ['NotAllowedError', 'NotFoundError', 'NotReadableError'].includes(error.name)
+      if (!micError && onUnavailable?.()) return
       setNotice(
         error instanceof Error && error.message === 'unavailable'
           ? 'Este navegador no ofrece dictado local en español. Puedes escribir o usar el dictado del teclado.'

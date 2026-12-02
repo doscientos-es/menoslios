@@ -278,13 +278,13 @@ export function ChatAttachments({
   }
 
   function openCloudDictation() {
-    if (busy || processing || !canDictateInCloud) return
+    if (busy || processing || !canDictateInCloud || !navigator.onLine) return
     if (dictation.phase !== 'idle') dictation.cancel()
     dictation.dismissNotice()
-    cloud.open()
+    cloud.startDirect()
   }
 
-  if (cloud.phase !== 'idle') return <ChatDictation mode="cloud" dictation={cloud} />
+  if (cloud.phase !== 'idle') return <ChatDictation mode="cloud" dictation={cloud} direct />
   if (dictation.phase !== 'idle')
     return (
       <ChatDictation
@@ -402,7 +402,12 @@ export function ChatAttachments({
               isDisabled={busy || processing}
               onPress={() => {
                 cloud.dismissNotice()
-                void dictation.start()
+                void dictation.start(() => {
+                  if (!canDictateInCloud || !navigator.onLine) return false
+                  dictation.cancel()
+                  cloud.startDirect()
+                  return true
+                })
               }}
             >
               <Microphone aria-hidden="true" className="size-5" />
