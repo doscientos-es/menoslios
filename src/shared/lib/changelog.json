@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.98",
+      "date": "2026-12-02",
+      "title": "v0.0.98",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Amplía Lía en ChatGPT y aclara los planes (#166)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9f529a31c1e6856d230cfb851c3835686e22b888",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Amplía Lía en ChatGPT y aclara los planes (#166)"
+        }
+      ]
+    },
+    {
       "version": "0.0.97",
       "date": "2026-12-02",
       "title": "v0.0.97",

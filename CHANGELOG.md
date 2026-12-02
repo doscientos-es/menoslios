@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.98
+
+### Nuevas funciones
+
+- Amplía Lía en ChatGPT y aclara los planes (#166)
+
 ## 2026-12-02 — v0.0.97
 
 ### Nuevas funciones
