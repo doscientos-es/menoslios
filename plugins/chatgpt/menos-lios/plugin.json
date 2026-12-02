@@ -32,8 +32,8 @@
         "brandColor": "#2A4227",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png",
-        "privacyPolicyURL": "https://www.menoslios.com/privacidad",
-        "termsOfServiceURL": "https://www.menoslios.com/aviso-legal"
+        "privacyPolicyURL": "https://www.menoslios.com/privacidad-mcp",
+        "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
       },
       "publication": {
         "release_notes": "Añade propuestas revisables de trabajos y partes de visitas, con permisos por empresa y rol. Incluye la página de información, privacidad y soporte del conector."

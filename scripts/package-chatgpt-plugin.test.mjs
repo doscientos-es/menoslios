@@ -23,7 +23,9 @@ describe('package for the ChatGPT directory', () => {
     expect(archive).toEqual((await makePluginPackage()).archive)
     const openAi = parse(archive, 'plugin.json').extensions['com.openai']
     expect(openAi.interface.logo).toBe('./assets/icon.png')
-    expect(openAi.review).toBeUndefined()
+    expect(openAi.review.test_cases.positive).toHaveLength(5)
+    expect(openAi.review.test_cases.negative).toHaveLength(3)
+    expect(openAi.review.demo_recording_url).toBeUndefined()
     const server = parse(archive, 'mcp.json').mcpServers['menos-lios']
     expect(server).toMatchObject({
       type: 'streamable-http',
