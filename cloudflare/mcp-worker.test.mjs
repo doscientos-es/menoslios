@@ -107,13 +107,16 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       const args = await request.json()
       return Response.json(liaAccess && args.p_tenant === tenant && args.p_visit === clientRow)
     }
-    if (url.pathname === '/rest/v1/rpc/list_office_visits') {
+    if (
+      ['/rest/v1/rpc/list_office_visits', '/rest/v1/rpc/my_assigned_visits'].includes(url.pathname)
+    ) {
+      const office = url.pathname.endsWith('/list_office_visits')
+      assert.equal(role === 'technician', !office)
       assert.deepEqual(await request.json(), {
         p_tenant_id: tenant,
         p_from: '2026-12-03',
         p_to: '2026-12-03',
-        p_assigned_user_id: null,
-        p_page: 0,
+        ...(office && { p_assigned_user_id: null, p_page: 0 }),
       })
       return Response.json([
         {
@@ -510,6 +513,24 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal(field.scope, 'visits:report_draft')
     assert.equal((await mcp('tools/call', lookup, field.access_token)).isError, true)
     assert.equal((await mcp('tools/call', workTool, field.access_token)).isError, true)
+    const ownVisits = await mcp(
+      'tools/call',
+      { name: 'buscar_visitas_para_parte', arguments: { day: '2026-12-03' } },
+      field.access_token,
+    )
+    assert.deepEqual(ownVisits.structuredContent, pending.structuredContent)
+    const ownReport = await mcp(
+      'tools/call',
+      { name: 'preparar_parte_visita', arguments: reportProposal },
+      field.access_token,
+    )
+    assert.equal(new URL(ownReport.structuredContent.reviewUrl).pathname, '/revision-parte')
+    const otherReport = await mcp(
+      'tools/call',
+      { name: 'preparar_parte_visita', arguments: { ...reportProposal, visitId: otherTenant } },
+      field.access_token,
+    )
+    assert.equal(otherReport.isError, true)
     assert.equal(observed, 1)
   } finally {
     await worker.dispose()
