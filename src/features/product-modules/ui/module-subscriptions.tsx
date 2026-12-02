@@ -45,6 +45,7 @@ function price({ monthly_cents, yearly_cents }: ModulePrice, period?: ModulePeri
 function changeFor(rate: ModuleRate, subscription: ModuleSubscription | undefined): Selection {
   const enabled = subscription?.enabled ?? false
   const undo = subscription?.next_enabled != null
+  if (rate.code === 'mcp') return { rate, enabled: false, undo: !enabled && undo }
   return { rate, enabled: undo ? enabled : !enabled, undo }
 }
 
@@ -116,18 +117,23 @@ export function ModuleSubscriptions({
   const detail = navigation && 'code' in navigation ? navigation : undefined
   const listing = navigation && 'renderRow' in navigation ? navigation : undefined
   const ready = catalog.isSuccess && subscriptions.isSuccess
-  const rates =
-    catalog.data?.filter((rate) => rate.code !== 'mcp' && (!detail || rate.code === detail.code)) ??
-    []
   const findSubscription = (code: ModuleCode) =>
     subscriptions.data?.find((item) => item.module_code === code)
+  const legacyMcp = findSubscription('mcp')
+  const showLegacyMcp = Boolean(legacyMcp?.enabled || legacyMcp?.next_enabled === true)
+  const canCancelLegacyMcp =
+    showLegacyMcp && legacyMcp?.next_enabled !== false && !legacyMcp?.gifted
+  const rates =
+    catalog.data?.filter(
+      (rate) => (!detail || rate.code === detail.code) && (rate.code !== 'mcp' || showLegacyMcp),
+    ) ?? []
   const detailIncluded =
     detail !== undefined &&
     (isModuleIncludedInPlan(detail.code, plan ?? '') ||
       (nextPlan != null && isModuleIncludedInPlan(detail.code, nextPlan)))
   const rateToEdit =
     detail?.editing &&
-    !detailIncluded &&
+    (detail.code === 'mcp' ? canCancelLegacyMcp && !external : !detailIncluded) &&
     !findSubscription(detail.code)?.gifted &&
     !change.isSuccess &&
     !blocked &&
@@ -232,10 +238,15 @@ export function ModuleSubscriptions({
             const includedNext =
               !included && nextPlan != null && isModuleIncludedInPlan(rate.code, nextPlan)
             const gifted = item?.gifted ?? false
-            const selectForStandard = allowIncludedSelection && included && !gifted && !includedNext
+            const legacy = rate.code === 'mcp'
+            const selectForStandard =
+              !legacy && allowIncludedSelection && included && !gifted && !includedNext
             const action = pending !== null ? 'Deshacer cambio' : enabled ? 'Desactivar' : 'Activar'
-            const actionLabel =
-              selectForStandard && !enabled && pending === null
+            const actionLabel = legacy
+              ? pending === true && !enabled
+                ? 'Retirar el alta programada'
+                : 'Cancelar suplemento'
+              : selectForStandard && !enabled && pending === null
                 ? 'Contratar para Menos Líos'
                 : action
             const modulePrice = item && (enabled || pending === true) ? item : rate
@@ -264,7 +275,7 @@ export function ModuleSubscriptions({
                 <li key={rate.code}>
                   {listing.renderRow({
                     code: rate.code,
-                    name: module.name,
+                    name: legacy ? 'MCP anterior' : module.name,
                     status: scheduled ? `${status} · ${scheduled}` : status,
                     surcharge,
                   })}
@@ -277,9 +288,15 @@ export function ModuleSubscriptions({
               >
                 <div>
                   <p className="font-medium">
-                    {detail ? `Acceso: ${status.toLowerCase()}` : `${module.name} · ${status}`}
+                    {detail
+                      ? `Acceso: ${status.toLowerCase()}`
+                      : `${legacy ? 'MCP anterior' : module.name} · ${status}`}
                   </p>
-                  <p className="text-muted-foreground">{module.description}</p>
+                  <p className="text-muted-foreground">
+                    {legacy
+                      ? 'La conexión con ChatGPT se incluye ahora con Lía. Cancelar este suplemento no cambia tu acceso a Lía.'
+                      : module.description}
+                  </p>
                   <p>{surcharge}</p>
                   {selectForStandard ? (
                     <p className="text-muted-foreground">
@@ -289,12 +306,17 @@ export function ModuleSubscriptions({
                   ) : null}
                   {scheduled ? <p>{scheduled}.</p> : null}
                 </div>
-                {detail && !detail.editing && !blocked ? detail.editLink : null}
+                {detail &&
+                !detail.editing &&
+                !blocked &&
+                (!legacy || (canCancelLegacyMcp && !external))
+                  ? detail.editLink
+                  : null}
                 {!external &&
                 !detail &&
-                (!included || selectForStandard) &&
-                !includedNext &&
-                !gifted ? (
+                (legacy
+                  ? canCancelLegacyMcp
+                  : (!included || selectForStandard) && !includedNext && !gifted) ? (
                   <Button
                     variant="outline"
                     aria-label={`${actionLabel}: ${module.name}`}
@@ -307,7 +329,7 @@ export function ModuleSubscriptions({
                     {actionLabel}
                   </Button>
                 ) : null}
-                {canGift && detail?.editing ? (
+                {canGift && detail?.editing && (!legacy || gifted) ? (
                   <Button
                     variant="outline"
                     aria-label={`${gifted ? 'Retirar regalo' : 'Regalar'}: ${module.name}`}
