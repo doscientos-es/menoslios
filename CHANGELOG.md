@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.102
+
+### Nuevas funciones
+
+- Implement auto-save functionality for client proposals and estimates
+
 ## 2026-12-02 — v0.0.101
 
 ### Nuevas funciones

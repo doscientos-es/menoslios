@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.102",
+      "date": "2026-12-02",
+      "title": "v0.0.102",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Implement auto-save functionality for client proposals and estimates"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "bf0a75826d78ebd2804cb717cf0bc6a76005daf9",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement auto-save functionality for client proposals and estimates"
+        }
+      ]
+    },
+    {
       "version": "0.0.101",
       "date": "2026-12-02",
       "title": "v0.0.101",
