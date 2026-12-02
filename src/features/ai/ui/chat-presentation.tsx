@@ -1,9 +1,20 @@
 import { Button, Spinner } from '@doscientos/ui'
-import { ArrowUpRight, FileText, MagnifyingGlass, Package, Question } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise,
+  ArrowUpRight,
+  CaretRight,
+  CheckCircle,
+  Circle,
+  FileText,
+  MagnifyingGlass,
+  Package,
+  Question,
+} from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 
 import type { AiCredits } from '../application/ai-access'
+import type { PlanStep } from '../application/chat-plan'
 
 const renewalDate = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
@@ -74,20 +85,98 @@ export function ChatCredits({
   )
 }
 
+const planIcons = {
+  done: { icon: CheckCircle, className: 'text-primary', label: 'Hecho' },
+  active: { icon: null, className: 'text-foreground', label: 'En curso' },
+  pending: { icon: Circle, className: 'text-muted-foreground', label: 'Pendiente' },
+  undone: { icon: ArrowCounterClockwise, className: 'text-muted-foreground', label: 'Deshecho' },
+} as const
+
+/** Progress of a multi-step request: what is done, what is running and what is left. */
+export function ChatPlan({ steps }: { steps: readonly PlanStep[] }) {
+  if (!steps.length) return null
+  return (
+    <ol
+      aria-label="Plan de la tarea"
+      className="border-border bg-muted/30 flex flex-wrap items-center gap-x-1 gap-y-1.5 rounded-xl border px-3 py-2 text-xs"
+    >
+      {steps.map((step, index) => {
+        const { icon: Icon, className, label } = planIcons[step.status]
+        return (
+          <li key={step.id} className="flex items-center gap-1">
+            {index > 0 ? (
+              <CaretRight aria-hidden="true" className="text-muted-foreground size-3" />
+            ) : null}
+            <span
+              className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 ${className} ${
+                step.status === 'active' ? 'bg-background font-medium shadow-xs' : ''
+              } ${step.status === 'undone' ? 'line-through' : ''}`}
+            >
+              {Icon ? <Icon aria-hidden="true" weight="fill" className="size-3.5" /> : <Spinner />}
+              {step.label}
+              <span className="sr-only"> ({label})</span>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 export function ChatWelcome({
   onSuggest,
   clients,
   estimates,
   inventory,
   workBilling = false,
+  focus = null,
 }: {
   onSuggest: (prompt: string) => void
   clients: boolean
   estimates: boolean
   inventory: boolean
   workBilling?: boolean
+  /** The client or estimate open on screen; its quick actions come first. */
+  focus?: { type: 'cliente' | 'presupuesto'; name: string } | null
 }) {
+  const focused =
+    focus?.type === 'cliente'
+      ? [
+          ...(estimates
+            ? [
+                {
+                  label: 'Crearle un presupuesto',
+                  prompt: 'Créale un presupuesto a este cliente',
+                  icon: FileText,
+                },
+              ]
+            : []),
+          ...(clients
+            ? [
+                {
+                  label: 'Ver sus presupuestos',
+                  prompt: 'Dime qué presupuestos tiene este cliente',
+                  icon: MagnifyingGlass,
+                },
+                {
+                  label: 'Dime su contacto',
+                  prompt: 'Dime el email y el teléfono de este cliente',
+                  icon: MagnifyingGlass,
+                },
+              ]
+            : []),
+        ]
+      : focus?.type === 'presupuesto' && estimates
+        ? [
+            {
+              label: 'Resumir este presupuesto',
+              prompt: 'Resúmeme este presupuesto: cliente, partidas y total',
+              icon: FileText,
+            },
+          ]
+        : []
   const suggestions = [
+    ...focused,
     ...(clients
       ? [
           {

@@ -32,6 +32,8 @@ const allowedReasons = new Set([
   'server_failure',
   'provider_limit',
   'ai_unavailable',
+  'stripe_not_configured',
+  'database_unavailable',
 ])
 
 async function persistIncident(env, data, fetcher) {

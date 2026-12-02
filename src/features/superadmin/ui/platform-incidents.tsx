@@ -52,6 +52,8 @@ const reasons = new Map([
   ['photo_processing_unavailable', 'Falló el procesamiento de fotos'],
   ['provider_limit', 'El proveedor de IA no tiene cuota disponible'],
   ['ai_unavailable', 'El servicio de IA no pudo completar la operación'],
+  ['stripe_not_configured', 'Falta o no es válida la configuración de Stripe en el servidor'],
+  ['database_unavailable', 'Falló una consulta a la base de datos o a la autenticación'],
 ])
 const date = new Intl.DateTimeFormat('es-ES', {
   dateStyle: 'short',

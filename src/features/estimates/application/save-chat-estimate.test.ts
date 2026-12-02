@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   estimates: [] as TenantData['estimates'],
   synchronize: vi.fn(),
   submit: vi.fn(),
+  remove: vi.fn(),
 }))
 const tenant = {
   id: 'company',
@@ -36,9 +37,12 @@ vi.mock('@/shared/lib/supabase/client', () => ({
 }))
 vi.mock('@/features/auth', () => ({ can: (role: string) => role === 'admin' }))
 vi.mock('@/features/ai', async () => import('../../ai/domain/suggestions'))
-vi.mock('./estimate-actions', () => ({ submitEstimateDraft: mocks.submit }))
+vi.mock('./estimate-actions', () => ({
+  submitEstimateDraft: mocks.submit,
+  deleteEstimate: mocks.remove,
+}))
 
-import { saveChatEstimate } from './save-chat-estimate'
+import { saveChatEstimate, undoChatEstimate } from './save-chat-estimate'
 
 const session: AuthSession = {
   role: 'admin',
@@ -97,6 +101,28 @@ it('confirms only after real save and reuses the same id on retry', async () => 
   await expect(save).resolves.toEqual({ saved: true, id: 'opaque-id' })
   await expect(saveChatEstimate(inputs)).resolves.toEqual({ saved: true, id: 'opaque-id' })
   expect(mocks.submit).toHaveBeenCalledOnce()
+})
+
+it('undoes only a draft that still exists and is still a draft', async () => {
+  await saveChatEstimate(inputs)
+  expect(undoChatEstimate('opaque-id')).toEqual({ undone: true })
+  expect(mocks.remove).toHaveBeenCalledWith('opaque-id')
+
+  expect(undoChatEstimate('missing')).toMatchObject({ undone: false })
+  mocks.estimates = mocks.estimates.map((item) => ({ ...item, status: 'sent' as const }))
+  expect(undoChatEstimate('opaque-id')).toMatchObject({
+    undone: false,
+    reason: expect.stringContaining('ya no es un borrador'),
+  })
+  expect(mocks.remove).toHaveBeenCalledOnce()
+})
+
+it('reports why a draft cannot be removed instead of throwing', async () => {
+  await saveChatEstimate(inputs)
+  mocks.remove.mockImplementation(() => {
+    throw new Error('Tiene facturas.')
+  })
+  expect(undoChatEstimate('opaque-id')).toEqual({ undone: false, reason: 'Tiene facturas.' })
 })
 
 it('does not write for another user, company, untrusted client or missing price', async () => {

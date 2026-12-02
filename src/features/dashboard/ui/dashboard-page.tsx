@@ -106,18 +106,6 @@ function DashboardContent({
         }
       />
 
-      {session?.role === 'admin' && session.tenantId === tenant.id ? (
-        <OfficeTodayPanel
-          key={session.userId}
-          tenantId={tenant.id}
-          userId={session.userId}
-          today={today}
-          estimatesWaiting={open.length}
-          overdueCount={overdue.length}
-          overdueTotal={overdueTotal}
-        />
-      ) : null}
-
       {session?.role === 'admin' &&
       session.tenantId === tenant.id &&
       session.userId &&
@@ -137,23 +125,37 @@ function DashboardContent({
               ? 'No se pudo guardar el resumen. Revisa el aviso superior.'
               : 'Resumen actualizado.'
         }
-        renderModule={({ id }) => (
-          <DashboardWidget
-            id={id}
-            data={data}
-            charts={editor.layout.charts}
-            editing={editor.editing}
-            onChartChange={
-              editor.editing
-                ? (patch) =>
-                    editor.update((current) => ({
-                      ...current,
-                      charts: { ...current.charts, ...patch },
-                    }))
-                : undefined
-            }
-          />
-        )}
+        renderModule={({ id }) =>
+          id === 'office-inbox' ? (
+            session?.role === 'admin' && session.tenantId === tenant.id ? (
+              <OfficeTodayPanel
+                key={session.userId}
+                tenantId={tenant.id}
+                userId={session.userId}
+                today={today}
+                estimatesWaiting={open.length}
+                overdueCount={overdue.length}
+                overdueTotal={overdueTotal}
+              />
+            ) : null
+          ) : (
+            <DashboardWidget
+              id={id}
+              data={data}
+              charts={editor.layout.charts}
+              editing={editor.editing}
+              onChartChange={
+                editor.editing
+                  ? (patch) =>
+                      editor.update((current) => ({
+                        ...current,
+                        charts: { ...current.charts, ...patch },
+                      }))
+                  : undefined
+              }
+            />
+          )
+        }
       />
     </div>
   )
@@ -204,7 +206,7 @@ function DashboardWidget({
   editing,
   onChartChange,
 }: {
-  id: DashboardWidgetId
+  id: Exclude<DashboardWidgetId, 'office-inbox'>
   data: DashboardData
   charts: DashboardCharts
   editing: boolean

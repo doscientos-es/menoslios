@@ -5,7 +5,7 @@ import { currentTenantData, newId, synchronizeStoreSaves } from '@/shared/store/
 
 import { seedEstimateProposal } from '../domain/estimate-from-proposal'
 import { buildEstimateDraft, newEstimateError } from '../domain/new-estimate'
-import { submitEstimateDraft } from './estimate-actions'
+import { deleteEstimate, submitEstimateDraft } from './estimate-actions'
 
 type Result = { saved: true; id: string } | { saved: false; reason: string }
 
@@ -53,4 +53,23 @@ export async function saveChatEstimate({
   submitEstimateDraft(draft)
   await synchronizeStoreSaves()
   return { saved: true, id: draft.id }
+}
+
+/** Removes a draft the assistant saved. A draft that already left draft status stays untouched. */
+export function undoChatEstimate(
+  draftId: string,
+): { undone: true } | { undone: false; reason: string } {
+  const estimate = currentTenantData()?.estimates.find((item) => item.id === draftId)
+  if (!estimate) return { undone: false, reason: 'El borrador ya no existe.' }
+  if (estimate.status !== 'draft')
+    return { undone: false, reason: 'El presupuesto ya no es un borrador y no se puede deshacer.' }
+  try {
+    deleteEstimate(draftId)
+    return { undone: true }
+  } catch (error) {
+    return {
+      undone: false,
+      reason: error instanceof Error ? error.message : 'No se pudo deshacer el borrador.',
+    }
+  }
 }

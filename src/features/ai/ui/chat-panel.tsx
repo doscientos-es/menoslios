@@ -4,15 +4,17 @@ import { AssistantRuntimeProvider, ComposerPrimitive } from '@assistant-ui/react
 import { Button } from '@doscientos/ui'
 import { ArrowDown, ArrowUp, DotsThree, NotePencil, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { clientTypesQuery } from '@/features/clients/application/client-types'
 import { saveChatClient, undoChatClient } from '@/features/clients/application/save-chat-client'
-import { deleteEstimate } from '@/features/estimates/application/estimate-actions'
-import { saveChatEstimate } from '@/features/estimates/application/save-chat-estimate'
+import {
+  saveChatEstimate,
+  undoChatEstimate,
+} from '@/features/estimates/application/save-chat-estimate'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formatEuros } from '@/shared/domain/money'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
@@ -22,6 +24,7 @@ import { useAiAccess, useAiCredits } from '../application/ai-access'
 import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
+import { chatPlan } from '../application/chat-plan'
 import { confirmClientProposal } from '../application/client-continuation'
 import { screenFocus } from '../application/screen-focus'
 import { searchRecords } from '../application/search-records'
@@ -51,6 +54,7 @@ import type { DraftTarget } from './chat-context'
 import { mergeDictation } from './chat-dictation-speech'
 import {
   ChatActivity,
+  ChatPlan,
   ChatCredits,
   ChatMessage,
   ChatProposal,
@@ -150,6 +154,9 @@ export function AiChatPanel({
     targetRef.current = target
   }, [data, target])
   const navigate = useNavigate()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const openScreen = screenFocus(pathname, data, tenantId)
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -346,6 +353,14 @@ export function AiChatPanel({
   const searching = chat.messages
     .at(-1)
     ?.parts.some((part) => part.type === 'tool-buscar' && part.state !== 'output-available')
+  const plan = chatPlan(chat.messages, {
+    undoneClients,
+    estimateState: (key) => {
+      const review = estimateReviews?.byMessage(key)
+      if (!review?.saved) return 'pending'
+      return undoneDrafts.has(review.draftId) ? 'undone' : 'saved'
+    },
+  })
   const lastUser = [...chat.messages].reverse().find((message) => message.role === 'user')
   const pendingImages =
     lastUser?.parts.filter((part) => part.type === 'file' && part.mediaType === 'image/jpeg')
@@ -663,14 +678,9 @@ export function AiChatPanel({
   }
 
   function undoSavedDraft(draftId: string) {
-    try {
-      deleteEstimate(draftId)
-      setUndoneDrafts((previous) => new Set(previous).add(draftId))
-    } catch (error) {
-      setEstimateCommand({
-        message: error instanceof Error ? error.message : 'No se pudo deshacer el borrador.',
-      })
-    }
+    const result = undoChatEstimate(draftId)
+    if (result.undone) setUndoneDrafts((previous) => new Set(previous).add(draftId))
+    else setEstimateCommand({ message: result.reason })
   }
 
   function reviewEstimateProposal(
@@ -914,6 +924,7 @@ export function AiChatPanel({
                 estimates={can(session?.role, 'estimates:write')}
                 inventory={procurement && can(session?.role, 'catalog:read')}
                 workBilling={canReviewWorkBilling}
+                focus={openScreen}
               />
             ) : null}
             {chat.messages.map((message) => (
@@ -1380,6 +1391,7 @@ export function AiChatPanel({
                 })}
               </div>
             ))}
+            <ChatPlan steps={plan} />
             {busy && (searching || currentTool || (!hasStreamingText && !latestHasEstimateCard)) ? (
               <ChatActivity>{activity}</ChatActivity>
             ) : null}

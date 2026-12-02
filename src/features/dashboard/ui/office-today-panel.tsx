@@ -9,7 +9,7 @@ import { pendingWorkSchedulingQuery } from '@/features/work-orders'
 import { formatEuros } from '@/shared/domain/money'
 
 const actionClass =
-  'group hover:bg-muted/60 focus-visible:ring-ring flex h-full min-h-14 min-w-0 items-start gap-3 rounded-lg px-2 py-3 text-left outline-none focus-visible:ring-2 motion-safe:transition-colors'
+  'group hover:bg-muted/60 focus-visible:ring-ring flex h-full min-w-0 items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 motion-safe:transition-colors'
 
 export function OfficeTodayPanel({
   tenantId,
@@ -82,8 +82,8 @@ export function OfficeTodayPanel({
       <h2 id="office-today-title" className="text-base font-semibold">
         Bandeja de oficina
       </h2>
-      <ul className="divide-border grid min-w-0 divide-y md:grid-cols-2 md:divide-x md:divide-y-0 xl:grid-cols-3">
-        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
+      <ul className="grid min-w-0 gap-x-2 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
+        <li className="min-w-0">
           <Link
             to="/presupuestos"
             search={{ seguimiento: 'sin-respuesta' }}
@@ -100,7 +100,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
+        <li className="min-w-0">
           <Link
             to="/trabajos"
             search={{ tab: 'anteriores', estado: 'ready', sinProgramar: 'si' }}
@@ -114,7 +114,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
+        <li className="min-w-0">
           <Link to="/facturas" search={{ tab: 'trabajos' }} className={actionClass}>
             <Action
               icon={<Receipt aria-hidden="true" />}
@@ -124,7 +124,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
+        <li className="min-w-0">
           <Link
             to="/trabajos"
             search={{ tab: 'planificacion', period: 'day', date: today }}
@@ -138,7 +138,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
+        <li className="min-w-0">
           <Link to="/trabajos" search={{ tab: 'revision' }} className={actionClass}>
             <Action
               icon={<ClipboardText aria-hidden="true" />}
@@ -148,7 +148,7 @@ export function OfficeTodayPanel({
             />
           </Link>
         </li>
-        <li className="min-w-0 md:px-4 md:first:pl-0 md:last:pr-0">
+        <li className="min-w-0">
           <Link
             to="/facturas"
             search={{ tab: 'emitidas', cobro: 'vencidas' }}
@@ -183,7 +183,7 @@ function Action({
 }) {
   return (
     <>
-      <span className="text-primary mt-0.5 grid size-6 shrink-0 place-items-center [&>svg]:size-5">
+      <span className="text-primary grid size-5 shrink-0 place-items-center [&>svg]:size-4">
         {icon}
       </span>
       <span className="min-w-0 flex-1 wrap-anywhere">

@@ -38,7 +38,8 @@ export const chatTools = {
     inputSchema: showWorkBillingSchema,
   },
   proponer_cliente: {
-    description: 'Prepara un formulario de cliente para revisión; nunca guarda datos.',
+    description:
+      'Crea un cliente nuevo. La aplicación lo guarda sola si los datos son válidos y no hay duplicados; si hay dudas abre un formulario de revisión.',
     inputSchema: clientCreateToolSchema,
   },
   proponer_edicion_cliente: {

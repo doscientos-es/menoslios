@@ -23,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   stop: vi.fn(),
   setText: vi.fn(),
   saveEstimate: vi.fn(),
+  saveClient: vi.fn(),
+  undoClient: vi.fn(),
+  pathname: '/',
   composer: { text: '', attachments: [] as unknown[], quote: undefined as unknown },
   estimates: [] as unknown[],
   clients: [] as unknown[],
@@ -124,6 +127,8 @@ vi.mock('@doscientos/ui', () => ({
 }))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
+  useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) =>
+    select({ location: { pathname: mocks.pathname } }),
   Link: ({
     children,
     to,
@@ -147,7 +152,17 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }))
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
+  useQueryClient: () => ({
+    invalidateQueries: mocks.invalidate,
+    fetchQuery: async () => [{ value: 'person' }],
+  }),
+}))
+vi.mock('@/features/clients/application/client-types', () => ({
+  clientTypesQuery: () => ({}),
+}))
+vi.mock('@/features/clients/application/save-chat-client', () => ({
+  saveChatClient: mocks.saveClient,
+  undoChatClient: mocks.undoClient,
 }))
 vi.mock('@/features/auth', () => ({
   useSession: () => ({ role: mocks.role, tenantId: 'tenant', userId: 'user' }),
@@ -155,6 +170,7 @@ vi.mock('@/features/auth', () => ({
 }))
 vi.mock('@/features/estimates/application/save-chat-estimate', () => ({
   saveChatEstimate: mocks.saveEstimate,
+  undoChatEstimate: vi.fn(),
 }))
 vi.mock('@/features/product-modules', () => ({ useModuleEnabled: () => mocks.inventory }))
 vi.mock('../application/search-records', () => ({
@@ -206,13 +222,15 @@ beforeEach(() => {
   mocks.onComposerSendClick = undefined
   mocks.prepareRequest = null
   mocks.buttons.clear()
+  mocks.pathname = '/'
   vi.clearAllMocks()
+  mocks.saveClient.mockResolvedValue({ saved: false, reason: 'No disponible' })
+  mocks.saveEstimate.mockResolvedValue({ saved: false, reason: 'No disponible' })
 })
 
 function render(
   onCreateClient = vi.fn(),
   target: DraftTarget | null = null,
-  onClientProgress = vi.fn(),
   completedClientProposal: { id: string; clientId: string } | null = null,
 ) {
   let reviews: ReturnType<typeof useEstimateReviews> = null
@@ -234,13 +252,12 @@ function render(
         tenantId="tenant"
         userId="user"
         onCreateClient={onCreateClient}
-        onClientProgress={onClientProgress}
         completedClientProposal={completedClientProposal}
         target={target}
       />
     </EstimateReviewsProvider>,
   )
-  return { html, onCreateClient, onClientProgress, reviews: () => reviews }
+  return { html, onCreateClient, reviews: () => reviews }
 }
 
 it('returns matching records to the model when it requests a search', async () => {
@@ -597,7 +614,7 @@ it('sends a fresh context after the client proposal was saved', async () => {
     { id: 'new', role: 'user', parts: [{ type: 'text', text: 'Otra tarea' }] },
   ]
   mocks.messages = messages
-  render(vi.fn(), null, vi.fn(), { id: 'call', clientId: '53dc7a50-4448-487b-ad1b-2d27cfdb8a22' })
+  render(vi.fn(), null, { id: 'call', clientId: '53dc7a50-4448-487b-ad1b-2d27cfdb8a22' })
   mocks.effects.forEach((effect) => effect())
   const request = await mocks.prepareRequest?.({ messages })
   expect(request?.body.messages).toEqual([messages[2]])
@@ -632,7 +649,7 @@ it('resumes the original request once after the proposed client is saved', () =>
       ],
     },
   ]
-  render(vi.fn(), null, vi.fn(), { id: 'call', clientId })
+  render(vi.fn(), null, { id: 'call', clientId })
   mocks.effects.forEach((effect) => effect())
   mocks.effects.forEach((effect) => effect())
   expect(mocks.setMessages).toHaveBeenCalledOnce()
@@ -673,7 +690,7 @@ it('does not resume when the client form was cancelled or only the client was re
   mocks.effects.forEach((effect) => effect())
   expect(mocks.sendMessage).not.toHaveBeenCalled()
   mocks.effects = []
-  render(vi.fn(), null, vi.fn(), { id: 'call', clientId })
+  render(vi.fn(), null, { id: 'call', clientId })
   mocks.effects.forEach((effect) => effect())
   expect(mocks.setMessages).toHaveBeenCalledOnce()
   expect(mocks.sendMessage).not.toHaveBeenCalled()
@@ -738,32 +755,173 @@ it.each([
   },
 )
 
-it('opens and updates the client form from actual partial tool input without repeating updates', () => {
-  mocks.status = 'streaming'
-  const part = {
-    type: 'tool-proponer_cliente',
-    toolCallId: 'call',
-    state: 'input-streaming',
-    input: { name: 'Mar' },
-  }
-  mocks.messages = [{ id: 'a', role: 'assistant', parts: [part] }]
-  const { onClientProgress } = render()
+const proposedClient = (continuar: boolean) => [
+  { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Crea Alberto y un presupuesto' }] },
+  {
+    id: 'assistant',
+    role: 'assistant',
+    parts: [
+      {
+        type: 'tool-proponer_cliente',
+        toolCallId: 'call',
+        state: 'output-available',
+        input: {
+          name: 'Alberto',
+          phone: '65535422',
+          taxId: null,
+          email: null,
+          address: null,
+          continuar,
+        },
+        output: { estado: 'pendiente' },
+      },
+    ],
+  },
+]
+
+it('creates a valid new client directly and resumes the original request once', async () => {
+  const clientId = '53dc7a50-4448-487b-ad1b-2d27cfdb8a22'
+  mocks.saveClient.mockResolvedValue({ saved: true, id: clientId })
+  mocks.messages = proposedClient(true)
+  const { onCreateClient } = render()
   mocks.effects.forEach((effect) => effect())
-  expect(onClientProgress).toHaveBeenCalledWith(
-    expect.objectContaining({ id: 'call', values: { name: 'Mar' }, streaming: true }),
+  await vi.waitFor(() => expect(mocks.saveClient).toHaveBeenCalledOnce())
+  expect(mocks.saveClient.mock.calls[0]?.[0]).toMatchObject({
+    proposal: { name: 'Alberto', phone: '65535422' },
+    kind: 'person',
+  })
+  expect(onCreateClient).not.toHaveBeenCalled()
+  // The next render receives the id the assistant just created and continues once.
+  mocks.effects = []
+  render(vi.fn(), null, { id: 'call', clientId })
+  mocks.effects.forEach((effect) => effect())
+  mocks.effects.forEach((effect) => effect())
+  expect(mocks.sendMessage).toHaveBeenCalledOnce()
+  expect(mocks.saveClient).toHaveBeenCalledOnce()
+})
+
+it('falls back to the review form when the client cannot be created safely', async () => {
+  mocks.saveClient.mockResolvedValue({ saved: false, reason: 'Duplicado' })
+  mocks.messages = proposedClient(true)
+  const { onCreateClient } = render()
+  mocks.effects.forEach((effect) => effect())
+  await vi.waitFor(() =>
+    expect(onCreateClient).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Alberto' }),
+      'call',
+    ),
   )
-  onClientProgress.mock.calls[0]?.[0].stop()
-  expect(mocks.stop).toHaveBeenCalledOnce()
-  part.input = { name: 'Marta' }
+  expect(mocks.sendMessage).not.toHaveBeenCalled()
+})
+
+it('shows a created client with open, estimate and undo actions', () => {
+  const clientId = '53dc7a50-4448-487b-ad1b-2d27cfdb8a22'
+  mocks.messages = [
+    {
+      id: 'a',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-proponer_cliente',
+          toolCallId: 'call',
+          state: 'output-available',
+          input: { name: 'Alberto', phone: null, taxId: null, email: null, address: null },
+          output: { estado: 'cliente_guardado', clientId },
+        },
+      ],
+    },
+  ]
+  const { html } = render()
+  expect(html).toContain('Cliente creado: Alberto')
+  expect(html).toContain(`href="/clientes/${clientId}"`)
+  expect(html).toContain('Crear presupuesto')
+  mocks.undoClient.mockReturnValue({ undone: true })
+  mocks.buttons.get('Deshacer')?.()
+  expect(mocks.undoClient).toHaveBeenCalledWith(clientId)
+})
+
+const completeEstimate = {
+  id: 'assistant',
+  role: 'assistant',
+  parts: [
+    {
+      type: 'tool-proponer_presupuesto',
+      toolCallId: 'estimate',
+      state: 'output-available',
+      input: {
+        title: 'Reforma',
+        clientId: 'b09c0aa0-04b2-4a7a-bb51-ebc48792f843',
+        suggestion: {
+          message: 'Propuesta',
+          lines: [
+            {
+              description: 'Pintar',
+              details: null,
+              kind: 'labor',
+              unit: 'h',
+              quantity: 1,
+              unitPriceCents: 1000,
+            },
+          ],
+        },
+      },
+      output: {},
+    },
+  ],
+}
+
+it('offers quick actions for the client open on screen', () => {
+  const clientId = '53dc7a50-4448-487b-ad1b-2d27cfdb8a22'
+  mocks.clients = [{ id: clientId, tenantId: 'tenant', name: 'Alberto' }]
+  mocks.pathname = `/clientes/${clientId}`
+  const { html } = render()
+  expect(html).toContain('Crearle un presupuesto')
+  expect(html).toContain('Dime su contacto')
+})
+
+it('shows the plan of a request with several steps while the second one is pending', () => {
+  mocks.messages = proposedClient(true)
+  const { html } = render()
+  expect(html).toContain('aria-label="Plan de la tarea"')
+  expect(html).toContain('Cliente: Alberto')
+  expect(html).toContain('Presupuesto')
+  expect(html).toContain('Revisar')
+})
+
+it('shows no plan for a single-step request', () => {
+  mocks.messages = proposedClient(false)
+  expect(render().html).not.toContain('Plan de la tarea')
+})
+
+it('saves a complete new estimate as a draft once, without sending it', async () => {
+  mocks.saveEstimate.mockResolvedValue({ saved: true, id: 'draft-id' })
+  mocks.messages = [
+    { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Presupuesto' }] },
+    completeEstimate,
+  ]
+  render()
   mocks.effects.forEach((effect) => effect())
-  expect(onClientProgress).toHaveBeenLastCalledWith(
-    expect.objectContaining({ values: { name: 'Marta' }, streaming: true }),
-  )
   mocks.effects.forEach((effect) => effect())
-  expect(onClientProgress).toHaveBeenCalledTimes(2)
-  part.state = 'output-available'
+  await vi.waitFor(() => expect(mocks.saveEstimate).toHaveBeenCalledOnce())
+  expect(mocks.saveEstimate.mock.calls[0]?.[0]).toMatchObject({
+    proposal: { title: 'Reforma' },
+    tenantId: 'tenant',
+  })
+})
+
+it('does not save an estimate while an estimate is open in the editor', () => {
+  mocks.messages = [
+    { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Presupuesto' }] },
+    completeEstimate,
+  ]
+  const target = {
+    estimate: { id: 'open', tenantId: 'tenant', status: 'draft', lines: [] },
+    isNew: false,
+    apply: vi.fn(),
+  } as unknown as DraftTarget
+  render(vi.fn(), target)
   mocks.effects.forEach((effect) => effect())
-  expect(onClientProgress).toHaveBeenLastCalledWith(expect.objectContaining({ streaming: false }))
+  expect(mocks.saveEstimate).not.toHaveBeenCalled()
 })
 
 it('shows proposed client data and opens the real form only on confirmation', () => {

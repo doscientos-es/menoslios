@@ -1,6 +1,22 @@
 import { queryOptions } from '@tanstack/react-query'
 
+import { withSupportReference } from '@/shared/lib/public-error-feedback'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+
+async function stripeFailureMessage(response: Response) {
+  if (response.status === 403)
+    return 'Solo los propietarios y administradores pueden gestionar la conexión con Stripe.'
+  if (response.status === 401) return 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
+  const body: unknown = await response.json().catch(() => null)
+  const notConfigured =
+    body && typeof body === 'object' && 'error' in body && body.error === 'not_configured'
+  return withSupportReference(
+    notConfigured
+      ? 'La conexión con Stripe aún no está configurada en el servidor. Avisa a soporte.'
+      : 'No se pudo contactar con Stripe o con el servidor. Inténtalo de nuevo en unos minutos.',
+    response.headers,
+  )
+}
 
 async function stripeRequest(tenantId: string, action: 'start' | 'status') {
   const { data, error } = await createBrowserSupabaseClient().auth.getSession()
@@ -14,7 +30,7 @@ async function stripeRequest(tenantId: string, action: 'start' | 'status') {
     body: JSON.stringify({ tenantId, action }),
     cache: 'no-store',
   })
-  if (!response.ok) throw new Error('Stripe no está disponible.')
+  if (!response.ok) throw new Error(await stripeFailureMessage(response))
   return (await response.json()) as unknown
 }
 
