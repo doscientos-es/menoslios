@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.100",
+      "date": "2026-12-02",
+      "title": "v0.0.100",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Prepara trabajos y partes desde ChatGPT (#171)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "7460a46179bc07813056b9ecf17790d0312e338c",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prepara trabajos y partes desde ChatGPT (#171)"
+        }
+      ]
+    },
+    {
       "version": "0.0.99",
       "date": "2026-12-02",
       "title": "v0.0.99",
