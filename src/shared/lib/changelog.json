@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.93",
+      "date": "2026-12-02",
+      "title": "v0.0.93",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Preparar la base del MCP de Menos Líos (#156)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Evitar el aviso al guardar un presupuesto (#157)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "76f7c8bd86852a19fe83f32321743132df6a5653",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Evitar el aviso al guardar un presupuesto (#157)"
+        },
+        {
+          "sha": "92e1140b1104f34d40b93041fe134058cd3f376f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Preparar la base del MCP de Menos Líos (#156)"
+        }
+      ]
+    },
+    {
       "version": "0.0.91",
       "date": "2026-12-02",
       "title": "v0.0.91",

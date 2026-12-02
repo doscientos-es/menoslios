@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.93
+
+### Nuevas funciones
+
+- Preparar la base del MCP de Menos Líos (#156)
+
+### Correcciones
+
+- Evitar el aviso al guardar un presupuesto (#157)
+
 ## 2026-12-02 — v0.0.91
 
 ### Mejoras
