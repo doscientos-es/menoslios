@@ -56,3 +56,82 @@ it('discovers the three tools and only passes authorized company context to adap
     await server.close()
   }
 })
+
+it('lists the office tools as read-only and requires their explicit scope before reading', async () => {
+  const listWork = vi.fn(async () => ({ work: [], truncated: false }))
+  const operations = {
+    searchClients: vi.fn(async () => []),
+    listAgenda: vi.fn(async () => []),
+    officeReads: {
+      searchEstimates: vi.fn(async () => ({ estimates: [], truncated: false })),
+      searchCatalog: vi.fn(async () => ({ items: [], truncated: false })),
+      searchInventory: vi.fn(async () => ({ items: [], truncated: false })),
+      listWork,
+    },
+  }
+  async function connected(
+    scopes: MenosLiosMcpGrant['scopes'],
+    requireOAuth = false,
+    discoveryOnly = false,
+  ) {
+    const server = createMenosLiosMcp(
+      { ...grant, scopes },
+      discoveryOnly
+        ? { searchClients: operations.searchClients, listAgenda: operations.listAgenda }
+        : operations,
+      { challenge: 'Bearer scope="office:read"', requireOAuth, discoverOfficeReads: true },
+    )
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    await client.connect(clientTransport)
+    return {
+      client,
+      close: async () => {
+        await client.close()
+        await server.close()
+      },
+    }
+  }
+
+  const anonymous = await connected([], true, true)
+  const old = await connected(['clients:read', 'agenda:read'])
+  const authorized = await connected(['office:read'])
+  try {
+    const tools = (await anonymous.client.listTools()).tools
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'buscar_clientes',
+      'consultar_agenda',
+      'buscar_presupuestos',
+      'buscar_catalogo',
+      'consultar_stock',
+      'consultar_trabajos',
+    ])
+    for (const tool of tools.slice(2)) {
+      expect(tool.annotations?.readOnlyHint).toBe(true)
+      expect(tool._meta?.securitySchemes).toEqual([{ type: 'oauth2', scopes: ['office:read'] }])
+    }
+    const request = { name: 'consultar_trabajos', arguments: { status: 'completed' } }
+    expect((await anonymous.client.callTool(request)).isError).toBe(true)
+    expect((await old.client.callTool(request)).isError).toBe(true)
+    expect(
+      (
+        await authorized.client.callTool({
+          ...request,
+          arguments: { ...request.arguments, companyId: 'other-company' },
+        })
+      ).isError,
+    ).toBe(true)
+    expect(listWork).not.toHaveBeenCalled()
+    expect((await authorized.client.callTool(request)).structuredContent).toEqual({
+      work: [],
+      truncated: false,
+    })
+    expect(listWork).toHaveBeenCalledWith(
+      { ...grant, scopes: ['office:read'] },
+      { status: 'completed' },
+    )
+  } finally {
+    await Promise.all([anonymous.close(), old.close(), authorized.close()])
+  }
+})
