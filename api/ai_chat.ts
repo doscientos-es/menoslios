@@ -51,6 +51,6 @@ export default async function handler(request: IncomingMessage, response: Server
       if (error || !parsed.success) throw new Error('reservation_unavailable')
       return parsed.data.status
     },
-    stream: (messages, context, signal) => streamChat(messages, ai, context, signal),
+    stream: (messages, context, signal, focus) => streamChat(messages, ai, context, signal, focus),
   })(request, response)
 }

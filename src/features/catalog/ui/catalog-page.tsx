@@ -162,7 +162,10 @@ function CompanyCatalog() {
       setDialogOpen(true)
     }
     void navigate({
-      search: (current) => ({ q: current.q, precio: current.precio }),
+      search: (current) => ({
+        ...(current.q ? { q: current.q } : {}),
+        ...(current.precio ? { precio: current.precio } : {}),
+      }),
       replace: true,
     })
   }, [navigate, search.nuevo, session?.role])

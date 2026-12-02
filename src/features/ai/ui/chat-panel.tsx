@@ -2,7 +2,7 @@ import { useChat } from '@ai-sdk/react'
 import { useAISDKRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider, ComposerPrimitive } from '@assistant-ui/react'
 import { Button } from '@doscientos/ui'
-import { ArrowDown, ArrowUp, DotsThree, Stop, X } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, DotsThree, NotePencil, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
@@ -20,6 +20,7 @@ import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { confirmClientProposal } from '../application/client-continuation'
+import { screenFocus } from '../application/screen-focus'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
@@ -132,7 +133,7 @@ export function AiChatPanel({
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
   const continuedClients = useRef(new Set<string>())
-  const continuingClient = useRef(false)
+  const continuingClient = useRef<string | null>(null)
   const transcripts = useRef(new Map<string, string>())
   const dismissedFailedTurns = useRef(new Set<string>())
   const historyScope = `${tenantId}:${userId}`
@@ -159,6 +160,10 @@ export function AiChatPanel({
             ),
             completedProposals.current,
           )
+          const focus =
+            typeof window === 'undefined'
+              ? null
+              : screenFocus(window.location.pathname, latest.current, tenantId)
           const estimate = targetRef.current?.estimate
           const context = estimate
             ? {
@@ -184,6 +189,7 @@ export function AiChatPanel({
               tenantId,
               messages: bounded,
               context,
+              ...(focus ? { focus } : {}),
             },
             headers: { Authorization: `Bearer ${session.session.access_token}` },
           }
@@ -381,7 +387,8 @@ export function AiChatPanel({
     continuedClients.current.add(completedClientProposal.id)
     chat.setMessages(result.messages)
     if (result.shouldContinue) {
-      continuingClient.current = true
+      continuingClient.current =
+        [...chat.messages].reverse().find((message) => message.role === 'user')?.id ?? null
       chat.clearError()
       onOpenChange(true, false)
       void chat.sendMessage()
@@ -506,7 +513,7 @@ export function AiChatPanel({
   const canRetry =
     failure?.retry &&
     !busy &&
-    (continuingClient.current ||
+    ((continuingClient.current !== null && continuingClient.current === lastUser?.id) ||
       latestMessage?.role === 'user' ||
       (latestMessage?.role === 'assistant' &&
         !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
@@ -542,6 +549,25 @@ export function AiChatPanel({
       element.focus({ preventScroll: true })
     }
     setShowLatest(false)
+  }
+  function newConversation() {
+    chat.clearError()
+    chat.setMessages([])
+    clearChatHistory(historyScope)
+    setApplied(new Set())
+    clientProgress.current.clear()
+    completedProposals.current.clear()
+    continuedClients.current.clear()
+    continuingClient.current = null
+    addedEstimateCalls.current.clear()
+    setAddedEstimateLines(new Map())
+    transcripts.current.clear()
+    dismissedFailedTurns.current.clear()
+    setApplyError('')
+    setEstimateCommand(null)
+    stickToLatest.current = true
+    setShowLatest(false)
+    titleRef.current?.focus()
   }
   function close() {
     setDictating(false)
@@ -730,6 +756,17 @@ export function AiChatPanel({
             >
               Lía
             </h2>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0"
+              isDisabled={busy || savingEstimate || !chat.messages.length}
+              onPress={newConversation}
+            >
+              <NotePencil aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">Nueva conversación</span>
+            </Button>
             <details ref={optionsRef} className="relative">
               <summary
                 aria-label="Opciones de Lía"
@@ -739,35 +776,6 @@ export function AiChatPanel({
               </summary>
               <div className="bg-popover text-popover-foreground border-border absolute top-full right-0 z-20 mt-1 w-64 max-w-[calc(100vw-5.5rem)] space-y-2 rounded-xl border p-3 shadow-lg">
                 <ChatCredits credits={credits.data} error={credits.isError} />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11 w-full justify-start"
-                  aria-label="Limpiar chat"
-                  isDisabled={busy || savingEstimate || !chat.messages.length}
-                  onPress={() => {
-                    chat.clearError()
-                    chat.setMessages([])
-                    clearChatHistory(historyScope)
-                    setApplied(new Set())
-                    clientProgress.current.clear()
-                    completedProposals.current.clear()
-                    continuedClients.current.clear()
-                    continuingClient.current = false
-                    addedEstimateCalls.current.clear()
-                    setAddedEstimateLines(new Map())
-                    transcripts.current.clear()
-                    dismissedFailedTurns.current.clear()
-                    setApplyError('')
-                    setEstimateCommand(null)
-                    stickToLatest.current = true
-                    setShowLatest(false)
-                    titleRef.current?.focus()
-                    if (optionsRef.current) optionsRef.current.open = false
-                  }}
-                >
-                  Nueva conversación
-                </Button>
               </div>
             </details>
             <Button
@@ -1226,7 +1234,10 @@ export function AiChatPanel({
                         variant="ghost"
                         size="sm"
                         onPress={() =>
-                          void (continuingClient.current ? chat.sendMessage() : chat.regenerate())
+                          void (continuingClient.current !== null &&
+                          continuingClient.current === lastUser?.id
+                            ? chat.sendMessage()
+                            : chat.regenerate())
                         }
                       >
                         Reintentar

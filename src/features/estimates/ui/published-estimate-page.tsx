@@ -215,87 +215,105 @@ export function PublishedEstimatePage({
           </p>
         </div>
       ) : null}
-      {canEdit ? (
-        <EstimateChangeRequestInbox tenantId={tenantId} estimateId={estimateId} client={client} />
-      ) : null}
-      {accepted && can(role, 'catalog:read') ? <MaterialShortages estimateId={estimateId} /> : null}
-      {manualApproval || estimate.emailSentAt ? (
-        <details className="text-muted-foreground text-sm">
-          <summary className="cursor-pointer font-medium">Detalles de aprobación y envío</summary>
-          {manualApproval ? (
-            <p className="mt-2">
-              Aprobado en oficina el {new Date(manualApproval.accepted_at).toLocaleString('es-ES')}
-              {' · '}
-              {manualApproval.accepted_by}. {manualApproval.evidence_description}
-            </p>
-          ) : null}
-          {estimate.emailSentAt ? (
-            <p className="mt-2">
-              Último envío confirmado: {new Date(estimate.emailSentAt).toLocaleString('es-ES')}
-            </p>
-          ) : null}
-        </details>
-      ) : null}
-      {accepted &&
-      !automaticContract &&
-      conversionDestination === 'contract' &&
-      !contractId &&
-      can(role, 'contracts:write') ? (
-        <EstimateContractConversion
-          tenantId={tenantId}
-          estimateId={estimateId}
-          clientId={estimate.clientId}
-          checkingExisting={existingContract.isPending}
-          refreshExisting={existingContract.refetch}
-        />
-      ) : null}
-      {accepted && automaticContract && !contractId ? (
-        <div className="rounded-lg border p-4" aria-live="polite">
-          <p>
-            {existingContract.isPending
-              ? 'Cargando el contrato creado al aceptar…'
-              : 'No se pudo recuperar el contrato. Recarga para consultar el resultado; no vuelvas a aceptar el presupuesto.'}
-          </p>
-          <Button variant="outline" onPress={() => void existingContract.refetch()}>
-            Recargar contrato
-          </Button>
+      <div className="@container print:[container-type:normal]">
+        <div className="grid min-w-0 items-start gap-5 @min-[70rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] print:block">
+          <div className="min-w-0">
+            <EstimateDesignWorkspace
+              estimate={snapshot.estimate}
+              client={snapshot.client}
+              tenant={snapshot.tenant}
+              documentRef={documentRef}
+            />
+          </div>
+          <aside aria-label="Gestión del presupuesto" className="min-w-0 space-y-5 print:hidden">
+            {canEdit ? (
+              <EstimateChangeRequestInbox
+                tenantId={tenantId}
+                estimateId={estimateId}
+                client={client}
+              />
+            ) : null}
+            {accepted && can(role, 'catalog:read') ? (
+              <MaterialShortages estimateId={estimateId} />
+            ) : null}
+            {manualApproval || estimate.emailSentAt ? (
+              <details className="text-muted-foreground text-sm">
+                <summary className="cursor-pointer font-medium">
+                  Detalles de aprobación y envío
+                </summary>
+                {manualApproval ? (
+                  <p className="mt-2">
+                    Aprobado en oficina el{' '}
+                    {new Date(manualApproval.accepted_at).toLocaleString('es-ES')}
+                    {' · '}
+                    {manualApproval.accepted_by}. {manualApproval.evidence_description}
+                  </p>
+                ) : null}
+                {estimate.emailSentAt ? (
+                  <p className="mt-2">
+                    Último envío confirmado:{' '}
+                    {new Date(estimate.emailSentAt).toLocaleString('es-ES')}
+                  </p>
+                ) : null}
+              </details>
+            ) : null}
+            {accepted &&
+            !automaticContract &&
+            conversionDestination === 'contract' &&
+            !contractId &&
+            can(role, 'contracts:write') ? (
+              <EstimateContractConversion
+                tenantId={tenantId}
+                estimateId={estimateId}
+                clientId={estimate.clientId}
+                checkingExisting={existingContract.isPending}
+                refreshExisting={existingContract.refetch}
+              />
+            ) : null}
+            {accepted && automaticContract && !contractId ? (
+              <div className="rounded-lg border p-4" aria-live="polite">
+                <p>
+                  {existingContract.isPending
+                    ? 'Cargando el contrato creado al aceptar…'
+                    : 'No se pudo recuperar el contrato. Recarga para consultar el resultado; no vuelvas a aceptar el presupuesto.'}
+                </p>
+                <Button variant="outline" onPress={() => void existingContract.refetch()}>
+                  Recargar contrato
+                </Button>
+              </div>
+            ) : null}
+            {snapshot.source === 'migration' ? (
+              <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
+                Esta copia se reconstruyó durante la migración con los datos disponibles entonces;
+                no acredita el contenido exacto del envío original.
+              </p>
+            ) : null}
+            <section
+              aria-label="Resumen del presupuesto"
+              className="border-border bg-card grid min-w-0 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-3 sm:gap-4 sm:p-4 @min-[70rem]:grid-cols-1"
+            >
+              <div className="min-w-0">
+                <span className="text-muted-foreground block text-xs">Título</span>
+                <p className="font-medium break-words">{snapshot.estimate.title}</p>
+              </div>
+              <div className="min-w-0">
+                <span className="text-muted-foreground block text-xs">Cliente</span>
+                <p className="break-words">{snapshot.client?.name ?? 'Cliente no disponible'}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground block text-xs">Válido hasta</span>
+                <p>{snapshot.estimate.validUntil || 'Sin fecha'}</p>
+              </div>
+            </section>
+            <EstimatePaymentMilestones
+              estimate={snapshot.estimate}
+              ledger={ledger}
+              readOnly
+              accepted={accepted}
+            />
+          </aside>
         </div>
-      ) : null}
-      {snapshot.source === 'migration' ? (
-        <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
-          Esta copia se reconstruyó durante la migración con los datos disponibles entonces; no
-          acredita el contenido exacto del envío original.
-        </p>
-      ) : null}
-      <section
-        aria-label="Resumen del presupuesto"
-        className="border-border bg-card grid min-w-0 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-3 sm:gap-4 sm:p-4"
-      >
-        <div className="min-w-0">
-          <span className="text-muted-foreground block text-xs">Título</span>
-          <p className="font-medium break-words">{snapshot.estimate.title}</p>
-        </div>
-        <div className="min-w-0">
-          <span className="text-muted-foreground block text-xs">Cliente</span>
-          <p className="break-words">{snapshot.client?.name ?? 'Cliente no disponible'}</p>
-        </div>
-        <div>
-          <span className="text-muted-foreground block text-xs">Válido hasta</span>
-          <p>{snapshot.estimate.validUntil || 'Sin fecha'}</p>
-        </div>
-      </section>
-      <EstimateDesignWorkspace
-        estimate={snapshot.estimate}
-        client={snapshot.client}
-        tenant={snapshot.tenant}
-        documentRef={documentRef}
-      />
-      <EstimatePaymentMilestones
-        estimate={snapshot.estimate}
-        ledger={ledger}
-        readOnly
-        accepted={accepted}
-      />
+      </div>
     </div>
   )
 }

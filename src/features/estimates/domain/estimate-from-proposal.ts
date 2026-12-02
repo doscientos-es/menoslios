@@ -4,6 +4,7 @@ import {
   type EstimateDraftProposal,
   type EstimateSuggestion,
 } from '@/features/ai'
+import { quantityDecimals } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { centsToInput, parseEuros } from '@/shared/domain/money'
 import type { Client, Estimate } from '@/shared/domain/types'
@@ -60,7 +61,7 @@ export function validatedProposedLine(input: EditableProposedLine): SuggestedLin
     !unit ||
     unit.length > formLimits.unit ||
     !kind ||
-    !/^\d+(?:[.,]\d{1,3})?$/.test(quantityText) ||
+    !(quantityDecimals(unit) ? /^\d+(?:[.,]\d{1,2})?$/ : /^\d+$/).test(quantityText) ||
     !/^\d+(?:[.,]\d{1,2})?$/.test(price)
   )
     return null

@@ -1,3 +1,5 @@
+import { can, type Permission, type Role } from '@/features/auth/domain/permissions'
+
 export type NavTo =
   | '/'
   | '/presupuestos'

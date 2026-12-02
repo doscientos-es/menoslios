@@ -20,6 +20,7 @@ import {
   moveEstimateSection,
   replaceSectionLines,
   removeEstimateSection,
+  suggestedSectionTitles,
 } from '../domain/estimate-sections'
 import { usePatchEstimate } from './estimate-draft-context'
 import { EstimateSectionContentEditor } from './estimate-section-content-editor'
@@ -123,13 +124,30 @@ export function EstimateSectionsEditor({
               </div>
             </div>
             {section.type !== 'prices' ? (
-              <TextField
-                label={`Título de la sección ${index + 1}`}
-                placeholder="Ej. Alcance del servicio"
-                value={section.title}
-                maxLength={200}
-                onChange={(title) => updateSection({ ...section, title })}
-              />
+              <div className="space-y-2">
+                <TextField
+                  label={`Título de la sección ${index + 1}`}
+                  placeholder="Ej. Alcance del servicio"
+                  value={section.title}
+                  maxLength={200}
+                  onChange={(title) => updateSection({ ...section, title })}
+                />
+                {section.type === 'description' ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {suggestedSectionTitles(estimate, section.title).map((title) => (
+                      <Button
+                        key={title}
+                        variant="outline"
+                        size="sm"
+                        className="max-w-full truncate"
+                        onPress={() => updateSection({ ...section, title })}
+                      >
+                        {title}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             ) : null}
             {section.type === 'prices' ? (
               <>

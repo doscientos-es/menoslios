@@ -40,6 +40,8 @@ const mocks = vi.hoisted(() => ({
   regenerate: vi.fn(),
   clearError: vi.fn(),
   setMessages: vi.fn(),
+  sendMessage: vi.fn(),
+  onOpenChange: vi.fn(),
   role: 'admin',
   onFinish: null as null | (() => void),
   onError: null as null | (() => void),
@@ -74,6 +76,7 @@ vi.mock('@ai-sdk/react', () => ({
       addToolOutput: mocks.output,
       clearError: mocks.clearError,
       setMessages: mocks.setMessages,
+      sendMessage: mocks.sendMessage,
       stop: mocks.stop,
     }
   },
@@ -210,7 +213,7 @@ function render(
   onCreateClient = vi.fn(),
   target: DraftTarget | null = null,
   onClientProgress = vi.fn(),
-  completedClientProposalId: string | null = null,
+  completedClientProposal: { id: string; clientId: string } | null = null,
 ) {
   let reviews: ReturnType<typeof useEstimateReviews> = null
   function CaptureReview() {
@@ -225,14 +228,14 @@ function render(
       <CaptureReview />
       <AiChatPanel
         open
-        onOpenChange={vi.fn()}
+        onOpenChange={mocks.onOpenChange}
         prompt=""
         onPromptUsed={vi.fn()}
         tenantId="tenant"
         userId="user"
         onCreateClient={onCreateClient}
         onClientProgress={onClientProgress}
-        completedClientProposalId={completedClientProposalId}
+        completedClientProposal={completedClientProposal}
         target={target}
       />
     </EstimateReviewsProvider>,
@@ -594,10 +597,86 @@ it('sends a fresh context after the client proposal was saved', async () => {
     { id: 'new', role: 'user', parts: [{ type: 'text', text: 'Otra tarea' }] },
   ]
   mocks.messages = messages
-  render(vi.fn(), null, vi.fn(), 'call')
+  render(vi.fn(), null, vi.fn(), { id: 'call', clientId: '53dc7a50-4448-487b-ad1b-2d27cfdb8a22' })
   mocks.effects.forEach((effect) => effect())
   const request = await mocks.prepareRequest?.({ messages })
   expect(request?.body.messages).toEqual([messages[2]])
+})
+
+it('resumes the original request once after the proposed client is saved', () => {
+  const clientId = '53dc7a50-4448-487b-ad1b-2d27cfdb8a22'
+  mocks.messages = [
+    {
+      id: 'user',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Crea Alberto y un presupuesto de 140 €' }],
+    },
+    {
+      id: 'assistant',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-proponer_cliente',
+          toolCallId: 'call',
+          state: 'output-available',
+          input: {
+            name: 'Alberto',
+            phone: '65535422',
+            taxId: null,
+            email: null,
+            address: null,
+            continuar: true,
+          },
+          output: { estado: 'pendiente' },
+        },
+      ],
+    },
+  ]
+  render(vi.fn(), null, vi.fn(), { id: 'call', clientId })
+  mocks.effects.forEach((effect) => effect())
+  mocks.effects.forEach((effect) => effect())
+  expect(mocks.setMessages).toHaveBeenCalledOnce()
+  expect(mocks.setMessages.mock.calls[0]?.[0][1].parts[0].output).toEqual({
+    estado: 'cliente_guardado',
+    clientId,
+  })
+  expect(mocks.sendMessage).toHaveBeenCalledOnce()
+  expect(mocks.onOpenChange).toHaveBeenCalledWith(true, false)
+})
+
+it('does not resume when the client form was cancelled or only the client was requested', () => {
+  const clientId = '53dc7a50-4448-487b-ad1b-2d27cfdb8a22'
+  mocks.messages = [
+    { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Crea Alberto' }] },
+    {
+      id: 'assistant',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-proponer_cliente',
+          toolCallId: 'call',
+          state: 'output-available',
+          input: {
+            name: 'Alberto',
+            phone: null,
+            taxId: null,
+            email: null,
+            address: null,
+            continuar: false,
+          },
+          output: { estado: 'pendiente' },
+        },
+      ],
+    },
+  ]
+  render()
+  mocks.effects.forEach((effect) => effect())
+  expect(mocks.sendMessage).not.toHaveBeenCalled()
+  mocks.effects = []
+  render(vi.fn(), null, vi.fn(), { id: 'call', clientId })
+  mocks.effects.forEach((effect) => effect())
+  expect(mocks.setMessages).toHaveBeenCalledOnce()
+  expect(mocks.sendMessage).not.toHaveBeenCalled()
 })
 
 it.each([
