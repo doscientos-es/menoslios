@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
 const approval = vi.hoisted(() => ({
   run: vi.fn(),
   success: vi.fn(),
+  requirements: vi.fn(),
   error: vi.fn(),
   item: null as ComponentProps<typeof UI.DropdownMenuItem> | null,
 }))
@@ -39,7 +40,12 @@ const planning = vi.hoisted(() => ({
   button: null as ComponentProps<typeof UI.Button> | null,
 }))
 vi.mock('@/shared/lib/supabase/client', () => ({
-  createBrowserSupabaseClient: () => ({ rpc: planning.rpc }),
+  createBrowserSupabaseClient: () => ({
+    rpc: (name: string, args: unknown) =>
+      name === 'estimate_acceptance_fiscal_requirements'
+        ? approval.requirements(args)
+        : planning.rpc(name, args),
+  }),
 }))
 vi.mock('@doscientos/ui', async (original) => {
   const ui = await original<typeof UI>()
@@ -183,6 +189,7 @@ import { EstimateEditorPage } from './estimate-editor-page'
 beforeEach(() => {
   vi.clearAllMocks()
   approval.run.mockResolvedValue(undefined)
+  approval.requirements.mockResolvedValue({ data: [], error: null })
   approval.item = null
   planning.rpc.mockReset().mockResolvedValue({ data: 'work-from-rpc', error: null, status: 200 })
   planning.navigate.mockReset().mockResolvedValue(undefined)
@@ -315,6 +322,7 @@ describe('acceso a la aprobación del presupuesto', () => {
       expect(html).not.toContain('Referencia de la evidencia')
       expect(html).not.toContain('Confirmar aprobación')
       pressApproval()
+      await vi.waitFor(() => expect(approval.run).toHaveBeenCalledOnce())
       expect(approval.run).toHaveBeenCalledWith({
         status,
         tenantId: 'tenant',
@@ -325,6 +333,19 @@ describe('acceso a la aprobación del presupuesto', () => {
       await vi.waitFor(() => expect(approval.success).toHaveBeenCalledWith('Presupuesto aprobado'))
     },
   )
+
+  it('comprueba los datos fiscales antes de publicar o aprobar', async () => {
+    approval.requirements.mockResolvedValueOnce({ data: ['postalCode'], error: null })
+    renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    pressApproval()
+    expect(approval.requirements).toHaveBeenCalledWith({
+      p_tenant_id: 'tenant',
+      p_estimate_id: 'estimate',
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(approval.run).not.toHaveBeenCalled()
+  })
 
   it('evita enviar dos aprobaciones mientras la primera está pendiente', async () => {
     let finish: (() => void) | undefined
@@ -337,7 +358,8 @@ describe('acceso a la aprobación del presupuesto', () => {
     renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
     pressApproval()
     pressApproval()
-    expect(approval.run).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(approval.run).toHaveBeenCalledOnce())
+    expect(approval.requirements).toHaveBeenCalledOnce()
     if (!finish) throw new Error('Approval was not started')
     finish()
     await vi.waitFor(() => expect(approval.success).toHaveBeenCalledWith('Presupuesto aprobado'))
@@ -356,7 +378,7 @@ describe('acceso a la aprobación del presupuesto', () => {
       ),
     )
     pressApproval()
-    expect(approval.run).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(approval.run).toHaveBeenCalledTimes(2))
     expect(approval.run.mock.calls[1]?.[0].operationId).toBe(
       approval.run.mock.calls[0]?.[0].operationId,
     )

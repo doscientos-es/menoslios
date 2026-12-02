@@ -1,6 +1,10 @@
 import type { EstimateStatus } from '@/shared/domain/types'
 
-import { acceptEstimateManually, publishEstimate } from './estimate-publication-actions'
+import {
+  acceptEstimateManually,
+  publishEstimate,
+  type EstimateFiscalData,
+} from './estimate-publication-actions'
 
 export async function recordManualApproval(input: {
   status: EstimateStatus
@@ -8,6 +12,7 @@ export async function recordManualApproval(input: {
   estimateId: string
   operationId: string
   onPublished: () => void
+  fiscal?: EstimateFiscalData
 }) {
   if (input.status !== 'draft' && input.status !== 'sent') {
     throw new Error('Solo se pueden aprobar presupuestos en borrador o enviados.')
@@ -22,5 +27,6 @@ export async function recordManualApproval(input: {
     input.operationId,
     'Oficina',
     'Aprobación directa desde oficina, sin persona ni comprobante aportados.',
+    input.fiscal,
   )
 }

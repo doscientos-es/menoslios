@@ -34,6 +34,7 @@ import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimatePricingEditor } from './estimate-pricing-editor'
 import { EstimateSectionsEditor } from './estimate-sections-editor'
 import { EstimateTemplateField } from './estimate-template-field'
+import { ManualAcceptanceFiscalDialog } from './manual-acceptance-fiscal-dialog'
 import { PublishedEstimatePage } from './published-estimate-page'
 import { ServiceProposalAssistant } from './service-proposal-assistant'
 import { useEstimateDocumentActions } from './use-estimate-document-actions'
@@ -119,19 +120,25 @@ function EstimateEditor({
   ])
 
   const approval = canApprove ? { pending: acceptingManually, run: approve } : undefined
+  const fiscalDialog = actions.fiscalDialog ? (
+    <ManualAcceptanceFiscalDialog {...actions.fiscalDialog} />
+  ) : null
   const primaryEmail = !creation && canEdit && Boolean(client?.email?.trim())
   const primaryWhatsapp = !creation && canEdit && !primaryEmail && Boolean(client?.phone?.trim())
 
   if (estimate.status !== 'draft') {
     return (
-      <PublishedEstimatePage
-        estimate={estimate}
-        client={client}
-        tenantId={tenant.id}
-        ledger={ledger}
-        actions={actions}
-        approval={approval}
-      />
+      <>
+        <PublishedEstimatePage
+          estimate={estimate}
+          client={client}
+          tenantId={tenant.id}
+          ledger={ledger}
+          actions={actions}
+          approval={approval}
+        />
+        {fiscalDialog}
+      </>
     )
   }
 
@@ -149,6 +156,7 @@ function EstimateEditor({
 
   return (
     <div className="space-y-5">
+      {fiscalDialog}
       <PageHeader className="max-md:items-start">
         <PageHeaderHeading>
           <PageHeaderTitle>
