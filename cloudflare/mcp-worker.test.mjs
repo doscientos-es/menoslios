@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 
@@ -26,6 +26,9 @@ test('Worker pilot uses consent, PKCE and an opaque resource token to read only 
   let membership = true
   let workspaceAccess = true
   let observed = 0
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwksUri = 'https://chatgpt.com/oauth/jwks.json'
+  const kid = 'synthetic-chatgpt-key'
 
   const upstream = async (request) => {
     const url = new URL(request.url)
@@ -36,7 +39,15 @@ test('Worker pilot uses consent, PKCE and an opaque resource token to read only 
         redirect_uris: [redirectUri],
         grant_types: ['authorization_code'],
         response_types: ['code'],
-        token_endpoint_auth_method: 'none',
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+        token_endpoint_auth_signing_alg: 'RS256',
+        jwks_uri: jwksUri,
+      })
+    }
+    if (url.href === jwksUri) {
+      return Response.json({
+        keys: [{ ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' }],
       })
     }
     assert.equal(url.origin, supabase)
@@ -202,12 +213,30 @@ test('Worker pilot uses consent, PKCE and an opaque resource token to read only 
     assert.equal(returned.searchParams.get('iss'), issuer)
     assert.equal((await approve(tenant)).status, 400)
 
+    const wrongTokenClient = await dispatch('/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: 'https://unrelated.example.test/client.json' }),
+    })
+    assert.equal(wrongTokenClient.status, 401)
+
+    const now = Math.floor(Date.now() / 1000)
+    const assertionProof = `${encode({ alg: 'RS256', kid, typ: 'JWT' })}.${encode({
+      iss: clientId,
+      sub: clientId,
+      aud: issuer,
+      iat: now,
+      exp: now + 60,
+      jti: randomBytes(16).toString('base64url'),
+    })}`
+    const assertion = `${assertionProof}.${sign('RSA-SHA256', Buffer.from(assertionProof), privateKey).toString('base64url')}`
     const response = await dispatch('/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'authorization_code',
-        client_id: clientId,
+        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+        client_assertion: assertion,
         code: returned.searchParams.get('code'),
         code_verifier: verifier,
         redirect_uri: redirectUri,

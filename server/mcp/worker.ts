@@ -48,13 +48,12 @@ function json(value: unknown, status = 200, headers?: HeadersInit) {
   return Response.json(value, { status, headers: resultHeaders })
 }
 
-async function parseBody(request: Request) {
-  if (
-    !request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json') ||
-    !request.body
-  ) {
-    return null
-  }
+function mediaType(request: Request) {
+  return request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase()
+}
+
+async function bodyText(request: Request) {
+  if (!request.body) return null
 
   const body = request.body.getReader()
   const pieces: Uint8Array[] = []
@@ -75,10 +74,45 @@ async function parseBody(request: Request) {
     bytes.set(piece, offset)
     offset += piece.byteLength
   }
+  return new TextDecoder().decode(bytes)
+}
+
+async function parseBody(request: Request) {
+  if (mediaType(request) !== 'application/json') return null
+  const body = await bodyText(request)
+  if (body === null) return null
   try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
+    return JSON.parse(body) as unknown
   } catch {
     return null
+  }
+}
+
+async function hasAllowedTokenClient(request: Request) {
+  if (
+    request.headers.has('Authorization') ||
+    mediaType(request) !== 'application/x-www-form-urlencoded'
+  ) {
+    return false
+  }
+  const body = await bodyText(request)
+  if (body === null) return false
+  const form = new URLSearchParams(body)
+  const ids = form.getAll('client_id')
+  if (ids.length > 0) return ids.length === 1 && ids[0] === oauthClientId
+
+  // private_key_jwt can omit client_id. This prefilter never authorizes a request:
+  // the OAuth provider still checks the signed assertion, audience, binding and PKCE.
+  const assertions = form.getAll('client_assertion')
+  const payload = assertions[0]?.split('.')[1]
+  if (assertions.length !== 1 || !payload) return false
+  try {
+    const decoded = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as unknown
+    return (
+      !!decoded && typeof decoded === 'object' && 'iss' in decoded && decoded.iss === oauthClientId
+    )
+  } catch {
+    return false
   }
 }
 
@@ -286,6 +320,14 @@ export default {
       if (!request.headers.has('Authorization')) {
         return handleMcp(request, discoveryOperations, undefined, parsed)
       }
+    }
+
+    if (
+      url.pathname === '/token' &&
+      request.method === 'POST' &&
+      !(await hasAllowedTokenClient(request.clone()))
+    ) {
+      return json({ error: 'invalid_client' }, 401)
     }
 
     return provider.fetch(request, env, ctx)

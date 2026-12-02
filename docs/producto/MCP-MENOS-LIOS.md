@@ -20,7 +20,7 @@ pnpm test server/mcp
 pnpm test:worker:mcp
 ```
 
-El smoke test empaqueta con `--dry-run` y ejecuta el Worker local con Cloudflare workerd y servicios ficticios, sin publicar. La compilación habitual de la app sigue usando `wrangler.jsonc`; es un Worker aparte en el mismo repositorio.
+El smoke test empaqueta con `--dry-run` y ejecuta el Worker local con Cloudflare workerd y servicios ficticios, sin publicar. El test comprueba el canje PKCE con una aserción de cliente firmada (CIMD, private_key_jwt), permisos y aislamiento. La compilación habitual de la app sigue usando `wrangler.jsonc`; es un Worker aparte en el mismo repositorio.
 
 ## Primer despliegue (piloto privado)
 
