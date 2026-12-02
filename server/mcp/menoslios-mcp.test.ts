@@ -47,7 +47,11 @@ it('discovers the three tools and only passes authorized company context to adap
     expect(operations.listAgenda).not.toHaveBeenCalled()
     const denied = await client.callTool({
       name: 'preparar_presupuesto',
-      arguments: { clientId, description: 'Revisión de una instalación' },
+      arguments: {
+        clientId,
+        title: 'Revisión de una instalación',
+        suggestion: { message: 'Revisar antes de guardar', lines: [] },
+      },
     })
     expect(denied.isError).toBe(true)
     expect(operations.prepareEstimate).not.toHaveBeenCalled()

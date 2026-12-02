@@ -5,14 +5,19 @@ export const appOrigin = 'https://app.menoslios.com'
 export const mcpResource = `${mcpOrigin}/mcp`
 export const mcpMetadataPath = '/.well-known/oauth-protected-resource/mcp'
 export const maxPilotTokenSeconds = 15 * 60
-export const pilotScopes = ['clients:read', 'agenda:read'] as const
+export const pilotScopes = [
+  'clients:read',
+  'agenda:read',
+  'office:read',
+  'estimates:draft',
+] as const
 const uuid = z.string().uuid()
 export const pilotGrantSchema = z.object({
   userId: uuid,
   companyId: uuid,
   upstreamAccessToken: z.string().min(20).max(9000),
   upstreamExpiresAt: z.number().int().positive(),
-  scopes: z.array(z.enum(pilotScopes)).min(1).max(2),
+  scopes: z.array(z.enum(pilotScopes)).min(1).max(pilotScopes.length),
 })
 export type PilotGrant = z.infer<typeof pilotGrantSchema>
 
@@ -48,8 +53,8 @@ export function remainingTokenSeconds(expiresAt: number, now = Date.now() / 1000
 }
 
 export function requestedReadScopes(value: readonly string[]) {
-  // A client that omits an initial scope requests the two scopes shown on the consent page.
+  // The consent page discloses every available capability; explicit requests remain scoped.
   if (!value.length) return [...pilotScopes]
-  const valid = z.array(z.enum(pilotScopes)).max(2).safeParse(value)
+  const valid = z.array(z.enum(pilotScopes)).max(pilotScopes.length).safeParse(value)
   return valid.success ? [...new Set(valid.data)] : null
 }

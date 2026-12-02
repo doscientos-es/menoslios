@@ -1,7 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 
-export type MenosLiosMcpScope = 'clients:read' | 'agenda:read' | 'estimates:draft'
+import {
+  estimateDraftProposalSchema,
+  type EstimateDraftProposal,
+} from '../../src/features/ai/domain/chat-tools'
+
+export type MenosLiosMcpScope = 'clients:read' | 'agenda:read' | 'estimates:draft' | 'office:read'
 
 /** Resolved server-side from an authenticated, company-specific grant, never from tool input. */
 export type MenosLiosMcpGrant = Readonly<{
@@ -18,10 +23,7 @@ type DraftReview = { reviewUrl: string }
 export type MenosLiosMcpOperations = {
   searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
-  prepareEstimate?(
-    grant: MenosLiosMcpGrant,
-    input: { clientId: string; description: string },
-  ): Promise<DraftReview>
+  prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
 }
 
 const readOnly = {
@@ -34,7 +36,7 @@ const readOnly = {
 export function createMenosLiosMcp(
   grant: MenosLiosMcpGrant,
   operations: MenosLiosMcpOperations,
-  authorization?: { challenge: string; requireOAuth: boolean },
+  authorization?: { challenge: string; requireOAuth: boolean; discoverEstimateReview?: boolean },
 ) {
   const server = new McpServer({ name: 'menoslios', version: '0.1.0' })
 
@@ -55,8 +57,12 @@ export function createMenosLiosMcp(
       return {
         isError: true,
         content: [
-          { type: 'text' as const, text: 'La conexión no tiene permiso para esta acción.' },
+          {
+            type: 'text' as const,
+            text: 'Vuelve a conectar Menos Líos para autorizar esta herramienta.',
+          },
         ],
+        ...(authorization && { _meta: { 'mcp/www_authenticate': [authorization.challenge] } }),
       }
     }
 
@@ -115,17 +121,17 @@ export function createMenosLiosMcp(
   )
 
   const prepareEstimate = operations.prepareEstimate?.bind(operations)
-  if (prepareEstimate)
+  if (prepareEstimate || authorization?.discoverEstimateReview)
     server.registerTool(
       'preparar_presupuesto',
       {
         title: 'Preparar borrador de presupuesto',
         description:
-          'Prepara una propuesta que el usuario revisa en Menos Líos. No envía ni emite un presupuesto.',
-        inputSchema: {
-          clientId: z.string().uuid(),
-          description: z.string().trim().min(1).max(2000),
-        },
+          'Prepara una propuesta temporal para revisar en Menos Líos sin guardar ni enviar un presupuesto. Identifica el cliente con buscar_clientes. Usa precios en céntimos solo si el usuario los dio o constan en el catálogo; si faltan, usa null. No inventes importes ni selecciones un cliente ambiguo.',
+        inputSchema: estimateDraftProposalSchema.shape,
+        ...(authorization && {
+          _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['estimates:draft'] }] },
+        }),
         annotations: {
           readOnlyHint: false,
           destructiveHint: false,
@@ -134,9 +140,10 @@ export function createMenosLiosMcp(
         },
       },
       (input) =>
-        run('estimates:draft', async () => ({
-          reviewUrl: (await prepareEstimate(grant, input)).reviewUrl,
-        })),
+        run('estimates:draft', async () => {
+          if (!prepareEstimate) throw new Error('Review unavailable')
+          return { reviewUrl: (await prepareEstimate(grant, input)).reviewUrl }
+        }),
     )
 
   return server

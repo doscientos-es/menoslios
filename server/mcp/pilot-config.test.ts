@@ -22,10 +22,16 @@ describe('private pilot configuration', () => {
     expect(readPilotConfig(env)?.supabaseUrl).toBe(env.MCP_SUPABASE_URL)
   })
 
-  it('never grants write scopes or outlives upstream authentication', () => {
-    expect(requestedReadScopes([])).toEqual(['clients:read', 'agenda:read'])
+  it('does not grant sending or outlive upstream authentication', () => {
+    expect(requestedReadScopes([])).toEqual([
+      'clients:read',
+      'agenda:read',
+      'office:read',
+      'estimates:draft',
+    ])
     expect(requestedReadScopes(['clients:read'])).toEqual(['clients:read'])
-    expect(requestedReadScopes(['estimates:draft'])).toBeNull()
+    expect(requestedReadScopes(['estimates:draft'])).toEqual(['estimates:draft'])
+    expect(requestedReadScopes(['estimates:send'])).toBeNull()
     expect(remainingTokenSeconds(2000, 1000)).toEqual(900)
     expect(remainingTokenSeconds(1200, 1000)).toEqual(195)
   })

@@ -25,7 +25,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/features/ai', () => ({
   useEstimateReviews: () => ({ byDraftId: () => mocks.review, markSaved: vi.fn() }),
 }))
-vi.mock('@/features/auth', () => ({ requirePermission: () => undefined }))
+vi.mock('@/features/auth', () => ({ requirePermission: () => undefined, useSession: () => null }))
 vi.mock('@/features/estimates/ui/estimate-create-page', () => ({ EstimateCreatePage: () => null }))
 vi.mock('@/features/estimates/ui/estimate-loading', () => ({ EstimateEditorLoading: () => null }))
 vi.mock('@/shared/store/store', () => ({

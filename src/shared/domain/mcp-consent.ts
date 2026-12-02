@@ -1,6 +1,7 @@
 export const mcpOrigin = 'https://mcp.menoslios.com'
 export const consentPagePath = '/conexion-chatgpt'
 export const consentApiPath = '/decision'
+export const mcpEstimateReviewPath = '/estimate-review'
 export const oauthClientId = 'https://chatgpt.com/oauth/client.json'
 export const oauthCallback = 'https://chatgpt.com/connector_platform_oauth_redirect'
 
