@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({
   filterNeedsInfo: false,
   filterOverride: undefined as string | undefined,
   stateIndex: 0,
-  tab: 'pending' as 'calendar' | 'pending',
+  tab: 'pending' as 'calendar' | 'pending' | undefined,
+  activeTab: undefined as string | undefined,
   setTab: vi.fn(),
   setFilter: vi.fn(),
   setType: vi.fn(),
@@ -50,7 +51,7 @@ vi.mock('react', async (importOriginal) => {
       if (index === 2) return [value, mocks.setSearch]
       if (index === 3) return [mocks.from, mocks.setFrom]
       if (index === 4) return [mocks.to, mocks.setTo]
-      if (index === 8) return [mocks.tab, mocks.setTab]
+      if (index === 8) return [mocks.tab ?? value, mocks.setTab]
       return [value, setValue]
     },
   }
@@ -77,11 +78,14 @@ vi.mock('@doscientos/ui', () => ({
   },
   Tabs: ({
     children,
+    selectedKey,
     onSelectionChange,
   }: {
     children: ReactNode
+    selectedKey: string
     onSelectionChange: (key: string) => void
   }) => {
+    mocks.activeTab = selectedKey
     mocks.selectTab = onSelectionChange
     return <div>{children}</div>
   },
@@ -96,7 +100,7 @@ vi.mock('@doscientos/ui', () => ({
     id: string
     shouldForceMount?: boolean
   }) =>
-    id === mocks.tab ? (
+    id === mocks.activeTab ? (
       <div>{children}</div>
     ) : shouldForceMount ? (
       <div hidden>{children}</div>
@@ -282,6 +286,15 @@ describe('VacationManagementPage', () => {
     expect(html).toContain('Registrar ausencia')
   })
 
+  it('opens the requests inbox first under the team calendar', () => {
+    mocks.tab = undefined
+    const html = renderToStaticMarkup(<VacationManagementPage embedded />)
+    expect(mocks.activeTab).toBe('pending')
+    expect(html).toContain('>Solicitudes<')
+    expect(html).toContain('>Vista mensual<')
+    expect(html).toContain('Revisión de ausencias')
+  })
+
   it('places the people filter and the absence action in the same header', () => {
     const html = renderToStaticMarkup(
       <VacationManagementPage
@@ -347,8 +360,8 @@ describe('VacationManagementPage', () => {
       },
     ]
     const html = renderToStaticMarkup(<VacationManagementPage />)
-    expect(html).toContain('Calendario')
-    expect(html).toContain('Pendientes')
+    expect(html).toContain('Vista mensual')
+    expect(html).toContain('Solicitudes')
     expect(html).toContain('Vista del calendario')
     expect(html).not.toContain('Buscar trabajador')
     expect(mocks.overview?.requests).toEqual(mocks.data)
