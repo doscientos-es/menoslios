@@ -120,6 +120,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       },
       bindings: {
         MCP_ENABLED: 'true',
+        MCP_OPENAI_DOMAIN_CHALLENGE: 'fixture-domain-verification-token',
         MCP_SUPABASE_URL: supabase,
         MCP_SUPABASE_PUBLISHABLE_KEY: publishableKey,
       },
@@ -147,6 +148,9 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
 
   try {
     assert.equal((await dispatch('/healthz')).status, 200)
+    const domain = await dispatch('/.well-known/openai-apps-challenge')
+    assert.equal(domain.status, 200)
+    assert.equal(await domain.text(), 'fixture-domain-verification-token')
     const metadata = await (await dispatch('/.well-known/oauth-protected-resource/mcp')).json()
     assert.equal(metadata.resource, resource)
     assert.deepEqual(metadata.authorization_servers, [issuer])

@@ -24,6 +24,7 @@ import {
   type EstimateReviewStore,
 } from './estimate-review'
 import { createMenosLiosMcp, type MenosLiosMcpOperations } from './menoslios-mcp'
+import { openAiDomainChallengeResponse } from './openai-domain-challenge'
 import {
   appOrigin,
   maxPilotTokenSeconds,
@@ -41,6 +42,7 @@ import { createPilotGrant, pilotReadOperations, userDatabase } from './pilot-sup
 type WorkerEnv = PilotEnv & {
   OAUTH_PROVIDER?: OAuthHelpers
   OAUTH_KV: EstimateReviewStore
+  MCP_OPENAI_DOMAIN_CHALLENGE?: string
   MCP_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> }
 }
 
@@ -337,6 +339,8 @@ export default {
   async fetch(request: Request, env: WorkerEnv, ctx: WorkerContext) {
     const url = new URL(request.url)
     if (url.origin !== mcpOrigin) return json({ error: 'not_found' }, 404)
+    const domainChallenge = openAiDomainChallengeResponse(request, env.MCP_OPENAI_DOMAIN_CHALLENGE)
+    if (domainChallenge) return domainChallenge
     const config = readPilotConfig(env)
     if (!config) return json({ error: 'unavailable' }, 503)
     if (url.pathname === '/healthz') return json({ ok: true })
