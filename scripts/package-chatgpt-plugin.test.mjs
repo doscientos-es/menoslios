@@ -33,7 +33,7 @@ describe('package for the ChatGPT directory', () => {
           auth: {
             type: 'oauth',
             client: { mode: 'cimd' },
-            defaultScopes: ['clients:read', 'agenda:read'],
+            defaultScopes: ['clients:read', 'agenda:read', 'office:read', 'estimates:draft'],
           },
         },
       },
