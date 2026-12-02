@@ -13,9 +13,15 @@ import {
   requestPublicEstimateChanges,
   respondToPublicEstimate,
   type PublicEstimate,
+  type PublicFiscalData,
+  type PublicFiscalField,
 } from '../application/public-estimate-actions'
 import { EstimateDocument } from './estimate-document'
 import { PublicEstimateSignature } from './public-estimate-signature'
+import {
+  PublicEstimateFiscalFields,
+  fiscalDataForSigning,
+} from './public-estimate-signature-fiscal'
 import { useEstimatePrint } from './use-estimate-print'
 
 const errorTexts: Record<string, string> = {
@@ -24,6 +30,8 @@ const errorTexts: Record<string, string> = {
   already_responded: 'Este presupuesto ya fue respondido.',
   name_required: 'Escribe tu nombre completo para aceptar.',
   name_too_long: 'El nombre no puede superar 120 caracteres.',
+  fiscal_data_invalid: 'Revisa los datos de facturación e inténtalo de nuevo.',
+  fiscal_data_required: 'Completa los datos de facturación indicados para poder aceptar.',
   signature_required: 'Dibuja tu firma antes de aceptar el presupuesto.',
   signature_invalid: 'No se pudo validar la firma. Vuelve a dibujarla.',
   change_request_invalid: 'Escribe tu nombre y explica los cambios (entre 2 y 1000 caracteres).',
@@ -33,6 +41,10 @@ const errorTexts: Record<string, string> = {
 
 /** Page the client opens from the emailed link: no account, the token in the URL is the credential. */
 export function PublicEstimatePage({ token }: { token: string }) {
+  return <PublicEstimateResponse key={token} token={token} />
+}
+
+function PublicEstimateResponse({ token }: { token: string }) {
   const { documentRef, print } = useEstimatePrint()
   const [state, setState] = useState<
     { loading: true } | { loading: false; data?: PublicEstimate; error?: string }
@@ -41,6 +53,8 @@ export function PublicEstimatePage({ token }: { token: string }) {
   })
   const [name, setName] = useState('')
   const [signature, setSignature] = useState<EstimateSignature>([])
+  const [fiscal, setFiscal] = useState<PublicFiscalData>({})
+  const [updatedRequirements, setUpdatedRequirements] = useState<PublicFiscalField[]>()
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -70,7 +84,16 @@ export function PublicEstimatePage({ token }: { token: string }) {
     }
   }, [])
 
+  const fiscalRequirements =
+    updatedRequirements ?? (!state.loading ? state.data?.fiscalRequirements : undefined) ?? []
+  const fiscalData = fiscalDataForSigning(fiscalRequirements, fiscal)
+
   async function respond(action: 'accept' | 'reject') {
+    if (busy) return
+    if (action === 'accept' && fiscalData === null) {
+      setMessage(errorTexts.fiscal_data_required)
+      return
+    }
     if (action === 'accept' && !isEstimateSignature(signature)) {
       setMessage(errorTexts.signature_required)
       return
@@ -83,12 +106,20 @@ export function PublicEstimatePage({ token }: { token: string }) {
         action,
         name,
         action === 'accept' ? signature : undefined,
+        action === 'accept' ? (fiscalData ?? undefined) : undefined,
       )
       if (result.ok) setState({ loading: false, data: result.data })
-      else
+      else {
+        if (result.error === 'fiscal_data_required' && result.fiscalRequirements?.length) {
+          // Nothing has been saved yet; keep valid additions from this attempt for the retry.
+          setUpdatedRequirements([
+            ...new Set([...fiscalRequirements, ...result.fiscalRequirements]),
+          ])
+        }
         setMessage(
           errorTexts[result.error] ?? 'No se pudo registrar tu respuesta. Inténtalo de nuevo.',
         )
+      }
     } catch {
       setMessage('No se pudo registrar tu respuesta. Inténtalo de nuevo.')
     } finally {
@@ -125,6 +156,7 @@ export function PublicEstimatePage({ token }: { token: string }) {
       )
       if (result.ok) {
         setState({ loading: false, data: result.data })
+        setUpdatedRequirements(result.data.fiscalRequirements ?? fiscalRequirements)
         setRequestingChanges(false)
       } else
         setMessage(
@@ -207,12 +239,20 @@ export function PublicEstimatePage({ token }: { token: string }) {
                 maxLength={formLimits.respondentName}
                 helper="Obligatorio para aceptar · máximo 120 caracteres."
               />
+              <PublicEstimateFiscalFields
+                requirements={fiscalRequirements}
+                values={fiscal}
+                disabled={busy}
+                onChange={(field, value) =>
+                  setFiscal((current) => ({ ...current, [field]: value }))
+                }
+              />
               <div className="space-y-2">
                 <p className="text-sm font-medium">Firma del cliente</p>
                 <PublicEstimateSignature
                   value={signature}
                   onChange={setSignature}
-                  disabled={busy}
+                  disabled={busy || fiscalData === null}
                 />
               </div>
               <label className="flex items-start gap-3 text-sm">
@@ -228,11 +268,19 @@ export function PublicEstimatePage({ token }: { token: string }) {
                 Al aceptar se guardarán tu nombre, firma dibujada, fecha y referencia del
                 presupuesto.
               </p>
-              {message ? <p className="text-destructive text-sm">{message}</p> : null}
+              {message ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {message}
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button
                   isDisabled={
-                    busy || name.trim().length < 2 || !confirmed || !isEstimateSignature(signature)
+                    busy ||
+                    fiscalData === null ||
+                    name.trim().length < 2 ||
+                    !confirmed ||
+                    !isEstimateSignature(signature)
                   }
                   onPress={() => void respond('accept')}
                 >

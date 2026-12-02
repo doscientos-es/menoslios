@@ -29,11 +29,25 @@ describe('recordManualApproval', () => {
       'operation',
       'Oficina',
       'Aprobación directa desde oficina, sin persona ni comprobante aportados.',
+      undefined,
     )
     expect(vi.mocked(publishEstimate).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(acceptEstimateManually).mock.invocationCallOrder[0] ?? 0,
     )
     expect(values.onPublished).toHaveBeenCalledOnce()
+  })
+
+  it('envía los datos fiscales completos con el registro de aceptación', async () => {
+    const fiscal = { postalCode: '08301', city: 'Mataró' }
+    await recordManualApproval({ ...input(), status: 'sent', fiscal })
+    expect(acceptEstimateManually).toHaveBeenCalledWith(
+      'tenant',
+      'estimate',
+      'operation',
+      'Oficina',
+      'Aprobación directa desde oficina, sin persona ni comprobante aportados.',
+      fiscal,
+    )
   })
 
   it('no vuelve a publicar una versión enviada', async () => {
