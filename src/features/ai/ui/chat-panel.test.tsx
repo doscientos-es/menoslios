@@ -46,7 +46,7 @@ const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   onOpenChange: vi.fn(),
   role: 'admin',
-  onFinish: null as null | (() => void),
+  onFinish: null as null | ((event: unknown) => void),
   onError: null as null | (() => void),
   prepareRequest: null as
     | null
@@ -64,7 +64,7 @@ vi.mock('@ai-sdk/react', () => ({
   useChat: (options: {
     transport: { prepareSendMessagesRequest: typeof mocks.prepareRequest }
     onToolCall: (event: unknown) => void
-    onFinish: () => void
+    onFinish: (event: unknown) => void
     onError: () => void
   }) => {
     mocks.onToolCall = options.onToolCall
@@ -154,7 +154,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
     invalidateQueries: mocks.invalidate,
-    fetchQuery: async () => [{ value: 'person' }],
+    ensureQueryData: async () => [{ value: 'person' }],
   }),
 }))
 vi.mock('@/features/clients/application/client-types', () => ({
@@ -260,6 +260,14 @@ function render(
   return { html, onCreateClient, reviews: () => reviews }
 }
 
+/** Simulates the model finishing its reply: the moment Lía saves what it proposed. */
+function finishReply(outcome: { isAbort?: boolean; isError?: boolean } = {}) {
+  const message = [...(mocks.messages as Array<{ role: string }>)]
+    .reverse()
+    .find((item) => item.role === 'assistant') ?? { id: 'none', role: 'assistant', parts: [] }
+  mocks.onFinish?.({ message, isAbort: false, isError: false, ...outcome })
+}
+
 it('returns matching records to the model when it requests a search', async () => {
   render()
   mocks.onToolCall?.({
@@ -282,7 +290,7 @@ it('refreshes the credit balance after successful and failed model calls', () =>
   const { html } = render()
   expect(html).toContain('476')
   expect(html).toContain('+3 extra')
-  mocks.onFinish?.()
+  finishReply()
   mocks.onError?.()
   expect(mocks.invalidate).toHaveBeenCalledTimes(2)
   expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['ai-credits', 'tenant', 'user'] })
@@ -784,7 +792,8 @@ it('creates a valid new client directly and resumes the original request once', 
   mocks.saveClient.mockResolvedValue({ saved: true, id: clientId })
   mocks.messages = proposedClient(true)
   const { onCreateClient } = render()
-  mocks.effects.forEach((effect) => effect())
+  finishReply()
+  finishReply()
   await vi.waitFor(() => expect(mocks.saveClient).toHaveBeenCalledOnce())
   expect(mocks.saveClient.mock.calls[0]?.[0]).toMatchObject({
     proposal: { name: 'Alberto', phone: '65535422' },
@@ -804,7 +813,7 @@ it('falls back to the review form when the client cannot be created safely', asy
   mocks.saveClient.mockResolvedValue({ saved: false, reason: 'Duplicado' })
   mocks.messages = proposedClient(true)
   const { onCreateClient } = render()
-  mocks.effects.forEach((effect) => effect())
+  finishReply()
   await vi.waitFor(() =>
     expect(onCreateClient).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Alberto' }),
@@ -900,13 +909,40 @@ it('saves a complete new estimate as a draft once, without sending it', async ()
     completeEstimate,
   ]
   render()
-  mocks.effects.forEach((effect) => effect())
-  mocks.effects.forEach((effect) => effect())
+  finishReply()
+  finishReply()
   await vi.waitFor(() => expect(mocks.saveEstimate).toHaveBeenCalledOnce())
   expect(mocks.saveEstimate.mock.calls[0]?.[0]).toMatchObject({
     proposal: { title: 'Reforma' },
     tenantId: 'tenant',
   })
+})
+
+it('saves nothing when the reply was stopped or failed', () => {
+  mocks.messages = [
+    { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Presupuesto' }] },
+    completeEstimate,
+  ]
+  render()
+  finishReply({ isAbort: true })
+  finishReply({ isError: true })
+  expect(mocks.saveEstimate).not.toHaveBeenCalled()
+})
+
+it('survives a failed draft save without an unhandled rejection', async () => {
+  const unhandled = vi.fn()
+  process.once('unhandledRejection', unhandled)
+  mocks.saveEstimate.mockRejectedValue(new Error('offline'))
+  mocks.messages = [
+    { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Presupuesto' }] },
+    completeEstimate,
+  ]
+  render()
+  finishReply()
+  await vi.waitFor(() => expect(mocks.saveEstimate).toHaveBeenCalledOnce())
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  process.off('unhandledRejection', unhandled)
+  expect(unhandled).not.toHaveBeenCalled()
 })
 
 it('does not save an estimate while an estimate is open in the editor', () => {
@@ -920,7 +956,7 @@ it('does not save an estimate while an estimate is open in the editor', () => {
     apply: vi.fn(),
   } as unknown as DraftTarget
   render(vi.fn(), target)
-  mocks.effects.forEach((effect) => effect())
+  finishReply()
   expect(mocks.saveEstimate).not.toHaveBeenCalled()
 })
 
