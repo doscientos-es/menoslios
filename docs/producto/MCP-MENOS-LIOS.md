@@ -1,21 +1,38 @@
 # MCP de Menos Líos para ChatGPT
 
-**Estado:** base de servidor en `server/mcp/menoslios-mcp.ts`. Hay tres herramientas registradas y un test del protocolo con datos ficticios. El servidor no está conectado a HTTP, OAuth ni a los datos de producción. No hay endpoint que los clientes puedan activar todavía.
+**Estado:** Worker y pantalla de consentimiento preparados en este repositorio. El Worker no se despliega desde CI, está deshabilitado por defecto y no tiene un dominio asignado en el fichero de ejemplo. No está publicado en el directorio de ChatGPT.
 
-## Piloto
+## Qué autoriza el piloto
 
-1. **Buscar clientes** por nombre. Máximo 10 resultados con nombre e identificador; sin datos de contacto.
-2. **Consultar agenda** para un día de la empresa. Máximo 20 trabajos visibles para la persona conectada.
-3. **Preparar un presupuesto** desde un cliente y una descripción. Devuelve un enlace de revisión en Menos Líos; no fija precios a partir de texto libre ni envía, emite o cobra nada.
+- Solo lectura en una empresa que se elige expresamente. Requiere ser propietario o administrador y mantener acceso operativo a una empresa incluida en el piloto.
+- Buscar hasta 10 clientes por nombre, sin datos de contacto; consultar hasta 20 títulos y horarios de visitas agendadas.
+- No se ofrece la herramienta de presupuesto hasta implementar su adaptador real y probar revisiones e idempotencia. No hay herramientas de escritura.
 
-## Trabajo pendiente antes de publicar
+Conectar usa la sesión habitual de Menos Líos, incluso su opción de Google. El botón de consentimiento explica destino, datos y tiempo. ChatGPT recibe un token **opaco** del Worker, ligado exactamente a `https://mcp.menoslios.com/mcp`. Dura como máximo 15 minutos, o menos si caduca antes la autorización de Menos Líos; no tiene refresh token. Desconectar en ChatGPT elimina la copia del cliente; la conexión también caduca por sí sola. Volver a autorizar para ese cliente y recurso sustituye la autorización anterior. No hay token que copiar.
 
-- [ ] **Adaptadores reales.** Reutilizar la lógica y los permisos de Clientes, Agenda y revisión de presupuestos de Lía. No replicar sus reglas en el MCP. Resolver la zona horaria de la empresa para la agenda. Comprobar que el cliente del presupuesto pertenece a la empresa y devolver un enlace canónico a Menos Líos. Añadir idempotencia para que un reintento no duplique la propuesta.
-- [ ] **Cuenta y consentimiento.** Reutilizar el inicio de sesión de Menos Líos. Elegir explícitamente una empresa con membresía activa y mostrar qué se autoriza: clientes, agenda y, opcionalmente, borradores. Guardar la vinculación usuario–empresa en el servidor y permitir revocarla desde Ajustes → Integraciones.
-- [ ] **OAuth 2.1.** Usar un proveedor/servidor de autorización compatible, con Authorization Code + PKCE S256, metadatos de descubrimiento y un método de registro de cliente que admita ChatGPT. Validar firma, emisor, audiencia/recurso, vencimiento, revocación y alcance; emitir tokens de vida corta. No reutilizar claves de servicio ni tokens de la sesión de la web como credenciales externas.
-- [ ] **Autorización por llamada.** Derivar empresa y usuario de la vinculación y comprobar membresía, rol, módulo y permisos actuales. Ejecutar operaciones con controles de servidor y RLS, sin llaves privilegiadas que los salten. Un argumento del chat nunca cambia la empresa conectada. Quitar acceso si se revoca la vinculación o la membresía.
-- [ ] **Transporte HTTPS.** Conectar el servidor al transporte Streamable HTTP (p. ej. `https://mcp.menoslios.com/mcp`, hostname por confirmar). Validar el SDK en el runtime elegido antes de decidir si se aloja en Cloudflare o en un servicio Node. Publicar metadatos del recurso protegido, anunciar los permisos por herramienta y devolver el desafío OAuth documentado. Sin rutas anónimas a datos de clientes. Limitar tamaño, frecuencia y tiempo de ejecución; registrar resultados técnicos sin volcar datos, prompts o tokens.
-- [ ] **Pruebas del piloto.** Probar MCP Inspector y el MCP personalizado en el workspace de Doscientos con datos ficticios; conexión, selección de empresa, dos roles y dos empresas, permisos retirados, token vencido, cancelación, y presupuesto reintentado sin duplicar. Verificar que ningún paso envía, emite ni cobra.
-- [ ] **Publicación.** Preparar el paquete, verificar el dominio, configurar OAuth en el portal de OpenAI, adjuntar política de privacidad, soporte e instrucciones de revisión con cuenta de prueba. Enviar a revisión y publicar solo después de aprobarse. La UI embebida puede esperar: el primer piloto funciona con herramientas y enlaces.
+El Worker comprueba la sesión de Menos Líos con Supabase Auth al autorizar, guarda temporalmente la prueba de usuario cifrada dentro del grant (Cloudflare OAuth Provider) y usa esa prueba internamente para consultas con RLS. No recibe ni guarda el refresh token de la app, y jamás devuelve su JWT al cliente MCP. Cada consulta valida la lista autorizada, la membresía, el rol y el acceso a workspace. Ninguna herramienta acepta la empresa como argumento; no hay credenciales de servicio o de administración de Supabase.
 
-Referencias: [MCP personalizado en ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server), [autenticación](https://developers.openai.com/plugins/build/auth), [envío y publicación](https://developers.openai.com/plugins/deploy/submission).
+## Verificación sin publicar
+
+```sh
+pnpm install --frozen-lockfile
+pnpm test server/mcp
+pnpm test:worker:mcp
+```
+
+El smoke test empaqueta con `--dry-run` y ejecuta el Worker local con Cloudflare workerd y servicios ficticios, sin publicar. El test comprueba el canje PKCE con una aserción de cliente firmada (CIMD, private_key_jwt), permisos y aislamiento. La compilación habitual de la app sigue usando `wrangler.jsonc`; es un Worker aparte en el mismo repositorio.
+
+## Primer despliegue (piloto privado)
+
+1. Fusionar y desplegar la app de Menos Líos con la ruta `/conexion-chatgpt`; verificar que inicia sesión y no la incrusta un tercero. No reutilizar la configuración de hosting de la app para el Worker.
+2. En la cuenta Cloudflare de `menoslios.com`, crear un namespace KV exclusivo de OAuth para este Worker, p. ej. `pnpm exec wrangler kv namespace create menoslios-mcp-oauth`. En una copia local **no versionada** de `wrangler.mcp.jsonc` en la raíz, sustituir el ID de ejemplo por el ID real. No reutilizar KV de otros entornos ni anunciar los IDs de las empresas.
+3. En esa copia, añadir a `vars`: `MCP_SUPABASE_URL` con la URL del proyecto Menos Líos, `MCP_SUPABASE_PUBLISHABLE_KEY` con su clave publicable `sb_publishable_…`, y `MCP_ALLOWED_COMPANY_IDS` con UUIDs separados por coma. Empezar por una empresa de prueba sin datos de clientes. Mantener `MCP_ENABLED=false`. No introducir una clave secreta, `service_role` o contraseña.
+4. Ejecutar `pnpm exec wrangler deploy --config wrangler.mcp.local.jsonc` y añadir el **Custom Domain** `mcp.menoslios.com` para ese Worker en Workers & Pages → Settings → Domains & Routes. Cloudflare crea el DNS y certificado; no añadir un CNAME manual. Mantener desactivados `workers.dev` y previews. Si existe otro registro con ese nombre, resolverlo antes de seguir, no reemplazarlo automáticamente.
+5. Con el dominio confirmado, poner `MCP_ENABLED=true` en la configuración de despliegue y desplegar de nuevo. Comprobar `/healthz`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp` y que una llamada a una herramienta sin token no devuelve datos. No activar registros de URLs ni cuerpos de OAuth o MCP.
+6. Crear el MCP personalizado en un workspace permitido de ChatGPT: URL `https://mcp.menoslios.com/mcp`, OAuth, **CIMD** y callbacks exactos. El piloto solo admite `https://chatgpt.com/oauth/client.json` y `https://chatgpt.com/connector_platform_oauth_redirect`. Si la UI muestra variantes ligadas a una conexión, verificar la identidad del emisor y configurar ese par exacto antes de desplegar; no aceptar URLs arbitrarias. No requiere activar Supabase OAuth Server ni DCR.
+7. Validar en ChatGPT real: lista dos herramientas, conecta con un propietario/admin autorizado, elige la empresa, ejecuta ambas y no devuelve datos de otra empresa. Repetir con usuario de otra empresa, técnico, acceso operativo retirado, token vencido, cancelar, desconectar y entrada maliciosa en nombre. Verificar que la prueba de Supabase no aparece en el canje ni en resultados. Probar también el retorno a la pantalla de consentimiento por el login de Google y por email si aplica.
+8. Para parar: redeplegar con `MCP_ENABLED=false` o retirar el Custom Domain. No tocar el DNS ni la aplicación principal. Mantener el piloto cerrado hasta validar OAuth en un navegador real, permisos y recuperación de errores.
+
+Antes del directorio público: política de privacidad, soporte, instrucciones de revisión y cuenta aislada; registro del dominio en el portal, evaluación del MCP y revisión de OpenAI. Para sesiones más largas y revocación por conexión en Ajustes, diseñar una credencial interna de alcance mínimo dedicada; no prolongar indefinidamente el JWT de la app ni almacenar su refresh token.
+
+Referencias: [MCP personalizado en ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server), [autenticación](https://developers.openai.com/plugins/build/auth), [publicación](https://developers.openai.com/plugins/deploy/submission), [Cloudflare OAuth Provider](https://github.com/cloudflare/workers-oauth-provider), [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
