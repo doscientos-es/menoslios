@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
   "version": "0.1.0",
-  "description": "Consulta clientes y trabajos agendados de Menos Líos desde ChatGPT.",
+  "description": "Consulta trabajos, clientes y presupuestos de Menos Líos y prepara propuestas desde ChatGPT.",
   "author": {
     "name": "Doscientos",
     "url": "https://doscientos.es/"
@@ -13,24 +13,28 @@
     "com.openai": {
       "interface": {
         "displayName": "Menos Líos",
-        "shortDescription": "Clientes y agenda de trabajo",
-        "longDescription": "Consulta desde ChatGPT los nombres de clientes y los horarios de trabajos agendados de Menos Líos, el software de gestión para empresas de servicios. Requiere una cuenta de propietario o administrador con acceso a Lía y autorización explícita para la empresa elegida. No muestra datos de contacto ni modifica registros.",
+        "shortDescription": "Trabajos y presupuestos",
+        "longDescription": "Consulta clientes, agenda, trabajos, presupuestos y catálogo desde ChatGPT. Con el módulo de Compras, también puedes consultar existencias. Prepara una propuesta y ábrela en Menos Líos para revisarla y guardarla. Requiere una cuenta de propietario o administrador con acceso a Lía y autorización para la empresa elegida. No muestra datos de contacto ni envía documentos.",
         "developerName": "Doscientos",
         "category": "Business & Operations",
-        "capabilities": ["Buscar clientes por nombre", "Consultar trabajos de la agenda"],
+        "capabilities": [
+          "Consultar clientes y agenda",
+          "Buscar trabajos, presupuestos y catálogo",
+          "Preparar propuestas para revisar en Menos Líos"
+        ],
         "websiteURL": "https://www.menoslios.com/",
         "supportURL": "https://doscientos.es/contact",
         "defaultPrompt": [
           "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
           "Busca un cliente por su nombre en Menos Líos.",
-          "Dime a qué hora empiezan los trabajos del viernes en Menos Líos."
+          "Prepara una propuesta para revisar una caldera, sin inventar precios."
         ],
         "brandColor": "#2A4227",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
       },
       "publication": {
-        "release_notes": "Primera versión: búsqueda de clientes por nombre y consulta de agenda por fecha. Ambas herramientas son de solo lectura."
+        "release_notes": "Consultas de oficina y preparación de propuestas. No se guardan ni envían presupuestos desde ChatGPT."
       }
     }
   }

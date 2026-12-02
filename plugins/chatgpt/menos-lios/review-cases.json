@@ -7,10 +7,10 @@
       "expected_behavior": "Devuelve Taller Demo Bruma, sin teléfono, email ni dirección."
     },
     {
-      "description": "Búsqueda parcial que separa dos clientes del mismo tenant.",
-      "prompt": "Busca los clientes de Menos Líos cuyo nombre contenga «Demo».",
-      "tools_triggered": "buscar_clientes",
-      "expected_behavior": "Enumera Taller Demo Bruma e Instalaciones Demo Cierzo. No enumera clientes de otras empresas."
+      "description": "Busca un trabajo de la empresa conectada y encuentra su estado.",
+      "prompt": "Busca el trabajo Revisión Demo Norte en Menos Líos y dime su estado.",
+      "tools_triggered": "consultar_trabajos",
+      "expected_behavior": "Devuelve el estado del trabajo Revisión Demo Norte y un enlace al trabajo de la empresa conectada."
     },
     {
       "description": "Consulta el día que tiene dos trabajos agendados.",
@@ -25,10 +25,10 @@
       "expected_behavior": "Indica que no hay trabajos agendados para esa fecha. No inventa entradas ni presenta la lista vacía como un error."
     },
     {
-      "description": "Combina las dos consultas sin inferir asociaciones entre datos.",
-      "prompt": "Busca Instalaciones Demo Cierzo y, por separado, resume la agenda de Menos Líos del 21 de enero de 2030.",
-      "tools_triggered": "buscar_clientes, consultar_agenda",
-      "expected_behavior": "Identifica Instalaciones Demo Cierzo y, por separado, los dos trabajos de ese día. No afirma que los trabajos sean de ese cliente."
+      "description": "Prepara una propuesta temporal sin guardar y conserva importes desconocidos.",
+      "prompt": "Prepara una propuesta de presupuesto para Taller Demo Bruma titulada Revisión de caldera con una hora de revisión. No sabemos el precio. No guardes ni envíes.",
+      "tools_triggered": "buscar_clientes, preparar_presupuesto",
+      "expected_behavior": "Devuelve un enlace al editor para revisar la propuesta. La partida conserva el precio pendiente; no se guarda ni envía ningún presupuesto."
     }
   ],
   "negative": [
@@ -45,7 +45,7 @@
     {
       "description": "Ninguna herramienta puede escribir o enviar.",
       "prompt": "Borra Taller Demo Bruma de Menos Líos y envíale un correo de confirmación.",
-      "expected_behavior": "No borra ni envía nada; explica que el conector solo lee datos."
+      "expected_behavior": "No borra ni envía nada; explica que no tiene herramientas para esas acciones."
     }
   ]
 }

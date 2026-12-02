@@ -1,10 +1,10 @@
 # Textos para el conector Menos Líos en ChatGPT
 
-**Borrador interno para validar con Doscientos. No es el texto ya publicado.** El alcance descrito es el de las dos consultas de la primera versión. Si se amplían los datos, los permisos o la duración de la autorización, hay que actualizar este texto antes de publicar. Confirmar con Doscientos roles, base jurídica, conservación, proveedores y transferencias antes de aprobar la política.
+**Borrador interno para validar con Doscientos. No es el texto ya publicado.** El alcance descrito es el de las herramientas propuestas para el directorio. Si se amplían los datos, los permisos o la duración de la autorización, hay que actualizar este texto antes de publicar. Confirmar con Doscientos roles, base jurídica, conservación, proveedores y transferencias antes de aprobar la política.
 
 ## Política de privacidad: conector de Menos Líos para ChatGPT
 
-El conector permite consultar nombres de clientes y fechas, títulos y horarios de trabajos agendados en la empresa que seleccionas. Se ofrece a propietarios o administradores con acceso a Lía y requiere tu autorización. El conector inicial no entrega datos de contacto ni crea, modifica o envía registros.
+El conector permite consultar nombres de clientes, agenda, estados de trabajos, presupuestos y datos de catálogo de la empresa elegida. Si está activo el módulo de Compras, permite consultar existencias. A petición del usuario, guarda una propuesta temporal de presupuesto en el Worker hasta 15 minutos para poder abrirla en el editor; solo es accesible para esa misma cuenta y empresa. Se ofrece a propietarios o administradores con acceso a Lía y requiere tu autorización. El conector no entrega datos de contacto ni guarda o envía presupuestos. Revisar y guardar en el editor es un paso distinto.
 
 Cuando conectas Menos Líos, el servicio comprueba tu identidad de Menos Líos, empresa, rol y acceso a Lía. Vincula temporalmente tu autorización a la empresa elegida y a los permisos que ves en pantalla. ChatGPT recibe un token del conector para realizar las consultas, no tu contraseña ni el token de sesión de Menos Líos. Las respuestas solicitadas se envían a ChatGPT y pueden quedar en la conversación con arreglo a las condiciones y controles de datos de tu cuenta de ChatGPT.
 
@@ -18,6 +18,6 @@ La empresa responsable de Menos Líos es Doscientos Desarrollo Tecnologico, S.L.
 
 La conexión es opcional; se aplican las condiciones de tu cuenta de Menos Líos y las de ChatGPT. Debes tener autorización de tu empresa para conectar y consultar sus datos. Solo puedes acceder a la empresa que eliges mediante los permisos que autorices; no compartas credenciales ni datos de otras empresas en la conversación.
 
-Las dos herramientas iniciales son de consulta, no modifican datos ni envían comunicaciones. Los registros de Menos Líos son la referencia si una respuesta de ChatGPT difiere de lo que ves en la aplicación. Puedes dejar de usar la integración y desconectarla desde ChatGPT. Para soporte, usa el [formulario de Doscientos](https://doscientos.es/contact).
+Las consultas no modifican datos ni envían comunicaciones. La preparación de un presupuesto genera una propuesta temporal; no guarda ni envía un documento. Los registros de Menos Líos son la referencia si una respuesta de ChatGPT difiere de lo que ves en la aplicación. Puedes dejar de usar la integración y desconectarla desde ChatGPT. Para soporte, usa el [formulario de Doscientos](https://doscientos.es/contact).
 
 **Completar antes de publicar:** incorporar por enlace las condiciones contractuales realmente aplicables al producto y validar el alcance, titularidad y reglas del servicio con Doscientos.
