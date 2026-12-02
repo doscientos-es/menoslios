@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.94",
+      "date": "2026-12-02",
+      "title": "v0.0.94",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Simplificar el dictado en la nube de Lía (#158)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6ca96fc44e0f6f2807ceb75f9b1c9b3281a969b8",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplificar el dictado en la nube de Lía (#158)"
+        }
+      ]
+    },
+    {
       "version": "0.0.93",
       "date": "2026-12-02",
       "title": "v0.0.93",

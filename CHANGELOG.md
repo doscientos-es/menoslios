@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.94
+
+### Correcciones
+
+- Simplificar el dictado en la nube de Lía (#158)
+
 ## 2026-12-02 — v0.0.93
 
 ### Nuevas funciones
