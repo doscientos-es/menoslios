@@ -72,6 +72,8 @@ export type Client = {
   phone: string
   address: string
   billingAddress?: string
+  billingPostalCode?: string
+  billingCity?: string
   archivedAt?: string | null
   notes: string
 }

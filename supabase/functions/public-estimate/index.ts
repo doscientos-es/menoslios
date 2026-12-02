@@ -3,7 +3,7 @@
  * La única credencial es el token del enlace (uuid aleatorio). Solo se exponen los datos que ya salen
  * en el documento del cliente; el IBAN capturado se comparte solo después de aceptar.
  *
- * Body: { token: uuid, action: 'view' | 'accept' | 'reject' | 'request_changes', name?: string, message?: string, operationId?: uuid, signature?: strokes }
+ * Body: { token: uuid, action: 'view' | 'accept' | 'reject' | 'request_changes', name?: string, message?: string, operationId?: uuid, signature?: strokes, fiscal?: object }
  * Respuesta: 200 { estimate, tenant, client } | 4xx { error: 'not_found' | 'expired' | 'already_responded' | ... }
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -206,25 +206,62 @@ Deno.serve(async (request) => {
     if (action === 'accept' && !isValidSignature(signature))
       return reply(422, { error: 'signature_invalid' })
 
-    const respondedAt = new Date().toISOString()
-    const { data: updated, error: updateError } = await admin
-      .from('estimates')
-      .update({
-        status: action === 'accept' ? 'accepted' : 'rejected',
-        responded_at: respondedAt,
-        responded_by: name || null,
-        responded_signature: action === 'accept' ? signature : null,
-      })
-      .eq('id', estimate.id)
-      .eq('status', 'sent')
-      .select('id')
-    if (updateError) return reply(500, { error: 'response_failed' })
-    // Si dos personas responden a la vez, solo gana la primera.
-    if (!updated?.length) return reply(409, { error: 'already_responded' })
-    estimate.status = action === 'accept' ? 'accepted' : 'rejected'
-    estimate.responded_at = respondedAt
-    estimate.responded_by = name || null
-    estimate.responded_signature = action === 'accept' ? signature : null
+    if (action === 'accept') {
+      const { data: respondedAt, error: responseError } = await admin.rpc(
+        'accept_public_estimate_with_fiscal',
+        {
+          p_public_token: token,
+          p_responded_by: name,
+          p_signature: signature,
+          p_fiscal: input?.fiscal ?? null,
+        },
+      )
+      if (responseError) {
+        if (responseError.code === 'P0422') {
+          return reply(422, {
+            error: 'fiscal_data_required',
+            fiscal_requirements: fiscalErrorRequirements(responseError.details),
+          })
+        }
+        if (responseError.code === '22023') return reply(422, { error: 'fiscal_data_invalid' })
+        if (responseError.code === 'P0410') return reply(409, { error: 'expired' })
+        if (responseError.code === 'P0409') return reply(409, { error: 'already_responded' })
+        if (responseError.code === 'P0002') return reply(404, { error: 'not_found' })
+        return reply(500, { error: 'response_failed' })
+      }
+      estimate.status = 'accepted'
+      estimate.responded_at = respondedAt
+      estimate.responded_by = name
+      estimate.responded_signature = signature
+    } else {
+      const respondedAt = new Date().toISOString()
+      const { data: updated, error: updateError } = await admin
+        .from('estimates')
+        .update({
+          status: 'rejected',
+          responded_at: respondedAt,
+          responded_by: name || null,
+          responded_signature: null,
+        })
+        .eq('id', estimate.id)
+        .eq('status', 'sent')
+        .select('id')
+      if (updateError) return reply(500, { error: 'response_failed' })
+      if (!updated?.length) return reply(409, { error: 'already_responded' })
+      estimate.status = 'rejected'
+      estimate.responded_at = respondedAt
+      estimate.responded_by = name || null
+      estimate.responded_signature = null
+    }
+  }
+
+  let fiscalRequirements: string[] | undefined
+  if (action === 'view' && estimate.status === 'sent') {
+    const { data, error } = await admin.rpc('public_estimate_fiscal_requirements', {
+      p_public_token: token,
+    })
+    if (error) return reply(500, { error: 'lookup_failed' })
+    fiscalRequirements = acceptedFiscalKeys(data)
   }
 
   const [{ data: tenant }, { data: client }] = await Promise.all([
@@ -304,9 +341,26 @@ Deno.serve(async (request) => {
     tenant: publicTenant,
     client: publicClient,
     publicationSource: publication.source,
+    ...(fiscalRequirements?.length ? { fiscal_requirements: fiscalRequirements } : {}),
     ...(action === 'request_changes' ? { changeRequest: 'received' } : {}),
   })
 })
+
+function acceptedFiscalKeys(value: unknown): string[] {
+  const keys = new Set(['name', 'taxId', 'address', 'postalCode', 'city'])
+  return Array.isArray(value)
+    ? value.filter((key): key is string => typeof key === 'string' && keys.has(key))
+    : []
+}
+
+function fiscalErrorRequirements(details: unknown): string[] {
+  if (typeof details !== 'string') return []
+  try {
+    return acceptedFiscalKeys(JSON.parse(details))
+  } catch {
+    return []
+  }
+}
 
 function isValidSignature(value: unknown): value is Array<Array<{ x: number; y: number }>> {
   if (!Array.isArray(value) || value.length < 1 || value.length > 10) return false
