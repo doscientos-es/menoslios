@@ -10,6 +10,7 @@ export const pilotScopes = [
   'agenda:read',
   'office:read',
   'estimates:draft',
+  'work:draft',
 ] as const
 const uuid = z.string().uuid()
 export const pilotGrantSchema = z.object({

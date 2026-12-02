@@ -13,10 +13,12 @@ import {
   isChatGptCallback,
   mcpOrigin,
   mcpEstimateReviewPath,
+  mcpWorkReviewPath,
   oauthCallback,
   oauthClientId,
   validConsentHandle,
 } from '../../src/shared/domain/mcp-consent'
+import { workReviewRequestSchema } from '../../src/shared/domain/mcp-work-review'
 import {
   estimateReviewRequest,
   getEstimateReview,
@@ -38,6 +40,7 @@ import {
   type PilotEnv,
 } from './pilot-config'
 import { createPilotGrant, pilotReadOperations, userDatabase } from './pilot-supabase'
+import { getWorkReview, stageWorkReview } from './work-review'
 
 type WorkerEnv = PilotEnv & {
   OAUTH_PROVIDER?: OAuthHelpers
@@ -222,20 +225,23 @@ async function consentHandler(request: Request, env: WorkerEnv) {
   }
 }
 
-async function estimateReviewHandler(
+async function reviewHandler(
   request: Request,
   env: WorkerEnv,
   config: NonNullable<ReturnType<typeof readPilotConfig>>,
+  kind: 'estimate' | 'work',
 ) {
   if (request.headers.get('Origin') !== appOrigin) return json({ error: 'invalid_origin' }, 403)
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors)
   const upstream = bearerPattern.exec(request.headers.get('Authorization') ?? '')?.[1]
   if (!upstream || upstream.length > 9000) return json({ error: 'sign_in_required' }, 401, cors)
-  const input = estimateReviewRequest.safeParse(await parseBody(request))
+  const parser = kind === 'work' ? workReviewRequestSchema : estimateReviewRequest
+  const input = parser.safeParse(await parseBody(request))
   if (!input.success) return json({ error: 'not_found' }, 404, cors)
   try {
-    const proposal = await getEstimateReview(
+    const readReview = kind === 'work' ? getWorkReview : getEstimateReview
+    const proposal = await readReview(
       userDatabase(config, upstream),
       env.OAUTH_KV,
       input.data,
@@ -260,6 +266,7 @@ async function handleMcp(
       challenge,
       requireOAuth: !grant,
       discoverEstimateReview: true,
+      discoverWorkReview: true,
       discoverOfficeReads: true,
     },
   )
@@ -295,6 +302,8 @@ const providerOptions: OAuthProviderOptions<WorkerEnv> = {
         request,
         {
           ...pilotReadOperations(database),
+          prepareWork: (sessionGrant, proposal) =>
+            stageWorkReview(database, env.OAUTH_KV, sessionGrant, proposal),
           prepareEstimate: (sessionGrant, proposal) =>
             stageEstimateReview(database, env.OAUTH_KV, sessionGrant, proposal),
         },
@@ -348,7 +357,9 @@ export default {
     const key = request.headers.get('CF-Connecting-IP') || 'unknown'
     const rate = await env.MCP_RATE_LIMITER.limit({ key })
     if (!rate.success) return json({ error: 'rate_limit' }, 429, { 'Retry-After': '60' })
-    if (url.pathname === mcpEstimateReviewPath) return estimateReviewHandler(request, env, config)
+    if (url.pathname === mcpEstimateReviewPath)
+      return reviewHandler(request, env, config, 'estimate')
+    if (url.pathname === mcpWorkReviewPath) return reviewHandler(request, env, config, 'work')
 
     if (url.pathname === '/mcp') {
       // ChatGPT discovers tool descriptors before asking the user for OAuth. No data handlers

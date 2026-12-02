@@ -24,6 +24,7 @@ import { useRef, useState } from 'react'
 import { can, useSession } from '@/features/auth'
 import { workTeamLabel, workTeamsQuery } from '@/features/work-teams'
 import { estimateTotals } from '@/shared/domain/estimate'
+import type { WorkPlanningHints } from '@/shared/domain/mcp-work-review'
 import { formatEuros } from '@/shared/domain/money'
 import { useTenantData } from '@/shared/store/store'
 import { PageNotFound } from '@/shared/ui/page-states'
@@ -71,9 +72,11 @@ const nextActions: Partial<
 export function WorkOrderDetailPage({
   workOrderId,
   focusPlanning = false,
+  mcpPlanning,
 }: {
   workOrderId: string
   focusPlanning?: boolean
+  mcpPlanning?: { userId: string; companyId: string; workOrderId: string; hints: WorkPlanningHints }
 }) {
   const { tenant } = useTenantData()
   const session = useSession()
@@ -87,8 +90,14 @@ export function WorkOrderDetailPage({
   })
   const [changing, setChanging] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
-  const [planOpened, setPlanOpened] = useState(false)
-  const [planVisible, setPlanVisible] = useState(false)
+  const mcpHints =
+    mcpPlanning?.workOrderId === workOrderId &&
+    mcpPlanning.companyId === tenant.id &&
+    mcpPlanning.userId === session?.userId
+      ? mcpPlanning.hints
+      : undefined
+  const [planOpened, setPlanOpened] = useState(Boolean(mcpHints))
+  const [planVisible, setPlanVisible] = useState(Boolean(mcpHints))
   const pendingOperation = useRef<{ status: WorkOrderStatus; id: string } | null>(null)
 
   async function changeStatus(status: WorkOrderStatus) {
@@ -411,11 +420,12 @@ export function WorkOrderDetailPage({
             {planVisible ? 'Ocultar planificación' : 'Editar planificación'}
           </Button>
           {planOpened ? (
-            <div hidden={!planVisible}>
+            <div hidden={!planVisible} id={mcpHints ? 'planificacion' : undefined}>
               <WorkPlanForm
                 key={order.updated_at}
                 tenantId={tenant.id}
                 order={order}
+                {...(mcpHints && { mcpHints })}
                 onSaved={async () => {
                   await queryClient.invalidateQueries({ queryKey })
                   await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })

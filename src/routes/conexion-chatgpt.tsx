@@ -97,8 +97,8 @@ function MenosLiosConsentPage() {
           </p>
           <p>
             ChatGPT podrá consultar clientes, agenda, trabajos, presupuestos y catálogo de la
-            empresa que elijas. Puede dejarte una propuesta temporal para revisar; no puede guardar
-            ni enviar presupuestos.
+            empresa que elijas. Puede preparar propuestas temporales de presupuestos o trabajos para
+            que las revises en Menos Líos. No puede guardar, programar ni enviar nada por su cuenta.
           </p>
           <p className="text-muted-foreground text-sm">
             El permiso dura hasta 15 minutos. El resultado de la autorización vuelve a chatgpt.com.

@@ -13,6 +13,7 @@ import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { assignableWorkTeams, workTeamLabel, workTeamsQuery } from '@/features/work-teams'
+import { formatWorkPlanningHints, type WorkPlanningHints } from '@/shared/domain/mcp-work-review'
 import { SelectField, TextField, TextareaField } from '@/shared/ui/form'
 
 import {
@@ -39,10 +40,12 @@ export function WorkPlanForm({
   tenantId,
   order,
   onSaved,
+  mcpHints,
 }: {
   tenantId: string
   order: WorkOrder
   onSaved: () => Promise<void>
+  mcpHints?: WorkPlanningHints
 }) {
   const session = useSession()
   const teams = useQuery(workTeamsQuery(tenantId))
@@ -67,6 +70,7 @@ export function WorkPlanForm({
   const dateError =
     startAt && endAt && endAt < startAt ? 'El fin previsto no puede ser anterior al inicio.' : ''
   const optionsReady = members.isSuccess && teams.isSuccess
+  const reviewHint = formatWorkPlanningHints(mcpHints)
 
   function reset() {
     setResponsibleId(order.responsible_user_id ?? '')
@@ -119,7 +123,13 @@ export function WorkPlanForm({
           automáticamente.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
+        {reviewHint ? (
+          <p className="border-border rounded-lg border p-3 text-sm">
+            Sugerencia del mensaje: {reviewHint}. Comprueba los datos antes de guardar la
+            planificación.
+          </p>
+        ) : null}
         <form
           onSubmit={(event) => {
             event.preventDefault()

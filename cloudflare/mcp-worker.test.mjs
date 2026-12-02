@@ -20,7 +20,8 @@ const clientRow = '10000000-0000-4000-8000-000000000004'
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
 const publishableKey = 'sb_publishable_fake_key'
-const scopes = 'clients:read agenda:read office:read estimates:draft'
+const scopes = 'clients:read agenda:read office:read estimates:draft work:draft'
+const centerId = '10000000-0000-4000-8000-000000000005'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
   let role = 'owner'
@@ -69,6 +70,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     if (url.pathname === '/rest/v1/clients') {
       if (url.searchParams.get('id') === `eq.${clientRow}`) {
         assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+        if (url.searchParams.get('select') === 'id,name') {
+          assert.equal(url.searchParams.get('archived_at'), 'is.null')
+          return Response.json([{ id: clientRow, name: 'Cliente ficticio' }])
+        }
         assert.equal(url.searchParams.get('select'), 'id')
         return Response.json([{ id: clientRow }])
       }
@@ -79,6 +84,12 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       return Response.json([
         { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
       ])
+    }
+    if (url.pathname === '/rest/v1/service_locations') {
+      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+      assert.equal(url.searchParams.get('client_id'), `eq.${clientRow}`)
+      assert.equal(url.searchParams.get('active'), 'eq.true')
+      return Response.json([{ id: centerId, name: 'Taller Norte' }])
     }
     if (url.pathname === '/rest/v1/work_orders') {
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
@@ -172,6 +183,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         'consultar_stock',
         'consultar_trabajos',
         'preparar_presupuesto',
+        'preparar_trabajo',
       ],
     )
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
@@ -354,7 +366,42 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal((await readReview(tenant)).status, 401)
     assert.equal((await readReview(otherTenant, jwt)).status, 404)
     assert.deepEqual(await (await readReview(tenant, jwt)).json(), quote)
+    const workProposal = {
+      clientId: clientRow,
+      title: 'Reparar bomba',
+      kind: 'repair',
+      summary: 'Revisar la pérdida de presión.',
+      centerName: 'Taller Norte',
+      hints: { preferredDay: '2026-12-05', assigneeName: 'Técnica de prueba' },
+    }
+    const stagedWork = await mcp(
+      'tools/call',
+      { name: 'preparar_trabajo', arguments: workProposal },
+      result.access_token,
+    )
+    const stagedWorkUrl = new URL(stagedWork.structuredContent.reviewUrl)
+    assert.equal(stagedWorkUrl.origin + stagedWorkUrl.pathname, app + '/trabajos')
+    const workReviewId = stagedWorkUrl.searchParams.get('mcpReview')
+    assert.ok(workReviewId)
+    const readWorkReview = (companyId, token) =>
+      dispatch('/work-review', {
+        method: 'POST',
+        headers: {
+          Origin: app,
+          'Content-Type': 'application/json',
+          ...(token && { Authorization: 'Bearer ' + token }),
+        },
+        body: JSON.stringify({ companyId, reviewId: workReviewId }),
+      })
+    assert.equal((await readWorkReview(tenant)).status, 401)
+    assert.equal((await readWorkReview(otherTenant, jwt)).status, 404)
+    assert.deepEqual(await (await readWorkReview(tenant, jwt)).json(), {
+      ...workProposal,
+      clientName: 'Cliente ficticio',
+      locationId: centerId,
+    })
     liaAccess = false
+    assert.equal((await readWorkReview(tenant, jwt)).status, 404)
     assert.equal((await readReview(tenant, jwt)).status, 404)
     assert.equal((await mcp('tools/call', workTool, result.access_token)).isError, true)
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
