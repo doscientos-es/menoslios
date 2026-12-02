@@ -2,6 +2,21 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-03 — v0.0.103
+
+### Nuevas funciones
+
+- Prepara Menos Líos MCP para el directorio de ChatGPT (#172)
+- Implement chat activity tracking and slow wait functionality
+- Add chat panel behavior and scrolling functionality
+- Implement client proposal card and auto-save functionality
+- Add chat request body and estimate context functions
+- Disable button based on client write permissions
+
+### Correcciones
+
+- Usa políticas específicas en ficha pública
+
 ## 2026-12-02 — v0.0.102
 
 ### Nuevas funciones

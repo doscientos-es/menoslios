@@ -1,6 +1,81 @@
 {
   "releases": [
     {
+      "version": "0.0.103",
+      "date": "2026-12-03",
+      "title": "v0.0.103",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Prepara Menos Líos MCP para el directorio de ChatGPT (#172)",
+            "Implement chat activity tracking and slow wait functionality",
+            "Add chat panel behavior and scrolling functionality",
+            "Implement client proposal card and auto-save functionality",
+            "Add chat request body and estimate context functions",
+            "Disable button based on client write permissions"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Usa políticas específicas en ficha pública"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9678cd00da0a9925b948a902315eca23ad2638d4",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prepara Menos Líos MCP para el directorio de ChatGPT (#172)"
+        },
+        {
+          "sha": "5b70ab2c42340f7eeee85cc9f2d1b5ea134ce66b",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement chat activity tracking and slow wait functionality"
+        },
+        {
+          "sha": "e793ed8a2f86275a3fc5589f54648a726416680a",
+          "type": "fix",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Usa políticas específicas en ficha pública"
+        },
+        {
+          "sha": "fb11966cf99e8605fe4fd812e2fd7efce1109bd3",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Add chat panel behavior and scrolling functionality"
+        },
+        {
+          "sha": "86d1c49ebed14a146bb40d234bb45fb54f2395da",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement client proposal card and auto-save functionality"
+        },
+        {
+          "sha": "7df178ff1a35151bd0095cb2489b13b196538cae",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Add chat request body and estimate context functions"
+        },
+        {
+          "sha": "d5a4203ad3f6ee6d0fc67aff8cba96f50494d9ce",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Disable button based on client write permissions"
+        }
+      ]
+    },
+    {
       "version": "0.0.102",
       "date": "2026-12-02",
       "title": "v0.0.102",
