@@ -67,7 +67,7 @@ function MenosLiosConsentPage() {
       ) {
         setError(
           data.error === 'company_access_denied'
-            ? 'La empresa no está habilitada para el piloto o ya no tienes permiso.'
+            ? 'Necesitas acceso a Lía y permisos de administración en esta empresa.'
             : 'No se pudo completar la conexión. Vuelve a iniciarla desde ChatGPT.',
         )
         return
@@ -96,8 +96,9 @@ function MenosLiosConsentPage() {
             Has iniciado sesión como <strong>{session.email}</strong>.
           </p>
           <p>
-            ChatGPT podrá consultar nombres de clientes y visitas agendadas de la empresa que
-            elijas. No tendrá acceso a datos de contacto ni podrá crear, modificar o enviar nada.
+            Con tu acceso a Lía, ChatGPT podrá consultar nombres de clientes y visitas agendadas de
+            la empresa que elijas. No tendrá acceso a datos de contacto ni podrá crear, modificar o
+            enviar nada.
           </p>
           <p className="text-muted-foreground text-sm">
             El permiso dura hasta 15 minutos. El resultado de la autorización vuelve a chatgpt.com.

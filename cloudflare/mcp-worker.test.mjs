@@ -23,8 +23,8 @@ const publishableKey = 'sb_publishable_fake_key'
 const scopes = 'clients:read agenda:read'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
-  let membership = true
-  let workspaceAccess = true
+  let role = 'owner'
+  let liaAccess = true
   let observed = 0
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const jwksUri = 'https://chatgpt.com/oauth/jwks.json'
@@ -58,12 +58,13 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     }
     if (url.pathname === '/rest/v1/memberships') {
       assert.equal(url.searchParams.get('user_id'), `eq.${user}`)
-      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
-      return Response.json(membership ? [{ role: 'owner' }] : [])
+      const requestedTenant = url.searchParams.get('tenant_id')
+      assert.ok([`eq.${tenant}`, `eq.${otherTenant}`].includes(requestedTenant))
+      return Response.json(requestedTenant === `eq.${tenant}` && role ? [{ role }] : [])
     }
-    if (url.pathname === '/rest/v1/rpc/tenant_can_write') {
+    if (url.pathname === '/rest/v1/rpc/ai_my_access') {
       assert.deepEqual(await request.json(), { p_tenant: tenant })
-      return Response.json(workspaceAccess)
+      return Response.json(liaAccess)
     }
     if (url.pathname === '/rest/v1/clients') {
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
@@ -106,7 +107,6 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       },
       bindings: {
         MCP_ENABLED: 'true',
-        MCP_ALLOWED_COMPANY_IDS: tenant,
         MCP_SUPABASE_URL: supabase,
         MCP_SUPABASE_PUBLISHABLE_KEY: publishableKey,
       },
@@ -152,7 +152,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
       { type: 'oauth2', scopes: ['clients:read'] },
     ])
-    const lookup = { name: 'buscar_clientes', arguments: { query: 'Obra', companyId: otherTenant } }
+    const lookup = {
+      name: 'buscar_clientes',
+      arguments: { query: 'Obra', companyId: otherTenant },
+    }
     const anonymous = await mcp('tools/call', lookup)
     assert.equal(anonymous.isError, true)
     assert.match(anonymous._meta['mcp/www_authenticate'][0], /oauth-protected-resource\/mcp/)
@@ -205,6 +208,12 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal((await approve(tenant, 'https://unrelated.example.test')).status, 403)
     assert.equal((await approve(otherTenant)).status, 403)
     assert.equal((await approve(tenant, app, '')).status, 400)
+    liaAccess = false
+    assert.equal((await approve(tenant)).status, 403)
+    liaAccess = true
+    role = 'editor'
+    assert.equal((await approve(tenant)).status, 403)
+    role = 'admin'
     const approval = await approve(tenant)
     assert.equal(approval.status, 200, await approval.clone().text())
     const returned = new URL((await approval.json()).redirectTo)
@@ -268,10 +277,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         },
       ],
     })
-    workspaceAccess = false
+    liaAccess = false
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
-    workspaceAccess = true
-    membership = false
+    liaAccess = true
+    role = null
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
     assert.equal(observed, 1)
   } finally {
