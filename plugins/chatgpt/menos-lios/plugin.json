@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Check field-service operations and prepare drafts to review in Menos Líos.",
   "author": {
     "name": "Doscientos",
@@ -13,8 +13,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Menos Líos",
-        "shortDescription": "Jobs, reports and quotes",
-        "longDescription": "Check customers, schedules, jobs, quotes and your catalog from ChatGPT. Turn a pasted request into a job draft or notes from an assigned visit into a service report. Review and save drafts in Menos Líos. Requires an account with Lía and the relevant company permissions. The plugin does not send documents or process payments.",
+        "shortDescription": "Your office in ChatGPT",
+        "longDescription": "Check tomorrow’s jobs, find customers and look up quotes without leaving ChatGPT. Paste a customer request to draft a job, or turn visit notes into a service report. You decide what gets saved: review and confirm each draft in Menos Líos. Requires Lía and respects your account permissions.",
         "developerName": "Doscientos",
         "category": "Business & Operations",
         "capabilities": [
@@ -36,11 +36,11 @@
         "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
       },
       "publication": {
-        "release_notes": "Adds job and visit report drafts with role-based access, plus public documentation and Spanish listing copy.",
+        "release_notes": "Refines the English and Spanish listing copy to make everyday workflows and human review clearer.",
         "translations": {
           "es-ES": {
-            "subtitle": "Trabajos y presupuestos",
-            "description": "Consulta clientes, agenda, trabajos, presupuestos y catálogo desde ChatGPT. Prepara un trabajo a partir de un aviso pegado o convierte las notas de una visita asignada en un parte. Las propuestas se revisan y guardan en Menos Líos. Requiere una cuenta con Lía y los permisos de tu empresa. El plugin no envía documentos ni procesa pagos."
+            "subtitle": "Tu oficina en ChatGPT",
+            "description": "Consulta qué trabajos tienes mañana, busca clientes y revisa presupuestos sin salir de ChatGPT. Pega un aviso para preparar un trabajo o convierte las notas de una visita en un parte. Tú decides qué se guarda: revisa y confirma cada propuesta en Menos Líos. Requiere Lía activa y respeta los permisos de tu cuenta."
           }
         }
       },

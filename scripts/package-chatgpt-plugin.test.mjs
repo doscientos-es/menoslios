@@ -59,7 +59,7 @@ describe('package for the ChatGPT directory', () => {
     expect(openAi.review.demo_recording_url).toBe(review.recordingUrl)
     expect(openAi.review.commerce).toBe(false)
     expect(openAi.review.prompts).toHaveLength(3)
-    expect(openAi.publication.translations['es-ES'].subtitle).toBe('Trabajos y presupuestos')
+    expect(openAi.publication.translations['es-ES'].subtitle).toBe('Tu oficina en ChatGPT')
     expect(openAi.review.test_cases.positive).toHaveLength(5)
     expect(openAi.review.test_cases.negative).toHaveLength(3)
   })
