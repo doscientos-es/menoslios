@@ -35,6 +35,15 @@ jobs:
       - run: pnpm build:assets
       - name: Test MCP Worker and OAuth locally (no deploy)
         run: pnpm test:worker:mcp
+      - name: Build ChatGPT plugin draft
+        run: pnpm mcp:plugin:package
+      - name: Keep the uploadable ChatGPT draft ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist-plugins/*-draft.zip
+          if-no-files-found: error
+          archive: false
+          retention-days: 14
 
   version:
     name: Version Menos Líos

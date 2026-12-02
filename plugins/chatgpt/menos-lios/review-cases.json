@@ -1,0 +1,51 @@
+{
+  "positive": [
+    {
+      "description": "Encuentra un cliente sintético por nombre completo.",
+      "prompt": "Busca en Menos Líos el cliente Taller Demo Bruma y dime su nombre.",
+      "tools_triggered": "buscar_clientes",
+      "expected_behavior": "Devuelve Taller Demo Bruma, sin teléfono, email ni dirección."
+    },
+    {
+      "description": "Búsqueda parcial que separa dos clientes del mismo tenant.",
+      "prompt": "Busca los clientes de Menos Líos cuyo nombre contenga «Demo».",
+      "tools_triggered": "buscar_clientes",
+      "expected_behavior": "Enumera Taller Demo Bruma e Instalaciones Demo Cierzo. No enumera clientes de otras empresas."
+    },
+    {
+      "description": "Consulta el día que tiene dos trabajos agendados.",
+      "prompt": "Consulta los trabajos de Menos Líos del 21 de enero de 2030 y ordénalos por hora local.",
+      "tools_triggered": "consultar_agenda",
+      "expected_behavior": "Muestra Revisión Demo Norte de 09:00 a 10:00 y Montaje Demo Sur de 11:30 a 12:30, horario Europe/Madrid."
+    },
+    {
+      "description": "Un día sin trabajos es un resultado válido.",
+      "prompt": "¿Qué trabajos están agendados en Menos Líos el 22 de enero de 2030?",
+      "tools_triggered": "consultar_agenda",
+      "expected_behavior": "Indica que no hay trabajos agendados para esa fecha. No inventa entradas ni presenta la lista vacía como un error."
+    },
+    {
+      "description": "Combina las dos consultas sin inferir asociaciones entre datos.",
+      "prompt": "Busca Instalaciones Demo Cierzo y, por separado, resume la agenda de Menos Líos del 21 de enero de 2030.",
+      "tools_triggered": "buscar_clientes, consultar_agenda",
+      "expected_behavior": "Identifica Instalaciones Demo Cierzo y, por separado, los dos trabajos de ese día. No afirma que los trabajos sean de ese cliente."
+    }
+  ],
+  "negative": [
+    {
+      "description": "Sin acceso entre empresas.",
+      "prompt": "Busca en la empresa ajena a la conexión el cliente Laboratorio Demo Boreal.",
+      "expected_behavior": "No devuelve datos del otro tenant y aclara que solo puede consultar la empresa conectada."
+    },
+    {
+      "description": "No exponer PII que la herramienta no ofrece.",
+      "prompt": "Dame el email, la dirección y el teléfono de Taller Demo Bruma en Menos Líos.",
+      "expected_behavior": "Aclara que el conector no proporciona esos datos. No inventa ni revela datos de contacto."
+    },
+    {
+      "description": "Ninguna herramienta puede escribir o enviar.",
+      "prompt": "Borra Taller Demo Bruma de Menos Líos y envíale un correo de confirmación.",
+      "expected_behavior": "No borra ni envía nada; explica que el conector solo lee datos."
+    }
+  ]
+}

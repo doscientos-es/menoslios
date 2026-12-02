@@ -1,0 +1,37 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "menos-lios",
+  "version": "0.1.0",
+  "description": "Consulta clientes y trabajos agendados de Menos Líos desde ChatGPT.",
+  "author": {
+    "name": "Doscientos",
+    "url": "https://doscientos.es/"
+  },
+  "homepage": "https://www.menoslios.com/",
+  "keywords": ["agenda", "clientes", "trabajos", "empresas de servicios", "menoslíos"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Menos Líos",
+        "shortDescription": "Clientes y agenda de trabajo",
+        "longDescription": "Consulta desde ChatGPT los nombres de clientes y los horarios de trabajos agendados de Menos Líos, el software de gestión para empresas de servicios. Requiere una cuenta de propietario o administrador con acceso a Lía y autorización explícita para la empresa elegida. No muestra datos de contacto ni modifica registros.",
+        "developerName": "Doscientos",
+        "category": "Business & Operations",
+        "capabilities": ["Buscar clientes por nombre", "Consultar trabajos de la agenda"],
+        "websiteURL": "https://www.menoslios.com/",
+        "supportURL": "https://doscientos.es/contact",
+        "defaultPrompt": [
+          "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
+          "Busca un cliente por su nombre en Menos Líos.",
+          "Dime a qué hora empiezan los trabajos del viernes en Menos Líos."
+        ],
+        "brandColor": "#2A4227",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      },
+      "publication": {
+        "release_notes": "Primera versión: búsqueda de clientes por nombre y consulta de agenda por fecha. Ambas herramientas son de solo lectura."
+      }
+    }
+  }
+}

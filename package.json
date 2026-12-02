@@ -24,6 +24,7 @@
     "hooks:install": "node .githooks/install.mjs",
     "changelog:sync": "changelog generate src/shared/lib/changelog.json --md CHANGELOG.md",
     "changelog:check": "changelog generate src/shared/lib/changelog.json --md CHANGELOG.md --check",
+    "mcp:plugin:package": "node scripts/package-chatgpt-plugin.mjs",
     "test:worker:mcp": "wrangler deploy --config wrangler.mcp.jsonc --dry-run --outdir .wrangler-dry-run/mcp && node --test cloudflare/mcp-worker.test.mjs"
   },
   "dependencies": {
@@ -69,6 +70,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^5.2.0",
+    "fflate": "0.8.3",
     "oxfmt": "^0.65.0",
     "oxlint": "^1.75.0",
     "oxlint-tsgolint": "^7.0.2001",
