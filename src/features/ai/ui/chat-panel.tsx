@@ -15,12 +15,11 @@ import {
   undoChatEstimate,
 } from '@/features/estimates/application/save-chat-estimate'
 import { useModuleEnabled } from '@/features/product-modules'
-import { formatEuros } from '@/shared/domain/money'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { newId, useTenantData } from '@/shared/store/store'
 
 import { useAiAccess, useAiCredits } from '../application/ai-access'
-import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
+import { chatFailure } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { chatPlan } from '../application/chat-plan'
 import { chatRequestBody } from '../application/chat-request'
@@ -52,14 +51,7 @@ import { CatalogReferenceProposal } from './catalog-reference-proposal'
 import { ChatAttachments } from './chat-attachments'
 import type { DraftTarget } from './chat-context'
 import { mergeDictation } from './chat-dictation-speech'
-import {
-  ChatActivity,
-  ChatPlan,
-  ChatCredits,
-  ChatMessage,
-  ChatProposal,
-  ChatWelcome,
-} from './chat-presentation'
+import { ChatActivity, ChatPlan, ChatCredits, ChatMessage, ChatWelcome } from './chat-presentation'
 import {
   ChatSearchResults,
   emptyInventorySearches,
@@ -70,8 +62,11 @@ import { ClientProposalCard } from './client-proposal-card'
 import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-proposal-presentation'
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
+import { LineEditProposalCard } from './line-edit-proposal-card'
 import { RecordProposal } from './record-proposal'
 import { useAssistantAutoSave } from './use-assistant-autosave'
+import { useChatPanelBehavior } from './use-chat-panel-behavior'
+import { useChatScroll } from './use-chat-scroll'
 
 export function AiChatPanel({
   open,
@@ -126,15 +121,7 @@ export function AiChatPanel({
     ReadonlyMap<string, { draftId: string; isNew: boolean }>
   >(() => new Map())
   const addedEstimateCalls = useRef(new Set<string>())
-  const messagesRef = useRef<HTMLDivElement>(null)
-  const panelRef = useRef<HTMLElement>(null)
-  const optionsRef = useRef<HTMLDetailsElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const stickToLatest = useRef(true)
-  const scrollPosition = useRef(0)
-  const lastSent = useRef<string | null>(null)
-  const [showLatest, setShowLatest] = useState(false)
   const latest = useRef(data)
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
@@ -429,64 +416,8 @@ export function AiChatPanel({
     },
     [stop],
   )
-  useEffect(() => {
-    if (open) {
-      titleRef.current?.focus()
-      if (messagesRef.current && !stickToLatest.current)
-        messagesRef.current.scrollTop = scrollPosition.current
-    }
-  }, [open])
-  useEffect(() => {
-    if (!open || !panelRef.current) return
-    const dismissOptions = (event: PointerEvent) => {
-      const options = optionsRef.current
-      if (options?.open && event.target instanceof Node && !options.contains(event.target))
-        options.open = false
-    }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (!panelRef.current?.contains(document.activeElement)) return
-      event.preventDefault()
-      const options = optionsRef.current
-      if (options?.open) {
-        options.open = false
-        options.querySelector('summary')?.focus()
-      } else onOpenChange(false)
-    }
-    document.addEventListener('pointerdown', dismissOptions)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('pointerdown', dismissOptions)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [onOpenChange, open])
-  useEffect(() => {
-    if (!mobile || !open) return
-    const panel = panelRef.current
-    const viewport = window.visualViewport
-    if (!panel || !viewport) return
-    const update = () => {
-      panel.style.setProperty('--ai-chat-viewport-height', `${viewport.height}px`)
-      panel.style.setProperty('--ai-chat-viewport-top', `${viewport.offsetTop}px`)
-    }
-    update()
-    viewport.addEventListener('resize', update)
-    viewport.addEventListener('scroll', update)
-    return () => {
-      viewport.removeEventListener('resize', update)
-      viewport.removeEventListener('scroll', update)
-      panel.style.removeProperty('--ai-chat-viewport-height')
-      panel.style.removeProperty('--ai-chat-viewport-top')
-    }
-  }, [mobile, open])
-  useEffect(() => {
-    if (latestMessage?.role === 'user' && lastSent.current !== latestMessage.id) {
-      lastSent.current = latestMessage.id
-      stickToLatest.current = true
-    }
-    const element = messagesRef.current
-    if (element && stickToLatest.current) element.scrollTop = element.scrollHeight
-  }, [chat.messages, latestMessage, open])
+  const { panelRef, optionsRef, titleRef } = useChatPanelBehavior({ open, mobile, onOpenChange })
+  const scroll = useChatScroll({ open, messages: chat.messages })
   useEffect(() => {
     if (!prompt) return
     runtime.thread.composer.setText(prompt)
@@ -527,14 +458,10 @@ export function AiChatPanel({
     composer.setText(failedText)
     inputRef.current?.focus()
   }
-  function jumpToLatest() {
-    stickToLatest.current = true
-    const element = messagesRef.current
-    if (element) {
-      element.scrollTop = element.scrollHeight
-      element.focus({ preventScroll: true })
-    }
-    setShowLatest(false)
+  /** A proposal that was applied (or attempted) must not be offered again, nor resent to the model. */
+  function markApplied(toolCallId: string) {
+    completedProposals.current.add(toolCallId)
+    setApplied((previous) => new Set(previous).add(toolCallId))
   }
   function newConversation() {
     chat.clearError()
@@ -550,8 +477,7 @@ export function AiChatPanel({
     dismissedFailedTurns.current.clear()
     setApplyError('')
     setEstimateCommand(null)
-    stickToLatest.current = true
-    setShowLatest(false)
+    scroll.followLatest()
     titleRef.current?.focus()
   }
   function close() {
@@ -807,16 +733,11 @@ export function AiChatPanel({
             </Button>
           </header>
           <section
-            ref={messagesRef}
+            ref={scroll.ref}
             tabIndex={-1}
             aria-label="Conversación"
             className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
-            onScroll={(event) => {
-              scrollPosition.current = event.currentTarget.scrollTop
-              const nearEnd = isNearChatEnd(event.currentTarget)
-              stickToLatest.current = nearEnd
-              setShowLatest(!nearEnd)
-            }}
+            onScroll={scroll.onScroll}
           >
             {!chat.messages.length ? (
               <ChatWelcome
@@ -937,10 +858,7 @@ export function AiChatPanel({
                         proposal={proposal}
                         tenantId={tenantId}
                         enabled={!applied.has(part.toolCallId)}
-                        onAttempt={() => {
-                          completedProposals.current.add(part.toolCallId)
-                          setApplied((previous) => new Set(previous).add(part.toolCallId))
-                        }}
+                        onAttempt={() => markApplied(part.toolCallId)}
                       />
                     ) : null
                   }
@@ -955,10 +873,7 @@ export function AiChatPanel({
                         proposal={parsed.data}
                         tenantId={tenantId}
                         enabled={!applied.has(part.toolCallId)}
-                        onSaved={() => {
-                          completedProposals.current.add(part.toolCallId)
-                          setApplied((previous) => new Set(previous).add(part.toolCallId))
-                        }}
+                        onSaved={() => markApplied(part.toolCallId)}
                       />
                     ) : null
                   }
@@ -989,10 +904,7 @@ export function AiChatPanel({
                           !applied.has(part.toolCallId) &&
                           (proposal.type !== 'stock' || procurement)
                         }
-                        onSaved={() => {
-                          completedProposals.current.add(part.toolCallId)
-                          setApplied((previous) => new Set(previous).add(part.toolCallId))
-                        }}
+                        onSaved={() => markApplied(part.toolCallId)}
                       />
                     ) : null
                   }
@@ -1009,50 +921,18 @@ export function AiChatPanel({
                         : undefined
                     const patch = target ? applyEstimateLineEdit(target.estimate, proposal) : null
                     return (
-                      <ChatProposal key={index} title="Editar partida">
-                        {line ? (
-                          <div className="bg-muted/40 space-y-2 rounded-xl p-3 text-xs leading-relaxed">
-                            <p className="text-muted-foreground">
-                              Actual: {line.description} · {line.quantity} {line.unit} ·{' '}
-                              {formatEuros(line.unitPriceCents)} / unidad
-                            </p>
-                            <p className="font-medium">
-                              Propuesta: {proposal.description ?? line.description} ·{' '}
-                              {proposal.quantity ?? line.quantity} {proposal.unit ?? line.unit} ·{' '}
-                              {formatEuros(proposal.unitPriceCents ?? line.unitPriceCents)} / unidad
-                            </p>
-                          </div>
-                        ) : (
-                          <p>Abre el presupuesto en borrador para revisar esta partida.</p>
-                        )}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          isDisabled={
-                            !patch ||
-                            !target ||
-                            !can(session?.role, 'estimates:write') ||
-                            applied.has(part.toolCallId)
-                          }
-                          onPress={() => {
-                            if (
-                              !patch ||
-                              !target ||
-                              !can(session?.role, 'estimates:write') ||
-                              applied.has(part.toolCallId)
-                            )
-                              return
-                            target.apply(patch)
-                            completedProposals.current.add(part.toolCallId)
-                            setApplied((previous) => new Set(previous).add(part.toolCallId))
-                          }}
-                        >
-                          Aplicar al borrador
-                        </Button>
-                        {applied.has(part.toolCallId) ? (
-                          <p>Partida actualizada en el borrador. Revisa el presupuesto.</p>
-                        ) : null}
-                      </ChatProposal>
+                      <LineEditProposalCard
+                        key={index}
+                        proposal={proposal}
+                        line={line}
+                        canApply={Boolean(patch && target && can(session?.role, 'estimates:write'))}
+                        applied={applied.has(part.toolCallId)}
+                        onApply={() => {
+                          if (!patch || !target) return
+                          target.apply(patch)
+                          markApplied(part.toolCallId)
+                        }}
+                      />
                     )
                   }
                   if (
@@ -1287,13 +1167,13 @@ export function AiChatPanel({
             ) : null}
           </section>
           <div className="border-border relative shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            {showLatest ? (
+            {scroll.showLatest ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="bg-background absolute right-4 bottom-full mb-2 shadow-sm"
-                onPress={jumpToLatest}
+                onPress={scroll.jumpToLatest}
               >
                 <ArrowDown aria-hidden="true" /> Ir al final
               </Button>
