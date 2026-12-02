@@ -115,6 +115,7 @@ describe('dashboard customization', () => {
   })
 
   it('opens the office queues only for an admin of the active company', () => {
+    mocks.config.widgets = ['office-inbox']
     const html = renderToStaticMarkup(<DashboardPage />)
     expect(html).toContain('Bandeja de oficina')
     expect(html).toContain('/presupuestos?seguimiento=sin-respuesta')
@@ -126,10 +127,10 @@ describe('dashboard customization', () => {
     expect(html).toContain('/trabajos?tab=revision')
     expect(html).toContain('/facturas?tab=emitidas&amp;cobro=vencidas')
     expect(mocks.queryKeys).toEqual([
+      ['product-modules', 'staff', 'office'],
       ['pending-report-reviews', 'office', 0],
       ['work-orders-pending-scheduling', 'office'],
       ['work-billing-queue', 'office', 'user', 0, null],
-      ['product-modules', 'staff', 'office'],
     ])
 
     mocks.queryKeys = []
@@ -142,6 +143,7 @@ describe('dashboard customization', () => {
   })
 
   it('shows concrete counts for sent estimates, unscheduled work and invoiceable completions', () => {
+    mocks.config.widgets = ['office-inbox']
     mocks.estimates = [
       {
         id: 'estimate',
@@ -179,6 +181,7 @@ describe('dashboard customization', () => {
   })
 
   it('distinguishes queue loading, error/offline, a known empty queue and partial counts', () => {
+    mocks.config.widgets = ['office-inbox']
     const view = () => renderToStaticMarkup(<DashboardPage />)
     expect(view()).toContain('Comprobando la cola…')
     mocks.queue = { isError: true, fetchStatus: 'idle' }
@@ -197,6 +200,7 @@ describe('dashboard customization', () => {
   })
 
   it('only shows a known loaded balance, matching the overdue invoice filter', () => {
+    mocks.config.widgets = ['office-inbox']
     const view = () => renderToStaticMarkup(<DashboardPage />)
     const invoice: Invoice = {
       id: 'one',

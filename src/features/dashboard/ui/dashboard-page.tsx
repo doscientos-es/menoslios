@@ -10,7 +10,7 @@ import { FirstWorkGuide } from '@/features/onboarding'
 import { estimateTotalCents, paidForEstimate } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import { monthlySeries } from '@/shared/domain/stats'
-import type { TenantData } from '@/shared/domain/types'
+import type { DashboardConfig, TenantData } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { useSaveStatus, useTenantData } from '@/shared/store/store'
 import { EmptyHint } from '@/shared/ui/chart-card'
@@ -48,9 +48,16 @@ function DashboardContent({
 }) {
   const session = useSession()
   const saveStatus = useSaveStatus()
+  const isOfficeAdmin = session?.role === 'admin' && session.tenantId === tenant.id
+  const resolveLayout = (config?: DashboardConfig) => {
+    const layout = resolveDashboardLayout(config)
+    return isOfficeAdmin
+      ? layout
+      : { ...layout, modules: layout.modules.filter(({ id }) => id !== 'office-inbox') }
+  }
   const editor = useDashboardLayout({
-    saved: resolveDashboardLayout(tenant.dashboardConfig),
-    defaults: resolveDashboardLayout,
+    saved: resolveLayout(tenant.dashboardConfig),
+    defaults: resolveLayout,
     createModule: newDashboardWidget,
     onSave: (layout) => saveDashboardConfig(dashboardConfigFrom(layout)),
     enabled: can(session?.role, 'settings:write'),
@@ -116,7 +123,11 @@ function DashboardContent({
       <DashboardLayoutEditor
         label="Bloques del resumen"
         editor={editor}
-        options={dashboardWidgets}
+        options={
+          isOfficeAdmin
+            ? dashboardWidgets
+            : dashboardWidgets.filter(({ id }) => id !== 'office-inbox')
+        }
         actionsAtEnd
         notice={
           saveStatus.state === 'saving'
@@ -127,7 +138,7 @@ function DashboardContent({
         }
         renderModule={({ id }) =>
           id === 'office-inbox' ? (
-            session?.role === 'admin' && session.tenantId === tenant.id ? (
+            isOfficeAdmin && session ? (
               <OfficeTodayPanel
                 key={session.userId}
                 tenantId={tenant.id}
