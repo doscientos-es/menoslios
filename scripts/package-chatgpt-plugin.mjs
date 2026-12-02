@@ -66,16 +66,24 @@ export async function makePluginPackage({
     throw new Error('La revisión requiere exactamente 5 casos positivos y 3 negativos.')
   }
 
+  manifest.extensions[openAi].review.test_cases = testCases
+
   if (review) {
-    listing.privacyPolicyURL = policyUrl(privacyUrl, 'Política de privacidad')
-    listing.termsOfServiceURL = policyUrl(termsUrl, 'Condiciones del conector')
+    listing.privacyPolicyURL = policyUrl(
+      privacyUrl ?? listing.privacyPolicyURL,
+      'Política de privacidad',
+    )
+    listing.termsOfServiceURL = policyUrl(
+      termsUrl ?? listing.termsOfServiceURL,
+      'Condiciones del conector',
+    )
     if (listing.privacyPolicyURL === listing.termsOfServiceURL) {
       throw new Error('Privacidad y condiciones necesitan enlaces distintos.')
     }
-    manifest.extensions[openAi].review = {
-      test_cases: testCases,
-      demo_recording_url: publicHttpsUrl(recordingUrl, 'Vídeo de revisión').href,
-    }
+    manifest.extensions[openAi].review.demo_recording_url = publicHttpsUrl(
+      recordingUrl,
+      'Vídeo de revisión',
+    ).href
   } else if (privacyUrl || termsUrl || recordingUrl) {
     throw new Error('Usa --review si quieres incluir enlaces definitivos.')
   }

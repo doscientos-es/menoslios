@@ -57,12 +57,15 @@ describe('package for the ChatGPT directory', () => {
     expect(openAi.interface.privacyPolicyURL).toBe(review.privacyUrl)
     expect(openAi.interface.termsOfServiceURL).toBe(review.termsUrl)
     expect(openAi.review.demo_recording_url).toBe(review.recordingUrl)
+    expect(openAi.review.commerce).toBe(false)
+    expect(openAi.review.prompts).toHaveLength(3)
+    expect(openAi.publication.translations['es-ES'].subtitle).toBe('Trabajos y presupuestos')
     expect(openAi.review.test_cases.positive).toHaveLength(5)
     expect(openAi.review.test_cases.negative).toHaveLength(3)
   })
 
   it('refuses incomplete review and refuses links that could expose credentials', async () => {
-    await expect(makePluginPackage({ review: true })).rejects.toThrow('Política de privacidad')
+    await expect(makePluginPackage({ review: true })).rejects.toThrow('Vídeo de revisión')
     await expect(
       makePluginPackage({ ...review, privacyUrl: 'https://www.menoslios.com/privacidad' }),
     ).rejects.toThrow('página específica del conector')
