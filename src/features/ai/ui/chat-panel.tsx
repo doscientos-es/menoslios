@@ -1209,6 +1209,7 @@ export function AiChatPanel({
                                 type="button"
                                 variant="ghost"
                                 className="min-h-11"
+                                isDisabled={!can(session?.role, 'clients:write')}
                                 onPress={() => {
                                   const result = undoChatClient(clientId)
                                   if (result.undone)
