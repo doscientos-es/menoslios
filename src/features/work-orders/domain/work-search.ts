@@ -9,6 +9,7 @@ export const workTabs = ['planificacion', 'revision', 'contratados', 'anteriores
 export type WorkTab = (typeof workTabs)[number]
 
 const workSearch = z.object({
+  mcpReview: z.string().uuid().optional().catch(undefined),
   equipo: z
     .union([z.literal('unassigned'), z.string().uuid()])
     .optional()

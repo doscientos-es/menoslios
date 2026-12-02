@@ -2,6 +2,7 @@ import { createFileRoute, useLocation } from '@tanstack/react-router'
 
 import { requirePermission } from '@/features/auth'
 import { WorkOrderDetailPage } from '@/features/work-orders'
+import { workPlanNavigationSchema } from '@/shared/domain/mcp-work-review'
 
 export const Route = createFileRoute('/trabajos/$workOrderId')({
   beforeLoad: requirePermission('work:read'),
@@ -13,5 +14,14 @@ function WorkOrderRoute() {
   const focusPlanning = useLocation({
     select: (location) => location.hash === 'planificacion',
   })
-  return <WorkOrderDetailPage workOrderId={workOrderId} focusPlanning={focusPlanning} />
+  const state = useLocation({ select: (location) => location.state })
+  const result = workPlanNavigationSchema.safeParse(state)
+  return (
+    <WorkOrderDetailPage
+      key={workOrderId}
+      workOrderId={workOrderId}
+      focusPlanning={focusPlanning}
+      {...(result.success && { mcpPlanning: result.data.mcpWorkPlan })}
+    />
+  )
 }
