@@ -179,15 +179,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
             scope: proposalScope,
           })
       }}
-      onClientProgress={(progress) => {
-        if (!can(session?.role, 'clients:write') || dismissedProposals.current.has(progress.id))
-          return
-        setClientProposal((current) =>
-          current?.scope === proposalScope && current.id !== progress.id
-            ? current
-            : { ...progress, live: true, scope: proposalScope },
-        )
-      }}
     >
       <WorkspaceChromeContext.Provider value={{ heading: headingTarget, tabs: tabsTarget }}>
         <AppShell

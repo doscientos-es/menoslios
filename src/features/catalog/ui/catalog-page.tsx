@@ -158,7 +158,7 @@ function CompanyCatalog() {
     if (can(session?.role, 'catalog:write')) {
       setSaveError('')
       setForm(empty)
-      setEditingId(null)
+      setEditingSnapshot(null)
       setDialogOpen(true)
     }
     void navigate({
