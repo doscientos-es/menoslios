@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.95
+
+### Correcciones
+
+- Esperar el guardado real de las propuestas de Lía (#159)
+
 ## 2026-12-02 — v0.0.94
 
 ### Correcciones

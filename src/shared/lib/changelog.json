@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.95",
+      "date": "2026-12-02",
+      "title": "v0.0.95",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Esperar el guardado real de las propuestas de Lía (#159)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ed703dc2de0b023d2139da7bbbd96068d79db9e4",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Esperar el guardado real de las propuestas de Lía (#159)"
+        }
+      ]
+    },
+    {
       "version": "0.0.94",
       "date": "2026-12-02",
       "title": "v0.0.94",
