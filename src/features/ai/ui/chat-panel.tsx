@@ -26,6 +26,7 @@ import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { chatPlan } from '../application/chat-plan'
 import { confirmClientProposal } from '../application/client-continuation'
+import { draftIsUntouched } from '../application/draft-untouched'
 import { screenFocus } from '../application/screen-focus'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
@@ -699,7 +700,11 @@ export function AiChatPanel({
         )
       : undefined
     const draftActions =
-      allowed && existing?.saved && persisted?.status === 'draft' && !undone
+      allowed &&
+      existing?.saved &&
+      persisted?.status === 'draft' &&
+      !undone &&
+      draftIsUntouched(persisted, proposal)
         ? {
             onUndo: () => undoSavedDraft(existing.draftId),
             ...(client &&
