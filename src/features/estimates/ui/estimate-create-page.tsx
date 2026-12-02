@@ -94,6 +94,8 @@ export function EstimateCreatePage({
         to: '/presupuestos/$estimateId',
         params: { estimateId: draftRef.current.id },
         replace: true,
+        // This transition only happens after the server confirms the save.
+        ignoreBlocker: true,
       })
       if (proposalDraftId) onProposalSaved?.(proposalDraftId)
     } catch (cause) {
