@@ -1,6 +1,68 @@
 {
   "releases": [
     {
+      "version": "0.0.101",
+      "date": "2026-12-02",
+      "title": "v0.0.101",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add draft untouched validation and corresponding tests",
+            "Update office inbox visibility for admin users",
+            "Add incident tagging for configuration and database issues",
+            "Implement auto-saving of draft estimates and undo functionality",
+            "Enhance client proposal handling and add confirmation logic",
+            "Add direct link for material creation in inventory search"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "675821b806b2da7f963295aead6890122494c433",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Add draft untouched validation and corresponding tests"
+        },
+        {
+          "sha": "44b714cad0933a812c448f2261aa36104b6d545c",
+          "type": "feat",
+          "scope": "dashboard",
+          "breaking": false,
+          "description": "Update office inbox visibility for admin users"
+        },
+        {
+          "sha": "32586e2c002c17e449bcbe6e750fd360d51f2fec",
+          "type": "feat",
+          "scope": "stripe",
+          "breaking": false,
+          "description": "Add incident tagging for configuration and database issues"
+        },
+        {
+          "sha": "a4682e9a7e1b6ae96b9e4c79ab076a7e320eb57f",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement auto-saving of draft estimates and undo functionality"
+        },
+        {
+          "sha": "1bb15eb8fc6a9a65dc46c5c76d363b079ae8b906",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Enhance client proposal handling and add confirmation logic"
+        },
+        {
+          "sha": "da9fcc222d4a05956fa780b3736c4caf2fc4930a",
+          "type": "feat",
+          "scope": "catalog",
+          "breaking": false,
+          "description": "Add direct link for material creation in inventory search"
+        }
+      ]
+    },
+    {
       "version": "0.0.100",
       "date": "2026-12-02",
       "title": "v0.0.100",

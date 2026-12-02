@@ -2,6 +2,17 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.101
+
+### Nuevas funciones
+
+- Add draft untouched validation and corresponding tests
+- Update office inbox visibility for admin users
+- Add incident tagging for configuration and database issues
+- Implement auto-saving of draft estimates and undo functionality
+- Enhance client proposal handling and add confirmation logic
+- Add direct link for material creation in inventory search
+
 ## 2026-12-02 — v0.0.100
 
 ### Nuevas funciones
