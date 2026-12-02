@@ -20,7 +20,7 @@ const clientRow = '10000000-0000-4000-8000-000000000004'
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
 const publishableKey = 'sb_publishable_fake_key'
-const scopes = 'clients:read agenda:read office:read estimates:draft'
+const scopes = 'clients:read agenda:read office:read estimates:draft visits:report_draft'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
   let role = 'owner'
@@ -88,6 +88,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         { id: clientRow, title: 'Trabajo ficticio', status: 'completed', notes: 'not-in-result' },
       ])
     }
+    if (url.pathname === '/rest/v1/rpc/ai_my_visit_report_access') {
+      const args = await request.json()
+      return Response.json(liaAccess && args.p_tenant === tenant && args.p_visit === clientRow)
+    }
     if (url.pathname === '/rest/v1/rpc/list_office_visits') {
       assert.deepEqual(await request.json(), {
         p_tenant_id: tenant,
@@ -98,6 +102,8 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       })
       return Response.json([
         {
+          id: clientRow,
+          status: 'scheduled',
           title: 'Visita ficticia',
           scheduled_start_at: '2026-12-03T10:00:00Z',
           scheduled_end_at: '2026-12-03T11:00:00Z',
@@ -172,6 +178,8 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         'consultar_stock',
         'consultar_trabajos',
         'preparar_presupuesto',
+        'buscar_visitas_para_parte',
+        'preparar_parte_visita',
       ],
     )
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
@@ -354,7 +362,52 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal((await readReview(tenant)).status, 401)
     assert.equal((await readReview(otherTenant, jwt)).status, 404)
     assert.deepEqual(await (await readReview(tenant, jwt)).json(), quote)
+    const pending = await mcp(
+      'tools/call',
+      { name: 'buscar_visitas_para_parte', arguments: { day: '2026-12-03' } },
+      result.access_token,
+    )
+    assert.deepEqual(pending.structuredContent?.visits, [
+      {
+        visitId: clientRow,
+        title: 'Visita ficticia',
+        startsAt: '2026-12-03T10:00:00Z',
+        endsAt: '2026-12-03T11:00:00Z',
+      },
+    ])
+    const reportProposal = {
+      visitId: clientRow,
+      suggestion: {
+        workDone: 'Visita de prueba',
+        incidents: '',
+        nextActions: '',
+        duration: '30 min',
+        materials: '',
+      },
+    }
+    const report = await mcp(
+      'tools/call',
+      { name: 'preparar_parte_visita', arguments: reportProposal },
+      result.access_token,
+    )
+    const reportUrl = new URL(report.structuredContent.reviewUrl)
+    assert.equal(reportUrl.origin + reportUrl.pathname, app + '/revision-parte')
+    assert.deepEqual([...reportUrl.searchParams.keys()], ['review'])
+    const readReport = (companyId, token) =>
+      dispatch('/visit-report-review', {
+        method: 'POST',
+        headers: {
+          Origin: app,
+          'Content-Type': 'application/json',
+          ...(token && { Authorization: 'Bearer ' + token }),
+        },
+        body: JSON.stringify({ companyId, reviewId: reportUrl.searchParams.get('review') }),
+      })
+    assert.equal((await readReport(tenant)).status, 401)
+    assert.equal((await readReport(otherTenant, jwt)).status, 404)
+    assert.deepEqual(await (await readReport(tenant, jwt)).json(), reportProposal)
     liaAccess = false
+    assert.equal((await readReport(tenant, jwt)).status, 404)
     assert.equal((await readReview(tenant, jwt)).status, 404)
     assert.equal((await mcp('tools/call', workTool, result.access_token)).isError, true)
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)

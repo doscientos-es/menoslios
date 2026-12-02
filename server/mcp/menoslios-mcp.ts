@@ -5,8 +5,16 @@ import {
   estimateDraftProposalSchema,
   type EstimateDraftProposal,
 } from '../../src/features/ai/domain/chat-tools'
+import type { mcpVisitReportScope } from '../../src/shared/domain/mcp-visit-report'
+import type { McpVisitReportOperations } from './visit-report-review'
+import { registerVisitReportTools } from './visit-report-tools'
 
-export type MenosLiosMcpScope = 'clients:read' | 'agenda:read' | 'estimates:draft' | 'office:read'
+export type MenosLiosMcpScope =
+  | 'clients:read'
+  | 'agenda:read'
+  | 'estimates:draft'
+  | 'office:read'
+  | typeof mcpVisitReportScope
 
 /** Resolved server-side from an authenticated, company-specific grant, never from tool input. */
 export type MenosLiosMcpGrant = Readonly<{
@@ -109,6 +117,7 @@ export type MenosLiosMcpOperations = {
   searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
   officeReads?: MenosLiosOfficeReads
+  visitReports?: McpVisitReportOperations
   prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
 }
 
@@ -127,6 +136,7 @@ export function createMenosLiosMcp(
     requireOAuth: boolean
     discoverEstimateReview?: boolean
     discoverOfficeReads?: boolean
+    discoverVisitReportReview?: boolean
   },
 ) {
   const server = new McpServer({ name: 'menoslios', version: '0.1.0' })
@@ -318,5 +328,8 @@ export function createMenosLiosMcp(
         }),
     )
 
+  if (operations.visitReports || authorization?.discoverVisitReportReview) {
+    registerVisitReportTools(server, grant, operations.visitReports, run, Boolean(authorization))
+  }
   return server
 }
