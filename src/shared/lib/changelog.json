@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.91",
+      "date": "2026-12-02",
+      "title": "v0.0.91",
+      "sections": [
+        {
+          "title": "Mejoras",
+          "items": [
+            "Increase maxWorkers for improved test performance"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "29e997d75071ecb5cfe0d65eda9397e1189d537a",
+          "type": "perf",
+          "scope": "vitest",
+          "breaking": false,
+          "description": "Increase maxWorkers for improved test performance"
+        }
+      ]
+    },
+    {
       "version": "0.0.89",
       "date": "2026-12-01",
       "title": "v0.0.89",

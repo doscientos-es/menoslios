@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.91
+
+### Mejoras
+
+- Increase maxWorkers for improved test performance
+
 ## 2026-12-01 — v0.0.89
 
 ### Nuevas funciones
