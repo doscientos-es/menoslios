@@ -19,7 +19,7 @@ describe('worker navigation', () => {
     })
   })
 
-  it('keeps only valid local calendar dates in the calendar view', () => {
+  it('keeps valid dates through planning tools only', () => {
     expect(
       validateWorkersSearch({ vista: 'calendario', fecha: '2028-02-29', equipo: 'north' }),
     ).toEqual({
@@ -32,6 +32,14 @@ describe('worker navigation', () => {
     }
     expect(validateWorkersSearch({ vista: 'horarios', fecha: '2026-11-27' })).toEqual({
       vista: 'horarios',
+      fecha: '2026-11-27',
+    })
+    expect(validateWorkersSearch({ vista: 'vacaciones', fecha: '2026-11-27' })).toEqual({
+      vista: 'vacaciones',
+      fecha: '2026-11-27',
+    })
+    expect(validateWorkersSearch({ vista: 'personas', fecha: '2026-11-27' })).toEqual({
+      vista: 'personas',
     })
   })
 

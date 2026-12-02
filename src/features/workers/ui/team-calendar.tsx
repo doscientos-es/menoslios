@@ -1,7 +1,6 @@
 import { Badge, Button } from '@doscientos/ui'
 import { CaretDownIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import type { TeamMember } from '@/features/settings/application/team-actions'
@@ -20,6 +19,7 @@ import {
 import type { WorkersSearch } from '../domain/worker-navigation'
 import { TeamCalendarDayNav, TeamWeekGrid } from './team-week-grid'
 import { WeeklyCapacity } from './weekly-capacity'
+import { WorkersPlanningActions } from './workers-navigation'
 
 const dateLabel = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
@@ -71,22 +71,21 @@ export function TeamCalendar({
       ? { equipo: search.equipo }
       : {}
   const calendarSearch = { vista: 'calendario', fecha: selectedDate } as const
-  const managementLink =
-    'text-primary rounded-sm font-medium underline decoration-from-font underline-offset-4'
   const changeDay = (fecha: string) => onSearchChange({ ...scope, ...calendarSearch, fecha })
   const activeScope = search.persona ? 'Por trabajador' : search.equipo ? 'Por equipo' : 'General'
   const moveWeek = (by: number) => changeDay(moveDays(selectedDate, by * 7))
 
   return (
     <section aria-label="Calendario del equipo" className="min-w-0 space-y-4">
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold">Calendario del equipo</h2>
-          <Badge variant="neutral">{activeScope}</Badge>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold">Disponibilidad del equipo</h2>
+            <Badge variant="neutral">{activeScope}</Badge>
+          </div>
+          <p className="text-muted-foreground text-sm">Horarios previstos y ausencias.</p>
         </div>
-        <p className="text-muted-foreground max-w-2xl text-sm">
-          Horarios previstos y ausencias. No son fichajes ni un histórico de turnos.
-        </p>
+        <WorkersPlanningActions search={{ ...scope, ...calendarSearch }} view="calendario" />
       </header>
 
       <div className="border-border bg-card space-y-2 rounded-xl border p-2.5 sm:p-4">
@@ -219,23 +218,6 @@ export function TeamCalendar({
           description="Cuando haya personas en esta selección, verás sus horarios y ausencias aquí."
         />
       )}
-
-      <nav aria-label="Gestionar planificación" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <Link
-          to="/trabajadores"
-          search={{ ...scope, vista: 'horarios' }}
-          className={managementLink}
-        >
-          Gestionar horarios
-        </Link>
-        <Link
-          to="/trabajadores"
-          search={{ ...scope, vista: 'vacaciones' }}
-          className={managementLink}
-        >
-          Gestionar vacaciones y ausencias
-        </Link>
-      </nav>
     </section>
   )
 }

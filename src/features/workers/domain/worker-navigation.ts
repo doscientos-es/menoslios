@@ -10,6 +10,12 @@ export const workerViews = [
   'documentos',
 ] as const
 export type WorkerView = (typeof workerViews)[number]
+export type WorkerPlanningView = Extract<WorkerView, 'calendario' | 'horarios' | 'vacaciones'>
+
+export function isWorkerPlanningView(view: WorkerView): view is WorkerPlanningView {
+  return view === 'calendario' || view === 'horarios' || view === 'vacaciones'
+}
+
 export type WorkersSearch = {
   vista?: WorkerView
   equipo?: string
@@ -24,7 +30,8 @@ export function validateWorkersSearch(search: Record<string, unknown>): WorkersS
   const team = typeof search.equipo === 'string' && search.equipo ? search.equipo : undefined
   const date = search.fecha
   const validDate =
-    vista === 'calendario' &&
+    vista !== undefined &&
+    isWorkerPlanningView(vista) &&
     typeof date === 'string' &&
     /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date) &&
     dateValue(calendarDate(date)) === date

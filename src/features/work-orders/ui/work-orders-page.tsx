@@ -1,9 +1,10 @@
 import { Button, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@doscientos/ui'
-import { ClipboardTextIcon } from '@phosphor-icons/react'
+import { CalendarDotsIcon, ClipboardTextIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 
 import { can, useSession } from '@/features/auth'
+import { useStaffModule } from '@/features/product-modules'
 import { AgendaPage, ReportReviewInbox, ReportReviewTabLabel } from '@/features/visits'
 import { workTeamLabel, workTeamsQuery } from '@/features/work-teams'
 import { useTenantData } from '@/shared/store/store'
@@ -26,14 +27,23 @@ export function WorkOrdersPage() {
   )
   const tab = search.tab && tabs.includes(search.tab) ? search.tab : 'planificacion'
   const labels: Record<WorkTab, string> = {
-    planificacion: 'Calendario',
+    planificacion: 'Calendario de visitas',
     revision: 'Partes por revisar',
     contratados: 'Trabajos contratados',
     anteriores: 'Trabajos anteriores',
   }
   return (
     <div className="min-w-0 space-y-3">
-      <WorkspacePageHeading title="Planificación" />
+      <WorkspacePageHeading
+        title="Planificación"
+        actions={
+          tab === 'planificacion' &&
+          can(session?.role, 'team:manage') &&
+          can(session?.role, 'vacations:manage') ? (
+            <TeamCalendarLink tenantId={tenant.id} search={search} />
+          ) : undefined
+        }
+      />
       <Tabs
         className="block"
         selectedKey={tab}
@@ -62,6 +72,29 @@ export function WorkOrdersPage() {
         </TabsContent>
       </Tabs>
     </div>
+  )
+}
+
+function TeamCalendarLink({ tenantId, search }: { tenantId: string; search: WorkSearch }) {
+  const staff = useStaffModule(tenantId)
+  if (!staff) return null
+  return (
+    <Link
+      to="/trabajadores"
+      search={{
+        vista: 'calendario',
+        ...(search.date ? { fecha: search.date } : {}),
+        ...(search.technician && search.technician !== 'unassigned'
+          ? { persona: search.technician }
+          : search.team && search.team !== 'unassigned'
+            ? { equipo: search.team }
+            : {}),
+      }}
+      className="border-border bg-background hover:bg-muted focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium focus-visible:ring-2"
+    >
+      <CalendarDotsIcon aria-hidden="true" size={16} />
+      Disponibilidad del equipo
+    </Link>
   )
 }
 

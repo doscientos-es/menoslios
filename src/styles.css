@@ -365,7 +365,7 @@ h3 {
 
 @media (hover: hover) {
   .workspace-section-tabs [data-slot='tabs-trigger']:not([data-selected]):hover,
-  .workspace-section-tabs nav a:not([aria-current='page']):hover,
+  .workspace-section-tabs nav a:not([aria-current]):hover,
   .workspace-section-tabs .workspace-view-switcher button[aria-pressed='false']:hover {
     color: var(--foreground);
     background: var(--muted);
@@ -381,7 +381,7 @@ h3 {
 }
 
 .workspace-section-tabs [data-slot='tabs-trigger'][data-selected],
-.workspace-section-tabs nav a[aria-current='page'],
+.workspace-section-tabs nav a:is([aria-current='page'], [aria-current='location']),
 .workspace-section-tabs .workspace-view-switcher button[aria-pressed='true'] {
   color: var(--primary);
   background: transparent;

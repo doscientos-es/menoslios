@@ -83,7 +83,7 @@ describe('workers module navigation', () => {
       component.mockReturnValue(null)
   })
 
-  it('provides a company directory and dedicated navigable sections', () => {
+  it('provides one top-level calendar for team planning', () => {
     const html = renderToStaticMarkup(<WorkersPage />)
     expect(html).toMatch(/<h1[^>]*>Trabajadores<\/h1>/)
     expect(html).not.toContain('Invitar personas')
@@ -92,8 +92,11 @@ describe('workers module navigation', () => {
     expect(html).not.toContain('Equipos activos')
     expect(html).not.toContain('Sin equipo')
     expect(html).not.toContain('<strong')
-    for (const view of ['equipos', 'calendario', 'horarios', 'vacaciones', 'funciones'])
+    for (const view of ['equipos', 'calendario', 'funciones'])
       expect(html).toContain(`vista=${view}`)
+    expect(html).toContain('Calendario del equipo')
+    expect(html).not.toContain('vista=horarios')
+    expect(html).not.toContain('vista=vacaciones')
     expect(html).not.toContain('Organigrama')
     expect(html).not.toContain('vista=organigrama')
     expect(mocks.directory.mock.calls[0]?.[0].memberIds).toBeUndefined()
@@ -116,15 +119,21 @@ describe('workers module navigation', () => {
   })
 
   it.each(['horarios', 'vacaciones'] as const)(
-    'keeps team context in %s and its tab links',
+    'keeps team and date context when returning from %s',
     (vista) => {
-      mocks.search = { vista, equipo: 'north' }
+      mocks.search = { vista, equipo: 'north', fecha: '2026-11-27' }
       const html = renderToStaticMarkup(<WorkersPage />)
       const child = vista === 'horarios' ? mocks.schedule : mocks.vacations
       expect(child.mock.calls[0]?.[0].memberIds).toEqual(['ana'])
       expect(html).toContain('Equipo Norte')
       expect(html).toContain('Editar equipo')
       expect(html).toContain('equipo=north')
+      expect(html).toContain('aria-current="location"')
+      expect(html).toContain('Volver al calendario del equipo')
+      expect(html).toContain(
+        'href="/trabajadores?vista=calendario&amp;equipo=north&amp;fecha=2026-11-27"',
+      )
+      if (vista === 'horarios') expect(child.mock.calls[0]?.[0].initialDate).toBe('2026-11-27')
       expect(html).toContain('href="/trabajadores?vista=equipos"')
       expect(html).not.toContain('vista=organigrama')
     },
@@ -139,7 +148,7 @@ describe('workers module navigation', () => {
       mocks.calendar.mockClear()
       mocks.search = { ...scope, vista: 'calendario', fecha: '2026-11-27' }
       const html = renderToStaticMarkup(<WorkersPage />)
-      expect(html).toMatch(/aria-current="page"[^>]*>Calendario<\/a>/)
+      expect(html).toMatch(/aria-current="page"[^>]*>Calendario del equipo<\/a>/)
       expect(mocks.calendar.mock.calls[0]?.[0]).toMatchObject({
         tenantId: 'company',
         memberIds: members,
@@ -173,8 +182,9 @@ describe('workers module navigation', () => {
       memberIds: ['ana'],
       showInviteLink: false,
     })
-    expect(html).toContain('vista=horarios')
-    expect(html).toContain('vista=vacaciones')
+    expect(html).toContain('vista=calendario')
+    expect(html).not.toContain('vista=horarios')
+    expect(html).not.toContain('vista=vacaciones')
     expect(html).toContain('vista=documentos')
     expect(html).not.toContain('Invitar personas')
     expect(mocks.documents).not.toHaveBeenCalled()

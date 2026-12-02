@@ -13,7 +13,7 @@ import { useWorkersData } from '../application/use-workers-data'
 import { TeamCalendar } from './team-calendar'
 import { WorkerDocuments } from './worker-documents'
 import { WorkerVacations } from './worker-vacations'
-import { WorkersNavigation } from './workers-navigation'
+import { WorkersNavigation, WorkersPlanningActions } from './workers-navigation'
 
 export function WorkersPage() {
   const session = useSession()
@@ -182,10 +182,14 @@ function WorkersContent({ tenantId }: { tenantId: string }) {
           }
         />
       ) : null}
+      {showCalendar && (view === 'horarios' || view === 'vacaciones') ? (
+        <WorkersPlanningActions search={search} view={view} />
+      ) : null}
       {view === 'horarios' ? (
         <StaffSchedulesPage
-          key={search.persona ?? search.equipo ?? 'company'}
+          key={`${search.persona ?? search.equipo ?? 'company'}:${search.fecha ?? ''}`}
           memberIds={memberIds}
+          initialDate={search.fecha}
           title={scoped ? `Horario · ${title}` : 'Horarios de la empresa'}
           embedded
         />

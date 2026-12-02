@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   clearFilters: undefined as (() => void) | undefined,
   queries: [] as unknown[][],
   role: 'admin',
+  staff: true,
   selectTab: undefined as ((key: string) => void) | undefined,
 }))
 vi.mock('@doscientos/ui', () => {
@@ -43,7 +44,15 @@ vi.mock('@doscientos/ui', () => {
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => state.search,
   useNavigate: () => state.navigate,
-  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({
+    to,
+    search,
+    children,
+  }: {
+    to: string
+    search?: Record<string, string>
+    children: ReactNode
+  }) => <a href={search ? to + '?' + new URLSearchParams(search).toString() : to}>{children}</a>,
 }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
@@ -54,7 +63,11 @@ vi.mock('@tanstack/react-query', () => ({
     }
   },
 }))
-vi.mock('@/features/auth', () => ({ can: () => true, useSession: () => ({ role: state.role }) }))
+vi.mock('@/features/auth', () => ({
+  can: (role: string) => role === 'admin',
+  useSession: () => ({ role: state.role }),
+}))
+vi.mock('@/features/product-modules', () => ({ useStaffModule: () => state.staff }))
 vi.mock('@/features/visits', () => ({
   AgendaPage: () => <h2>Planificación compartida TEST</h2>,
   ReportReviewInbox: () => <h2>Revisión TEST</h2>,
@@ -77,6 +90,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.queries = []
   state.role = 'admin'
+  state.staff = true
   state.clearFilters = undefined
   state.search = {
     view: 'calendar',
@@ -92,7 +106,7 @@ describe('unified work module', () => {
   it('opens the calendar tab without an explicit section in the URL', () => {
     state.search = {}
     const html = renderToStaticMarkup(<WorkOrdersPage />)
-    expect(html).toContain('>Calendario<')
+    expect(html).toContain('>Calendario de visitas<')
     expect(html).toContain('Planificación compartida TEST')
     expect(html).not.toContain('Revisión TEST')
   })
@@ -115,6 +129,25 @@ describe('unified work module', () => {
     expect(html).not.toContain('Organiza conjuntamente las visitas')
     expect(html).not.toContain('Consulta y termina los registros del modelo anterior')
     if (tab !== 'anteriores') expect(state.queries).toEqual([])
+  })
+
+  it('links to team availability only when access and the staff module are active', () => {
+    state.search = { date: '2026-11-13', team: 'north' }
+    let html = renderToStaticMarkup(<WorkOrdersPage />)
+    expect(html).toContain('Disponibilidad del equipo')
+    expect(html).toContain(
+      'href="/trabajadores?vista=calendario&amp;fecha=2026-11-13&amp;equipo=north"',
+    )
+    state.search.technician = 'ana'
+    html = renderToStaticMarkup(<WorkOrdersPage />)
+    expect(html).toContain(
+      'href="/trabajadores?vista=calendario&amp;fecha=2026-11-13&amp;persona=ana"',
+    )
+    state.staff = false
+    expect(renderToStaticMarkup(<WorkOrdersPage />)).not.toContain('Disponibilidad del equipo')
+    state.staff = true
+    state.role = 'user'
+    expect(renderToStaticMarkup(<WorkOrdersPage />)).not.toContain('Disponibilidad del equipo')
   })
 
   it('preserves planning and historical filters when switching sections', () => {
