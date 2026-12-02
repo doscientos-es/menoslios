@@ -11,7 +11,7 @@ export const modules = {
   ai: {
     name: 'Asistente de IA',
     description:
-      'Ayuda a preparar presupuestos para una persona administradora; 500 peticiones al mes.',
+      'Asistente dentro de Menos Líos y conexión con ChatGPT para una persona administradora; 500 peticiones al mes dentro de la app.',
     includedIn: [],
   },
   workers: {

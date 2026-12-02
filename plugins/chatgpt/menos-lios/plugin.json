@@ -1,0 +1,41 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "menos-lios",
+  "version": "0.1.0",
+  "description": "Consulta trabajos, clientes y presupuestos de Menos Líos y prepara propuestas desde ChatGPT.",
+  "author": {
+    "name": "Doscientos",
+    "url": "https://doscientos.es/"
+  },
+  "homepage": "https://www.menoslios.com/",
+  "keywords": ["agenda", "clientes", "trabajos", "empresas de servicios", "menoslíos"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Menos Líos",
+        "shortDescription": "Trabajos y presupuestos",
+        "longDescription": "Consulta clientes, agenda, trabajos, presupuestos y catálogo desde ChatGPT. Con el módulo de Compras, también puedes consultar existencias. Prepara una propuesta y ábrela en Menos Líos para revisarla y guardarla. Requiere una cuenta de propietario o administrador con acceso a Lía y autorización para la empresa elegida. No muestra datos de contacto ni envía documentos.",
+        "developerName": "Doscientos",
+        "category": "Business & Operations",
+        "capabilities": [
+          "Consultar clientes y agenda",
+          "Buscar trabajos, presupuestos y catálogo",
+          "Preparar propuestas para revisar en Menos Líos"
+        ],
+        "websiteURL": "https://www.menoslios.com/",
+        "supportURL": "https://doscientos.es/contact",
+        "defaultPrompt": [
+          "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
+          "Busca un cliente por su nombre en Menos Líos.",
+          "Prepara una propuesta para revisar una caldera, sin inventar precios."
+        ],
+        "brandColor": "#2A4227",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      },
+      "publication": {
+        "release_notes": "Consultas de oficina y preparación de propuestas. No se guardan ni envían presupuestos desde ChatGPT."
+      }
+    }
+  }
+}

@@ -20,7 +20,7 @@ const clientRow = '10000000-0000-4000-8000-000000000004'
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
 const publishableKey = 'sb_publishable_fake_key'
-const scopes = 'clients:read agenda:read'
+const scopes = 'clients:read agenda:read office:read estimates:draft'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
   let role = 'owner'
@@ -67,12 +67,25 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       return Response.json(liaAccess)
     }
     if (url.pathname === '/rest/v1/clients') {
+      if (url.searchParams.get('id') === `eq.${clientRow}`) {
+        assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+        assert.equal(url.searchParams.get('select'), 'id')
+        return Response.json([{ id: clientRow }])
+      }
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
       assert.equal(url.searchParams.get('select'), 'id,name')
       assert.equal(url.searchParams.get('limit'), '10')
       observed += 1
       return Response.json([
         { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
+      ])
+    }
+    if (url.pathname === '/rest/v1/work_orders') {
+      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+      assert.equal(url.searchParams.get('select'), 'id,title,status')
+      assert.equal(url.searchParams.get('limit'), '11')
+      return Response.json([
+        { id: clientRow, title: 'Trabajo ficticio', status: 'completed', notes: 'not-in-result' },
       ])
     }
     if (url.pathname === '/rest/v1/rpc/list_office_visits') {
@@ -107,6 +120,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       },
       bindings: {
         MCP_ENABLED: 'true',
+        MCP_OPENAI_DOMAIN_CHALLENGE: 'fixture-domain-verification-token',
         MCP_SUPABASE_URL: supabase,
         MCP_SUPABASE_PUBLISHABLE_KEY: publishableKey,
       },
@@ -134,6 +148,9 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
 
   try {
     assert.equal((await dispatch('/healthz')).status, 200)
+    const domain = await dispatch('/.well-known/openai-apps-challenge')
+    assert.equal(domain.status, 200)
+    assert.equal(await domain.text(), 'fixture-domain-verification-token')
     const metadata = await (await dispatch('/.well-known/oauth-protected-resource/mcp')).json()
     assert.equal(metadata.resource, resource)
     assert.deepEqual(metadata.authorization_servers, [issuer])
@@ -147,7 +164,15 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     const listed = await mcp('tools/list', {})
     assert.deepEqual(
       listed.tools.map((tool) => tool.name),
-      ['buscar_clientes', 'consultar_agenda'],
+      [
+        'buscar_clientes',
+        'consultar_agenda',
+        'buscar_presupuestos',
+        'buscar_catalogo',
+        'consultar_stock',
+        'consultar_trabajos',
+        'preparar_presupuesto',
+      ],
     )
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
       { type: 'oauth2', scopes: ['clients:read'] },
@@ -277,7 +302,61 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         },
       ],
     })
+    const workTool = { name: 'consultar_trabajos', arguments: { query: 'Trabajo' } }
+    const work = await mcp('tools/call', workTool, result.access_token)
+    assert.deepEqual(work.structuredContent, {
+      work: [
+        {
+          id: clientRow,
+          title: 'Trabajo ficticio',
+          status: 'completed',
+          url: app + '/trabajos/' + clientRow,
+        },
+      ],
+      truncated: false,
+    })
+    const quote = {
+      title: 'Revisión de caldera',
+      clientId: clientRow,
+      suggestion: {
+        message: 'Pendiente de revisar.',
+        lines: [
+          {
+            description: 'Revisión',
+            details: null,
+            kind: 'labor',
+            unit: 'h',
+            quantity: 1,
+            unitPriceCents: null,
+          },
+        ],
+      },
+    }
+    const draft = await mcp(
+      'tools/call',
+      { name: 'preparar_presupuesto', arguments: quote },
+      result.access_token,
+    )
+    const draftUrl = new URL(draft.structuredContent.reviewUrl)
+    assert.equal(draftUrl.origin + draftUrl.pathname, app + '/presupuestos/nuevo')
+    const reviewId = draftUrl.searchParams.get('mcpReview')
+    assert.ok(reviewId)
+    const readReview = (companyId, token) =>
+      dispatch('/estimate-review', {
+        method: 'POST',
+        headers: {
+          Origin: app,
+          'Content-Type': 'application/json',
+          ...(token && { Authorization: 'Bearer ' + token }),
+        },
+        body: JSON.stringify({ companyId, reviewId }),
+      })
+    assert.equal((await readReview(tenant)).status, 401)
+    assert.equal((await readReview(otherTenant, jwt)).status, 404)
+    assert.deepEqual(await (await readReview(tenant, jwt)).json(), quote)
     liaAccess = false
+    assert.equal((await readReview(tenant, jwt)).status, 404)
+    assert.equal((await mcp('tools/call', workTool, result.access_token)).isError, true)
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
     liaAccess = true
     role = null

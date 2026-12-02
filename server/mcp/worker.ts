@@ -12,11 +12,19 @@ import {
   consentPagePath,
   isChatGptCallback,
   mcpOrigin,
+  mcpEstimateReviewPath,
   oauthCallback,
   oauthClientId,
   validConsentHandle,
 } from '../../src/shared/domain/mcp-consent'
+import {
+  estimateReviewRequest,
+  getEstimateReview,
+  stageEstimateReview,
+  type EstimateReviewStore,
+} from './estimate-review'
 import { createMenosLiosMcp, type MenosLiosMcpOperations } from './menoslios-mcp'
+import { openAiDomainChallengeResponse } from './openai-domain-challenge'
 import {
   appOrigin,
   maxPilotTokenSeconds,
@@ -33,6 +41,8 @@ import { createPilotGrant, pilotReadOperations, userDatabase } from './pilot-sup
 
 type WorkerEnv = PilotEnv & {
   OAUTH_PROVIDER?: OAuthHelpers
+  OAUTH_KV: EstimateReviewStore
+  MCP_OPENAI_DOMAIN_CHALLENGE?: string
   MCP_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> }
 }
 
@@ -212,6 +222,31 @@ async function consentHandler(request: Request, env: WorkerEnv) {
   }
 }
 
+async function estimateReviewHandler(
+  request: Request,
+  env: WorkerEnv,
+  config: NonNullable<ReturnType<typeof readPilotConfig>>,
+) {
+  if (request.headers.get('Origin') !== appOrigin) return json({ error: 'invalid_origin' }, 403)
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+  if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors)
+  const upstream = bearerPattern.exec(request.headers.get('Authorization') ?? '')?.[1]
+  if (!upstream || upstream.length > 9000) return json({ error: 'sign_in_required' }, 401, cors)
+  const input = estimateReviewRequest.safeParse(await parseBody(request))
+  if (!input.success) return json({ error: 'not_found' }, 404, cors)
+  try {
+    const proposal = await getEstimateReview(
+      userDatabase(config, upstream),
+      env.OAUTH_KV,
+      input.data,
+      upstream,
+    )
+    return proposal ? json(proposal, 200, cors) : json({ error: 'not_found' }, 404, cors)
+  } catch {
+    return json({ error: 'unavailable' }, 503, cors)
+  }
+}
+
 async function handleMcp(
   request: Request,
   operations: MenosLiosMcpOperations,
@@ -224,6 +259,8 @@ async function handleMcp(
     {
       challenge,
       requireOAuth: !grant,
+      discoverEstimateReview: true,
+      discoverOfficeReads: true,
     },
   )
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })
@@ -254,7 +291,15 @@ const providerOptions: OAuthProviderOptions<WorkerEnv> = {
         return json({ error: 'invalid_token' }, 401, { 'WWW-Authenticate': challenge })
       }
       const database = userDatabase(config, grant.data.upstreamAccessToken)
-      return handleMcp(request, pilotReadOperations(database), grant.data)
+      return handleMcp(
+        request,
+        {
+          ...pilotReadOperations(database),
+          prepareEstimate: (sessionGrant, proposal) =>
+            stageEstimateReview(database, env.OAUTH_KV, sessionGrant, proposal),
+        },
+        grant.data,
+      )
     },
   },
   defaultHandler: { fetch: consentHandler },
@@ -294,6 +339,8 @@ export default {
   async fetch(request: Request, env: WorkerEnv, ctx: WorkerContext) {
     const url = new URL(request.url)
     if (url.origin !== mcpOrigin) return json({ error: 'not_found' }, 404)
+    const domainChallenge = openAiDomainChallengeResponse(request, env.MCP_OPENAI_DOMAIN_CHALLENGE)
+    if (domainChallenge) return domainChallenge
     const config = readPilotConfig(env)
     if (!config) return json({ error: 'unavailable' }, 503)
     if (url.pathname === '/healthz') return json({ ok: true })
@@ -301,6 +348,7 @@ export default {
     const key = request.headers.get('CF-Connecting-IP') || 'unknown'
     const rate = await env.MCP_RATE_LIMITER.limit({ key })
     if (!rate.success) return json({ error: 'rate_limit' }, 429, { 'Retry-After': '60' })
+    if (url.pathname === mcpEstimateReviewPath) return estimateReviewHandler(request, env, config)
 
     if (url.pathname === '/mcp') {
       // ChatGPT discovers tool descriptors before asking the user for OAuth. No data handlers

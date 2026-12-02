@@ -64,6 +64,10 @@ export function PricingCatalog({
         módulos opcionales se cobran por empresa, salvo el asistente de IA, que va por usuario.
       </p>
       <p className="text-muted-foreground text-sm">
+        Lía funciona dentro de Menos Líos. Su licencia también incluye la conexión con ChatGPT, sin
+        coste aparte de Menos Líos, en espacios que admitan conectores personalizados.
+      </p>
+      <p className="text-muted-foreground text-sm">
         Las plazas contratadas cubren a las personas con acceso, incluida la persona administradora
         y las invitaciones pendientes. Puedes ajustar la capacidad para la siguiente renovación.
       </p>
@@ -128,24 +132,26 @@ export function PricingCatalog({
           {addons.isError ? (
             <p role="alert">No se pudieron consultar los módulos opcionales.</p>
           ) : null}
-          {addons.data?.length ? (
+          {addons.data?.some(({ code }) => code !== 'mcp') ? (
             <>
               <p className="text-muted-foreground text-sm">
                 Puedes contratar los módulos desde los ajustes de suscripción. El asistente de IA
                 cubre una licencia individual para una persona administradora.
               </p>
               <ul className="space-y-2 text-sm">
-                {addons.data.map((addon) => (
-                  <li key={addon.code}>
-                    <strong>{modules[addon.code].name}</strong> · +
-                    {formatEuros(
-                      (period === 'year' ? addon.yearly_cents : addon.monthly_cents) / 100,
-                    )}{' '}
-                    {period === 'year' ? 'al año' : 'al mes'}{' '}
-                    {addon.code === 'ai' ? 'por usuario' : 'por empresa'}, sin IVA.
-                    <p className="text-muted-foreground">{modules[addon.code].description}</p>
-                  </li>
-                ))}
+                {addons.data
+                  .filter(({ code }) => code !== 'mcp')
+                  .map((addon) => (
+                    <li key={addon.code}>
+                      <strong>{modules[addon.code].name}</strong> · +
+                      {formatEuros(
+                        (period === 'year' ? addon.yearly_cents : addon.monthly_cents) / 100,
+                      )}{' '}
+                      {period === 'year' ? 'al año' : 'al mes'}{' '}
+                      {addon.code === 'ai' ? 'por usuario' : 'por empresa'}, sin IVA.
+                      <p className="text-muted-foreground">{modules[addon.code].description}</p>
+                    </li>
+                  ))}
               </ul>
             </>
           ) : null}

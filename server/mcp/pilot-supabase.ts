@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
 import type { MenosLiosMcpOperations } from './menoslios-mcp'
+import { officeReadOperations } from './office-read-supabase'
 import { remainingTokenSeconds, type PilotConfig, type PilotGrant } from './pilot-config'
 
 const jwtClaims = z.object({ exp: z.number().int().positive() })
@@ -69,6 +70,7 @@ export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOpera
   }
 
   return {
+    officeReads: officeReadOperations(database, requireCompanyAccess),
     async searchClients(grant, query) {
       await requireCompanyAccess(grant)
       // Escape Postgres LIKE metacharacters, including PostgREST's alias (*).

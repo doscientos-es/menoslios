@@ -96,9 +96,9 @@ function MenosLiosConsentPage() {
             Has iniciado sesión como <strong>{session.email}</strong>.
           </p>
           <p>
-            Con tu acceso a Lía, ChatGPT podrá consultar nombres de clientes y visitas agendadas de
-            la empresa que elijas. No tendrá acceso a datos de contacto ni podrá crear, modificar o
-            enviar nada.
+            ChatGPT podrá consultar clientes, agenda, trabajos, presupuestos y catálogo de la
+            empresa que elijas. Puede dejarte una propuesta temporal para revisar; no puede guardar
+            ni enviar presupuestos.
           </p>
           <p className="text-muted-foreground text-sm">
             El permiso dura hasta 15 minutos. El resultado de la autorización vuelve a chatgpt.com.
