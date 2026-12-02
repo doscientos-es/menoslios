@@ -116,7 +116,9 @@ export function ModuleSubscriptions({
   const detail = navigation && 'code' in navigation ? navigation : undefined
   const listing = navigation && 'renderRow' in navigation ? navigation : undefined
   const ready = catalog.isSuccess && subscriptions.isSuccess
-  const rates = catalog.data?.filter((rate) => !detail || rate.code === detail.code) ?? []
+  const rates =
+    catalog.data?.filter((rate) => rate.code !== 'mcp' && (!detail || rate.code === detail.code)) ??
+    []
   const findSubscription = (code: ModuleCode) =>
     subscriptions.data?.find((item) => item.module_code === code)
   const detailIncluded =
@@ -161,6 +163,11 @@ export function ModuleSubscriptions({
         <Alert variant="warning">
           <AlertTitle>Resuelve primero la cancelación o el pago pendiente.</AlertTitle>
         </Alert>
+      ) : null}
+      {detail?.code === 'mcp' ? (
+        <p className="text-muted-foreground text-sm">
+          La conexión con ChatGPT está incluida en Lía. No se contrata por separado.
+        </p>
       ) : null}
       {catalog.isPending || subscriptions.isPending ? (
         <div className="text-muted-foreground flex items-center gap-2 text-sm">

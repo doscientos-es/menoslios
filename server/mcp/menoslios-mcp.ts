@@ -122,7 +122,12 @@ const readOnly = {
 export function createMenosLiosMcp(
   grant: MenosLiosMcpGrant,
   operations: MenosLiosMcpOperations,
-  authorization?: { challenge: string; requireOAuth: boolean; discoverEstimateReview?: boolean; discoverOfficeReads?: boolean },
+  authorization?: {
+    challenge: string
+    requireOAuth: boolean
+    discoverEstimateReview?: boolean
+    discoverOfficeReads?: boolean
+  },
 ) {
   const server = new McpServer({ name: 'menoslios', version: '0.1.0' })
 

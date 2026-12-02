@@ -258,6 +258,7 @@ async function handleMcp(
       challenge,
       requireOAuth: !grant,
       discoverEstimateReview: true,
+      discoverOfficeReads: true,
     },
   )
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })

@@ -80,6 +80,14 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
       ])
     }
+    if (url.pathname === '/rest/v1/work_orders') {
+      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+      assert.equal(url.searchParams.get('select'), 'id,title,status')
+      assert.equal(url.searchParams.get('limit'), '11')
+      return Response.json([
+        { id: clientRow, title: 'Trabajo ficticio', status: 'completed', notes: 'not-in-result' },
+      ])
+    }
     if (url.pathname === '/rest/v1/rpc/list_office_visits') {
       assert.deepEqual(await request.json(), {
         p_tenant_id: tenant,
@@ -152,7 +160,15 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     const listed = await mcp('tools/list', {})
     assert.deepEqual(
       listed.tools.map((tool) => tool.name),
-      ['buscar_clientes', 'consultar_agenda', 'preparar_presupuesto'],
+      [
+        'buscar_clientes',
+        'consultar_agenda',
+        'buscar_presupuestos',
+        'buscar_catalogo',
+        'consultar_stock',
+        'consultar_trabajos',
+        'preparar_presupuesto',
+      ],
     )
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
       { type: 'oauth2', scopes: ['clients:read'] },
@@ -282,6 +298,19 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         },
       ],
     })
+    const workTool = { name: 'consultar_trabajos', arguments: { query: 'Trabajo' } }
+    const work = await mcp('tools/call', workTool, result.access_token)
+    assert.deepEqual(work.structuredContent, {
+      work: [
+        {
+          id: clientRow,
+          title: 'Trabajo ficticio',
+          status: 'completed',
+          url: app + '/trabajos/' + clientRow,
+        },
+      ],
+      truncated: false,
+    })
     const quote = {
       title: 'Revisión de caldera',
       clientId: clientRow,
@@ -323,6 +352,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.deepEqual(await (await readReview(tenant, jwt)).json(), quote)
     liaAccess = false
     assert.equal((await readReview(tenant, jwt)).status, 404)
+    assert.equal((await mcp('tools/call', workTool, result.access_token)).isError, true)
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
     liaAccess = true
     role = null
