@@ -18,16 +18,12 @@ export type PilotGrant = z.infer<typeof pilotGrantSchema>
 
 export type PilotEnv = {
   MCP_ENABLED?: string
-  MCP_ALLOWED_COMPANY_IDS?: string
   MCP_SUPABASE_URL?: string
   MCP_SUPABASE_PUBLISHABLE_KEY?: string
 }
 
 export function readPilotConfig(env: PilotEnv) {
   if (env.MCP_ENABLED !== 'true') return null
-  const ids = (env.MCP_ALLOWED_COMPANY_IDS ?? '').split(',').map((id) => id.trim())
-  if (!ids.length || ids.some((id) => !uuid.safeParse(id).success)) return null
-
   try {
     const url = new URL(env.MCP_SUPABASE_URL ?? '')
     const key = env.MCP_SUPABASE_PUBLISHABLE_KEY ?? ''
@@ -39,7 +35,7 @@ export function readPilotConfig(env: PilotEnv) {
     ) {
       return null
     }
-    return { companyIds: new Set(ids), supabaseUrl: url.origin, publishableKey: key }
+    return { supabaseUrl: url.origin, publishableKey: key }
   } catch {
     return null
   }

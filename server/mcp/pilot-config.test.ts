@@ -5,7 +5,6 @@ import { readPilotConfig, remainingTokenSeconds, requestedReadScopes } from './p
 
 const env = {
   MCP_ENABLED: 'true',
-  MCP_ALLOWED_COMPANY_IDS: '10000000-0000-4000-8000-000000000001',
   MCP_SUPABASE_URL: 'https://testing.supabase.co',
   MCP_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_testing',
 }
@@ -13,14 +12,14 @@ const env = {
 describe('private pilot configuration', () => {
   it('is off by default and rejects URLs or keys outside the narrow Supabase profile', () => {
     expect(readPilotConfig({})).toBeNull()
-    expect(readPilotConfig({ ...env, MCP_ALLOWED_COMPANY_IDS: '' })).toBeNull()
+    expect(readPilotConfig({ ...env, MCP_ENABLED: 'false' })).toBeNull()
     expect(
       readPilotConfig({ ...env, MCP_SUPABASE_URL: 'https://testing.supabase.co.evil.example' }),
     ).toBeNull()
     expect(
       readPilotConfig({ ...env, MCP_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_testing' }),
     ).toBeNull()
-    expect(readPilotConfig(env)?.companyIds.size).toBe(1)
+    expect(readPilotConfig(env)?.supabaseUrl).toBe(env.MCP_SUPABASE_URL)
   })
 
   it('never grants write scopes or outlives upstream authentication', () => {

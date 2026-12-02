@@ -26,14 +26,12 @@ export function userDatabase(config: PilotConfig, accessToken: string) {
   })
 }
 
-/** Only current owners/admins of a pilot company with workspace access can consent or read. */
+/** Match Lía's current entitlement, with the MCP restricted to owners and admins. */
 export async function pilotCompanyAccess(
   database: SupabaseClient,
-  config: PilotConfig,
   companyId: string,
   userId: string,
 ) {
-  if (!config.companyIds.has(companyId)) return false
   const { data: membership, error } = await database
     .from('memberships')
     .select('role')
@@ -41,7 +39,7 @@ export async function pilotCompanyAccess(
     .eq('user_id', userId)
     .maybeSingle()
   if (error || (membership?.role !== 'owner' && membership?.role !== 'admin')) return false
-  const { data, error: accessError } = await database.rpc('tenant_can_write', {
+  const { data, error: accessError } = await database.rpc('ai_my_access', {
     p_tenant: companyId,
   })
   return !accessError && data === true
@@ -59,16 +57,13 @@ export async function createPilotGrant(
   // The token is only decoded after Auth has verified it. This claim limits lifetime, not access.
   const upstreamExpiresAt = extractVerifiedExpiry(upstreamAccessToken)
   if (upstreamExpiresAt === null || remainingTokenSeconds(upstreamExpiresAt) < 60) return null
-  if (!(await pilotCompanyAccess(database, config, companyId, data.user.id))) return null
+  if (!(await pilotCompanyAccess(database, companyId, data.user.id))) return null
   return { companyId, userId: data.user.id, upstreamAccessToken, upstreamExpiresAt, scopes }
 }
 
-export function pilotReadOperations(
-  database: SupabaseClient,
-  config: PilotConfig,
-): MenosLiosMcpOperations {
+export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOperations {
   const requireCompanyAccess = async (grant: { companyId: string; userId: string }) => {
-    if (!(await pilotCompanyAccess(database, config, grant.companyId, grant.userId))) {
+    if (!(await pilotCompanyAccess(database, grant.companyId, grant.userId))) {
       throw new Error('Pilot company access denied')
     }
   }

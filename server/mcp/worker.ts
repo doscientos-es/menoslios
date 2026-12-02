@@ -250,16 +250,11 @@ const providerOptions: OAuthProviderOptions<WorkerEnv> = {
     async fetch(request: Request, env: WorkerEnv, ctx: { props?: unknown }) {
       const config = readPilotConfig(env)
       const grant = pilotGrantSchema.safeParse(ctx.props)
-      if (
-        !config ||
-        !grant.success ||
-        !config.companyIds.has(grant.data.companyId) ||
-        remainingTokenSeconds(grant.data.upstreamExpiresAt) <= 0
-      ) {
+      if (!config || !grant.success || remainingTokenSeconds(grant.data.upstreamExpiresAt) <= 0) {
         return json({ error: 'invalid_token' }, 401, { 'WWW-Authenticate': challenge })
       }
       const database = userDatabase(config, grant.data.upstreamAccessToken)
-      return handleMcp(request, pilotReadOperations(database, config), grant.data)
+      return handleMcp(request, pilotReadOperations(database), grant.data)
     },
   },
   defaultHandler: { fetch: consentHandler },
