@@ -1,3 +1,4 @@
+import type { CatalogAttributeValues } from './catalog-attributes'
 import type { CategoryChartFormat } from './category-chart-format'
 import type { InvoiceAppearance } from './document-appearance'
 import type { DocumentLibrary } from './document-library'
@@ -86,6 +87,8 @@ export type CatalogItem = {
   category: string
   unit: string
   unitPriceCents: Cents | null
+  customAttributes?: CatalogAttributeValues
+  catalogRevision?: string
 }
 
 export type EstimateLine = {

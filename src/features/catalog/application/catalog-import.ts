@@ -5,7 +5,7 @@ import type { CatalogItem, CatalogKind } from '@/shared/domain/types'
 
 import { allocateCatalogReference, catalogReferenceKey } from '../domain/catalog-reference'
 
-export type CatalogInput = Omit<CatalogItem, 'id' | 'tenantId'>
+export type CatalogInput = Omit<CatalogItem, 'id' | 'tenantId' | 'catalogRevision'>
 
 const kinds: Record<string, CatalogKind> = {
   material: 'material',

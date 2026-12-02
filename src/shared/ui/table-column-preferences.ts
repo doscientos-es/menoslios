@@ -4,6 +4,7 @@ export type TableColumn = {
   id: string
   label: string
   required?: boolean
+  defaultHidden?: boolean
   available?: boolean
   headClassName?: string
 }
@@ -29,7 +30,16 @@ export function resolveColumnPreferences(
     : []
   return {
     order: [...unique, ...ids.filter((id) => !unique.includes(id))],
-    hidden: [...new Set(hidden)],
+    hidden: [
+      ...new Set([
+        ...hidden,
+        ...columns
+          .filter(
+            (column) => column.defaultHidden && !column.required && !unique.includes(column.id),
+          )
+          .map((column) => column.id),
+      ]),
+    ],
   }
 }
 
@@ -55,12 +65,16 @@ export function readColumnPreferences(
   key: string,
   columns: readonly TableColumn[],
 ): ColumnPreferences {
+  return resolveColumnPreferences(columns, readColumnPreferenceSnapshot(key))
+}
+
+export function readColumnPreferenceSnapshot(key: string): unknown {
   try {
     const raw =
       typeof window === 'undefined' ? null : readRenamedPreference(window.localStorage, key)
-    return resolveColumnPreferences(columns, raw ? JSON.parse(raw) : null)
+    return raw ? (JSON.parse(raw) as unknown) : null
   } catch {
-    return resolveColumnPreferences(columns, null)
+    return null
   }
 }
 
