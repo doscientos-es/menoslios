@@ -198,9 +198,11 @@ async function consentHandler(request: Request, env: WorkerEnv) {
     const grant = await createPilotGrant(config, result.data.companyId, upstream, [...pilotScopes])
     if (!grant) return json({ error: 'company_access_denied' }, 403, cors)
     const approved = await oauth.approveConsent(request, result.data.handle)
-    const scopes = requestedReadScopes(approved.request.scope)
+    const scopes = requestedReadScopes(approved.request.scope)?.filter((scope) =>
+      grant.scopes.includes(scope),
+    )
     if (
-      !scopes ||
+      !scopes?.length ||
       approved.request.clientId !== oauthClientId ||
       approved.request.redirectUri !== oauthCallback
     ) {

@@ -51,6 +51,7 @@ describe('visit report AI access', () => {
       '20261123221018_ai_access_reservations.sql',
       '20261124194446_ai_monthly_credits.sql',
       '20261130082225_visit_report_ai.sql',
+      '20261202222000_mcp_field_report_access.sql',
     ]) {
       await db.exec(
         await readFile(new URL('../../supabase/migrations/' + migration, import.meta.url), 'utf8'),
@@ -86,6 +87,29 @@ describe('visit report AI access', () => {
     )
   }, 30000)
   afterAll(() => db.close())
+
+  it('permits only a signed-in licensed technician to authorize the field-only connector', async () => {
+    await db.exec('begin')
+    try {
+      await db.exec('set local role authenticated')
+      const allowed = async (user: string, company: string) => {
+        await db.query("select set_config('test.uid', $1, true)", [user])
+        return scalar<boolean>('select public.mcp_my_field_report_access($1) as result', [company])
+      }
+      expect(await allowed(worker, tenant)).toBe(true)
+      expect(await allowed(worker, otherTenant)).toBe(false)
+      expect(await allowed(office, tenant)).toBe(false)
+      expect(await allowed(unlicensed, tenant)).toBe(false)
+      expect(
+        await scalar<boolean>(
+          "select has_function_privilege('anon','public.mcp_my_field_report_access(uuid)','EXECUTE') as result",
+          [],
+        ),
+      ).toBe(false)
+    } finally {
+      await db.exec('rollback')
+    }
+  })
 
   it('denies wrong tenants, other workers’ visits, closed visits and missing entitlement before usage', async () => {
     for (const result of [
