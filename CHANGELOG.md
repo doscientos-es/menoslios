@@ -2,6 +2,14 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.97
+
+### Nuevas funciones
+
+- Include ChatGPT access in Lía (#164)
+- DEV-177: datos fiscales y centro al aceptar presupuestos (#162)
+- Unificar la navegación de planificación del equipo (#163)
+
 ## 2026-12-02 — v0.0.96
 
 ### Nuevas funciones

@@ -1,6 +1,44 @@
 {
   "releases": [
     {
+      "version": "0.0.97",
+      "date": "2026-12-02",
+      "title": "v0.0.97",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Include ChatGPT access in Lía (#164)",
+            "DEV-177: datos fiscales y centro al aceptar presupuestos (#162)",
+            "Unificar la navegación de planificación del equipo (#163)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9ceeb52fa79438a0b055c1637c8c46808d524336",
+          "type": "feat",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Include ChatGPT access in Lía (#164)"
+        },
+        {
+          "sha": "3e443cb3593d59075169eaa209829fc57f353e4e",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-177: datos fiscales y centro al aceptar presupuestos (#162)"
+        },
+        {
+          "sha": "65d839b357b8b492457f5e4b010342936c0a9bd9",
+          "type": "feat",
+          "scope": "DEV-178",
+          "breaking": false,
+          "description": "Unificar la navegación de planificación del equipo (#163)"
+        }
+      ]
+    },
+    {
       "version": "0.0.96",
       "date": "2026-12-02",
       "title": "v0.0.96",
