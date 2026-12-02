@@ -1,4 +1,12 @@
-import { ArrowRight, EnvelopeSimple, Phone, User, WarningCircle } from '@phosphor-icons/react'
+import {
+  ArrowRight,
+  EnvelopeSimple,
+  Package,
+  Phone,
+  Plus,
+  User,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { UIMessage } from 'ai'
 import { useId, type MouseEvent } from 'react'
@@ -65,18 +73,56 @@ export function emptySearchFallbacks(messages: readonly UIMessage[], busy: boole
   return fallbacks
 }
 
+/** Only an unfiltered, successful inventory search can establish that it is empty. */
+export function emptyInventorySearches(messages: readonly UIMessage[], busy: boolean) {
+  const empty = new Set<string>()
+  let pending = busy
+  let laterInventorySearch = false
+  for (const message of [...messages].reverse()) {
+    if (message.role === 'user') {
+      pending = false
+      laterInventorySearch = false
+      continue
+    }
+    if (message.role !== 'assistant') continue
+    for (const part of [...message.parts].reverse()) {
+      if (part.type !== 'tool-buscar') continue
+      const input = searchRecordsSchema.safeParse(part.input)
+      if (!input.success || input.data.type !== 'inventario') continue
+      if (!pending && !laterInventorySearch && part.state === 'output-available') {
+        const output = schema.safeParse(part.output)
+        if (
+          output.success &&
+          output.data.type === 'inventario' &&
+          !output.data.error &&
+          !output.data.matches.length &&
+          !input.data.query &&
+          !input.data.recordId
+        )
+          empty.add(part.toolCallId)
+      }
+      laterInventorySearch = true
+    }
+  }
+  return empty
+}
+
 const rowClass =
   'hover:bg-background focus-visible:ring-ring flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg px-2 py-1.5 focus-visible:ring-2 focus-visible:outline-none'
 
 export function ChatSearchResults({
   output,
   showEmpty,
+  showEmptyInventory,
+  canCreateCatalog,
   clients,
   tenantId,
   onOpen,
 }: {
   output: unknown
   showEmpty: boolean
+  showEmptyInventory: boolean
+  canCreateCatalog: boolean
   clients: readonly Client[]
   tenantId: string
   onOpen: () => void
@@ -86,6 +132,33 @@ export function ChatSearchResults({
   const { type, matches, error, truncated } = parsed.data
   const labels = copy[type]
   if (error) return <SearchError detail={error} />
+  if (!matches.length && type === 'inventario' && showEmptyInventory) {
+    return (
+      <section className="border-border bg-card rounded-xl border p-4 text-sm">
+        <span className="bg-primary/10 text-primary mb-3 flex size-10 items-center justify-center rounded-xl">
+          <Package aria-hidden="true" className="size-5" />
+        </span>
+        <h3 className="font-semibold">
+          {showEmpty ? 'Aún no hay materiales en tu inventario' : 'Empieza tu inventario'}
+        </h3>
+        <p className="text-muted-foreground mt-1 leading-relaxed">
+          Añade materiales al catálogo y después configura su stock para llevar el control.
+        </p>
+        {canCreateCatalog ? (
+          <Link
+            to="/catalogo"
+            search={{ nuevo: 'material' }}
+            onClick={(event) => {
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpen()
+            }}
+            className="bg-primary text-primary-foreground focus-visible:ring-ring mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-3 font-medium focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Plus aria-hidden="true" className="size-4" /> Añadir material
+          </Link>
+        ) : null}
+      </section>
+    )
+  }
   if (!matches.length)
     return showEmpty ? <p className="text-muted-foreground text-sm">{labels.empty}</p> : null
 

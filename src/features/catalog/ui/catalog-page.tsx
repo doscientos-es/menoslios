@@ -17,10 +17,10 @@ import {
 import { UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { supplierCatalogSources, useAiAccess, type SupplierCatalogSource } from '@/features/ai'
-import { useSession } from '@/features/auth'
+import { can, useSession } from '@/features/auth'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
 import { centsToInput, formatEuros, parseOptionalUnitPrice } from '@/shared/domain/money'
@@ -152,6 +152,20 @@ function CompanyCatalog() {
       : null
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
   const [stockItem, setStockItem] = useState<CatalogItem | null>(null)
+
+  useEffect(() => {
+    if (search.nuevo !== 'material') return
+    if (can(session?.role, 'catalog:write')) {
+      setSaveError('')
+      setForm(empty)
+      setEditingId(null)
+      setDialogOpen(true)
+    }
+    void navigate({
+      search: (current) => ({ q: current.q, precio: current.precio }),
+      replace: true,
+    })
+  }, [navigate, search.nuevo, session?.role])
 
   const [categoryFilter, setCategoryFilter] = useState('all')
   const categories = [...new Set(catalog.map((item) => item.category).filter(Boolean))].sort()

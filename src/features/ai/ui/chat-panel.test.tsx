@@ -427,6 +427,60 @@ it('shows a single empty fallback when no answer arrives, and distinguishes sear
   expect(render().html).not.toContain('No encontré clientes que coincidan')
 })
 
+it('offers a direct material creation link for a confirmed empty inventory, even when Lía answers', () => {
+  const search = {
+    type: 'tool-buscar',
+    state: 'output-available',
+    toolCallId: 'inventory',
+    input: { type: 'inventario', query: '' },
+    output: { type: 'inventario', matches: [] },
+  }
+  mocks.messages = [
+    { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Consulta el inventario' }] },
+    { id: 'lookup', role: 'assistant', parts: [search] },
+    { id: 'answer', role: 'assistant', parts: [{ type: 'text', text: 'No hay materiales.' }] },
+  ]
+  const { html } = render()
+  expect(html).toContain('No hay materiales.')
+  expect(html).toContain('Empieza tu inventario')
+  expect(html).toContain('href="/catalogo?nuevo=material"')
+  expect(html).toContain('Añadir material')
+
+  mocks.status = 'streaming'
+  expect(render().html).not.toContain('Añadir material')
+  mocks.status = 'ready'
+  mocks.role = 'user'
+  expect(render().html).not.toContain('Añadir material')
+})
+
+it('does not treat filtered searches, failed searches or superseded results as an empty inventory', () => {
+  const search = {
+    type: 'tool-buscar',
+    state: 'output-available',
+    toolCallId: 'inventory',
+    input: { type: 'inventario', query: '' },
+    output: { type: 'inventario', matches: [] },
+  }
+  const renderSearches = (...parts: unknown[]) => {
+    mocks.messages = [{ id: 'lookup', role: 'assistant', parts }]
+    return render().html
+  }
+  expect(renderSearches(search)).toContain('Aún no hay materiales en tu inventario')
+  expect(
+    renderSearches({ ...search, input: { type: 'inventario', query: 'tornillo' } }),
+  ).not.toContain('Añadir material')
+  expect(
+    renderSearches({ ...search, output: { ...search.output, error: 'Sin permiso' } }),
+  ).not.toContain('Añadir material')
+  expect(
+    renderSearches(search, {
+      ...search,
+      toolCallId: 'later',
+      output: { type: 'inventario', matches: [{ id: '1', name: 'Tornillo' }] },
+    }),
+  ).not.toContain('Añadir material')
+})
+
 it('uses entity-specific labels and only the existing record and catalog routes', () => {
   mocks.messages = [
     {

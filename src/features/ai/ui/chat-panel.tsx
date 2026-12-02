@@ -19,6 +19,7 @@ import { useAiAccess, useAiCredits } from '../application/ai-access'
 import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
+import { confirmClientProposal } from '../application/client-continuation'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
@@ -27,6 +28,7 @@ import {
   catalogReferenceProposalSchema,
   clientProposalSchema,
   clientProposalProgressSchema,
+  clientSavedOutputSchema,
   clientEditProposalSchema,
   applyEstimateLineEdit,
   estimateDraftProposalSchema,
@@ -51,7 +53,11 @@ import {
   ChatProposal,
   ChatWelcome,
 } from './chat-presentation'
-import { ChatSearchResults, emptySearchFallbacks } from './chat-search-results'
+import {
+  ChatSearchResults,
+  emptyInventorySearches,
+  emptySearchFallbacks,
+} from './chat-search-results'
 import { ChatWorkBillingCard } from './chat-work-billing-card'
 import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-proposal-presentation'
 import { useEstimateReviews } from './estimate-reviews-context'
@@ -68,7 +74,7 @@ export function AiChatPanel({
   userId,
   onCreateClient,
   onClientProgress,
-  completedClientProposalId,
+  completedClientProposal,
   target,
 }: {
   open: boolean
@@ -80,7 +86,7 @@ export function AiChatPanel({
   userId: string
   onCreateClient: (proposal: ClientProposal, proposalId: string) => void
   onClientProgress: (progress: ClientProgress) => void
-  completedClientProposalId: string | null
+  completedClientProposal: { id: string; clientId: string } | null
   target: DraftTarget | null
 }) {
   const access = useAiAccess(tenantId, userId)
@@ -125,6 +131,8 @@ export function AiChatPanel({
   const latest = useRef(data)
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
+  const continuedClients = useRef(new Set<string>())
+  const continuingClient = useRef(false)
   const transcripts = useRef(new Map<string, string>())
   const dismissedFailedTurns = useRef(new Set<string>())
   const historyScope = `${tenantId}:${userId}`
@@ -213,7 +221,11 @@ export function AiChatPanel({
         parts.some((part) => part.type === 'tool-buscar') &&
         !parts.some(
           (part) =>
-            part.type === 'tool-proponer_cliente' ||
+            (part.type === 'tool-proponer_cliente' &&
+              !(
+                part.state === 'output-available' &&
+                clientSavedOutputSchema.safeParse(part.output).success
+              )) ||
             part.type === 'tool-proponer_edicion_cliente' ||
             part.type === 'tool-proponer_stock' ||
             part.type === 'tool-proponer_materiales' ||
@@ -316,6 +328,7 @@ export function AiChatPanel({
   const latestHasEstimateCard =
     latestMessage !== undefined && Boolean(proposalNotes.get(latestMessage.id)?.length)
   const searchFallbacks = emptySearchFallbacks(chat.messages, busy)
+  const emptyInventory = emptyInventorySearches(chat.messages, busy)
   const currentTool =
     latestMessage?.role === 'assistant'
       ? latestMessage.parts.find((part) => 'state' in part && part.state === 'input-streaming')
@@ -354,8 +367,36 @@ export function AiChatPanel({
                 : `Analizando ${pendingImages} fotos…`
               : 'Preparando respuesta…'
   useEffect(() => {
-    if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
-  }, [completedClientProposalId])
+    if (!completedClientProposal) return
+    completedProposals.current.add(completedClientProposal.id)
+    if (
+      busy ||
+      !access.data ||
+      !can(session?.role, 'clients:write') ||
+      continuedClients.current.has(completedClientProposal.id)
+    )
+      return
+    const result = confirmClientProposal(chat.messages, completedClientProposal)
+    if (!result) return
+    continuedClients.current.add(completedClientProposal.id)
+    chat.setMessages(result.messages)
+    if (result.shouldContinue) {
+      continuingClient.current = true
+      chat.clearError()
+      onOpenChange(true, false)
+      void chat.sendMessage()
+    }
+  }, [
+    completedClientProposal,
+    busy,
+    access.data,
+    session?.role,
+    chat.messages,
+    chat.setMessages,
+    chat.clearError,
+    chat.sendMessage,
+    onOpenChange,
+  ])
   useEffect(() => {
     persistChatHistory(historyScope, chat.messages)
   }, [chat.messages, historyScope])
@@ -465,7 +506,8 @@ export function AiChatPanel({
   const canRetry =
     failure?.retry &&
     !busy &&
-    (latestMessage?.role === 'user' ||
+    (continuingClient.current ||
+      latestMessage?.role === 'user' ||
       (latestMessage?.role === 'assistant' &&
         !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
   const failedText =
@@ -710,6 +752,8 @@ export function AiChatPanel({
                     setApplied(new Set())
                     clientProgress.current.clear()
                     completedProposals.current.clear()
+                    continuedClients.current.clear()
+                    continuingClient.current = false
                     addedEstimateCalls.current.clear()
                     setAddedEstimateLines(new Map())
                     transcripts.current.clear()
@@ -823,6 +867,12 @@ export function AiChatPanel({
                         key={part.toolCallId}
                         output={part.output}
                         showEmpty={searchFallbacks.has(part.toolCallId)}
+                        showEmptyInventory={
+                          procurement &&
+                          can(session?.role, 'catalog:read') &&
+                          emptyInventory.has(part.toolCallId)
+                        }
+                        canCreateCatalog={can(session?.role, 'catalog:write')}
                         clients={can(session?.role, 'clients:read') ? data.clients : []}
                         tenantId={tenantId}
                         onOpen={() => {
@@ -1175,7 +1225,9 @@ export function AiChatPanel({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onPress={() => void chat.regenerate()}
+                        onPress={() =>
+                          void (continuingClient.current ? chat.sendMessage() : chat.regenerate())
+                        }
                       >
                         Reintentar
                       </Button>
