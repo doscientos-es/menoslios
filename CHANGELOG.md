@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-02 — v0.0.96
+
+### Nuevas funciones
+
+- Preparar el Worker MCP y la conexión OAuth de Menos Líos (#160)
+- Atributos de catálogo y mapeo de Excel (#161)
+
 ## 2026-12-02 — v0.0.95
 
 ### Correcciones

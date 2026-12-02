@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.96",
+      "date": "2026-12-02",
+      "title": "v0.0.96",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Preparar el Worker MCP y la conexión OAuth de Menos Líos (#160)",
+            "Atributos de catálogo y mapeo de Excel (#161)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "361ccec02109e1f1a56d780dbc6f1b272dc1c8ae",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Preparar el Worker MCP y la conexión OAuth de Menos Líos (#160)"
+        },
+        {
+          "sha": "1798a712ef43ee7ada6309e8de1df8701fcb8221",
+          "type": "feat",
+          "scope": "DEV-176",
+          "breaking": false,
+          "description": "Atributos de catálogo y mapeo de Excel (#161)"
+        }
+      ]
+    },
+    {
       "version": "0.0.95",
       "date": "2026-12-02",
       "title": "v0.0.95",
