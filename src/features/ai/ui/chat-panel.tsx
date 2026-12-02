@@ -5,7 +5,11 @@ import { Button } from '@doscientos/ui'
 import { ArrowDown, ArrowUp, DotsThree, NotePencil, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from 'ai'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 
 import { can, useSession } from '@/features/auth'
@@ -21,11 +25,12 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { newId, useTenantData } from '@/shared/store/store'
 
 import { useAiAccess, useAiCredits } from '../application/ai-access'
+import { autoSaveCandidates } from '../application/assistant-autosave'
 import { chatContextWindow } from '../application/chat-context-window'
 import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
 import { chatPlan } from '../application/chat-plan'
-import { confirmClientProposal } from '../application/client-continuation'
+import { confirmClientProposal, resumedAfterClient } from '../application/client-continuation'
 import { draftIsUntouched } from '../application/draft-untouched'
 import { screenFocus } from '../application/screen-focus'
 import { searchRecords } from '../application/search-records'
@@ -121,8 +126,7 @@ export function AiChatPanel({
     null,
   )
   const savingEstimateRef = useRef(false)
-  const autoSavedProposals = useRef(new Set<string>())
-  const autoSavedClients = useRef(new Set<string>())
+  const handledAutoSaves = useRef(new Set<string>())
   const [autoSavedClient, setAutoSavedClient] = useState<{ id: string; clientId: string } | null>(
     null,
   )
@@ -145,7 +149,6 @@ export function AiChatPanel({
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
   const continuedClients = useRef(new Set<string>())
-  const continuingClient = useRef<string | null>(null)
   const transcripts = useRef(new Map<string, string>())
   const dismissedFailedTurns = useRef(new Set<string>())
   const historyScope = `${tenantId}:${userId}`
@@ -156,7 +159,10 @@ export function AiChatPanel({
   }, [data, target])
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const openScreen = screenFocus(pathname, data, tenantId)
+  const openScreen = useMemo(
+    () => screenFocus(pathname, data, tenantId),
+    [pathname, data, tenantId],
+  )
 
   const transport = useMemo(
     () =>
@@ -221,8 +227,9 @@ export function AiChatPanel({
       const oldest = cache.keys().next().value
       if (cache.size > 20 && oldest) cache.delete(oldest)
     },
-    onFinish: () => {
+    onFinish: ({ message, isAbort, isError }) => {
       void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
+      if (!isAbort && !isError) runAutoSaves(message)
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
@@ -354,14 +361,22 @@ export function AiChatPanel({
   const searching = chat.messages
     .at(-1)
     ?.parts.some((part) => part.type === 'tool-buscar' && part.state !== 'output-available')
-  const plan = chatPlan(chat.messages, {
-    undoneClients,
-    estimateState: (key) => {
-      const review = estimateReviews?.byMessage(key)
-      if (!review?.saved) return 'pending'
-      return undoneDrafts.has(review.draftId) ? 'undone' : 'saved'
-    },
-  })
+  // Recomputed only when something it reads changes, not on every streamed chunk of a reply.
+  const savedEstimateIds = estimateReviews?.completedToolIds
+  const plan = useMemo(
+    () =>
+      chatPlan(chat.messages, {
+        undoneClients,
+        estimateState: (key) => {
+          const review = estimateReviews?.byMessage(key)
+          if (!review?.saved) return 'pending'
+          return undoneDrafts.has(review.draftId) ? 'undone' : 'saved'
+        },
+      }),
+    // `estimateReviews` is rebuilt every render; `savedEstimateIds` changes when a draft is saved.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [chat.messages, undoneClients, undoneDrafts, savedEstimateIds],
+  )
   const lastUser = [...chat.messages].reverse().find((message) => message.role === 'user')
   const pendingImages =
     lastUser?.parts.filter((part) => part.type === 'file' && part.mediaType === 'image/jpeg')
@@ -392,6 +407,7 @@ export function AiChatPanel({
                 ? 'Analizando la foto…'
                 : `Analizando ${pendingImages} fotos…`
               : 'Preparando respuesta…'
+  const { messages, setMessages, clearError, sendMessage } = chat
   useEffect(() => {
     // A client saved from the review form or directly by the assistant resumes the request once.
     for (const completed of [completedClientProposal, autoSavedClient]) {
@@ -404,16 +420,14 @@ export function AiChatPanel({
         continuedClients.current.has(completed.id)
       )
         continue
-      const result = confirmClientProposal(chat.messages, completed)
+      const result = confirmClientProposal(messages, completed)
       if (!result) continue
       continuedClients.current.add(completed.id)
-      chat.setMessages(result.messages)
+      setMessages(result.messages)
       if (result.shouldContinue) {
-        continuingClient.current =
-          [...chat.messages].reverse().find((message) => message.role === 'user')?.id ?? null
-        chat.clearError()
+        clearError()
         onOpenChange(true, false)
-        void chat.sendMessage()
+        void sendMessage()
       }
       return
     }
@@ -423,54 +437,12 @@ export function AiChatPanel({
     busy,
     access.data,
     session?.role,
-    chat.messages,
-    chat.setMessages,
-    chat.clearError,
-    chat.sendMessage,
+    messages,
+    setMessages,
+    clearError,
+    sendMessage,
     onOpenChange,
   ])
-  // A complete new-estimate proposal is saved as a draft (never sent) so the card can offer
-  // open / review-send / undo instead of asking for a manual step.
-  useEffect(() => {
-    if (
-      busy ||
-      target ||
-      !estimateReviews ||
-      !access.data ||
-      savingEstimateRef.current ||
-      !can(session?.role, 'estimates:write')
-    )
-      return
-    const message = chat.messages.at(-1)
-    if (message?.role !== 'assistant') return
-    for (const part of message.parts) {
-      if (part.type !== 'tool-proponer_presupuesto' || part.state !== 'output-available') continue
-      const key = `${message.id}:${part.toolCallId}`
-      if (autoSavedProposals.current.has(key) || estimateReviews.byMessage(key)) continue
-      const proposal = estimateDraftProposalSchema.safeParse(part.input)
-      if (!proposal.success) continue
-      autoSavedProposals.current.add(key)
-      const review = estimateReviews.stage(key, part.toolCallId, proposal.data, 'chat')
-      savingEstimateRef.current = true
-      setSavingEstimate(true)
-      void saveChatEstimate({
-        tenantId,
-        userId,
-        session,
-        draftId: review.draftId,
-        proposal: proposal.data,
-      })
-        .then((result) => {
-          if (result.saved) estimateReviews.markSaved(result.id)
-        })
-        .catch(() => {})
-        .finally(() => {
-          savingEstimateRef.current = false
-          setSavingEstimate(false)
-        })
-      return
-    }
-  }, [chat.messages, busy, target, estimateReviews, access.data, session, tenantId, userId])
   useEffect(() => {
     persistChatHistory(historyScope, chat.messages)
   }, [chat.messages, historyScope])
@@ -547,27 +519,53 @@ export function AiChatPanel({
     runtime.thread.composer.setText(prompt)
     onPromptUsed()
   }, [prompt, runtime, onPromptUsed])
-  // A valid, clearly new client is created directly. Doubtful data (invalid identifiers or a
-  // possible duplicate) opens the review form instead.
-  useEffect(() => {
-    if (busy || !access.data || !can(session?.role, 'clients:write')) return
-    const message = chat.messages.at(-1)
-    if (message?.role !== 'assistant') return
-    for (const part of message.parts) {
-      if (part.type !== 'tool-proponer_cliente' || part.state !== 'output-available') continue
-      const toolCallId = part.toolCallId
-      if (
-        autoSavedClients.current.has(toolCallId) ||
-        completedProposals.current.has(toolCallId) ||
-        clientSavedOutputSchema.safeParse(part.output).success
-      )
+  /**
+   * Runs when a reply finishes. A complete new estimate is saved as a draft (never sent) and a
+   * valid, clearly new client is created, so the card offers open / undo instead of a manual
+   * step. Doubtful clients (invalid data, possible duplicate) open the review form instead.
+   */
+  function runAutoSaves(message: UIMessage) {
+    for (const item of autoSaveCandidates(message, handledAutoSaves.current)) {
+      if (item.kind === 'estimate') {
+        if (
+          !estimateReviews ||
+          targetRef.current ||
+          savingEstimateRef.current ||
+          estimateReviews.byMessage(item.key) ||
+          !can(session?.role, 'estimates:write')
+        )
+          continue
+        handledAutoSaves.current.add(item.key)
+        const review = estimateReviews.stage(item.key, item.toolCallId, item.proposal, 'chat')
+        savingEstimateRef.current = true
+        setSavingEstimate(true)
+        void saveChatEstimate({
+          tenantId,
+          userId,
+          session,
+          draftId: review.draftId,
+          proposal: item.proposal,
+        })
+          .then((result) => {
+            if (result.saved) estimateReviews.markSaved(result.id)
+            else setEstimateCommand({ message: result.reason })
+          })
+          .catch(() =>
+            setEstimateCommand({
+              message: 'No pude guardar el borrador. Revisa el presupuesto antes de guardarlo.',
+            }),
+          )
+          .finally(() => {
+            savingEstimateRef.current = false
+            setSavingEstimate(false)
+          })
         continue
-      const proposal = clientProposalSchema.safeParse(part.input)
-      if (!proposal.success) continue
-      autoSavedClients.current.add(toolCallId)
-      const review = () => onCreateClient(proposal.data, toolCallId)
+      }
+      if (!access.data || !can(session?.role, 'clients:write')) continue
+      handledAutoSaves.current.add(item.key)
+      const review = () => onCreateClient(item.proposal, item.toolCallId)
       void queryClient
-        .fetchQuery(clientTypesQuery(tenantId))
+        .ensureQueryData(clientTypesQuery(tenantId))
         .then(
           (types) => types[0]?.value,
           () => undefined,
@@ -577,18 +575,17 @@ export function AiChatPanel({
             tenantId,
             userId,
             session,
-            proposal: proposal.data,
+            proposal: item.proposal,
             ...(kind ? { kind } : {}),
           }),
         )
         .then((result) => {
-          if (result.saved) setAutoSavedClient({ id: toolCallId, clientId: result.id })
+          if (result.saved) setAutoSavedClient({ id: item.toolCallId, clientId: result.id })
           else review()
         })
         .catch(review)
-      return
     }
-  }, [chat.messages, busy, access.data, session, tenantId, userId, queryClient, onCreateClient])
+  }
 
   const failure =
     !busy && chat.error
@@ -597,7 +594,7 @@ export function AiChatPanel({
   const canRetry =
     failure?.retry &&
     !busy &&
-    ((continuingClient.current !== null && continuingClient.current === lastUser?.id) ||
+    (resumedAfterClient(chat.messages) ||
       latestMessage?.role === 'user' ||
       (latestMessage?.role === 'assistant' &&
         !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
@@ -639,12 +636,10 @@ export function AiChatPanel({
     chat.setMessages([])
     clearChatHistory(historyScope)
     setApplied(new Set())
-    autoSavedClients.current.clear()
-    autoSavedProposals.current.clear()
+    handledAutoSaves.current.clear()
     setAutoSavedClient(null)
     completedProposals.current.clear()
     continuedClients.current.clear()
-    continuingClient.current = null
     addedEstimateCalls.current.clear()
     setAddedEstimateLines(new Map())
     transcripts.current.clear()
@@ -1413,8 +1408,7 @@ export function AiChatPanel({
                         variant="ghost"
                         size="sm"
                         onPress={() =>
-                          void (continuingClient.current !== null &&
-                          continuingClient.current === lastUser?.id
+                          void (resumedAfterClient(chat.messages)
                             ? chat.sendMessage()
                             : chat.regenerate())
                         }

@@ -2,6 +2,25 @@ import type { UIMessage } from 'ai'
 
 import { clientCreateToolSchema, clientSavedOutputSchema } from '../domain/chat-tools'
 
+/**
+ * True when the current request already resumed after a client was saved. Derived from the
+ * messages, so a retry knows to resend the turn instead of regenerating the last answer.
+ */
+export function resumedAfterClient(messages: readonly UIMessage[]): boolean {
+  const lastUser = messages.length - 1 - [...messages].reverse().findIndex((m) => m.role === 'user')
+  return messages.slice(lastUser === messages.length ? 0 : lastUser + 1).some((message) =>
+    message.parts.some((part) => {
+      if (part.type !== 'tool-proponer_cliente' || part.state !== 'output-available') return false
+      const input = clientCreateToolSchema.safeParse(part.input)
+      return (
+        input.success &&
+        input.data.continuar !== false &&
+        clientSavedOutputSchema.safeParse(part.output).success
+      )
+    }),
+  )
+}
+
 /** Resume only the still-current request that produced this confirmed client. */
 export function confirmClientProposal(
   messages: UIMessage[],

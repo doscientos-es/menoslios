@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 
-import { confirmClientProposal } from './client-continuation'
+import { confirmClientProposal, resumedAfterClient } from './client-continuation'
 
 const clientId = '53dc7a50-4448-487b-ad1b-2d27cfdb8a22'
 const proposal = { id: 'proposal', clientId }
@@ -29,6 +29,25 @@ function messages(continuar?: boolean): UIMessage[] {
     },
   ]
 }
+
+describe('petición retomada tras crear un cliente', () => {
+  it('solo es true cuando el cliente se guardó y había una tarea pendiente', () => {
+    const pending = messages(true)
+    expect(resumedAfterClient(pending)).toBe(false)
+    const saved = confirmClientProposal(pending, proposal)?.messages ?? []
+    expect(resumedAfterClient(saved)).toBe(true)
+    expect(
+      resumedAfterClient(confirmClientProposal(messages(false), proposal)?.messages ?? []),
+    ).toBe(false)
+  })
+
+  it('no arrastra una petición anterior ni falla sin mensajes', () => {
+    const saved = confirmClientProposal(messages(true), proposal)?.messages ?? []
+    const next: UIMessage = { id: 'next', role: 'user', parts: [{ type: 'text', text: 'Otra' }] }
+    expect(resumedAfterClient([...saved, next])).toBe(false)
+    expect(resumedAfterClient([])).toBe(false)
+  })
+})
 
 describe('continuación tras crear un cliente', () => {
   it('conserva la petición original y confirma el id real antes de continuar', () => {
