@@ -22,7 +22,7 @@ const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() /
 const publishableKey = 'sb_publishable_fake_key'
 const scopes = 'clients:read agenda:read'
 
-test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
+await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
   let membership = true
   let workspaceAccess = true
   let observed = 0
