@@ -33,6 +33,8 @@ jobs:
       - run: pnpm quality
       # Quality already type-checks and the previous steps generated the changelog.
       - run: pnpm build:assets
+      - name: Test MCP Worker and OAuth locally (no deploy)
+        run: pnpm test:worker:mcp
 
   version:
     name: Version Menos Líos

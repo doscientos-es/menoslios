@@ -18,7 +18,7 @@ type DraftReview = { reviewUrl: string }
 export type MenosLiosMcpOperations = {
   searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
-  prepareEstimate(
+  prepareEstimate?(
     grant: MenosLiosMcpGrant,
     input: { clientId: string; description: string },
   ): Promise<DraftReview>
@@ -31,13 +31,26 @@ const readOnly = {
   openWorldHint: false,
 }
 
-export function createMenosLiosMcp(grant: MenosLiosMcpGrant, operations: MenosLiosMcpOperations) {
+export function createMenosLiosMcp(
+  grant: MenosLiosMcpGrant,
+  operations: MenosLiosMcpOperations,
+  authorization?: { challenge: string; requireOAuth: boolean },
+) {
   const server = new McpServer({ name: 'menoslios', version: '0.1.0' })
 
   async function run<T extends Record<string, unknown>>(
     scope: MenosLiosMcpScope,
     operation: () => Promise<T>,
   ) {
+    if (authorization?.requireOAuth) {
+      return {
+        isError: true,
+        content: [
+          { type: 'text' as const, text: 'Conecta tu cuenta de Menos Líos para continuar.' },
+        ],
+        _meta: { 'mcp/www_authenticate': [authorization.challenge] },
+      }
+    }
     if (!grant.scopes.includes(scope)) {
       return {
         isError: true,
@@ -69,6 +82,9 @@ export function createMenosLiosMcp(grant: MenosLiosMcpGrant, operations: MenosLi
         'Busca clientes por nombre en la empresa conectada. No devuelve datos de contacto.',
       inputSchema: { query: z.string().trim().min(2).max(100) },
       annotations: readOnly,
+      ...(authorization && {
+        _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['clients:read'] }] },
+      }),
     },
     ({ query }) =>
       run('clients:read', async () => ({
@@ -86,6 +102,9 @@ export function createMenosLiosMcp(grant: MenosLiosMcpGrant, operations: MenosLi
         'Consulta los trabajos visibles en un día de la agenda. Usa fecha local de la empresa.',
       inputSchema: { day: z.string().date() },
       annotations: readOnly,
+      ...(authorization && {
+        _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['agenda:read'] }] },
+      }),
     },
     ({ day }) =>
       run('agenda:read', async () => ({
@@ -95,25 +114,30 @@ export function createMenosLiosMcp(grant: MenosLiosMcpGrant, operations: MenosLi
       })),
   )
 
-  server.registerTool(
-    'preparar_presupuesto',
-    {
-      title: 'Preparar borrador de presupuesto',
-      description:
-        'Prepara una propuesta que el usuario revisa en Menos Líos. No envía ni emite un presupuesto.',
-      inputSchema: { clientId: z.string().uuid(), description: z.string().trim().min(1).max(2000) },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false,
+  const prepareEstimate = operations.prepareEstimate?.bind(operations)
+  if (prepareEstimate)
+    server.registerTool(
+      'preparar_presupuesto',
+      {
+        title: 'Preparar borrador de presupuesto',
+        description:
+          'Prepara una propuesta que el usuario revisa en Menos Líos. No envía ni emite un presupuesto.',
+        inputSchema: {
+          clientId: z.string().uuid(),
+          description: z.string().trim().min(1).max(2000),
+        },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
       },
-    },
-    (input) =>
-      run('estimates:draft', async () => ({
-        reviewUrl: (await operations.prepareEstimate(grant, input)).reviewUrl,
-      })),
-  )
+      (input) =>
+        run('estimates:draft', async () => ({
+          reviewUrl: (await prepareEstimate(grant, input)).reviewUrl,
+        })),
+    )
 
   return server
 }

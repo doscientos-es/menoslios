@@ -49,6 +49,7 @@ const publicPaths = [
   '/acceso-google',
   '/cita',
   '/factura',
+  '/conexion-chatgpt',
 ]
 /** Signed-in users have no reason to see these. */
 const guestOnlyPaths = ['/entrar', '/registro', '/recuperar']

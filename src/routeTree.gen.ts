@@ -17,6 +17,7 @@ import { Route as BienvenidaRouteImport } from './routes/bienvenida'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as CitaRouteImport } from './routes/cita'
 import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as ConexionChatgptRouteImport } from './routes/conexion-chatgpt'
 import { Route as ConfirmarRouteImport } from './routes/confirmar'
 import { Route as ContabilidadRouteImport } from './routes/contabilidad'
 import { Route as ContratosRouteImport } from './routes/contratos'
@@ -91,6 +92,11 @@ const CitaRoute = CitaRouteImport.update({
 const ClientesRoute = ClientesRouteImport.update({
   id: '/clientes',
   path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConexionChatgptRoute = ConexionChatgptRouteImport.update({
+  id: '/conexion-chatgpt',
+  path: '/conexion-chatgpt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfirmarRoute = ConfirmarRouteImport.update({
@@ -278,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/clientes': typeof ClientesRouteWithChildren
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/confirmar': typeof ConfirmarRoute
   '/contabilidad': typeof ContabilidadRoute
   '/contratos': typeof ContratosRouteWithChildren
@@ -322,6 +329,7 @@ export interface FileRoutesByTo {
   '/bienvenida': typeof BienvenidaRoute
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/confirmar': typeof ConfirmarRoute
   '/contabilidad': typeof ContabilidadRoute
   '/entrar': typeof EntrarRoute
@@ -365,6 +373,7 @@ export interface FileRoutesById {
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/clientes': typeof ClientesRouteWithChildren
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/confirmar': typeof ConfirmarRoute
   '/contabilidad': typeof ContabilidadRoute
   '/contratos': typeof ContratosRouteWithChildren
@@ -412,6 +421,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/cita'
     | '/clientes'
+    | '/conexion-chatgpt'
     | '/confirmar'
     | '/contabilidad'
     | '/contratos'
@@ -456,6 +466,7 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/catalogo'
     | '/cita'
+    | '/conexion-chatgpt'
     | '/confirmar'
     | '/contabilidad'
     | '/entrar'
@@ -498,6 +509,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/cita'
     | '/clientes'
+    | '/conexion-chatgpt'
     | '/confirmar'
     | '/contabilidad'
     | '/contratos'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   CatalogoRoute: typeof CatalogoRoute
   CitaRoute: typeof CitaRoute
   ClientesRoute: typeof ClientesRouteWithChildren
+  ConexionChatgptRoute: typeof ConexionChatgptRoute
   ConfirmarRoute: typeof ConfirmarRoute
   ContabilidadRoute: typeof ContabilidadRoute
   ContratosRoute: typeof ContratosRouteWithChildren
@@ -627,6 +640,13 @@ declare module '@tanstack/react-router' {
       path: '/clientes'
       fullPath: '/clientes'
       preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conexion-chatgpt': {
+      id: '/conexion-chatgpt'
+      path: '/conexion-chatgpt'
+      fullPath: '/conexion-chatgpt'
+      preLoaderRoute: typeof ConexionChatgptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/confirmar': {
@@ -946,6 +966,7 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogoRoute: CatalogoRoute,
   CitaRoute: CitaRoute,
   ClientesRoute: ClientesRouteWithChildren,
+  ConexionChatgptRoute: ConexionChatgptRoute,
   ConfirmarRoute: ConfirmarRoute,
   ContabilidadRoute: ContabilidadRoute,
   ContratosRoute: ContratosRouteWithChildren,

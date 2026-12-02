@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict'
+import { createHash, randomBytes } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+
+const require = createRequire(import.meta.url)
+const wranglerRequire = createRequire(require.resolve('wrangler/package.json'))
+const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare')
+
+const app = 'https://app.menoslios.com'
+const issuer = 'https://mcp.menoslios.com'
+const resource = `${issuer}/mcp`
+const clientId = 'https://chatgpt.com/oauth/client.json'
+const redirectUri = 'https://chatgpt.com/connector_platform_oauth_redirect'
+const supabase = 'https://fixture.supabase.co'
+const user = '10000000-0000-4000-8000-000000000001'
+const tenant = '10000000-0000-4000-8000-000000000002'
+const otherTenant = '10000000-0000-4000-8000-000000000003'
+const clientRow = '10000000-0000-4000-8000-000000000004'
+const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
+const publishableKey = 'sb_publishable_fake_key'
+const scopes = 'clients:read agenda:read'
+
+test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
+  let membership = true
+  let workspaceAccess = true
+  let observed = 0
+
+  const upstream = async (request) => {
+    const url = new URL(request.url)
+    if (url.href === clientId) {
+      return Response.json({
+        client_id: clientId,
+        client_name: 'ChatGPT',
+        redirect_uris: [redirectUri],
+        grant_types: ['authorization_code'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none',
+      })
+    }
+    assert.equal(url.origin, supabase)
+    assert.equal(request.headers.get('authorization'), `Bearer ${jwt}`)
+    assert.equal(request.headers.get('apikey'), publishableKey)
+    if (url.pathname === '/auth/v1/user') {
+      return Response.json({ id: user, aud: 'authenticated', role: 'authenticated' })
+    }
+    if (url.pathname === '/rest/v1/memberships') {
+      assert.equal(url.searchParams.get('user_id'), `eq.${user}`)
+      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+      return Response.json(membership ? [{ role: 'owner' }] : [])
+    }
+    if (url.pathname === '/rest/v1/rpc/tenant_can_write') {
+      assert.deepEqual(await request.json(), { p_tenant: tenant })
+      return Response.json(workspaceAccess)
+    }
+    if (url.pathname === '/rest/v1/clients') {
+      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+      assert.equal(url.searchParams.get('select'), 'id,name')
+      assert.equal(url.searchParams.get('limit'), '10')
+      observed += 1
+      return Response.json([
+        { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
+      ])
+    }
+    if (url.pathname === '/rest/v1/rpc/list_office_visits') {
+      assert.deepEqual(await request.json(), {
+        p_tenant_id: tenant,
+        p_from: '2026-12-03',
+        p_to: '2026-12-03',
+        p_assigned_user_id: null,
+        p_page: 0,
+      })
+      return Response.json([
+        {
+          title: 'Visita ficticia',
+          scheduled_start_at: '2026-12-03T10:00:00Z',
+          scheduled_end_at: '2026-12-03T11:00:00Z',
+          notes: 'not-in-result',
+        },
+      ])
+    }
+    return new Response('Unexpected synthetic upstream request', { status: 501 })
+  }
+
+  const worker = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      scriptPath: '.wrangler-dry-run/mcp/worker.js',
+      compatibilityDate: '2026-11-30',
+      compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
+      kvNamespaces: ['OAUTH_KV'],
+      ratelimits: {
+        MCP_RATE_LIMITER: { namespace_id: '25431', simple: { limit: 75, period: 60 } },
+      },
+      bindings: {
+        MCP_ENABLED: 'true',
+        MCP_ALLOWED_COMPANY_IDS: tenant,
+        MCP_SUPABASE_URL: supabase,
+        MCP_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+      },
+      outboundService: upstream,
+    }),
+  )
+
+  const dispatch = (path, init = {}) =>
+    worker.dispatchFetch(`${issuer}${path}`, { ...init, redirect: 'manual' })
+
+  const mcp = async (method, params, token) => {
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const response = await dispatch('/mcp', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    })
+    assert.equal(response.status, 200, await response.clone().text())
+    return (await response.json()).result
+  }
+
+  try {
+    assert.equal((await dispatch('/healthz')).status, 200)
+    const metadata = await (await dispatch('/.well-known/oauth-protected-resource/mcp')).json()
+    assert.equal(metadata.resource, resource)
+    assert.deepEqual(metadata.authorization_servers, [issuer])
+    const authMetadata = await (await dispatch('/.well-known/oauth-authorization-server')).json()
+    assert.equal(authMetadata.issuer, issuer)
+    assert.equal(authMetadata.client_id_metadata_document_supported, true)
+    assert.equal(authMetadata.authorization_response_iss_parameter_supported, true)
+    assert.ok(authMetadata.code_challenge_methods_supported.includes('S256'))
+    assert.equal(authMetadata.registration_endpoint, undefined)
+
+    const listed = await mcp('tools/list', {})
+    assert.deepEqual(
+      listed.tools.map((tool) => tool.name),
+      ['buscar_clientes', 'consultar_agenda'],
+    )
+    assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
+      { type: 'oauth2', scopes: ['clients:read'] },
+    ])
+    const lookup = { name: 'buscar_clientes', arguments: { query: 'Obra', companyId: otherTenant } }
+    const anonymous = await mcp('tools/call', lookup)
+    assert.equal(anonymous.isError, true)
+    assert.match(anonymous._meta['mcp/www_authenticate'][0], /oauth-protected-resource\/mcp/)
+    assert.equal(observed, 0)
+    const directAppToken = await dispatch('/mcp', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: lookup }),
+    })
+    assert.equal(directAppToken.status, 401)
+    assert.equal(observed, 0)
+
+    const verifier = randomBytes(32).toString('base64url')
+    const authorization = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_challenge_method: 'S256',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      scope: scopes,
+      resource,
+      state: 'synthetic-state',
+    })
+    const wrongClient = new URLSearchParams(authorization)
+    wrongClient.set('client_id', 'https://unrelated.example.test/client.json')
+    assert.equal((await dispatch(`/authorize?${wrongClient}`)).status, 400)
+    const consent = await dispatch(`/authorize?${authorization}`)
+    assert.equal(consent.status, 303, await consent.clone().text())
+    const consentUrl = new URL(consent.headers.get('location'))
+    assert.equal(consentUrl.origin, app)
+    assert.equal(consentUrl.pathname, '/conexion-chatgpt')
+    const handle = consentUrl.searchParams.get('handle')
+    assert.ok(handle)
+    const cookie = consent.headers
+      .getSetCookie()
+      .map((entry) => entry.split(';')[0])
+      .join('; ')
+    assert.match(cookie, /^__Host-/)
+    const approve = (companyId, origin = app, boundCookie = cookie) =>
+      dispatch('/decision', {
+        method: 'POST',
+        headers: {
+          Origin: origin,
+          Cookie: boundCookie,
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({ decision: 'approve', handle, companyId }),
+      })
+    assert.equal((await approve(tenant, 'https://unrelated.example.test')).status, 403)
+    assert.equal((await approve(otherTenant)).status, 403)
+    assert.equal((await approve(tenant, app, '')).status, 400)
+    const approval = await approve(tenant)
+    assert.equal(approval.status, 200, await approval.clone().text())
+    const returned = new URL((await approval.json()).redirectTo)
+    assert.equal(returned.origin + returned.pathname, redirectUri)
+    assert.equal(returned.searchParams.get('state'), 'synthetic-state')
+    assert.equal(returned.searchParams.get('iss'), issuer)
+    assert.equal((await approve(tenant)).status, 400)
+
+    const response = await dispatch('/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        code: returned.searchParams.get('code'),
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+        resource,
+      }),
+    })
+    assert.equal(response.status, 200, await response.clone().text())
+    const result = await response.json()
+    assert.equal(result.refresh_token, undefined)
+    assert.ok(result.access_token)
+    assert.notEqual(result.access_token, jwt)
+    assert.ok(result.expires_in <= 900)
+
+    const read = await mcp('tools/call', lookup, result.access_token)
+    assert.deepEqual(read.structuredContent, {
+      clients: [{ id: clientRow, name: 'Cliente ficticio' }],
+    })
+    const agenda = await mcp(
+      'tools/call',
+      { name: 'consultar_agenda', arguments: { day: '2026-12-03' } },
+      result.access_token,
+    )
+    assert.deepEqual(agenda.structuredContent, {
+      entries: [
+        {
+          title: 'Visita ficticia',
+          startsAt: '2026-12-03T10:00:00Z',
+          endsAt: '2026-12-03T11:00:00Z',
+        },
+      ],
+    })
+    workspaceAccess = false
+    assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
+    workspaceAccess = true
+    membership = false
+    assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
+    assert.equal(observed, 1)
+  } finally {
+    await worker.dispose()
+  }
+})
