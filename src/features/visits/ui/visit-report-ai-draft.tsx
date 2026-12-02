@@ -36,6 +36,7 @@ export function VisitReportAiDraft({
   online,
   editable,
   hasConfirmedReport,
+  incomingMcpProposal,
   data,
   onApply,
 }: {
@@ -45,6 +46,7 @@ export function VisitReportAiDraft({
   online: boolean
   editable: boolean
   hasConfirmedReport: boolean
+  incomingMcpProposal?: VisitReportSuggestion | undefined
   data: VisitReportData
   onApply: (next: VisitReportData) => void
 }) {
@@ -53,12 +55,16 @@ export function VisitReportAiDraft({
     visitId,
     userId,
     online && editable && hasConfirmedReport,
+    Boolean(incomingMcpProposal),
   )
   const available = online && hasConfirmedReport && access.data === true
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(Boolean(incomingMcpProposal))
+  const [fromChatGpt, setFromChatGpt] = useState(Boolean(incomingMcpProposal))
   const [source, setSource] = useState('')
   const [photos, setPhotos] = useState<ReportPhoto[]>([])
-  const [proposal, setProposal] = useState<VisitReportSuggestion | null>(null)
+  const [proposal, setProposal] = useState<VisitReportSuggestion | null>(
+    incomingMcpProposal ?? null,
+  )
   const [phase, setPhase] = useState<'idle' | 'generating' | 'applying'>('idle')
   const [dictating, setDictating] = useState(false)
   const [error, setError] = useState('')
@@ -67,7 +73,9 @@ export function VisitReportAiDraft({
   const toggle = useRef<HTMLButtonElement>(null)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   const photoUrls = useRef(new Set<string>())
-  const latest = useRef({ data, editable, onApply })
+  const currentReportAccess = available && access.isFetchedAfterMount && !access.isError
+  const canApply = editable && (!fromChatGpt || currentReportAccess)
+  const latest = useRef({ data, canApply, onApply })
   const panelId = useId()
   const hasProposal = proposal !== null
   const combined = proposal ? appendVisitReportSuggestion(data, proposal) : null
@@ -75,8 +83,8 @@ export function VisitReportAiDraft({
   const sourceTooLong = source.length > visitReportSourceLimit
 
   useLayoutEffect(() => {
-    latest.current = { data, editable, onApply }
-  }, [data, editable, onApply])
+    latest.current = { data, canApply, onApply }
+  }, [data, canApply, onApply])
 
   useEffect(() => {
     const urls = photoUrls.current
@@ -131,6 +139,7 @@ export function VisitReportAiDraft({
     setPhotos([])
     setError('')
     setProposal(null)
+    setFromChatGpt(false)
     toggle.current?.focus()
   }
 
@@ -171,7 +180,7 @@ export function VisitReportAiDraft({
   }
 
   async function apply(suggestion: VisitReportSuggestion, attachPhotos: boolean) {
-    if (!editable || controller.current) return
+    if (!canApply || (fromChatGpt && !browserOnline()) || controller.current) return
     const selected = attachPhotos ? photos.map(({ file }) => file) : []
     const before = appendVisitReportSuggestion(data, suggestion)
     if (!before.withinLimit || (!before.changed && !selected.length)) return
@@ -185,7 +194,7 @@ export function VisitReportAiDraft({
       if (request.signal.aborted) return
       const current = latest.current
       const result = appendVisitReportSuggestion(current.data, suggestion)
-      if (!current.editable || !result.withinLimit) {
+      if (!current.canApply || !result.withinLimit) {
         if (selected.length) {
           for (const url of photoUrls.current) URL.revokeObjectURL(url)
           photoUrls.current.clear()
@@ -247,7 +256,11 @@ export function VisitReportAiDraft({
           }}
         >
           <SparkleIcon size={18} aria-hidden="true" />
-          {open ? 'Cerrar Lía' : 'Preparar parte con audio o fotos'}
+          {open
+            ? fromChatGpt
+              ? 'Cerrar propuesta'
+              : 'Cerrar Lía'
+            : 'Preparar parte con audio o fotos'}
         </Button>
       ) : null}
       <output className={announcement ? 'text-muted-foreground block text-sm' : 'sr-only'}>
@@ -262,14 +275,25 @@ export function VisitReportAiDraft({
           {proposal ? (
             <>
               <h4 ref={reviewHeading} tabIndex={-1} className="text-sm font-semibold">
-                Revisa el borrador
+                {fromChatGpt ? 'Revisa la propuesta de ChatGPT' : 'Revisa el borrador'}
               </h4>
+              {fromChatGpt && !currentReportAccess ? (
+                <output className="text-muted-foreground text-sm">
+                  {!hasConfirmedReport
+                    ? 'Antes de añadir la propuesta, carga el estado actual del parte.'
+                    : access.fetchStatus === 'fetching'
+                      ? 'Comprobando acceso a Lía.'
+                      : 'No se puede confirmar el acceso a Lía para esta visita.'}
+                </output>
+              ) : null}
               {!proposal.workDone.trim() && !data.notes.trim() ? (
                 <p className="text-muted-foreground text-sm">
-                  ¿Qué trabajo hiciste? La foto por sí sola no confirma qué se hizo.
+                  {fromChatGpt
+                    ? 'Comprueba que la propuesta describe el trabajo realizado.'
+                    : '¿Qué trabajo hiciste? La foto por sí sola no confirma qué se hizo.'}
                 </p>
               ) : null}
-              <fieldset disabled={busy || !editable} className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <fieldset disabled={busy || !canApply} className="grid min-w-0 gap-3 sm:grid-cols-2">
                 {fields.map(([field, label, maximum, placeholder]) => {
                   const short = field === 'duration' || field === 'materials'
                   const Field = short ? TextField : TextareaField
@@ -304,7 +328,7 @@ export function VisitReportAiDraft({
                   type="button"
                   className="min-h-11 max-sm:w-full"
                   isDisabled={
-                    !editable ||
+                    !canApply ||
                     busy ||
                     (!combined?.changed && !photos.length) ||
                     !combined?.withinLimit ||
@@ -320,11 +344,14 @@ export function VisitReportAiDraft({
                   className="min-h-11"
                   isDisabled={busy}
                   onPress={() => {
-                    setProposal(null)
-                    setError('')
+                    if (fromChatGpt) collapse()
+                    else {
+                      setProposal(null)
+                      setError('')
+                    }
                   }}
                 >
-                  Volver a la nota
+                  {fromChatGpt ? 'No añadir' : 'Volver a la nota'}
                 </Button>
               </div>
             </>

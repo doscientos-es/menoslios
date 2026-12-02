@@ -10,6 +10,7 @@ export function useAiVisitReportAccess(
   visitId: string,
   userId: string,
   enabled: boolean,
+  requireFresh = false,
 ) {
   return useQuery({
     queryKey: ['ai-visit-report-access', tenantId, visitId, userId],
@@ -23,7 +24,8 @@ export function useAiVisitReportAccess(
     },
     enabled,
     retry: false,
-    staleTime: 30_000,
+    refetchOnMount: requireFresh ? 'always' : true,
+    staleTime: requireFresh ? 0 : 30_000,
   })
 }
 

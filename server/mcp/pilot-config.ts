@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { mcpOrigin } from '../../src/shared/domain/mcp-consent'
+import { mcpVisitReportScope } from '../../src/shared/domain/mcp-visit-report'
 export const appOrigin = 'https://app.menoslios.com'
 export const mcpResource = `${mcpOrigin}/mcp`
 export const mcpMetadataPath = '/.well-known/oauth-protected-resource/mcp'
@@ -11,6 +12,7 @@ export const pilotScopes = [
   'office:read',
   'estimates:draft',
   'work:draft',
+  mcpVisitReportScope,
 ] as const
 const uuid = z.string().uuid()
 export const pilotGrantSchema = z.object({
