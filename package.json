@@ -35,6 +35,7 @@
     "@doscientos/files-core": "0.1.0",
     "@doscientos/files-supabase": "0.1.0",
     "@doscientos/ui": "^0.1.43",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@phosphor-icons/react": "^2.1.10",
     "@react-pdf/pdfkit": "5.1.1",
     "@react-pdf/renderer": "4.5.1",
