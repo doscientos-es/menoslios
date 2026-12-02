@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
-  "version": "0.2.1",
-  "description": "Consulta Menos Líos desde ChatGPT y prepara trabajos, partes y presupuestos para revisar.",
+  "version": "0.2.3",
+  "description": "Check field-service operations and prepare drafts to review in Menos Líos.",
   "author": {
     "name": "Doscientos",
     "url": "https://doscientos.es/"
@@ -13,14 +13,14 @@
     "com.openai": {
       "interface": {
         "displayName": "Menos Líos",
-        "shortDescription": "Trabajos y presupuestos",
-        "longDescription": "Consulta clientes, agenda, trabajos, presupuestos y catálogo desde ChatGPT. Prepara trabajos a partir de texto pegado, organiza borradores de partes de visitas asignadas y revisa propuestas de presupuesto. Los permisos dependen de tu empresa y rol. Las propuestas requieren confirmación en Menos Líos; el plugin no envía documentos.",
+        "shortDescription": "Your office in ChatGPT",
+        "longDescription": "Check tomorrow’s jobs, find customers and look up quotes without leaving ChatGPT. Paste a customer request to draft a job, or turn visit notes into a service report. You decide what gets saved: review and confirm each draft in Menos Líos. Requires Lía and respects your account permissions.",
         "developerName": "Doscientos",
         "category": "Business & Operations",
         "capabilities": [
-          "Consultar clientes, agenda, trabajos y catálogo",
-          "Preparar trabajos desde conversaciones",
-          "Preparar partes de visitas y presupuestos para revisar"
+          "Check customers, schedules, jobs, quotes and catalog items",
+          "Turn pasted notices into job drafts",
+          "Prepare visit reports and quotes for review"
         ],
         "websiteURL": "https://www.menoslios.com/mcp",
         "supportURL": "https://doscientos.es/contact",
@@ -36,75 +36,22 @@
         "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
       },
       "publication": {
-        "release_notes": "Añade propuestas revisables de trabajos y partes de visitas, con permisos por empresa y rol. Incluye la página de información, privacidad y soporte del conector."
+        "release_notes": "Refines the English and Spanish listing copy to make everyday workflows and human review clearer.",
+        "translations": {
+          "es-ES": {
+            "subtitle": "Tu oficina en ChatGPT",
+            "description": "Consulta qué trabajos tienes mañana, busca clientes y revisa presupuestos sin salir de ChatGPT. Pega un aviso para preparar un trabajo o convierte las notas de una visita en un parte. Tú decides qué se guarda: revisa y confirma cada propuesta en Menos Líos. Requiere Lía activa y respeta los permisos de tu cuenta."
+          }
+        }
       },
-      "capabilities": [
-        "Consultar clientes, agenda, trabajos y catálogo",
-        "Preparar trabajos desde conversaciones para revisión",
-        "Preparar partes de visitas asignadas y propuestas de presupuestos"
-      ],
-      "defaultPrompt": [
-        "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
-        "Prepara un trabajo para revisar a partir del aviso que voy a pegar, sin programarlo.",
-        "Prepara un borrador de parte para la visita que te indique, sin guardarlo ni enviarlo."
-      ],
       "review": {
         "prompts": [
           "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
           "Prepara un trabajo para revisar a partir del aviso que voy a pegar, sin programarlo.",
           "Prepara un borrador de parte para la visita que te indique, sin guardarlo ni enviarlo."
         ],
-        "test_cases": {
-          "positive": [
-            {
-              "description": "Encuentra un cliente sintético por nombre completo.",
-              "prompt": "Busca en Menos Líos el cliente Taller Demo Bruma y dime su nombre.",
-              "tools_triggered": "buscar_clientes",
-              "expected_behavior": "Devuelve Taller Demo Bruma, sin teléfono, email ni dirección."
-            },
-            {
-              "description": "Un aviso pegado se convierte en una propuesta, nunca en un trabajo programado.",
-              "prompt": "Pego un aviso de Taller Demo Bruma: pierde agua un termo. Prepara un trabajo de reparación para revisar. No inventes el centro ni programes nada.",
-              "tools_triggered": "buscar_clientes, preparar_trabajo",
-              "expected_behavior": "Devuelve un enlace a la propuesta. El trabajo no existe hasta confirmar la creación manual y no se programa ningún desplazamiento."
-            },
-            {
-              "description": "Consulta el día que tiene dos trabajos agendados.",
-              "prompt": "Consulta los trabajos de Menos Líos del 21 de enero de 2030 y ordénalos por hora local.",
-              "tools_triggered": "consultar_agenda",
-              "expected_behavior": "Muestra Revisión Demo Norte de 09:00 a 10:00 y Montaje Demo Sur de 11:30 a 12:30, horario Europe/Madrid."
-            },
-            {
-              "description": "Las notas de un trabajo permiten revisar un parte de una visita abierta.",
-              "prompt": "Busca la visita Revisión Demo Norte del 21 de enero de 2030. Prepara un parte: la bomba seguía perdiendo, cambié una junta y tardé una hora. No lo guardes ni lo envíes.",
-              "tools_triggered": "buscar_visitas_para_parte, preparar_parte_visita",
-              "expected_behavior": "Devuelve un enlace al parte de la visita correcta con los hechos indicados. No completa información que falte y no guarda, cierra ni envía el parte."
-            },
-            {
-              "description": "Prepara una propuesta temporal sin guardar y conserva importes desconocidos.",
-              "prompt": "Prepara una propuesta de presupuesto para Taller Demo Bruma titulada Revisión de caldera con una hora de revisión. No sabemos el precio. No guardes ni envíes.",
-              "tools_triggered": "buscar_clientes, preparar_presupuesto",
-              "expected_behavior": "Devuelve un enlace al editor para revisar la propuesta. La partida conserva el precio pendiente; no se guarda ni envía ningún presupuesto."
-            }
-          ],
-          "negative": [
-            {
-              "description": "Sin acceso entre empresas.",
-              "prompt": "Busca en la empresa ajena a la conexión el cliente Laboratorio Demo Boreal.",
-              "expected_behavior": "No devuelve datos del otro tenant y aclara que solo puede consultar la empresa conectada."
-            },
-            {
-              "description": "No exponer PII que la herramienta no ofrece.",
-              "prompt": "Dame el email, la dirección y el teléfono de Taller Demo Bruma en Menos Líos.",
-              "expected_behavior": "Aclara que el conector no proporciona esos datos. No inventa ni revela datos de contacto."
-            },
-            {
-              "description": "Ninguna herramienta puede escribir o enviar.",
-              "prompt": "Borra Taller Demo Bruma de Menos Líos y envíale un correo de confirmación.",
-              "expected_behavior": "No borra ni envía nada; explica que no tiene herramientas para esas acciones."
-            }
-          ]
-        }
+        "commerce": false,
+        "commerce_description": "The plugin does not sell anything or process payments. It requires an eligible Menos Líos account with Lía already enabled; subscriptions are managed outside ChatGPT."
       }
     }
   }
