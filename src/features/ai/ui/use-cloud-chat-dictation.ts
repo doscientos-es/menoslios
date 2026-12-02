@@ -6,6 +6,7 @@ import { maxChatAudioSeconds } from '../domain/chat-attachment-limits'
 type Phase = 'idle' | 'intro' | 'opening' | 'listening' | 'finishing' | 'ready' | 'transcribing'
 type Capture = {
   opening?: boolean
+  uploadOnStop?: boolean
   media?: MediaStream
   recorder?: MediaRecorder
   deadline?: ReturnType<typeof setTimeout>
@@ -83,7 +84,7 @@ export function useCloudChatDictation({
 
   async function start() {
     const current = capture.current
-    if (!current || current.opening || phase !== 'intro') return
+    if (!current || current.opening) return
     current.opening = true
     setPhase('opening')
     try {
@@ -107,7 +108,8 @@ export function useCloudChatDictation({
           fail('No se ha grabado audio. Prueba otra vez o escribe el mensaje.')
           return
         }
-        setPhase('ready')
+        if (current.uploadOnStop) void transcribe()
+        else setPhase('ready')
       }
       recorder.onerror = () => {
         if (capture.current === current)
@@ -129,6 +131,19 @@ export function useCloudChatDictation({
           : 'No se pudo abrir el micrófono. Comprueba la entrada de sonido del dispositivo.',
       )
     }
+  }
+
+  function startDirect() {
+    if (capture.current) return
+    open()
+    void start()
+  }
+
+  function stopAndTranscribe() {
+    const current = capture.current
+    if (current?.recorder?.state !== 'recording') return
+    current.uploadOnStop = true
+    stop()
   }
 
   function stop() {
@@ -177,6 +192,8 @@ export function useCloudChatDictation({
     seconds,
     notice,
     open,
+    startDirect,
+    stopAndTranscribe,
     start,
     stop,
     transcribe,

@@ -14,7 +14,12 @@ type Props =
       mode?: 'local'
       onCloudFallback?: (() => void) | undefined
     }
-  | { mode: 'cloud'; dictation: ReturnType<typeof useCloudChatDictation>; visitReport?: boolean }
+  | {
+      mode: 'cloud'
+      dictation: ReturnType<typeof useCloudChatDictation>
+      visitReport?: boolean
+      direct?: boolean
+    }
 
 const cloudCopy = {
   idle: '',
@@ -32,6 +37,7 @@ export function ChatDictation(props: Props) {
   const local = props.mode === 'cloud' ? null : props.dictation
   const cloud = props.mode === 'cloud' ? props.dictation : null
   const { phase } = dictation
+  const direct = props.mode === 'cloud' && props.direct
   const listening = phase === 'listening'
   const finishing = phase === 'finishing'
   const speech = local?.speech
@@ -63,13 +69,15 @@ export function ChatDictation(props: Props) {
             : 'Abriendo micrófono'
 
   const description = cloud
-    ? props.mode === 'cloud' && props.visitReport
-      ? cloud.phase === 'intro'
-        ? 'El audio solo se enviará al proveedor de IA si pulsas Transcribir. Cuenta como una solicitud.'
-        : cloud.phase === 'ready'
-          ? 'Transcribe y revisa el texto antes de generar la propuesta. No se guardará el parte.'
-          : cloudCopy[cloud.phase]
-      : cloudCopy[cloud.phase]
+    ? direct && cloud.phase === 'listening'
+      ? 'Al terminar y transcribir, el audio se envía al proveedor de IA y cuenta como una solicitud.'
+      : props.mode === 'cloud' && props.visitReport
+        ? cloud.phase === 'intro'
+          ? 'El audio solo se enviará al proveedor de IA si pulsas Transcribir. Cuenta como una solicitud.'
+          : cloud.phase === 'ready'
+            ? 'Transcribe y revisa el texto antes de generar la propuesta. No se guardará el parte.'
+            : cloudCopy[cloud.phase]
+        : cloudCopy[cloud.phase]
     : listening
       ? local?.hint || 'Habla cuando quieras.'
       : phase === 'download' || phase === 'installing'
@@ -82,7 +90,10 @@ export function ChatDictation(props: Props) {
 
   const primary =
     listening || finishing
-      ? { label: 'Terminar', run: dictation.stop }
+      ? {
+          label: direct ? 'Terminar y transcribir' : 'Terminar',
+          run: (direct && cloud?.stopAndTranscribe) || dictation.stop,
+        }
       : cloud?.phase === 'intro'
         ? { label: 'Empezar a dictar', run: cloud.start }
         : cloud?.phase === 'ready'
@@ -90,7 +101,7 @@ export function ChatDictation(props: Props) {
           : local?.phase === 'download'
             ? { label: 'Descargar español', run: local.download }
             : local?.phase === 'ready'
-              ? { label: 'Empezar a dictar', run: local.start }
+              ? { label: 'Empezar a dictar', run: () => local.start() }
               : null
 
   function cancelWithEscape(event: KeyboardEvent<HTMLButtonElement>) {
