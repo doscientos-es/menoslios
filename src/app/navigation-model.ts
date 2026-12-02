@@ -1,5 +1,3 @@
-import { can, type Permission, type Role } from '@/features/auth/domain/permissions'
-
 export type NavTo =
   | '/'
   | '/presupuestos'
@@ -98,7 +96,7 @@ const navigationGroups: readonly NavigationGroup[] = [
     label: 'Cuenta',
     items: [
       { to: '/personalizar', label: 'Personalizar', icon: 'personalize' },
-      { to: '/superadmin', label: 'Administración de Menos Líos', icon: 'settings' },
+      { to: '/superadmin', label: 'Superadmin', icon: 'settings' },
     ],
   },
 ]
