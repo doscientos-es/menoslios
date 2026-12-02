@@ -28,9 +28,14 @@ describe('private pilot configuration', () => {
       'agenda:read',
       'office:read',
       'estimates:draft',
+      'work:draft',
+      'visits:report_draft',
     ])
     expect(requestedReadScopes(['clients:read'])).toEqual(['clients:read'])
     expect(requestedReadScopes(['estimates:draft'])).toEqual(['estimates:draft'])
+    expect(requestedReadScopes(['work:draft'])).toEqual(['work:draft'])
+    expect(requestedReadScopes(['work:schedule'])).toBeNull()
+    expect(requestedReadScopes(['visits:report_draft'])).toEqual(['visits:report_draft'])
     expect(requestedReadScopes(['estimates:send'])).toBeNull()
     expect(remainingTokenSeconds(2000, 1000)).toEqual(900)
     expect(remainingTokenSeconds(1200, 1000)).toEqual(195)

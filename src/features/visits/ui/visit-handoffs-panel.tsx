@@ -26,7 +26,7 @@ export function VisitHandoffsPanel({
   userId,
 }: {
   tenantId: string
-  visit: VisitSummary
+  visit: Pick<VisitSummary, 'id' | 'status' | 'updated_at'>
   userId: string
 }) {
   const queryClient = useQueryClient()

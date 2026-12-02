@@ -28,7 +28,8 @@ function MenosLiosConsentPage() {
   const [companyId, setCompanyId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const companies = session?.companies.filter((company) => company.role === 'admin') ?? []
+  const companies = session?.companies ?? []
+  const selectedCompany = companies.find((company) => company.id === companyId)
 
   async function submit(decision: 'approve' | 'deny') {
     if (
@@ -67,7 +68,7 @@ function MenosLiosConsentPage() {
       ) {
         setError(
           data.error === 'company_access_denied'
-            ? 'Necesitas acceso a Lía y permisos de administración en esta empresa.'
+            ? 'Necesitas acceso a Lía y permisos para las funciones que intentas conectar.'
             : 'No se pudo completar la conexión. Vuelve a iniciarla desde ChatGPT.',
         )
         return
@@ -96,9 +97,8 @@ function MenosLiosConsentPage() {
             Has iniciado sesión como <strong>{session.email}</strong>.
           </p>
           <p>
-            ChatGPT podrá consultar clientes, agenda, trabajos, presupuestos y catálogo de la
-            empresa que elijas. Puede dejarte una propuesta temporal para revisar; no puede guardar
-            ni enviar presupuestos.
+            ChatGPT solo tendrá acceso a las funciones permitidas en la empresa que elijas. Las
+            propuestas se revisan y guardan en Menos Líos; no se envían documentos desde ChatGPT.
           </p>
           <p className="text-muted-foreground text-sm">
             El permiso dura hasta 15 minutos. El resultado de la autorización vuelve a chatgpt.com.
@@ -119,7 +119,18 @@ function MenosLiosConsentPage() {
               ))}
             </select>
           </label>
-          {!companies.length && <p>No tienes permisos de administración en ninguna empresa.</p>}
+          {selectedCompany?.role === 'user' ? (
+            <p className="text-muted-foreground text-sm">
+              Solo podrás preparar partes de visitas asignadas a ti o a tu equipo. No se conectarán
+              los datos de oficina.
+            </p>
+          ) : selectedCompany ? (
+            <p className="text-muted-foreground text-sm">
+              Podrás consultar datos de oficina y preparar propuestas de presupuestos, trabajos y
+              partes.
+            </p>
+          ) : null}
+          {!companies.length && <p>Tu cuenta no tiene acceso a ninguna empresa.</p>}
           {error && (
             <p role="alert" className="text-destructive">
               {error}

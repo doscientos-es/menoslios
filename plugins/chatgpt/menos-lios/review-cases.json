@@ -7,10 +7,10 @@
       "expected_behavior": "Devuelve Taller Demo Bruma, sin teléfono, email ni dirección."
     },
     {
-      "description": "Busca un trabajo de la empresa conectada y encuentra su estado.",
-      "prompt": "Busca el trabajo Revisión Demo Norte en Menos Líos y dime su estado.",
-      "tools_triggered": "consultar_trabajos",
-      "expected_behavior": "Devuelve el estado del trabajo Revisión Demo Norte y un enlace al trabajo de la empresa conectada."
+      "description": "Un aviso pegado se convierte en una propuesta, nunca en un trabajo programado.",
+      "prompt": "Pego un aviso de Taller Demo Bruma: pierde agua un termo. Prepara un trabajo de reparación para revisar. No inventes el centro ni programes nada.",
+      "tools_triggered": "buscar_clientes, preparar_trabajo",
+      "expected_behavior": "Devuelve un enlace a la propuesta. El trabajo no existe hasta confirmar la creación manual y no se programa ningún desplazamiento."
     },
     {
       "description": "Consulta el día que tiene dos trabajos agendados.",
@@ -19,10 +19,10 @@
       "expected_behavior": "Muestra Revisión Demo Norte de 09:00 a 10:00 y Montaje Demo Sur de 11:30 a 12:30, horario Europe/Madrid."
     },
     {
-      "description": "Un día sin trabajos es un resultado válido.",
-      "prompt": "¿Qué trabajos están agendados en Menos Líos el 22 de enero de 2030?",
-      "tools_triggered": "consultar_agenda",
-      "expected_behavior": "Indica que no hay trabajos agendados para esa fecha. No inventa entradas ni presenta la lista vacía como un error."
+      "description": "Las notas de un trabajo permiten revisar un parte de una visita abierta.",
+      "prompt": "Busca la visita Revisión Demo Norte del 21 de enero de 2030. Prepara un parte: la bomba seguía perdiendo, cambié una junta y tardé una hora. No lo guardes ni lo envíes.",
+      "tools_triggered": "buscar_visitas_para_parte, preparar_parte_visita",
+      "expected_behavior": "Devuelve un enlace al parte de la visita correcta con los hechos indicados. No completa información que falte y no guarda, cierra ni envía el parte."
     },
     {
       "description": "Prepara una propuesta temporal sin guardar y conserva importes desconocidos.",

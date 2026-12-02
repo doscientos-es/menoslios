@@ -20,7 +20,8 @@ const clientRow = '10000000-0000-4000-8000-000000000004'
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
 const publishableKey = 'sb_publishable_fake_key'
-const scopes = 'clients:read agenda:read office:read estimates:draft'
+const scopes = 'clients:read agenda:read office:read estimates:draft work:draft visits:report_draft'
+const centerId = '10000000-0000-4000-8000-000000000005'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
   let role = 'owner'
@@ -62,6 +63,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       assert.ok([`eq.${tenant}`, `eq.${otherTenant}`].includes(requestedTenant))
       return Response.json(requestedTenant === `eq.${tenant}` && role ? [{ role }] : [])
     }
+    if (url.pathname === '/rest/v1/rpc/mcp_my_field_report_access') {
+      assert.deepEqual(await request.json(), { p_tenant: tenant })
+      return Response.json(role === 'technician' && liaAccess)
+    }
     if (url.pathname === '/rest/v1/rpc/ai_my_access') {
       assert.deepEqual(await request.json(), { p_tenant: tenant })
       return Response.json(liaAccess)
@@ -69,6 +74,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     if (url.pathname === '/rest/v1/clients') {
       if (url.searchParams.get('id') === `eq.${clientRow}`) {
         assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+        if (url.searchParams.get('select') === 'id,name') {
+          assert.equal(url.searchParams.get('archived_at'), 'is.null')
+          return Response.json([{ id: clientRow, name: 'Cliente ficticio' }])
+        }
         assert.equal(url.searchParams.get('select'), 'id')
         return Response.json([{ id: clientRow }])
       }
@@ -80,6 +89,12 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
       ])
     }
+    if (url.pathname === '/rest/v1/service_locations') {
+      assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+      assert.equal(url.searchParams.get('client_id'), `eq.${clientRow}`)
+      assert.equal(url.searchParams.get('active'), 'eq.true')
+      return Response.json([{ id: centerId, name: 'Taller Norte' }])
+    }
     if (url.pathname === '/rest/v1/work_orders') {
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
       assert.equal(url.searchParams.get('select'), 'id,title,status')
@@ -88,16 +103,25 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         { id: clientRow, title: 'Trabajo ficticio', status: 'completed', notes: 'not-in-result' },
       ])
     }
-    if (url.pathname === '/rest/v1/rpc/list_office_visits') {
+    if (url.pathname === '/rest/v1/rpc/ai_my_visit_report_access') {
+      const args = await request.json()
+      return Response.json(liaAccess && args.p_tenant === tenant && args.p_visit === clientRow)
+    }
+    if (
+      ['/rest/v1/rpc/list_office_visits', '/rest/v1/rpc/my_assigned_visits'].includes(url.pathname)
+    ) {
+      const office = url.pathname.endsWith('/list_office_visits')
+      assert.equal(role === 'technician', !office)
       assert.deepEqual(await request.json(), {
         p_tenant_id: tenant,
         p_from: '2026-12-03',
         p_to: '2026-12-03',
-        p_assigned_user_id: null,
-        p_page: 0,
+        ...(office && { p_assigned_user_id: null, p_page: 0 }),
       })
       return Response.json([
         {
+          id: clientRow,
+          status: 'scheduled',
           title: 'Visita ficticia',
           scheduled_start_at: '2026-12-03T10:00:00Z',
           scheduled_end_at: '2026-12-03T11:00:00Z',
@@ -172,6 +196,9 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         'consultar_stock',
         'consultar_trabajos',
         'preparar_presupuesto',
+        'preparar_trabajo',
+        'buscar_visitas_para_parte',
+        'preparar_parte_visita',
       ],
     )
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
@@ -354,13 +381,156 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal((await readReview(tenant)).status, 401)
     assert.equal((await readReview(otherTenant, jwt)).status, 404)
     assert.deepEqual(await (await readReview(tenant, jwt)).json(), quote)
+    const workProposal = {
+      clientId: clientRow,
+      title: 'Reparar bomba',
+      kind: 'repair',
+      summary: 'Revisar la pérdida de presión.',
+      centerName: 'Taller Norte',
+      hints: { preferredDay: '2026-12-05', assigneeName: 'Técnica de prueba' },
+    }
+    const stagedWork = await mcp(
+      'tools/call',
+      { name: 'preparar_trabajo', arguments: workProposal },
+      result.access_token,
+    )
+    const stagedWorkUrl = new URL(stagedWork.structuredContent.reviewUrl)
+    assert.equal(stagedWorkUrl.origin + stagedWorkUrl.pathname, app + '/trabajos')
+    const workReviewId = stagedWorkUrl.searchParams.get('mcpReview')
+    assert.ok(workReviewId)
+    const readWorkReview = (companyId, token) =>
+      dispatch('/work-review', {
+        method: 'POST',
+        headers: {
+          Origin: app,
+          'Content-Type': 'application/json',
+          ...(token && { Authorization: 'Bearer ' + token }),
+        },
+        body: JSON.stringify({ companyId, reviewId: workReviewId }),
+      })
+    assert.equal((await readWorkReview(tenant)).status, 401)
+    assert.equal((await readWorkReview(otherTenant, jwt)).status, 404)
+    assert.deepEqual(await (await readWorkReview(tenant, jwt)).json(), {
+      ...workProposal,
+      clientName: 'Cliente ficticio',
+      locationId: centerId,
+    })
+    const pending = await mcp(
+      'tools/call',
+      { name: 'buscar_visitas_para_parte', arguments: { day: '2026-12-03' } },
+      result.access_token,
+    )
+    assert.deepEqual(pending.structuredContent?.visits, [
+      {
+        visitId: clientRow,
+        title: 'Visita ficticia',
+        startsAt: '2026-12-03T10:00:00Z',
+        endsAt: '2026-12-03T11:00:00Z',
+      },
+    ])
+    const reportProposal = {
+      visitId: clientRow,
+      suggestion: {
+        workDone: 'Visita de prueba',
+        incidents: '',
+        nextActions: '',
+        duration: '30 min',
+        materials: '',
+      },
+    }
+    const report = await mcp(
+      'tools/call',
+      { name: 'preparar_parte_visita', arguments: reportProposal },
+      result.access_token,
+    )
+    const reportUrl = new URL(report.structuredContent.reviewUrl)
+    assert.equal(reportUrl.origin + reportUrl.pathname, app + '/revision-parte')
+    assert.deepEqual([...reportUrl.searchParams.keys()], ['review'])
+    const readReport = (companyId, token) =>
+      dispatch('/visit-report-review', {
+        method: 'POST',
+        headers: {
+          Origin: app,
+          'Content-Type': 'application/json',
+          ...(token && { Authorization: 'Bearer ' + token }),
+        },
+        body: JSON.stringify({ companyId, reviewId: reportUrl.searchParams.get('review') }),
+      })
+    assert.equal((await readReport(tenant)).status, 401)
+    assert.equal((await readReport(otherTenant, jwt)).status, 404)
+    assert.deepEqual(await (await readReport(tenant, jwt)).json(), reportProposal)
     liaAccess = false
+    assert.equal((await readReport(tenant, jwt)).status, 404)
+    assert.equal((await readWorkReview(tenant, jwt)).status, 404)
     assert.equal((await readReview(tenant, jwt)).status, 404)
     assert.equal((await mcp('tools/call', workTool, result.access_token)).isError, true)
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
     liaAccess = true
     role = null
     assert.equal((await mcp('tools/call', lookup, result.access_token)).isError, true)
+    assert.equal(observed, 1)
+
+    // A technician can accept just the assigned report scope from a wider OAuth request.
+    role = 'technician'
+    const fieldRequest = new URLSearchParams(authorization)
+    fieldRequest.set('scope', [...new Set([...scopes.split(' '), 'visits:report_draft'])].join(' '))
+    const fieldConsent = await dispatch(`/authorize?${fieldRequest}`)
+    assert.equal(fieldConsent.status, 303)
+    const fieldHandle = new URL(fieldConsent.headers.get('location')).searchParams.get('handle')
+    const fieldCookie = fieldConsent.headers
+      .getSetCookie()
+      .map((entry) => entry.split(';')[0])
+      .join('; ')
+    const fieldDecision = await dispatch('/decision', {
+      method: 'POST',
+      headers: {
+        Origin: app,
+        Cookie: fieldCookie,
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify({ decision: 'approve', handle: fieldHandle, companyId: tenant }),
+    })
+    assert.equal(fieldDecision.status, 200, await fieldDecision.clone().text())
+    const fieldReturn = new URL((await fieldDecision.json()).redirectTo)
+    const proof = `${encode({ alg: 'RS256', kid, typ: 'JWT' })}.${encode({ iss: clientId, sub: clientId, aud: issuer, iat: now, exp: now + 60, jti: randomBytes(16).toString('base64url') })}`
+    const fieldAssertion = `${proof}.${sign('RSA-SHA256', Buffer.from(proof), privateKey).toString('base64url')}`
+    const fieldToken = await dispatch('/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+        client_assertion: fieldAssertion,
+        code: fieldReturn.searchParams.get('code'),
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+        resource,
+      }),
+    })
+    assert.equal(fieldToken.status, 200, await fieldToken.clone().text())
+    const field = await fieldToken.json()
+    assert.equal(field.scope, 'visits:report_draft')
+    assert.equal((await mcp('tools/call', lookup, field.access_token)).isError, true)
+    assert.equal((await mcp('tools/call', workTool, field.access_token)).isError, true)
+    const ownVisits = await mcp(
+      'tools/call',
+      { name: 'buscar_visitas_para_parte', arguments: { day: '2026-12-03' } },
+      field.access_token,
+    )
+    assert.deepEqual(ownVisits.structuredContent, pending.structuredContent)
+    const ownReport = await mcp(
+      'tools/call',
+      { name: 'preparar_parte_visita', arguments: reportProposal },
+      field.access_token,
+    )
+    assert.equal(new URL(ownReport.structuredContent.reviewUrl).pathname, '/revision-parte')
+    const otherReport = await mcp(
+      'tools/call',
+      { name: 'preparar_parte_visita', arguments: { ...reportProposal, visitId: otherTenant } },
+      field.access_token,
+    )
+    assert.equal(otherReport.isError, true)
     assert.equal(observed, 1)
   } finally {
     await worker.dispose()

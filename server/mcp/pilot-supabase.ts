@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
+import { onlyFieldReport, pilotFieldReportAccess } from './field-consent'
 import type { MenosLiosMcpOperations } from './menoslios-mcp'
 import { officeReadOperations } from './office-read-supabase'
 import { remainingTokenSeconds, type PilotConfig, type PilotGrant } from './pilot-config'
@@ -58,8 +59,17 @@ export async function createPilotGrant(
   // The token is only decoded after Auth has verified it. This claim limits lifetime, not access.
   const upstreamExpiresAt = extractVerifiedExpiry(upstreamAccessToken)
   if (upstreamExpiresAt === null || remainingTokenSeconds(upstreamExpiresAt) < 60) return null
-  if (!(await pilotCompanyAccess(database, companyId, data.user.id))) return null
-  return { companyId, userId: data.user.id, upstreamAccessToken, upstreamExpiresAt, scopes }
+  const isOffice = await pilotCompanyAccess(database, companyId, data.user.id)
+  const allowedScopes = isOffice ? scopes : onlyFieldReport(scopes)
+  if (!allowedScopes.length || (!isOffice && !(await pilotFieldReportAccess(database, companyId))))
+    return null
+  return {
+    companyId,
+    userId: data.user.id,
+    upstreamAccessToken,
+    upstreamExpiresAt,
+    scopes: allowedScopes,
+  }
 }
 
 export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOperations {

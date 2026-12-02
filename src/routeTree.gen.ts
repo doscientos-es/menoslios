@@ -34,6 +34,7 @@ import { Route as PreciosRouteImport } from './routes/precios'
 import { Route as ProveedoresRouteImport } from './routes/proveedores'
 import { Route as RecuperarRouteImport } from './routes/recuperar'
 import { Route as RegistroRouteImport } from './routes/registro'
+import { Route as RevisionParteRouteImport } from './routes/revision-parte'
 import { Route as SuperadminRouteImport } from './routes/superadmin'
 import { Route as TrabajadoresRouteImport } from './routes/trabajadores'
 import { Route as TrabajosRouteImport } from './routes/trabajos'
@@ -179,6 +180,11 @@ const RegistroRoute = RegistroRouteImport.update({
   path: '/registro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RevisionParteRoute = RevisionParteRouteImport.update({
+  id: '/revision-parte',
+  path: '/revision-parte',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SuperadminRoute = SuperadminRouteImport.update({
   id: '/superadmin',
   path: '/superadmin',
@@ -301,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/proveedores': typeof ProveedoresRoute
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
+  '/revision-parte': typeof RevisionParteRoute
   '/superadmin': typeof SuperadminRoute
   '/trabajadores': typeof TrabajadoresRoute
   '/trabajos': typeof TrabajosRouteWithChildren
@@ -344,6 +351,7 @@ export interface FileRoutesByTo {
   '/proveedores': typeof ProveedoresRoute
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
+  '/revision-parte': typeof RevisionParteRoute
   '/superadmin': typeof SuperadminRoute
   '/trabajadores': typeof TrabajadoresRoute
   '/vacaciones': typeof VacacionesRoute
@@ -390,6 +398,7 @@ export interface FileRoutesById {
   '/proveedores': typeof ProveedoresRoute
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
+  '/revision-parte': typeof RevisionParteRoute
   '/superadmin': typeof SuperadminRoute
   '/trabajadores': typeof TrabajadoresRoute
   '/trabajos': typeof TrabajosRouteWithChildren
@@ -438,6 +447,7 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/recuperar'
     | '/registro'
+    | '/revision-parte'
     | '/superadmin'
     | '/trabajadores'
     | '/trabajos'
@@ -481,6 +491,7 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/recuperar'
     | '/registro'
+    | '/revision-parte'
     | '/superadmin'
     | '/trabajadores'
     | '/vacaciones'
@@ -526,6 +537,7 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/recuperar'
     | '/registro'
+    | '/revision-parte'
     | '/superadmin'
     | '/trabajadores'
     | '/trabajos'
@@ -573,6 +585,7 @@ export interface RootRouteChildren {
   ProveedoresRoute: typeof ProveedoresRoute
   RecuperarRoute: typeof RecuperarRoute
   RegistroRoute: typeof RegistroRoute
+  RevisionParteRoute: typeof RevisionParteRoute
   SuperadminRoute: typeof SuperadminRoute
   TrabajadoresRoute: typeof TrabajadoresRoute
   TrabajosRoute: typeof TrabajosRouteWithChildren
@@ -759,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/registro'
       fullPath: '/registro'
       preLoaderRoute: typeof RegistroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revision-parte': {
+      id: '/revision-parte'
+      path: '/revision-parte'
+      fullPath: '/revision-parte'
+      preLoaderRoute: typeof RevisionParteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/superadmin': {
@@ -983,6 +1003,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProveedoresRoute: ProveedoresRoute,
   RecuperarRoute: RecuperarRoute,
   RegistroRoute: RegistroRoute,
+  RevisionParteRoute: RevisionParteRoute,
   SuperadminRoute: SuperadminRoute,
   TrabajadoresRoute: TrabajadoresRoute,
   TrabajosRoute: TrabajosRouteWithChildren,

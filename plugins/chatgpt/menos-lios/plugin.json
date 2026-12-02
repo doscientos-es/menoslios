@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
-  "version": "0.1.0",
-  "description": "Consulta trabajos, clientes y presupuestos de Menos Líos y prepara propuestas desde ChatGPT.",
+  "version": "0.2.0",
+  "description": "Consulta Menos Líos desde ChatGPT y prepara trabajos, partes y presupuestos para revisar.",
   "author": {
     "name": "Doscientos",
     "url": "https://doscientos.es/"
@@ -14,27 +14,27 @@
       "interface": {
         "displayName": "Menos Líos",
         "shortDescription": "Trabajos y presupuestos",
-        "longDescription": "Consulta clientes, agenda, trabajos, presupuestos y catálogo desde ChatGPT. Con el módulo de Compras, también puedes consultar existencias. Prepara una propuesta y ábrela en Menos Líos para revisarla y guardarla. Requiere una cuenta de propietario o administrador con acceso a Lía y autorización para la empresa elegida. No muestra datos de contacto ni envía documentos.",
+        "longDescription": "Consulta clientes, agenda, trabajos, presupuestos y catálogo desde ChatGPT. Prepara trabajos a partir de texto pegado, organiza los partes de visitas a partir de notas dictadas y revisa propuestas de presupuesto. Los permisos dependen de tu empresa y rol. Los técnicos con acceso a Lía solo pueden preparar partes de visitas asignadas. Las propuestas se guardan desde Menos Líos; el plugin no envía documentos.",
         "developerName": "Doscientos",
         "category": "Business & Operations",
         "capabilities": [
-          "Consultar clientes y agenda",
-          "Buscar trabajos, presupuestos y catálogo",
-          "Preparar propuestas para revisar en Menos Líos"
+          "Consultar clientes, agenda, trabajos y catálogo",
+          "Preparar trabajos desde conversaciones",
+          "Preparar partes de visitas y presupuestos para revisar"
         ],
         "websiteURL": "https://www.menoslios.com/",
         "supportURL": "https://doscientos.es/contact",
         "defaultPrompt": [
           "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
           "Busca un cliente por su nombre en Menos Líos.",
-          "Prepara una propuesta para revisar una caldera, sin inventar precios."
+          "Te voy a pegar un aviso: conviértelo en un trabajo para revisar, sin programarlo."
         ],
         "brandColor": "#2A4227",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
       },
       "publication": {
-        "release_notes": "Consultas de oficina y preparación de propuestas. No se guardan ni envían presupuestos desde ChatGPT."
+        "release_notes": "Propuestas revisables de trabajos y partes, con acceso de campo limitado a visitas asignadas. Se mantienen consultas y propuestas de presupuestos."
       }
     }
   }

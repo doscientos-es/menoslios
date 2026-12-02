@@ -5,8 +5,19 @@ import {
   estimateDraftProposalSchema,
   type EstimateDraftProposal,
 } from '../../src/features/ai/domain/chat-tools'
+import type { mcpVisitReportScope } from '../../src/shared/domain/mcp-visit-report'
+import type { WorkReviewInput } from '../../src/shared/domain/mcp-work-review'
+import type { McpVisitReportOperations } from './visit-report-review'
+import { registerVisitReportTools } from './visit-report-tools'
+import { registerWorkReviewTool } from './work-review-tool'
 
-export type MenosLiosMcpScope = 'clients:read' | 'agenda:read' | 'estimates:draft' | 'office:read'
+export type MenosLiosMcpScope =
+  | 'clients:read'
+  | 'agenda:read'
+  | 'estimates:draft'
+  | 'office:read'
+  | 'work:draft'
+  | typeof mcpVisitReportScope
 
 /** Resolved server-side from an authenticated, company-specific grant, never from tool input. */
 export type MenosLiosMcpGrant = Readonly<{
@@ -109,7 +120,9 @@ export type MenosLiosMcpOperations = {
   searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
   officeReads?: MenosLiosOfficeReads
+  visitReports?: McpVisitReportOperations
   prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
+  prepareWork?(grant: MenosLiosMcpGrant, input: WorkReviewInput): Promise<DraftReview>
 }
 
 const readOnly = {
@@ -126,7 +139,9 @@ export function createMenosLiosMcp(
     challenge: string
     requireOAuth: boolean
     discoverEstimateReview?: boolean
+    discoverWorkReview?: boolean
     discoverOfficeReads?: boolean
+    discoverVisitReportReview?: boolean
   },
 ) {
   const server = new McpServer({ name: 'menoslios', version: '0.1.0' })
@@ -145,13 +160,16 @@ export function createMenosLiosMcp(
       }
     }
     if (!grant.scopes.includes(scope)) {
-      if (scope === 'office:read' && authorization) {
+      if ((scope === 'office:read' || scope === 'work:draft') && authorization) {
         return {
           isError: true,
           content: [
             {
               type: 'text' as const,
-              text: 'Vuelve a conectar Menos Líos para autorizar las consultas de oficina.',
+              text:
+                scope === 'work:draft'
+                  ? 'Vuelve a conectar Menos Líos para autorizar propuestas de trabajo.'
+                  : 'Vuelve a conectar Menos Líos para autorizar las consultas de oficina.',
             },
           ],
           _meta: { 'mcp/www_authenticate': [authorization.challenge] },
@@ -318,5 +336,21 @@ export function createMenosLiosMcp(
         }),
     )
 
+  const prepareWork = operations.prepareWork?.bind(operations)
+  if (prepareWork || authorization?.discoverWorkReview) {
+    registerWorkReviewTool(
+      server,
+      (input) =>
+        run('work:draft', async () => {
+          if (!prepareWork) throw new Error('Review unavailable')
+          return { reviewUrl: (await prepareWork(grant, input)).reviewUrl }
+        }),
+      Boolean(authorization),
+    )
+  }
+
+  if (operations.visitReports || authorization?.discoverVisitReportReview) {
+    registerVisitReportTools(server, grant, operations.visitReports, run, Boolean(authorization))
+  }
   return server
 }
