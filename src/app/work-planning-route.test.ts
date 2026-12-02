@@ -1,7 +1,9 @@
 import { Outlet } from '@tanstack/react-router'
+import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { parseWorkSearch, WorkOrdersPage } from '@/features/work-orders'
+import { McpWorkReviewPage } from '@/features/work-orders/ui/mcp-work-review-page'
 import { Route as AgendaRoute } from '@/routes/agenda'
 import { Route as ContractsRoute } from '@/routes/contratos'
 import { Route as ContractDetailRoute } from '@/routes/contratos.$contractId'
@@ -63,7 +65,18 @@ describe('unified work routes', () => {
 
   it('keeps work details reachable instead of rendering the planning list over them', () => {
     expect(WorkRoute.options.component).toBe(Outlet)
-    expect(WorkIndexRoute.options.component).toBe(WorkOrdersPage)
+    const component = WorkIndexRoute.options.component as () => ReactElement
+    const search = vi.spyOn(WorkIndexRoute, 'useSearch')
+    try {
+      search.mockReturnValue(parseWorkSearch({}))
+      expect(component().type).toBe(WorkOrdersPage)
+      const mcpReview = '10000000-0000-4000-8000-000000000022'
+      search.mockReturnValue(parseWorkSearch({ mcpReview }))
+      expect(component().type).toBe(McpWorkReviewPage)
+      expect(component().props).toMatchObject({ reviewId: mcpReview })
+    } finally {
+      search.mockRestore()
+    }
     expect(WorkRoute.options.validateSearch).toBe(parseWorkSearch)
   })
 
