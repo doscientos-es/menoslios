@@ -157,6 +157,12 @@ export function catalogFromRow(row: Row): CatalogItem {
     category: str(row.category),
     unit: str(row.unit),
     unitPriceCents: row.unit_price_cents == null ? null : num(row.unit_price_cents),
+    ...(row.custom_attributes &&
+    typeof row.custom_attributes === 'object' &&
+    !Array.isArray(row.custom_attributes)
+      ? { customAttributes: row.custom_attributes as NonNullable<CatalogItem['customAttributes']> }
+      : {}),
+    ...(typeof row.updated_at === 'string' ? { catalogRevision: row.updated_at } : {}),
   }
 }
 
