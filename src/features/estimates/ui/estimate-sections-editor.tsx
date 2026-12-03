@@ -21,7 +21,11 @@ import {
   replaceSectionLines,
   removeEstimateSection,
 } from '../domain/estimate-sections'
-import { usePatchEstimate } from './estimate-draft-context'
+import {
+  estimateFieldAnchor,
+  useEstimateFieldError,
+  usePatchEstimate,
+} from './estimate-draft-context'
 import { EstimateSectionContentEditor } from './estimate-section-content-editor'
 import { EstimateSectionPriceEditor } from './estimate-section-price-editor'
 import { LinesEditor } from './lines-editor'
@@ -37,6 +41,8 @@ export function EstimateSectionsEditor({
   const sections = estimate.sections ?? []
   const [removing, setRemoving] = useState<EstimateSection | null>(null)
   const atLimit = sections.length >= estimateSectionLimits.sections
+  const sectionsError = useEstimateFieldError('sections')
+  const linesError = useEstimateFieldError('lines')
   const setSections = (value: EstimateSection[]) => patchEstimate(estimate.id, { sections: value })
   const updateSection = (value: EstimateSection) =>
     setSections(sections.map((section) => (section.id === value.id ? value : section)))
@@ -123,18 +129,31 @@ export function EstimateSectionsEditor({
               </div>
             </div>
             {section.type !== 'prices' ? (
-              <TextField
-                label={`Título de la sección ${index + 1}`}
-                placeholder="Ej. Alcance del servicio"
-                value={section.title}
-                maxLength={200}
-                onChange={(title) => updateSection({ ...section, title })}
-              />
+              <div
+                {...(sectionsError && !section.title.trim() ? estimateFieldAnchor('sections') : {})}
+              >
+                <TextField
+                  label={`Título de la sección ${index + 1}`}
+                  placeholder="Ej. Alcance del servicio"
+                  value={section.title}
+                  maxLength={200}
+                  onChange={(title) => updateSection({ ...section, title })}
+                  error={
+                    sectionsError && !section.title.trim()
+                      ? 'Escribe el título de esta sección.'
+                      : undefined
+                  }
+                />
+              </div>
             ) : null}
             {section.type === 'prices' ? (
               <>
                 <EstimateSectionPriceEditor estimate={estimate} section={section} />
-                <details className="rounded-lg border p-3">
+                <details
+                  {...estimateFieldAnchor('lines')}
+                  open={linesError ? true : undefined}
+                  className={`rounded-lg border p-3 ${linesError ? 'border-destructive' : ''}`}
+                >
                   <summary className="cursor-pointer font-medium">
                     Partidas y materiales del inventario
                   </summary>
@@ -152,6 +171,11 @@ export function EstimateSectionsEditor({
                       patchEstimate(estimate.id, replaceSectionLines(estimate, section.id, lines))
                     }
                   />
+                  {linesError ? (
+                    <p role="alert" className="text-destructive mt-2 text-xs">
+                      {linesError}
+                    </p>
+                  ) : null}
                 </details>
               </>
             ) : (
@@ -160,6 +184,11 @@ export function EstimateSectionsEditor({
           </CardContent>
         </Card>
       ))}
+      {sectionsError && sections.every((section) => section.title.trim()) ? (
+        <p {...estimateFieldAnchor('sections')} role="alert" className="text-destructive text-sm">
+          {sectionsError}
+        </p>
+      ) : null}
       <Button
         variant="outline"
         isDisabled={atLimit}

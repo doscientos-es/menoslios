@@ -727,10 +727,14 @@ body.invoice-print .paper-sheet section {
   }
 }
 
-
-
 input::placeholder,
 textarea::placeholder {
   color: #cccfca;
   opacity: 1;
+}
+
+/* Dropdowns with an error: same red border as text inputs. */
+[data-slot='combobox-input'][aria-invalid='true'],
+[data-slot='field'][data-invalid] [data-slot='select-trigger'] {
+  border-color: var(--destructive);
 }

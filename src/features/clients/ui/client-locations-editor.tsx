@@ -2,6 +2,7 @@ import { Button } from '@doscientos/ui'
 
 import {
   locationInput,
+  locationInputIssues,
   setLocationClientDetails,
   type LocationDraft,
 } from '../domain/client-location'
@@ -12,11 +13,14 @@ export function ClientLocationsEditor({
   onChange,
   clientAddress,
   clientContact,
+  showErrors = false,
 }: {
   locations: LocationDraft[]
   onChange: (locations: LocationDraft[]) => void
   clientAddress: string
   clientContact: string
+  /** After a failed save, every centre marks its own problems under each field. */
+  showErrors?: boolean
 }) {
   const updateLocation = (id: string, update: (draft: LocationDraft) => LocationDraft) =>
     onChange(locations.map((draft) => (draft.id === id ? update(draft) : draft)))
@@ -73,6 +77,7 @@ export function ClientLocationsEditor({
               value={draft.input}
               showUsage={Boolean(draft.original)}
               showClientDetails={Boolean(draft.original) || !draft.usesClientDetails}
+              errors={showErrors ? locationInputIssues(draft.input) : undefined}
               onChange={(input) => updateLocation(draft.id, (item) => ({ ...item, input }))}
             />
             {!draft.original ? (

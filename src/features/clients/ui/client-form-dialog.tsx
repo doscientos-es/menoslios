@@ -18,6 +18,7 @@ import {
 import { findPotentialClientDuplicates } from '../application/client-duplicates'
 import { clientTypesQuery } from '../application/client-types'
 import { validateClientIdentifiers } from '../domain/client-identifiers'
+import { locationInputIssues } from '../domain/client-location'
 import { ClientLocationsEditor } from './client-locations-editor'
 import { useClientLocations } from './use-client-locations'
 
@@ -105,6 +106,7 @@ export function ClientForm({
   const [saveError, setSaveError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ClientInput, string>>>({})
   const [validationAttempt, setValidationAttempt] = useState(0)
+  const [showLocationErrors, setShowLocationErrors] = useState(false)
   const fieldsRoot = useRef<HTMLDivElement>(null)
   const set = (key: keyof ClientInput) => (value: string) => {
     editedFields.current.add(key)
@@ -158,13 +160,18 @@ export function ClientForm({
   }, [assistantValues, client, locationDrafts, setLocations])
   useEffect(() => {
     if (!validationAttempt) return
-    const firstInvalid = (['name', 'kind', 'taxId', 'phone', 'email'] as const).find(
+    const firstInvalid = (['name', 'kind', 'taxId', 'phone', 'email', 'address'] as const).find(
       (key) => fieldErrors[key],
     )
-    if (!firstInvalid) return
-    const selector =
-      firstInvalid === 'kind' ? '[aria-label="Tipo de cliente"]' : `[name="${firstInvalid}"]`
-    fieldsRoot.current?.querySelector<HTMLElement>(selector)?.focus()
+    // Without a problem in the client data, the first one is in a work centre.
+    const selector = !firstInvalid
+      ? '[aria-invalid="true"]'
+      : firstInvalid === 'kind'
+        ? '[aria-label="Tipo de cliente"]'
+        : `[name="${firstInvalid}"]`
+    const control = fieldsRoot.current?.querySelector<HTMLElement>(selector)
+    control?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    control?.focus({ preventScroll: true })
   }, [fieldErrors, validationAttempt])
   const duplicates = findPotentialClientDuplicates(form, clients, tenant.id, persistedClientId)
   const isDirty =
@@ -184,12 +191,21 @@ export function ClientForm({
     else if (clean.name.length > formLimits.clientName)
       errors.name = `El nombre no puede superar ${formLimits.clientName} caracteres.`
     if (!validKind) errors.kind = 'Selecciona un tipo de cliente disponible.'
-    if (Object.keys(errors).length) {
+    // New centres that reuse the client's address need that address to exist.
+    if (
+      !clean.address &&
+      locationDrafts.some(
+        (draft) =>
+          !draft.original && draft.usesClientDetails && locationInputIssues(draft.input).address,
+      )
+    )
+      errors.address = 'Escribe la dirección: los centros nuevos usan la del cliente.'
+    if (Object.keys(errors).length || locations.invalid) {
       setFieldErrors(errors)
+      setShowLocationErrors(true)
       setValidationAttempt((attempt) => attempt + 1)
       return
     }
-    if (locations.invalid) return
     setFieldErrors({})
     clean.kind = selectedKind
     saving.current = true
@@ -259,13 +275,9 @@ export function ClientForm({
             value={selectedKind}
             options={(types.data ?? []).map(({ value, label }) => ({ value, label }))}
             isDisabled={!types.isSuccess || !types.data.length}
+            error={fieldErrors.kind}
             onChange={set('kind')}
           />
-          {fieldErrors.kind ? (
-            <p role="alert" className="text-destructive text-xs">
-              {fieldErrors.kind}
-            </p>
-          ) : null}
           {types.isError ? (
             <p role="alert" className="text-destructive text-sm">
               No se pudieron cargar los tipos de cliente.
@@ -372,6 +384,8 @@ export function ClientForm({
             placeholder="C/ Mayor 12, 2º, Barcelona"
             icon={fieldIcons.pin}
             value={form.address}
+            name="address"
+            error={fieldErrors.address}
             onChange={set('address')}
           />
           <TextField
@@ -407,6 +421,7 @@ export function ClientForm({
           onChange={locations.setLocations}
           clientAddress={form.address}
           clientContact={[form.name, form.phone, form.email].filter(Boolean).join(' · ')}
+          showErrors={showLocationErrors}
         />
       ) : null}
     </div>

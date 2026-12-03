@@ -139,6 +139,24 @@ export function validLocationInput(input: LocationInput): boolean {
   )
 }
 
+/** Fields of a centre that can show their own error message. */
+export type LocationField = 'name' | 'address' | 'coordinates'
+
+/** Problems a person can fix in the centre form, keyed by the field that shows them. */
+export function locationInputIssues(input: LocationInput): Partial<Record<LocationField, string>> {
+  const clean = cleanLocationInput(input)
+  const issues: Partial<Record<LocationField, string>> = {}
+  if (!clean.name) issues.name = 'Escribe el nombre del centro.'
+  else if (clean.name.length > 160) issues.name = 'El nombre no puede superar 160 caracteres.'
+  if (!clean.address) issues.address = 'Escribe la dirección del centro.'
+  else if (clean.address.length > 500)
+    issues.address = 'La dirección no puede superar 500 caracteres.'
+  if (parseLocationCoordinates(clean.coordinates) === null)
+    issues.coordinates =
+      'Coordenadas no válidas. Escribe latitud y longitud separadas por una coma.'
+  return issues
+}
+
 export function changedLocation(draft: LocationDraft): boolean {
   return !draft.original || !sameLocationInput(draft.input, locationInput(draft.original))
 }

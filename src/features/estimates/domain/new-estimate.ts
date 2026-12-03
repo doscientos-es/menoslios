@@ -64,22 +64,31 @@ export function buildEstimateDraft(
   }
 }
 
-export function newEstimateError(estimate: Estimate): string | null {
+/** Parts of the new-estimate form that can carry their own error message. */
+export type NewEstimateField = 'title' | 'client' | 'validUntil' | 'price' | 'lines' | 'sections'
+
+/** Every problem that blocks creating the estimate, keyed by the field that shows it. */
+export function newEstimateIssues(estimate: Estimate): Partial<Record<NewEstimateField, string>> {
+  const issues: Partial<Record<NewEstimateField, string>> = {}
+  const add = (field: NewEstimateField, message: string) => {
+    issues[field] ??= message
+  }
   const sectionsError = requiredEstimateSectionsError(estimate)
-  if (sectionsError) return sectionsError
-  if (!estimate.clientId) return 'Selecciona un cliente.'
-  if (!estimate.title.trim() || estimate.title.trim().length > formLimits.estimateTitle)
-    return 'Introduce un título válido para el presupuesto.'
+  if (sectionsError) add('sections', sectionsError)
+  if (!estimate.clientId) add('client', 'Selecciona un cliente.')
+  if (!estimate.title.trim()) add('title', 'Escribe el título del presupuesto.')
+  else if (estimate.title.trim().length > formLimits.estimateTitle)
+    add('title', `El título no puede superar ${formLimits.estimateTitle} caracteres.`)
   const validDate = new Date(`${estimate.validUntil}T00:00:00Z`)
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(estimate.validUntil) ||
     !Number.isFinite(validDate.getTime()) ||
     validDate.toISOString().slice(0, 10) !== estimate.validUntil
   )
-    return 'Introduce una fecha de validez válida.'
+    add('validUntil', 'Indica hasta qué fecha es válido el presupuesto.')
   if (!estimate.lines.length)
-    return 'Añade al menos un precio o una partida antes de crear el presupuesto.'
-  if (
+    add('price', 'Añade al menos un precio o una partida antes de crear el presupuesto.')
+  else if (
     estimate.lines.some(
       (line) =>
         !line.description.trim() ||
@@ -89,7 +98,7 @@ export function newEstimateError(estimate: Estimate): string | null {
         line.unitPriceCents < 0,
     )
   )
-    return 'Revisa la descripción, cantidad y precio de las partidas.'
+    add('lines', 'Revisa la descripción, cantidad y precio de las partidas.')
   if (estimate.documentFormat === 'sections') {
     const parsed = estimateSectionsSchema.safeParse(estimate.sections)
     if (
@@ -97,15 +106,21 @@ export function newEstimateError(estimate: Estimate): string | null {
       !parsed.data.length ||
       parsed.data.some((section) => !section.title.trim())
     )
-      return 'Revisa el contenido de las secciones del presupuesto.'
-    const referenced = new Set(
-      parsed.data.flatMap((section) => (section.type === 'prices' ? section.lineIds : [])),
-    )
-    if (
-      referenced.size !== estimate.lines.length ||
-      estimate.lines.some((line) => !referenced.has(line.id))
-    )
-      return 'Revisa los precios de las secciones del presupuesto.'
+      add('sections', 'Revisa el contenido de las secciones del presupuesto.')
+    else {
+      const referenced = new Set(
+        parsed.data.flatMap((section) => (section.type === 'prices' ? section.lineIds : [])),
+      )
+      if (
+        referenced.size !== estimate.lines.length ||
+        estimate.lines.some((line) => !referenced.has(line.id))
+      )
+        add('price', 'Revisa los precios de las secciones del presupuesto.')
+    }
   }
-  return null
+  return issues
+}
+
+export function newEstimateError(estimate: Estimate): string | null {
+  return Object.values(newEstimateIssues(estimate))[0] ?? null
 }
