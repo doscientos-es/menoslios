@@ -3,6 +3,7 @@ import { SelectField, TextField, TextareaField } from '@/shared/ui/form'
 
 import {
   locationKinds,
+  type LocationField,
   parseLocationCoordinates,
   type LocationInput,
 } from '../domain/client-location'
@@ -16,6 +17,7 @@ export function LocationFields({
   includeName = true,
   showUsage = true,
   showClientDetails = true,
+  errors = {},
 }: {
   value: LocationInput
   onChange: (value: LocationInput) => void
@@ -23,6 +25,8 @@ export function LocationFields({
   includeName?: boolean
   showUsage?: boolean
   showClientDetails?: boolean
+  /** Messages to show under each field after a failed save. */
+  errors?: Partial<Record<LocationField, string>> | undefined
 }) {
   const set = (key: keyof LocationInput) => (next: string) => onChange({ ...value, [key]: next })
   return (
@@ -37,6 +41,7 @@ export function LocationFields({
           required
           className="sm:col-span-2"
           icon={fieldIcons.building}
+          error={errors.name}
         />
       ) : null}
       {showUsage ? (
@@ -68,6 +73,7 @@ export function LocationFields({
             required
             className="sm:col-span-2"
             icon={fieldIcons.pin}
+            error={errors.address}
           />
           <TextField
             label="Código postal"
@@ -83,10 +89,11 @@ export function LocationFields({
         onChange={set('coordinates')}
         placeholder="35.2923, -2.9381"
         helper={
-          parseLocationCoordinates(value.coordinates)
+          parseLocationCoordinates(value.coordinates) || errors.coordinates
             ? 'Opcional. Introduce latitud y longitud separadas por una coma.'
             : 'Coordenadas no válidas. Introduce latitud y longitud separadas por una coma.'
         }
+        error={errors.coordinates}
         className="sm:col-span-2"
       />
       <LocationCoordinateSearch address={value} onSelect={set('coordinates')} />

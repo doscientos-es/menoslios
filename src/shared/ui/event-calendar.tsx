@@ -221,6 +221,11 @@ export function EventCalendar({
                 data-calendar-day={dateValue(day)}
                 data-outside={day.getMonth() !== value.getMonth()}
                 data-today={showToday && dateValue(day) === today}
+                onClick={(event) => {
+                  // Si el clic cae en un evento, en el botón del número o en un enlace, que actúe ese.
+                  if (!onDayClick || (event.target as HTMLElement).closest('button, a')) return
+                  onDayClick(day)
+                }}
               >
                 {dayHeader(day)}
                 {displayItems

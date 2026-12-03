@@ -47,7 +47,7 @@ vi.mock('react', async (importOriginal) => ({
           ? {
               querySelector: (selector: string) => {
                 mocks.focusQuery(selector)
-                return { focus: mocks.focus }
+                return { focus: mocks.focus, scrollIntoView: vi.fn() }
               },
             }
           : initial

@@ -8,10 +8,24 @@ import { newId, synchronizeStoreSaves, useSaveStatus, useTenantData } from '@/sh
 
 import { submitEstimateDraft } from '../application/estimate-actions'
 import { seedEstimateProposal } from '../domain/estimate-from-proposal'
-import { buildEstimateDraft, type EstimatePurpose } from '../domain/new-estimate'
+import { buildEstimateDraft, newEstimateIssues, type EstimatePurpose } from '../domain/new-estimate'
 import { EstimateDraftProvider } from './estimate-draft-context'
 import { EstimateEditorPage } from './estimate-editor-page'
 import { EstimateProposalReview } from './estimate-proposal-review'
+
+/** Scrolls to the block of the field with a problem and focuses its first control. */
+function focusEstimateField(form: HTMLFormElement, field: string) {
+  requestAnimationFrame(() => {
+    const block = form.querySelector<HTMLElement>(`[data-estimate-field="${field}"]`)
+    if (!block) return
+    const control = block.matches('input, textarea, button')
+      ? block
+      : block.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, button')
+    // Blocks may use `display: contents`, which has no box to scroll to: prefer the control.
+    ;(control ?? block).scrollIntoView({ block: 'center', behavior: 'smooth' })
+    control?.focus({ preventScroll: true })
+  })
+}
 
 export function EstimateCreatePage({
   clientId = '',
@@ -46,6 +60,9 @@ export function EstimateCreatePage({
   const [synchronizing, setSynchronizing] = useState(false)
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  // After a failed attempt every problem stays marked under its field and updates as it is fixed.
+  const [attempted, setAttempted] = useState(false)
+  const issues = attempted ? newEstimateIssues(draft) : {}
   const [pendingLines, setPendingLines] = useState(() =>
     initial.pendingLines.map((line, id) => ({ id, line })),
   )
@@ -75,6 +92,12 @@ export function EstimateCreatePage({
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     if (pendingLines.length) {
       setError('Completa o quita las partidas pendientes antes de guardar.')
+      return
+    }
+    const firstIssue = Object.keys(newEstimateIssues(draftRef.current))[0]
+    if (firstIssue) {
+      setAttempted(true)
+      focusEstimateField(event.currentTarget, firstIssue)
       return
     }
     if (!event.currentTarget.reportValidity()) return
@@ -120,6 +143,7 @@ export function EstimateCreatePage({
         busy,
         submitted: pending,
         fromProposal: Boolean(proposal),
+        issues,
         error:
           error ??
           (pending && status.state === 'error'

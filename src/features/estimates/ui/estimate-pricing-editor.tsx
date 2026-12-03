@@ -6,7 +6,11 @@ import { formatEuros } from '@/shared/domain/money'
 import type { CatalogItem, Estimate } from '@/shared/domain/types'
 import { FormField, SelectField } from '@/shared/ui/form'
 
-import { usePatchEstimate } from './estimate-draft-context'
+import {
+  estimateFieldAnchor,
+  useEstimateFieldError,
+  usePatchEstimate,
+} from './estimate-draft-context'
 import { LinesEditor } from './lines-editor'
 import { PriceInput } from './price-input'
 
@@ -22,9 +26,24 @@ export function EstimatePricingEditor({
 }) {
   const patchEstimate = usePatchEstimate()
   const totals = estimateTotals(estimate)
+  const priceError = useEstimateFieldError('price')
+  const linesError = useEstimateFieldError('lines')
+  const listError = showLines ? (priceError ?? linesError) : undefined
   return (
     <div className="space-y-4">
-      {showLines ? <LinesEditor estimate={estimate} catalog={catalog} /> : null}
+      {showLines ? (
+        <div
+          {...estimateFieldAnchor(priceError ? 'price' : 'lines')}
+          className={listError ? 'border-destructive rounded-lg border p-2' : undefined}
+        >
+          <LinesEditor estimate={estimate} catalog={catalog} />
+          {listError ? (
+            <p role="alert" className="text-destructive mt-2 text-xs">
+              {listError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {estimate.conversionDestination === 'contract' && showLines ? (
         <SelectField
           label="El importe presupuestado corresponde a"

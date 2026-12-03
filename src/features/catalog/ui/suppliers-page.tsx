@@ -97,6 +97,16 @@ export function SuppliersPage() {
   const [phoneFilter, setPhoneFilter] = useState<'all' | 'present' | 'missing'>('all')
   const [sort, setSort] = useState<'name-asc' | 'name-desc'>('name-asc')
   const [saving, setSaving] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+  const nameError = form && !form.name.trim() ? 'Escribe el nombre del proveedor.' : undefined
+  const emailError =
+    form?.email.trim() && !isSupplierEmail(form.email)
+      ? 'Introduce un correo válido, por ejemplo compras@proveedor.com.'
+      : undefined
+  const phoneError =
+    form?.phone.trim() && !isValidContactPhone(form.phone)
+      ? 'Escribe de 9 a 15 dígitos; se permiten prefijo +, espacios, paréntesis y guiones, pero no letras.'
+      : undefined
   const valid = Boolean(form?.name.trim() && isValidSupplierContact(form))
   const items = suppliers.data ?? []
   const visible = filterSuppliers(items, { query, email: emailFilter, phone: phoneFilter, sort })
@@ -115,6 +125,7 @@ export function SuppliersPage() {
   }
 
   function create() {
+    setShowErrors(false)
     setForm({
       id: crypto.randomUUID(),
       tenant_id: tenant.id,
@@ -125,7 +136,20 @@ export function SuppliersPage() {
   }
 
   async function save() {
-    if (!form || !valid || saving) return
+    if (!form || saving) return
+    setShowErrors(true)
+    const firstInvalid = nameError
+      ? 'supplier-name'
+      : emailError
+        ? 'supplier-email'
+        : phoneError
+          ? 'supplier-phone'
+          : null
+    if (firstInvalid) {
+      document.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
+      return
+    }
+    if (!valid) return
     setSaving(true)
     try {
       await saveSupplier({
@@ -136,6 +160,7 @@ export function SuppliersPage() {
       })
       await queryClient.invalidateQueries({ queryKey: ['suppliers', tenant.id] })
       setForm(null)
+      setShowErrors(false)
       toast.success('Proveedor guardado')
     } catch (error) {
       toast.error('No se pudo guardar el proveedor', {
@@ -373,12 +398,14 @@ export function SuppliersPage() {
       <FormDialog
         open={form !== null}
         onOpenChange={(open) => {
-          if (!open) setForm(null)
+          if (!open) {
+            setForm(null)
+            setShowErrors(false)
+          }
         }}
         title={editing ? 'Editar proveedor' : 'Añadir proveedor'}
         description="Completa los datos para tener a mano el contacto cuando necesites reponer material."
         submitLabel={editing ? 'Guardar cambios' : 'Añadir proveedor'}
-        submitDisabled={!valid}
         isSubmitting={saving}
         onSubmit={() => void save()}
       >
@@ -390,39 +417,39 @@ export function SuppliersPage() {
         </div>
         <TextField
           label="Nombre"
+          name="supplier-name"
           placeholder="Nombre del proveedor"
           required
           maxLength={160}
           showCount
           value={form?.name ?? ''}
+          error={showErrors ? nameError : undefined}
           onChange={(name) => setForm((old) => (old ? { ...old, name } : old))}
           className="sm:col-span-2"
         />
         <TextField
           label="Correo electrónico"
-          type="email"
+          name="supplier-email"
+          // Text input so our own message, not the browser bubble, explains the problem.
+          inputMode="email"
+          autoComplete="email"
           placeholder="compras@proveedor.com"
           maxLength={254}
           icon={<EnvelopeSimple aria-hidden="true" className="size-4" />}
           showCount
-          helper={
-            form?.email.trim() && !isSupplierEmail(form.email)
-              ? 'Introduce un correo válido para habilitar solicitudes por email.'
-              : 'Opcional. Se usará para preparar un borrador de correo.'
-          }
+          helper="Opcional. Se usará para preparar un borrador de correo."
+          error={showErrors ? emailError : undefined}
           value={form?.email ?? ''}
           onChange={(email) => setForm((old) => (old ? { ...old, email } : old))}
         />
         <TextField
           label="Teléfono"
+          name="supplier-phone"
           placeholder="Ej. +34 600 000 000"
           maxLength={formLimits.phone}
           icon={<Phone aria-hidden="true" className="size-4" />}
-          helper={
-            form?.phone.trim() && !isValidContactPhone(form.phone)
-              ? 'Escribe de 9 a 15 dígitos; se permiten prefijo +, espacios, paréntesis y guiones, pero no letras.'
-              : 'Opcional. Si el número es válido, podrás llamar desde aquí.'
-          }
+          helper="Opcional. Si el número es válido, podrás llamar desde aquí."
+          error={showErrors ? phoneError : undefined}
           value={form?.phone ?? ''}
           onChange={(phone) => setForm((old) => (old ? { ...old, phone } : old))}
         />

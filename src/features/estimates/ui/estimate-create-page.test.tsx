@@ -2,10 +2,13 @@ import type { FormEvent, ReactElement } from 'react'
 import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as NewEstimate from '../domain/new-estimate'
+
 const mocks = vi.hoisted(() => ({
   synchronize: vi.fn(),
   submit: vi.fn(),
   navigate: vi.fn(),
+  issues: vi.fn(),
   blocker: vi.fn(),
   setters: [] as ReturnType<typeof vi.fn>[],
 }))
@@ -39,6 +42,10 @@ vi.mock('@/shared/store/store', () => ({
   }),
 }))
 vi.mock('../application/estimate-actions', () => ({ submitEstimateDraft: mocks.submit }))
+vi.mock('../domain/new-estimate', async (original) => ({
+  ...(await original<typeof NewEstimate>()),
+  newEstimateIssues: mocks.issues,
+}))
 vi.mock('./estimate-editor-page', () => ({ EstimateEditorPage: () => null }))
 vi.mock('./estimate-draft-context', () => ({ EstimateDraftProvider: () => null }))
 
@@ -67,6 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.setters = []
   mocks.synchronize.mockResolvedValue(undefined)
+  mocks.issues.mockReturnValue({})
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('HTMLElement', class {})
   vi.stubGlobal('window', { confirm: vi.fn(() => false) })
@@ -191,5 +199,14 @@ describe('creation synchronization', () => {
     page.submit()
     await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce())
     expect(mocks.submit).toHaveBeenCalledOnce()
+  })
+
+  it('marks the fields with problems and does not save an invalid draft', () => {
+    mocks.issues.mockReturnValue({ client: 'Selecciona un cliente.' })
+    vi.stubGlobal('requestAnimationFrame', vi.fn())
+    form().submit()
+    expect(mocks.setters[5]).toHaveBeenLastCalledWith(true)
+    expect(mocks.synchronize).not.toHaveBeenCalled()
+    expect(mocks.submit).not.toHaveBeenCalled()
   })
 })

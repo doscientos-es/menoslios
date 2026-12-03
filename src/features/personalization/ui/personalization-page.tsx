@@ -158,7 +158,9 @@ function PersonalizationContent({ tenant, isAdmin }: { tenant: Tenant; isAdmin: 
       className={
         tab === 'listas' || tab === 'interfaz'
           ? 'max-w-4xl space-y-6'
-          : 'personalization-preview-page'
+          : tab === 'documentos'
+            ? 'personalization-preview-page personalization-preview-page--flow'
+            : 'personalization-preview-page'
       }
     >
       <WorkspacePageHeading title="Personalizar" />

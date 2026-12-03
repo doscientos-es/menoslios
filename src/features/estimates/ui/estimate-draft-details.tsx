@@ -9,7 +9,12 @@ import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextField } from '@/shared/ui/form'
 
 import { estimatePurposePatch } from '../domain/new-estimate'
-import { useEstimateDraft, usePatchEstimate } from './estimate-draft-context'
+import {
+  estimateFieldAnchor,
+  useEstimateDraft,
+  useEstimateFieldError,
+  usePatchEstimate,
+} from './estimate-draft-context'
 
 export function EstimateDraftDetails({
   estimate,
@@ -24,6 +29,9 @@ export function EstimateDraftDetails({
   const [titleEdit, setTitleEdit] = useState<string | null>(null)
   const [creatingClient, setCreatingClient] = useState(false)
   const titleDraft = titleEdit ?? estimate.title
+  const titleError = useEstimateFieldError('title')
+  const clientError = useEstimateFieldError('client')
+  const validUntilError = useEstimateFieldError('validUntil')
 
   return (
     <>
@@ -32,29 +40,35 @@ export function EstimateDraftDetails({
           <CardTitle>Datos generales</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 @min-[44rem]:grid-cols-4">
-          <TextField
-            label="Título del servicio o acuerdo"
-            minLength={1}
-            maxLength={formLimits.estimateTitle}
-            required
-            showCount
-            className="sm:col-span-2"
-            placeholder="Ej. Limpieza de oficinas"
-            icon={fieldIcons.file}
-            value={titleDraft}
-            onChange={(title) =>
-              creation ? patchEstimate(estimate.id, { title }) : setTitleEdit(title)
-            }
-            onBlur={() => {
-              if (creation) return
-              const title = titleDraft.trim()
-              setTitleEdit(null)
-              if (title.length >= 1 && title.length <= formLimits.estimateTitle) {
-                patchEstimate(estimate.id, { title })
+          <div {...estimateFieldAnchor('title')} className="contents">
+            <TextField
+              label="Título del servicio o acuerdo"
+              minLength={1}
+              maxLength={formLimits.estimateTitle}
+              required
+              showCount
+              className="sm:col-span-2"
+              placeholder="Ej. Limpieza de oficinas"
+              icon={fieldIcons.file}
+              value={titleDraft}
+              onChange={(title) =>
+                creation ? patchEstimate(estimate.id, { title }) : setTitleEdit(title)
               }
-            }}
-          />
-          <div className="flex min-w-0 flex-col gap-1.5 @min-[44rem]:col-span-2">
+              onBlur={() => {
+                if (creation) return
+                const title = titleDraft.trim()
+                setTitleEdit(null)
+                if (title.length >= 1 && title.length <= formLimits.estimateTitle) {
+                  patchEstimate(estimate.id, { title })
+                }
+              }}
+              error={titleError}
+            />
+          </div>
+          <div
+            {...estimateFieldAnchor('client')}
+            className="flex min-w-0 flex-col gap-1.5 @min-[44rem]:col-span-2"
+          >
             <SelectField
               label="Cliente"
               value={estimate.clientId}
@@ -65,6 +79,7 @@ export function EstimateDraftDetails({
                   .map(({ id, name }) => ({ value: id, label: name })),
               ]}
               onChange={(clientId) => patchEstimate(estimate.id, { clientId })}
+              error={clientError}
             />
             {can(session?.role, 'clients:write') ? (
               <button
@@ -76,14 +91,17 @@ export function EstimateDraftDetails({
               </button>
             ) : null}
           </div>
-          <TextField
-            label="Válido hasta"
-            type="date"
-            placeholder="dd/mm/aaaa"
-            helper="Pasada esta fecha el presupuesto caduca."
-            value={estimate.validUntil}
-            onChange={(validUntil) => patchEstimate(estimate.id, { validUntil })}
-          />
+          <div {...estimateFieldAnchor('validUntil')} className="contents">
+            <TextField
+              label="Válido hasta"
+              type="date"
+              placeholder="dd/mm/aaaa"
+              helper="Pasada esta fecha el presupuesto caduca."
+              value={estimate.validUntil}
+              onChange={(validUntil) => patchEstimate(estimate.id, { validUntil })}
+              error={validUntilError}
+            />
+          </div>
           <SelectField
             label="Tipo de presupuesto"
             value={estimate.conversionDestination ?? 'work'}

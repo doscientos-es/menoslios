@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import {
   contractBillingLabels,
@@ -17,7 +17,11 @@ import {
   sectionPriceTotal,
   type PriceSection,
 } from '../domain/estimate-section-price'
-import { usePatchEstimate } from './estimate-draft-context'
+import {
+  estimateFieldAnchor,
+  useEstimateFieldError,
+  usePatchEstimate,
+} from './estimate-draft-context'
 import { EstimatePriceNarrative } from './estimate-price-narrative'
 import { PriceInput } from './price-input'
 
@@ -30,26 +34,37 @@ export function EstimateSectionPriceEditor({
 }) {
   const patchEstimate = usePatchEstimate()
   const [error, setError] = useState<string | null>(null)
+  const priceError = useEstimateFieldError('price')
+  const priceErrorId = useId()
   const frequency = estimatePriceFrequency(estimate)
   const breakdown = sectionPriceBreakdown(estimate, section)
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <FormField label="Precio con impuestos incluidos (€)">
-          <PriceInput
-            label="Precio con impuestos incluidos"
-            cents={sectionPriceBeforeDiscount(estimate, section)}
-            onCommit={(cents) => {
-              const result = changeSectionPrice(estimate, section, cents, newId)
-              if (!result.ok) {
-                setError(result.error)
-                return
-              }
-              setError(null)
-              patchEstimate(estimate.id, result.patch)
-            }}
-          />
-        </FormField>
+        <div {...estimateFieldAnchor('price')}>
+          <FormField label="Precio con impuestos incluidos (€)">
+            <PriceInput
+              label="Precio con impuestos incluidos"
+              invalid={Boolean(priceError)}
+              describedBy={priceError ? priceErrorId : undefined}
+              cents={sectionPriceBeforeDiscount(estimate, section)}
+              onCommit={(cents) => {
+                const result = changeSectionPrice(estimate, section, cents, newId)
+                if (!result.ok) {
+                  setError(result.error)
+                  return
+                }
+                setError(null)
+                patchEstimate(estimate.id, result.patch)
+              }}
+            />
+            {priceError ? (
+              <span id={priceErrorId} role="alert" className="text-destructive mt-1 block text-xs">
+                {priceError}
+              </span>
+            ) : null}
+          </FormField>
+        </div>
         {estimate.conversionDestination === 'contract' ? (
           <SelectField
             label="Periodicidad del precio"

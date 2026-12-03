@@ -50,6 +50,12 @@
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
+.event-calendar__month-day:has([data-calendar-day-select]) {
+  cursor: pointer;
+}
+.event-calendar__month-day:has([data-calendar-day-select]):hover {
+  background: color-mix(in srgb, var(--muted) 50%, var(--background));
+}
 .event-calendar__month-day[data-outside='true'] {
   background: var(--muted);
 }

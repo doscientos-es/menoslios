@@ -12,16 +12,23 @@ export function PriceInput({
   onCommit,
   label,
   className,
+  invalid = false,
+  describedBy,
 }: {
   cents: number
   onCommit: (cents: number) => void
   label: string
   className?: string
+  /** Marks the field in red after a failed submit. */
+  invalid?: boolean
+  describedBy?: string | undefined
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <Input
       aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       maxLength={18}
       inputMode="decimal"
       className={`text-right tabular-nums ${className ?? ''}`}
