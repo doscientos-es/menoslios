@@ -78,8 +78,7 @@ type AiChatProviderProps = {
   tenantId: string
   userId: string
   onCreateClient: (proposal: ClientProposal, proposalId: string) => void
-  onClientProgress: (progress: ClientProgress) => void
-  completedClientProposalId: string | null
+  completedClientProposal: { id: string; clientId: string } | null
   blockingDialogOpen?: boolean
 }
 
@@ -97,8 +96,7 @@ function ScopedAiChatProvider({
   tenantId,
   userId,
   onCreateClient,
-  onClientProgress,
-  completedClientProposalId,
+  completedClientProposal,
   blockingDialogOpen = false,
 }: AiChatProviderProps) {
   const access = useAiAccess(tenantId, userId)
@@ -235,8 +233,7 @@ function ScopedAiChatProvider({
                 tenantId={tenantId}
                 userId={userId}
                 onCreateClient={onCreateClient}
-                onClientProgress={onClientProgress}
-                completedClientProposalId={completedClientProposalId}
+                completedClientProposal={completedClientProposal}
                 target={estimate}
               />
             </Suspense>

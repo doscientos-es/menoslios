@@ -21,6 +21,14 @@ export function newIncidentReference(diagnostic: IncidentDiagnostic) {
   return reference
 }
 
+/** Tags a failing response so the user and the platform inbox share one reference. */
+export function tagIncident(
+  response: { setHeader(name: string, value: string): unknown },
+  diagnostic: IncidentDiagnostic,
+) {
+  response.setHeader(incidentReferenceHeader, newIncidentReference(diagnostic))
+}
+
 export function incidentDiagnostic(reference: string | null, area: string) {
   if (!reference) return undefined
   const diagnostic = diagnostics.get(reference)

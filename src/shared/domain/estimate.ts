@@ -24,6 +24,20 @@ export function clampPercent(value: number): number {
   return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0
 }
 
+const wholeUnits = new Set(['ud', 'uds', 'unidad', 'unidades'])
+
+/** Units counted in whole pieces never take decimals; every other unit takes at most two. */
+export function quantityDecimals(unit: string): 0 | 2 {
+  return wholeUnits.has(unit.trim().toLowerCase()) ? 0 : 2
+}
+
+/** Clamp to the allowed range and round to the decimals this unit accepts. */
+export function normalizeQuantity(quantity: number, unit: string, max: number): number {
+  const factor = 10 ** quantityDecimals(unit)
+  const bounded = Math.min(max, Math.max(0, Number.isFinite(quantity) ? quantity : 0))
+  return Math.round(bounded * factor) / factor
+}
+
 /** Line amount after its own percentage discount. */
 export function lineNetCents(line: EstimateLine): Cents {
   const gross = lineTotal(line.quantity, line.unitPriceCents)

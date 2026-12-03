@@ -232,7 +232,7 @@ export function PublicPricing({ viewer }: { viewer: 'guest' | 'admin' | 'worker'
                           {moduleName(addon.code)}
                           <span className="flow-muted block text-xs font-normal">
                             {addon.code === 'ai'
-                              ? '1 licencia para una persona administradora'
+                              ? '1 licencia de Lía para una persona administradora. Incluye la conexión con ChatGPT.'
                               : 'Por empresa'}
                           </span>
                         </span>

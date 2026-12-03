@@ -68,7 +68,7 @@ export function VacationManagementPage({
   const [calendarProposal, setCalendarProposal] = useState<AbsenceCalendarProposal | undefined>(
     undefined,
   )
-  const [tab, setTab] = useState<'calendar' | 'pending'>('calendar')
+  const [tab, setTab] = useState<'calendar' | 'pending'>(embedded ? 'pending' : 'calendar')
   const requests = useQuery({
     queryKey: requestQueryKey(tenantId),
     enabled: Boolean(tenantId),
@@ -173,8 +173,8 @@ export function VacationManagementPage({
       ) : null}
       <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(key as 'calendar' | 'pending')}>
         <TabsList aria-label="Secciones de ausencias" className="w-full sm:w-fit">
-          <TabsTrigger id="calendar">Calendario</TabsTrigger>
-          <TabsTrigger id="pending">Pendientes</TabsTrigger>
+          <TabsTrigger id="pending">Solicitudes</TabsTrigger>
+          <TabsTrigger id="calendar">Vista mensual</TabsTrigger>
         </TabsList>
         <TabsContent id="calendar" shouldForceMount className="mt-4 data-[inert]:hidden">
           {requests.isSuccess ? (

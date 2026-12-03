@@ -6,6 +6,7 @@ import {
   defaultMilestones,
   formatEstimateNumber,
   milestoneAmounts,
+  normalizeQuantity,
   paymentMilestonesError,
 } from './estimate'
 import { parseEuros } from './money'
@@ -117,6 +118,15 @@ describe('paymentMilestonesError', () => {
         ],
       }),
     ).toContain('céntimos')
+  })
+})
+
+describe('normalizeQuantity', () => {
+  it('uses whole numbers for units and at most two decimals for the rest', () => {
+    expect(normalizeQuantity(2.6, 'ud', 100)).toBe(3)
+    expect(normalizeQuantity(2.567, 'h', 100)).toBe(2.57)
+    expect(normalizeQuantity(500, 'm', 100)).toBe(100)
+    expect(normalizeQuantity(Number.NaN, 'kg', 100)).toBe(0)
   })
 })
 

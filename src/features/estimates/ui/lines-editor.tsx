@@ -13,7 +13,12 @@ import {
 import { ArrowDown, ArrowUp, Copy, DotsThree, Trash } from '@phosphor-icons/react'
 import { useId, useState } from 'react'
 
-import { clampPercent, lineNetCents } from '@/shared/domain/estimate'
+import {
+  clampPercent,
+  lineNetCents,
+  normalizeQuantity,
+  quantityDecimals,
+} from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros, lineTotal, parseOptionalUnitPrice } from '@/shared/domain/money'
 import type { CatalogItem, Estimate, EstimateLine } from '@/shared/domain/types'
@@ -221,21 +226,19 @@ export function LinesEditor({
                   <Input
                     aria-label="Cantidad"
                     type="number"
-                    inputMode="decimal"
+                    inputMode={quantityDecimals(line.unit) ? 'decimal' : 'numeric'}
                     min={0}
                     max={formLimits.quantity}
-                    step="0.001"
+                    step={quantityDecimals(line.unit) ? '0.01' : '1'}
                     className="h-8 min-h-11 min-w-0 px-2 text-right tabular-nums md:min-h-8"
                     value={line.quantity}
                     onChange={(event) =>
                       updateLine(line.id, {
-                        quantity:
-                          Math.round(
-                            Math.min(
-                              formLimits.quantity,
-                              Math.max(0, Number(event.target.value) || 0),
-                            ) * 1000,
-                          ) / 1000,
+                        quantity: normalizeQuantity(
+                          Number(event.target.value),
+                          line.unit,
+                          formLimits.quantity,
+                        ),
                       })
                     }
                   />
@@ -250,7 +253,12 @@ export function LinesEditor({
                     searchable={false}
                     className="estimate-line__unit min-w-0"
                     controlClassName="max-md:min-h-11"
-                    onChange={(unit) => updateLine(line.id, { unit })}
+                    onChange={(unit) =>
+                      updateLine(line.id, {
+                        unit,
+                        quantity: normalizeQuantity(line.quantity, unit, formLimits.quantity),
+                      })
+                    }
                   />
                 </div>
                 <div className="min-w-0">

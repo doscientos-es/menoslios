@@ -15,6 +15,10 @@ type ProposalReview = {
   client?: string
   onOpen?: (() => void) | undefined
   savedId?: string
+  /** Quick actions on a draft Lía already saved; the draft is never sent automatically. */
+  onUndo?: (() => void) | undefined
+  onReviewSend?: (() => void) | undefined
+  undone?: boolean
 }
 
 /** A suggestion is never applied until the user explicitly confirms it. */
@@ -47,15 +51,39 @@ export function EstimateSuggestionPreview({
     !Number.isSafeInteger(subtotal) || priced.some(({ amount }) => !Number.isSafeInteger(amount))
   const partial = priced.length !== items.length
   const showNote = !isRoutineEstimateProposalText(suggestion.message)
-  const action = review?.savedId ? (
-    <Link
-      to="/presupuestos/$estimateId"
-      params={{ estimateId: review.savedId }}
-      className="text-primary focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline focus-visible:ring-2 focus-visible:outline-none"
-      onClick={review.onOpen}
-    >
-      Abrir borrador guardado <ArrowRight aria-hidden="true" size={16} />
-    </Link>
+  const action = review?.undone ? (
+    <output className="text-muted-foreground block text-sm">Borrador deshecho.</output>
+  ) : review?.savedId ? (
+    <div className="space-y-2">
+      <output className="text-primary block text-xs">
+        Guardado como borrador. No se ha enviado.
+      </output>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          to="/presupuestos/$estimateId"
+          params={{ estimateId: review.savedId }}
+          className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+          onClick={review.onOpen}
+        >
+          Abrir <ArrowRight aria-hidden="true" size={16} />
+        </Link>
+        {review.onReviewSend ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onPress={review.onReviewSend}
+          >
+            Revisar envío
+          </Button>
+        ) : null}
+        {review.onUndo ? (
+          <Button type="button" variant="ghost" className="min-h-11" onPress={review.onUndo}>
+            Deshacer
+          </Button>
+        ) : null}
+      </div>
+    </div>
   ) : review?.onOpen ? (
     <Button type="button" onPress={review.onOpen} className="min-h-11 w-full">
       Revisar borrador <ArrowRight aria-hidden="true" size={16} />

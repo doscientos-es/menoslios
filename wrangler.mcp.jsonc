@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "menoslios-mcp",
+  "main": "server/mcp/worker.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false,
+  },
+  // Sentinel permits dry-run/local tests only. Set the real ID in the deployment config.
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "660ac45aebf64f4789ec6293d110f66b",
+    },
+  ],
+  "ratelimits": [
+    {
+      "name": "MCP_RATE_LIMITER",
+      "namespace_id": "25431",
+      "simple": {
+        "limit": 75,
+        "period": 60,
+      },
+    },
+  ],
+  "vars": {
+    "MCP_ENABLED": "true",
+    "MCP_SUPABASE_URL": "https://vqyicgarlksirpzrngut.supabase.co",
+    "MCP_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ZdQk_x87ym6T-cpB-_eX0A_C_68clps",
+  },
+  "routes": [{ "pattern": "mcp.menoslios.com", "custom_domain": true }],
+}

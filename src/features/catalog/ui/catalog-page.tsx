@@ -17,10 +17,10 @@ import {
 import { UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { supplierCatalogSources, useAiAccess, type SupplierCatalogSource } from '@/features/ai'
-import { useSession } from '@/features/auth'
+import { can, useSession } from '@/features/auth'
 import { useModuleEnabled } from '@/features/product-modules'
 import { formLimits } from '@/shared/domain/form-limits'
 import { centsToInput, formatEuros, parseOptionalUnitPrice } from '@/shared/domain/money'
@@ -30,23 +30,27 @@ import { fieldIcons } from '@/shared/ui/field-icons'
 import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
-import { ImportDialog } from '@/shared/ui/import-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
 import { RowActions, TableRowActions } from '@/shared/ui/table-row-actions'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
-import { saveCatalogItem, saveCatalogItems } from '../application/catalog-actions'
-import {
-  catalogImportSchema,
-  catalogKeys,
-  prepareCatalogImports,
-  type CatalogInput,
-} from '../application/catalog-import'
+import { readCatalogAttributes, saveCatalogItem } from '../application/catalog-actions'
 import { listInventory } from '../application/inventory-actions'
+import {
+  displayCatalogAttribute,
+  parseCatalogAttribute,
+  type CatalogAttribute,
+} from '../domain/catalog-attributes'
 import { findCatalogItems } from '../domain/catalog-filter'
-import { catalogReferenceError } from '../domain/catalog-reference'
+import {
+  allocateCatalogReference,
+  catalogReferenceError,
+  catalogReferenceKey,
+} from '../domain/catalog-reference'
+import { CatalogAttributesDialog } from './catalog-attributes-dialog'
+import { CatalogMappedImportDialog } from './catalog-mapped-import-dialog'
 import { InventoryDialog } from './inventory-dialog'
 import { MaterialShortages } from './material-shortages'
 import { SupplierCatalogImportDialog } from './supplier-catalog-import-dialog'
@@ -68,20 +72,41 @@ const empty = {
   price: '',
 }
 
+const noAttributes: CatalogAttribute[] = []
+
 export function CatalogPage() {
+  const { tenant } = useTenantData()
+  const session = useSession()
+  return <CompanyCatalog key={`${tenant.id}:${session?.userId ?? ''}`} />
+}
+
+function CompanyCatalog() {
   const { catalog, tenant } = useTenantData()
   const session = useSession()
+  const attributesQuery = useQuery({
+    queryKey: ['catalog-attributes', tenant.id, session?.userId],
+    queryFn: () => readCatalogAttributes(tenant.id),
+    enabled: Boolean(session?.userId),
+  })
+  const attributes = attributesQuery.data ?? noAttributes
+  const [attributesOpen, setAttributesOpen] = useState(false)
+  const [attributeInputs, setAttributeInputs] = useState<Record<string, string>>({})
   const supplierImportAccess = useAiAccess(
     tenant.id,
     session?.role === 'admin' ? session.userId : undefined,
   )
   const procurement = useModuleEnabled(tenant.id, 'procurement')
-  const columns = useTableColumns('catalogo', [
+  const columns = useTableColumns(`catalogo:${tenant.id}:${session?.userId ?? ''}`, [
     { id: 'sku', label: 'Ref.' },
     { id: 'name', label: 'Artículo', required: true },
     { id: 'kind', label: 'Tipo' },
     { id: 'stock', label: 'Stock', available: procurement },
     { id: 'price', label: 'Precio', headClassName: 'text-right' },
+    ...attributes.map((attribute) => ({
+      id: attribute.id,
+      label: attribute.label,
+      defaultHidden: true,
+    })),
   ])
   const inventory = useQuery({
     queryKey: ['inventory', tenant.id],
@@ -113,33 +138,45 @@ export function CatalogPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [supplierImport, setSupplierImport] = useState<SupplierCatalogSource | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingSnapshot, setEditingSnapshot] = useState<CatalogItem | null>(null)
+  const editingId = editingSnapshot?.id ?? null
   const [form, setForm] = useState(empty)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [showErrors, setShowErrors] = useState(false)
   const saveRunning = useRef(false)
-  const pendingImport = useRef<{
-    tenantId: string
-    values: CatalogInput[]
-    items: CatalogItem[]
-  } | null>(null)
   const price = parseOptionalUnitPrice(form.price, Math.round(formLimits.monetaryAmount * 100))
   const editing = catalog.find((item) => item.id === editingId)
-  const referenceError = catalogReferenceError(form.sku, catalog, editing)
-  const referenceRequired = !editing || !!editing.sku.trim()
+    const referenceError =
+    form.sku.trim() || editing?.sku?.trim()
+      ? catalogReferenceError(form.sku, catalog, editing)
+      : null
   const nameError = !form.name.trim()
     ? 'Escribe un nombre para el artículo.'
     : form.name.trim().length > formLimits.catalogName
       ? `Máximo ${formLimits.catalogName} caracteres.`
       : undefined
-  const skuError =
-    referenceRequired && !form.sku.trim()
-      ? 'Indica una referencia.'
-      : (referenceError ?? undefined)
+  const skuError = referenceError ?? undefined
   const priceError = price.ok ? undefined : 'Introduce un importe válido en euros.'
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
   const [stockItem, setStockItem] = useState<CatalogItem | null>(null)
+
+  useEffect(() => {
+    if (search.nuevo !== 'material') return
+    if (can(session?.role, 'catalog:write')) {
+      setSaveError('')
+      setForm(empty)
+      setEditingSnapshot(null)
+      setDialogOpen(true)
+    }
+    void navigate({
+      search: (current) => ({
+        ...(current.q ? { q: current.q } : {}),
+        ...(current.precio ? { precio: current.precio } : {}),
+      }),
+      replace: true,
+    })
+  }, [navigate, search.nuevo, session?.role])
 
   const [categoryFilter, setCategoryFilter] = useState('all')
   const categories = [...new Set(catalog.map((item) => item.category).filter(Boolean))].sort()
@@ -174,14 +211,16 @@ export function CatalogPage() {
     setShowErrors(false)
     setDialogOpen(false)
     setForm(empty)
-    setEditingId(null)
+    setAttributeInputs({})
+    setEditingSnapshot(null)
   }
 
   function create() {
     setSaveError('')
     setShowErrors(false)
     setForm(empty)
-    setEditingId(null)
+    setAttributeInputs({})
+    setEditingSnapshot(null)
     setDialogOpen(true)
   }
 
@@ -210,9 +249,29 @@ export function CatalogPage() {
       !price.ok
     )
       return
-
+    const customAttributes = { ...editingSnapshot?.customAttributes }
+    for (const attribute of attributes) {
+      try {
+        const value = parseCatalogAttribute(attributeInputs[attribute.id] ?? '', attribute.type)
+        if (value === undefined) delete customAttributes[attribute.id]
+        else customAttributes[attribute.id] = value
+      } catch (error) {
+        setSaveError(
+          `${attribute.label}: ${error instanceof Error ? error.message : 'Valor inválido.'}`,
+        )
+        return
+      }
+    }
     const values = {
-      sku: editing?.sku === form.sku ? editing.sku : form.sku.trim(),
+      sku:
+        editing?.sku === form.sku
+          ? editing.sku
+          : form.sku.trim() ||
+            allocateCatalogReference(new Set(catalog.map(({ sku }) => catalogReferenceKey(sku)))),
+      ...(attributes.length ? { customAttributes } : {}),
+      ...(editingSnapshot?.catalogRevision
+        ? { catalogRevision: editingSnapshot.catalogRevision }
+        : {}),
       name: form.name.trim(),
       kind: form.kind,
       category: form.category.trim(),
@@ -225,7 +284,7 @@ export function CatalogPage() {
     try {
       await saveCatalogItem(
         { id: editingId ?? newId(), tenantId: tenant.id, ...values },
-        editing?.sku,
+        editingSnapshot?.sku,
       )
       reset()
     } catch (error) {
@@ -236,23 +295,19 @@ export function CatalogPage() {
     }
   }
 
-  async function importCatalog(values: CatalogInput[]) {
-    if (pendingImport.current?.values !== values || pendingImport.current.tenantId !== tenant.id) {
-      pendingImport.current = {
-        tenantId: tenant.id,
-        values,
-        items: prepareCatalogImports(values, catalog, tenant.id, newId),
-      }
-    }
-    await saveCatalogItems(tenant.id, pendingImport.current.items, true)
-    pendingImport.current = null
-  }
-
   function edit(item: CatalogItem) {
     setSaveError('')
     setShowErrors(false)
     setDialogOpen(true)
-    setEditingId(item.id)
+    setEditingSnapshot(item)
+    setAttributeInputs(
+      Object.fromEntries(
+        Object.entries(item.customAttributes ?? {}).map(([id, value]) => [
+          id,
+          displayCatalogAttribute(value),
+        ]),
+      ),
+    )
     setForm({
       sku: item.sku,
       name: item.name,
@@ -294,6 +349,11 @@ export function CatalogPage() {
                 <UploadSimple aria-hidden="true" className="size-4" />
               </IconButton>
             )}
+            {session?.role === 'admin' && !attributesQuery.isError ? (
+              <Button variant="outline" onPress={() => setAttributesOpen(true)}>
+                Atributos
+              </Button>
+            ) : null}
             <Button onPress={create}>Nuevo artículo</Button>
           </>
         }
@@ -312,16 +372,31 @@ export function CatalogPage() {
         </>
       ) : null}
 
-      <ImportDialog
-        open={importOpen}
-        onClose={() => {
-          pendingImport.current = null
-          setImportOpen(false)
-        }}
-        schema={catalogImportSchema}
-        existingKeys={catalogKeys(catalog)}
-        onImport={importCatalog}
-      />
+      {attributesQuery.isError ? (
+        <output className="text-muted-foreground block text-sm">
+          No se pudieron cargar los atributos.{' '}
+          <Button size="sm" variant="ghost" onPress={() => void attributesQuery.refetch()}>
+            Reintentar
+          </Button>
+        </output>
+      ) : null}
+      {attributesOpen ? (
+        <CatalogAttributesDialog
+          attributes={attributes}
+          tenantId={tenant.id}
+          onAdded={() => attributesQuery.refetch()}
+          onClose={() => setAttributesOpen(false)}
+        />
+      ) : null}
+      {importOpen ? (
+        <CatalogMappedImportDialog
+          tenantId={tenant.id}
+          userId={session?.userId ?? ''}
+          catalog={catalog}
+          attributes={attributes}
+          onClose={() => setImportOpen(false)}
+        />
+      ) : null}
       {supplierImport && supplierImportAccess.data ? (
         <SupplierCatalogImportDialog
           key={`${tenant.id}:${supplierImport}`}
@@ -355,17 +430,18 @@ export function CatalogPage() {
           onChange={(v) => set('name', v)}
           error={showErrors ? nameError : undefined}
         />
-        <TextField
+                <TextField
           label="Referencia"
           name="catalog-sku"
-          required={referenceRequired}
           maxLength={formLimits.sku}
           placeholder="MAT-001"
           icon={fieldIcons.hash}
           helper={
             editing && !editing.sku.trim()
               ? 'Este artículo aún no tiene referencia. Puedes asignarla ahora.'
-              : 'Tu código interno, único en esta empresa.'
+              : editing
+                ? 'Tu código interno, único en esta empresa.'
+                : 'Si la dejas vacía, se genera al guardar.'
           }
           value={form.sku}
           onChange={(v) => set('sku', v)}
@@ -405,6 +481,47 @@ export function CatalogPage() {
           onChange={(v) => set('price', v)}
           error={priceError}
         />
+        {attributes.length > 0 ? (
+          <fieldset className="border-border grid gap-3 border-t pt-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="pr-2 text-sm font-medium">Atributos</legend>
+            {attributes.map((attribute) => {
+              const onChange = (value: string) => {
+                setAttributeInputs((previous) => ({ ...previous, [attribute.id]: value }))
+                setSaveError('')
+              }
+              return attribute.type === 'boolean' ? (
+                <SelectField
+                  key={attribute.id}
+                  label={attribute.label}
+                  value={attributeInputs[attribute.id] ?? ''}
+                  options={[
+                    { value: '', label: 'Sin indicar' },
+                    { value: 'Sí', label: 'Sí' },
+                    { value: 'No', label: 'No' },
+                  ]}
+                  onChange={onChange}
+                />
+              ) : (
+                <TextField
+                  key={attribute.id}
+                  label={attribute.label}
+                  value={attributeInputs[attribute.id] ?? ''}
+                  placeholder={attribute.type === 'url' ? 'https://…' : ''}
+                  maxLength={
+                    attribute.type === 'text'
+                      ? 500
+                      : attribute.type === 'url'
+                        ? 2048
+                        : attribute.type === 'number'
+                          ? 32
+                          : 3660
+                  }
+                  onChange={onChange}
+                />
+              )
+            })}
+          </fieldset>
+        ) : null}
         {saveError ? (
           <p role="alert" className="text-destructive text-sm sm:col-span-2">
             {saveError}
@@ -550,6 +667,14 @@ export function CatalogPage() {
                   <TableColumnsCells
                     columns={columns}
                     cells={{
+                      ...Object.fromEntries(
+                        attributes.map((attribute) => [
+                          attribute.id,
+                          <TableCell key={attribute.id} className="max-w-60 break-words">
+                            <CatalogAttributeCell item={item} attribute={attribute} />
+                          </TableCell>,
+                        ]),
+                      ),
                       sku: <TableCell className="text-muted-foreground">{item.sku}</TableCell>,
                       name: (
                         <TableCell className="font-medium">
@@ -630,4 +755,21 @@ export function CatalogPage() {
       />
     </div>
   )
+}
+
+function CatalogAttributeCell({
+  item,
+  attribute,
+}: {
+  item: CatalogItem
+  attribute: CatalogAttribute
+}) {
+  const value = displayCatalogAttribute(item.customAttributes?.[attribute.id])
+  if (attribute.type === 'url' && /^https?:\/\//i.test(value))
+    return (
+      <a className="text-primary underline" href={value} rel="noreferrer" target="_blank">
+        Abrir enlace
+      </a>
+    )
+  return value || '–'
 }

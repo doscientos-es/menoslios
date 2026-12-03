@@ -17,6 +17,7 @@ import { Route as BienvenidaRouteImport } from './routes/bienvenida'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as CitaRouteImport } from './routes/cita'
 import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as ConexionChatgptRouteImport } from './routes/conexion-chatgpt'
 import { Route as ConfirmarRouteImport } from './routes/confirmar'
 import { Route as ContabilidadRouteImport } from './routes/contabilidad'
 import { Route as ContratosRouteImport } from './routes/contratos'
@@ -33,6 +34,7 @@ import { Route as PreciosRouteImport } from './routes/precios'
 import { Route as ProveedoresRouteImport } from './routes/proveedores'
 import { Route as RecuperarRouteImport } from './routes/recuperar'
 import { Route as RegistroRouteImport } from './routes/registro'
+import { Route as RevisionParteRouteImport } from './routes/revision-parte'
 import { Route as SuperadminRouteImport } from './routes/superadmin'
 import { Route as TrabajadoresRouteImport } from './routes/trabajadores'
 import { Route as TrabajosRouteImport } from './routes/trabajos'
@@ -91,6 +93,11 @@ const CitaRoute = CitaRouteImport.update({
 const ClientesRoute = ClientesRouteImport.update({
   id: '/clientes',
   path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConexionChatgptRoute = ConexionChatgptRouteImport.update({
+  id: '/conexion-chatgpt',
+  path: '/conexion-chatgpt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfirmarRoute = ConfirmarRouteImport.update({
@@ -171,6 +178,11 @@ const RecuperarRoute = RecuperarRouteImport.update({
 const RegistroRoute = RegistroRouteImport.update({
   id: '/registro',
   path: '/registro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevisionParteRoute = RevisionParteRouteImport.update({
+  id: '/revision-parte',
+  path: '/revision-parte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SuperadminRoute = SuperadminRouteImport.update({
@@ -278,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/clientes': typeof ClientesRouteWithChildren
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/confirmar': typeof ConfirmarRoute
   '/contabilidad': typeof ContabilidadRoute
   '/contratos': typeof ContratosRouteWithChildren
@@ -294,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/proveedores': typeof ProveedoresRoute
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
+  '/revision-parte': typeof RevisionParteRoute
   '/superadmin': typeof SuperadminRoute
   '/trabajadores': typeof TrabajadoresRoute
   '/trabajos': typeof TrabajosRouteWithChildren
@@ -322,6 +336,7 @@ export interface FileRoutesByTo {
   '/bienvenida': typeof BienvenidaRoute
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/confirmar': typeof ConfirmarRoute
   '/contabilidad': typeof ContabilidadRoute
   '/entrar': typeof EntrarRoute
@@ -336,6 +351,7 @@ export interface FileRoutesByTo {
   '/proveedores': typeof ProveedoresRoute
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
+  '/revision-parte': typeof RevisionParteRoute
   '/superadmin': typeof SuperadminRoute
   '/trabajadores': typeof TrabajadoresRoute
   '/vacaciones': typeof VacacionesRoute
@@ -365,6 +381,7 @@ export interface FileRoutesById {
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/clientes': typeof ClientesRouteWithChildren
+  '/conexion-chatgpt': typeof ConexionChatgptRoute
   '/confirmar': typeof ConfirmarRoute
   '/contabilidad': typeof ContabilidadRoute
   '/contratos': typeof ContratosRouteWithChildren
@@ -381,6 +398,7 @@ export interface FileRoutesById {
   '/proveedores': typeof ProveedoresRoute
   '/recuperar': typeof RecuperarRoute
   '/registro': typeof RegistroRoute
+  '/revision-parte': typeof RevisionParteRoute
   '/superadmin': typeof SuperadminRoute
   '/trabajadores': typeof TrabajadoresRoute
   '/trabajos': typeof TrabajosRouteWithChildren
@@ -412,6 +430,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/cita'
     | '/clientes'
+    | '/conexion-chatgpt'
     | '/confirmar'
     | '/contabilidad'
     | '/contratos'
@@ -428,6 +447,7 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/recuperar'
     | '/registro'
+    | '/revision-parte'
     | '/superadmin'
     | '/trabajadores'
     | '/trabajos'
@@ -456,6 +476,7 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/catalogo'
     | '/cita'
+    | '/conexion-chatgpt'
     | '/confirmar'
     | '/contabilidad'
     | '/entrar'
@@ -470,6 +491,7 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/recuperar'
     | '/registro'
+    | '/revision-parte'
     | '/superadmin'
     | '/trabajadores'
     | '/vacaciones'
@@ -498,6 +520,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/cita'
     | '/clientes'
+    | '/conexion-chatgpt'
     | '/confirmar'
     | '/contabilidad'
     | '/contratos'
@@ -514,6 +537,7 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/recuperar'
     | '/registro'
+    | '/revision-parte'
     | '/superadmin'
     | '/trabajadores'
     | '/trabajos'
@@ -544,6 +568,7 @@ export interface RootRouteChildren {
   CatalogoRoute: typeof CatalogoRoute
   CitaRoute: typeof CitaRoute
   ClientesRoute: typeof ClientesRouteWithChildren
+  ConexionChatgptRoute: typeof ConexionChatgptRoute
   ConfirmarRoute: typeof ConfirmarRoute
   ContabilidadRoute: typeof ContabilidadRoute
   ContratosRoute: typeof ContratosRouteWithChildren
@@ -560,6 +585,7 @@ export interface RootRouteChildren {
   ProveedoresRoute: typeof ProveedoresRoute
   RecuperarRoute: typeof RecuperarRoute
   RegistroRoute: typeof RegistroRoute
+  RevisionParteRoute: typeof RevisionParteRoute
   SuperadminRoute: typeof SuperadminRoute
   TrabajadoresRoute: typeof TrabajadoresRoute
   TrabajosRoute: typeof TrabajosRouteWithChildren
@@ -627,6 +653,13 @@ declare module '@tanstack/react-router' {
       path: '/clientes'
       fullPath: '/clientes'
       preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conexion-chatgpt': {
+      id: '/conexion-chatgpt'
+      path: '/conexion-chatgpt'
+      fullPath: '/conexion-chatgpt'
+      preLoaderRoute: typeof ConexionChatgptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/confirmar': {
@@ -739,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/registro'
       fullPath: '/registro'
       preLoaderRoute: typeof RegistroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revision-parte': {
+      id: '/revision-parte'
+      path: '/revision-parte'
+      fullPath: '/revision-parte'
+      preLoaderRoute: typeof RevisionParteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/superadmin': {
@@ -946,6 +986,7 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogoRoute: CatalogoRoute,
   CitaRoute: CitaRoute,
   ClientesRoute: ClientesRouteWithChildren,
+  ConexionChatgptRoute: ConexionChatgptRoute,
   ConfirmarRoute: ConfirmarRoute,
   ContabilidadRoute: ContabilidadRoute,
   ContratosRoute: ContratosRouteWithChildren,
@@ -962,6 +1003,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProveedoresRoute: ProveedoresRoute,
   RecuperarRoute: RecuperarRoute,
   RegistroRoute: RegistroRoute,
+  RevisionParteRoute: RevisionParteRoute,
   SuperadminRoute: SuperadminRoute,
   TrabajadoresRoute: TrabajadoresRoute,
   TrabajosRoute: TrabajosRouteWithChildren,

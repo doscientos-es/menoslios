@@ -5,6 +5,13 @@ import type { DashboardConfig } from '@/shared/domain/types'
 
 export const dashboardWidgets = [
   {
+    id: 'office-inbox',
+    title: 'Bandeja de oficina',
+    minWidth: 6,
+    defaultWidth: 12,
+    description: 'Tareas pendientes de presupuestos, trabajos, partes y facturas.',
+  },
+  {
     id: 'key-metrics',
     title: 'Indicadores principales',
     minWidth: 6,
@@ -80,6 +87,7 @@ export function resolveDashboardLayout(config?: DashboardConfig): SummaryDashboa
 
 /** Preserve the current dashboard as the first-time experience. */
 export const defaultDashboardWidgets: DashboardWidgetId[] = [
+  'office-inbox',
   'key-metrics',
   'income-expenses',
   'estimate-status',

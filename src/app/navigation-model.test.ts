@@ -34,6 +34,11 @@ describe('modelo de navegación del shell', () => {
     const paths = navigation.groups.flatMap((group) => group.items.map((item) => item.to))
 
     expect(paths).toContain('/superadmin')
+    expect(navigation.groups.find((group) => group.id === 'account')?.items).toContainEqual({
+      to: '/superadmin',
+      label: 'Superadmin',
+      icon: 'settings',
+    })
     expect(paths).toContain('/proveedores')
     expect(paths).toContain('/trabajadores')
     expect(navigation.canSeeSettings).toBe(true)

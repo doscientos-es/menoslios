@@ -1,0 +1,356 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+
+import {
+  estimateDraftProposalSchema,
+  type EstimateDraftProposal,
+} from '../../src/features/ai/domain/chat-tools'
+import type { mcpVisitReportScope } from '../../src/shared/domain/mcp-visit-report'
+import type { WorkReviewInput } from '../../src/shared/domain/mcp-work-review'
+import type { McpVisitReportOperations } from './visit-report-review'
+import { registerVisitReportTools } from './visit-report-tools'
+import { registerWorkReviewTool } from './work-review-tool'
+
+export type MenosLiosMcpScope =
+  | 'clients:read'
+  | 'agenda:read'
+  | 'estimates:draft'
+  | 'office:read'
+  | 'work:draft'
+  | typeof mcpVisitReportScope
+
+/** Resolved server-side from an authenticated, company-specific grant, never from tool input. */
+export type MenosLiosMcpGrant = Readonly<{
+  userId: string
+  companyId: string
+  scopes: readonly MenosLiosMcpScope[]
+}>
+
+type ClientMatch = { id: string; name: string }
+type AgendaEntry = { title: string; startsAt: string; endsAt: string }
+type DraftReview = { reviewUrl: string }
+
+export const officeEstimateStatuses = ['draft', 'sent', 'accepted', 'rejected'] as const
+export const officeWorkStatuses = [
+  'ready',
+  'scheduled',
+  'in_progress',
+  'completed',
+  'canceled',
+] as const
+
+// PostgREST also interprets asterisks as wildcards; this search takes literal user terms.
+const officeQuery = z
+  .string()
+  .trim()
+  .min(2)
+  .max(100)
+  .refine((value) => !value.includes('*'))
+const officeEstimateInput = z
+  .object({
+    query: officeQuery.optional(),
+    status: z.enum(officeEstimateStatuses).optional(),
+    clientId: z.string().uuid().optional(),
+  })
+  .strict()
+const officeWorkInput = z
+  .object({
+    query: officeQuery.optional(),
+    status: z.enum(officeWorkStatuses).optional(),
+    clientId: z.string().uuid().optional(),
+  })
+  .strict()
+
+type Bounded = { truncated: boolean }
+type CatalogMatch = {
+  id: string
+  reference: string | null
+  name: string
+  unit: string
+}
+export type MenosLiosOfficeReads = {
+  searchEstimates(
+    grant: MenosLiosMcpGrant,
+    input: z.infer<typeof officeEstimateInput>,
+  ): Promise<
+    Bounded & {
+      estimates: readonly {
+        id: string
+        number: string | null
+        title: string
+        status: (typeof officeEstimateStatuses)[number]
+        validUntil: string | null
+        totalCents: number | null
+        url: string
+      }[]
+    }
+  >
+  searchCatalog(
+    grant: MenosLiosMcpGrant,
+    query: string,
+  ): Promise<
+    Bounded & {
+      items: readonly (CatalogMatch & {
+        kind: 'material' | 'labor' | 'other'
+        unitPriceCents: number | null
+      })[]
+    }
+  >
+  searchInventory(
+    grant: MenosLiosMcpGrant,
+    query: string,
+  ): Promise<Bounded & { items: readonly (CatalogMatch & { stock: number | null })[] }>
+  listWork(
+    grant: MenosLiosMcpGrant,
+    input: z.infer<typeof officeWorkInput>,
+  ): Promise<
+    Bounded & {
+      work: readonly {
+        id: string
+        title: string
+        status: (typeof officeWorkStatuses)[number]
+        url: string
+      }[]
+    }
+  >
+}
+
+/** Adapters must recheck current membership and operation permissions on every call. */
+export type MenosLiosMcpOperations = {
+  searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
+  listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
+  officeReads?: MenosLiosOfficeReads
+  visitReports?: McpVisitReportOperations
+  prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
+  prepareWork?(grant: MenosLiosMcpGrant, input: WorkReviewInput): Promise<DraftReview>
+}
+
+const readOnly = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+
+export function createMenosLiosMcp(
+  grant: MenosLiosMcpGrant,
+  operations: MenosLiosMcpOperations,
+  authorization?: {
+    challenge: string
+    requireOAuth: boolean
+    discoverEstimateReview?: boolean
+    discoverWorkReview?: boolean
+    discoverOfficeReads?: boolean
+    discoverVisitReportReview?: boolean
+  },
+) {
+  const server = new McpServer({ name: 'menoslios', version: '0.1.0' })
+
+  async function run<T extends Record<string, unknown>>(
+    scope: MenosLiosMcpScope,
+    operation: () => Promise<T>,
+  ) {
+    if (authorization?.requireOAuth) {
+      return {
+        isError: true,
+        content: [
+          { type: 'text' as const, text: 'Conecta tu cuenta de Menos Líos para continuar.' },
+        ],
+        _meta: { 'mcp/www_authenticate': [authorization.challenge] },
+      }
+    }
+    if (!grant.scopes.includes(scope)) {
+      if ((scope === 'office:read' || scope === 'work:draft') && authorization) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text' as const,
+              text:
+                scope === 'work:draft'
+                  ? 'Vuelve a conectar Menos Líos para autorizar propuestas de trabajo.'
+                  : 'Vuelve a conectar Menos Líos para autorizar las consultas de oficina.',
+            },
+          ],
+          _meta: { 'mcp/www_authenticate': [authorization.challenge] },
+        }
+      }
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text' as const,
+            text: 'Vuelve a conectar Menos Líos para autorizar esta herramienta.',
+          },
+        ],
+        ...(authorization && { _meta: { 'mcp/www_authenticate': [authorization.challenge] } }),
+      }
+    }
+
+    try {
+      const result = await operation()
+      return {
+        structuredContent: result,
+        content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      }
+    } catch {
+      return {
+        isError: true,
+        content: [{ type: 'text' as const, text: 'No se pudo completar la acción en Menos Líos.' }],
+      }
+    }
+  }
+
+  server.registerTool(
+    'buscar_clientes',
+    {
+      title: 'Buscar clientes',
+      description:
+        'Busca clientes por nombre en la empresa conectada. No devuelve datos de contacto.',
+      inputSchema: { query: z.string().trim().min(2).max(100) },
+      annotations: readOnly,
+      ...(authorization && {
+        _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['clients:read'] }] },
+      }),
+    },
+    ({ query }) =>
+      run('clients:read', async () => ({
+        clients: (await operations.searchClients(grant, query))
+          .slice(0, 10)
+          .map(({ id, name }) => ({ id, name })),
+      })),
+  )
+
+  server.registerTool(
+    'consultar_agenda',
+    {
+      title: 'Consultar agenda',
+      description:
+        'Consulta los trabajos visibles en un día de la agenda. Usa fecha local de la empresa.',
+      inputSchema: { day: z.string().date() },
+      annotations: readOnly,
+      ...(authorization && {
+        _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['agenda:read'] }] },
+      }),
+    },
+    ({ day }) =>
+      run('agenda:read', async () => ({
+        entries: (await operations.listAgenda(grant, day))
+          .slice(0, 20)
+          .map(({ title, startsAt, endsAt }) => ({ title, startsAt, endsAt })),
+      })),
+  )
+
+  const office = operations.officeReads
+  if (authorization ? authorization.discoverOfficeReads : office) {
+    const metadata = authorization
+      ? { _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['office:read'] }] } }
+      : {}
+    const reads = office ?? {
+      async searchEstimates() {
+        throw new Error('Unauthorized')
+      },
+      async searchCatalog() {
+        throw new Error('Unauthorized')
+      },
+      async searchInventory() {
+        throw new Error('Unauthorized')
+      },
+      async listWork() {
+        throw new Error('Unauthorized')
+      },
+    }
+    server.registerTool(
+      'buscar_presupuestos',
+      {
+        title: 'Buscar presupuestos',
+        description:
+          'Busca presupuestos de la empresa por título, número, estado o identificador de cliente. Incluye importe total en céntimos de euro solo si se puede calcular de forma fiable. No envía ni cambia presupuestos.',
+        inputSchema: officeEstimateInput,
+        annotations: readOnly,
+        ...metadata,
+      },
+      (input) => run('office:read', () => reads.searchEstimates(grant, input)),
+    )
+    server.registerTool(
+      'buscar_catalogo',
+      {
+        title: 'Buscar en el catálogo',
+        description:
+          'Busca productos y servicios del catálogo por nombre, referencia o categoría. El precio unitario se devuelve en céntimos de euro; null significa sin precio, no cero. Para existencias usa consultar_stock.',
+        inputSchema: z.object({ query: officeQuery }).strict(),
+        annotations: readOnly,
+        ...metadata,
+      },
+      ({ query }) => run('office:read', () => reads.searchCatalog(grant, query)),
+    )
+    server.registerTool(
+      'consultar_stock',
+      {
+        title: 'Consultar existencias',
+        description:
+          'Consulta las existencias registradas de materiales por nombre, referencia o categoría. Null significa sin inventario registrado. Requiere acceso al módulo de compras.',
+        inputSchema: z.object({ query: officeQuery }).strict(),
+        annotations: readOnly,
+        ...metadata,
+      },
+      ({ query }) => run('office:read', () => reads.searchInventory(grant, query)),
+    )
+    server.registerTool(
+      'consultar_trabajos',
+      {
+        title: 'Consultar trabajos',
+        description:
+          'Consulta trabajos recientes por título, estado o identificador de cliente. Para visitas de un día concreto usa consultar_agenda.',
+        inputSchema: officeWorkInput,
+        annotations: readOnly,
+        ...metadata,
+      },
+      (input) => run('office:read', () => reads.listWork(grant, input)),
+    )
+  }
+
+  const prepareEstimate = operations.prepareEstimate?.bind(operations)
+  if (prepareEstimate || authorization?.discoverEstimateReview)
+    server.registerTool(
+      'preparar_presupuesto',
+      {
+        title: 'Preparar borrador de presupuesto',
+        description:
+          'Prepara una propuesta temporal para revisar en Menos Líos sin guardar ni enviar un presupuesto. Identifica el cliente con buscar_clientes. Usa precios en céntimos solo si el usuario los dio o constan en el catálogo; si faltan, usa null. No inventes importes ni selecciones un cliente ambiguo.',
+        inputSchema: estimateDraftProposalSchema.shape,
+        ...(authorization && {
+          _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['estimates:draft'] }] },
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      (input) =>
+        run('estimates:draft', async () => {
+          if (!prepareEstimate) throw new Error('Review unavailable')
+          return { reviewUrl: (await prepareEstimate(grant, input)).reviewUrl }
+        }),
+    )
+
+  const prepareWork = operations.prepareWork?.bind(operations)
+  if (prepareWork || authorization?.discoverWorkReview) {
+    registerWorkReviewTool(
+      server,
+      (input) =>
+        run('work:draft', async () => {
+          if (!prepareWork) throw new Error('Review unavailable')
+          return { reviewUrl: (await prepareWork(grant, input)).reviewUrl }
+        }),
+      Boolean(authorization),
+    )
+  }
+
+  if (operations.visitReports || authorization?.discoverVisitReportReview) {
+    registerVisitReportTools(server, grant, operations.visitReports, run, Boolean(authorization))
+  }
+  return server
+}

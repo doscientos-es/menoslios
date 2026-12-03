@@ -22,6 +22,6 @@ export default defineConfig({
     }),
     // Process isolation keeps module mocks and React hook instances scoped to each test file.
     pool: 'forks',
-    maxWorkers: Math.min(4, availableParallelism()),
+    maxWorkers: Math.min(8, availableParallelism()),
   },
 })

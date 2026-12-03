@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/dist-plugins/
 coverage/
 # Local worktrees are separate checkouts, not part of this project.
 /.worktrees/
@@ -19,3 +20,6 @@ worker-startup.cpuprofile
 # Local diagnostics and incremental TypeScript caches.
 /client-checks.log
 *.tsbuildinfo
+
+# Local-only MCP pilot config
+/wrangler.mcp.local.jsonc

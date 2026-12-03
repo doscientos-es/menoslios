@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 
 import {
   moveTableColumn,
-  readColumnPreferences,
+  readColumnPreferenceSnapshot,
   resolveColumnPreferences,
   writeColumnPreferences,
   type ColumnPreferences,
@@ -13,7 +13,7 @@ import {
 
 export function useTableColumns(key: string, definitions: readonly TableColumn[]) {
   const storageKey = `menoslios:table-columns:v1:${key}`
-  const [stored, setStored] = useState(() => readColumnPreferences(storageKey, definitions))
+  const [stored, setStored] = useState(() => readColumnPreferenceSnapshot(storageKey))
   const preferences = resolveColumnPreferences(definitions, stored)
   const ordered = preferences.order
     .map((id) => definitions.find((column) => column.id === id))

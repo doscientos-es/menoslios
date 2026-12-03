@@ -20,6 +20,7 @@ import {
   moveEstimateSection,
   replaceSectionLines,
   removeEstimateSection,
+  suggestedSectionTitles,
 } from '../domain/estimate-sections'
 import {
   estimateFieldAnchor,
@@ -130,6 +131,7 @@ export function EstimateSectionsEditor({
             </div>
             {section.type !== 'prices' ? (
               <div
+                className="space-y-2"
                 {...(sectionsError && !section.title.trim() ? estimateFieldAnchor('sections') : {})}
               >
                 <TextField
@@ -144,6 +146,21 @@ export function EstimateSectionsEditor({
                       : undefined
                   }
                 />
+                {section.type === 'description' ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {suggestedSectionTitles(estimate, section.title).map((title) => (
+                      <Button
+                        key={title}
+                        variant="outline"
+                        size="sm"
+                        className="max-w-full truncate"
+                        onPress={() => updateSection({ ...section, title })}
+                      >
+                        {title}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : null}
             {section.type === 'prices' ? (

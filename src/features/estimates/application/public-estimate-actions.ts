@@ -4,10 +4,12 @@ import {
   callPublicEstimate,
   type PublicAction,
   type PublicEstimate,
+  type PublicFiscalData,
+  type PublicFiscalField,
   type PublicResult,
 } from '../infrastructure/public-estimate-api'
 
-export type { PublicEstimate, PublicResult }
+export type { PublicEstimate, PublicFiscalData, PublicFiscalField, PublicResult }
 
 /** Loads the estimate behind a public link. */
 export const loadPublicEstimate = (token: string): Promise<PublicResult> =>
@@ -19,8 +21,13 @@ export const respondToPublicEstimate = (
   action: Exclude<PublicAction, 'view' | 'request_changes'>,
   name: string,
   signature?: EstimateSignature,
+  fiscal?: PublicFiscalData,
 ): Promise<PublicResult> =>
-  callPublicEstimate(token, action, { name, ...(signature ? { signature } : {}) })
+  callPublicEstimate(token, action, {
+    name,
+    ...(signature ? { signature } : {}),
+    ...(action === 'accept' && fiscal ? { fiscal } : {}),
+  })
 
 /** Persists a customer change request without accepting or rejecting the estimate. */
 export const requestPublicEstimateChanges = (

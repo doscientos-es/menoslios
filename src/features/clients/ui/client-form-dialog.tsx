@@ -30,6 +30,8 @@ const empty: ClientInput = {
   phone: '',
   address: '',
   billingAddress: '',
+  billingPostalCode: '',
+  billingCity: '',
   notes: '',
 }
 
@@ -75,6 +77,8 @@ export function ClientForm({
           phone: client.phone,
           address: client.address,
           billingAddress: client.billingAddress ?? '',
+          billingPostalCode: client.billingPostalCode ?? '',
+          billingCity: client.billingCity ?? '',
           notes: client.notes,
           ...initialValues,
         }
@@ -93,6 +97,8 @@ export function ClientForm({
             phone: client.phone,
             address: client.address,
             billingAddress: client.billingAddress ?? '',
+            billingPostalCode: client.billingPostalCode ?? '',
+            billingCity: client.billingCity ?? '',
             notes: client.notes,
           }
         : form,
@@ -390,12 +396,26 @@ export function ClientForm({
           />
           <TextField
             label="Dirección de facturación"
-            maxLength={formLimits.address}
+            maxLength={500}
             className="sm:col-span-2"
             placeholder="Si es distinta de la ubicación de servicio"
             icon={fieldIcons.pin}
             value={form.billingAddress ?? ''}
             onChange={set('billingAddress')}
+          />
+          <TextField
+            label="Código postal fiscal"
+            placeholder="Ej. 08300"
+            maxLength={32}
+            value={form.billingPostalCode ?? ''}
+            onChange={set('billingPostalCode')}
+          />
+          <TextField
+            label="Localidad fiscal"
+            placeholder="Ej. Mataró"
+            maxLength={160}
+            value={form.billingCity ?? ''}
+            onChange={set('billingCity')}
           />
           <TextareaField
             label="Notas"

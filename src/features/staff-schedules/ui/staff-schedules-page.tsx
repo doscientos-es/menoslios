@@ -6,7 +6,7 @@ import { useSession } from '@/features/auth'
 import { teamQuery } from '@/features/settings/application/team-actions'
 import { workTeamsQuery } from '@/features/work-teams'
 import { resolveCalendarColor } from '@/shared/domain/calendar-color'
-import { dateValue } from '@/shared/lib/date-range'
+import { calendarDate, dateValue } from '@/shared/lib/date-range'
 import {
   calendarTime,
   calendarVisibleRange,
@@ -37,6 +37,7 @@ type ScheduleContext = {
   personal?: boolean | undefined
   memberIds?: string[] | undefined
   title?: string | undefined
+  initialDate?: string | undefined
   embedded?: boolean | undefined
 }
 
@@ -62,6 +63,7 @@ function ScheduleView({
   admin,
   memberIds: scopeIds,
   title,
+  initialDate,
   embedded,
 }: {
   tenantId: string
@@ -69,7 +71,7 @@ function ScheduleView({
   name: string
   admin: boolean
 } & ScheduleContext) {
-  const [date, setDate] = useState(() => new Date())
+  const [date, setDate] = useState(() => (initialDate ? calendarDate(initialDate) : new Date()))
   const [view, setView] = useState<EventCalendarView>('week')
   const [selection, setSelected] = useState<StaffSelection | undefined>(undefined)
   const [functionFilter, setFunctionFilter] = useState('')

@@ -69,6 +69,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const dismissedProposals = useRef(new Set<string>())
   const [completedClientProposal, setCompletedClientProposal] = useState<{
     id: string
+    clientId: string
     scope: string
   } | null>(null)
   useEffect(() => {
@@ -164,8 +165,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
       tenantId={tenant.id}
       userId={session?.userId ?? ''}
       blockingDialogOpen={creatingCompany || activeProposal !== null || searchMode !== null}
-      completedClientProposalId={
-        completedClientProposal?.scope === proposalScope ? completedClientProposal.id : null
+      completedClientProposal={
+        completedClientProposal?.scope === proposalScope ? completedClientProposal : null
       }
       onCreateClient={(proposal, proposalId) => {
         if (can(session?.role, 'clients:write'))
@@ -177,15 +178,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
             live: false,
             scope: proposalScope,
           })
-      }}
-      onClientProgress={(progress) => {
-        if (!can(session?.role, 'clients:write') || dismissedProposals.current.has(progress.id))
-          return
-        setClientProposal((current) =>
-          current?.scope === proposalScope && current.id !== progress.id
-            ? current
-            : { ...progress, live: true, scope: proposalScope },
-        )
       }}
     >
       <WorkspaceChromeContext.Provider value={{ heading: headingTarget, tabs: tabsTarget }}>
@@ -381,7 +373,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
             }}
             onSaved={(clientId) => {
               if (activeProposal)
-                setCompletedClientProposal({ id: activeProposal.id, scope: proposalScope })
+                setCompletedClientProposal({
+                  id: activeProposal.id,
+                  clientId,
+                  scope: proposalScope,
+                })
               void navigate({ to: '/clientes/$clientId', params: { clientId } })
             }}
           />

@@ -125,7 +125,7 @@ describe('AI HTTP boundary', () => {
     expect((await invoke(handler)).status).toBe(429)
     const failure = await invoke(handler)
     expect(failure).toMatchObject({ status: 503, body: { error: 'unavailable' } })
-    expect(failure.headers[incidentReferenceHeader]).toBeUndefined()
+    expect(failure.headers[incidentReferenceHeader]).toMatch(/^[0-9a-f-]{36}$/)
     expect(generate).not.toHaveBeenCalled()
   })
 

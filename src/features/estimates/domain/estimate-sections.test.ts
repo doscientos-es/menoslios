@@ -15,6 +15,7 @@ import {
   removeEstimateSection,
   requiredEstimateSectionsError,
   replaceSectionLines,
+  suggestedSectionTitles,
 } from './estimate-sections'
 
 const id = (number: number) => `80000000-0000-4000-8000-${String(number).padStart(12, '0')}`
@@ -52,6 +53,16 @@ const estimate = (): Estimate => ({
   clauses: '',
   validUntil: '2027-01-01',
   createdAt: '2026-11-13',
+})
+
+describe('suggested section titles', () => {
+  it('offers each distinct line description except the one already used', () => {
+    const base = estimate()
+    const lines = [line(20, 1), line(21, 1), { ...line(22, 1), description: ' servicio 20 ' }]
+    expect(suggestedSectionTitles({ ...base, lines }, '')).toEqual(['Servicio 20', 'Servicio 21'])
+    expect(suggestedSectionTitles({ ...base, lines }, 'servicio 21')).toEqual(['Servicio 20'])
+    expect(suggestedSectionTitles({ ...base, lines }, '', 1)).toEqual(['Servicio 20'])
+  })
 })
 
 describe('estimate sections', () => {

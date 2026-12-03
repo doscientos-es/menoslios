@@ -1,0 +1,58 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "menos-lios",
+  "version": "0.2.3",
+  "description": "Check field-service operations and prepare drafts to review in Menos Líos.",
+  "author": {
+    "name": "Doscientos",
+    "url": "https://doscientos.es/"
+  },
+  "homepage": "https://www.menoslios.com/",
+  "keywords": ["agenda", "clientes", "trabajos", "empresas de servicios", "menoslíos"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Menos Líos",
+        "shortDescription": "Your office in ChatGPT",
+        "longDescription": "Check tomorrow’s jobs, find customers and look up quotes without leaving ChatGPT. Paste a customer request to draft a job, or turn visit notes into a service report. You decide what gets saved: review and confirm each draft in Menos Líos. Requires Lía and respects your account permissions.",
+        "developerName": "Doscientos",
+        "category": "Business & Operations",
+        "capabilities": [
+          "Check customers, schedules, jobs, quotes and catalog items",
+          "Turn pasted notices into job drafts",
+          "Prepare visit reports and quotes for review"
+        ],
+        "websiteURL": "https://www.menoslios.com/mcp",
+        "supportURL": "https://doscientos.es/contact",
+        "defaultPrompt": [
+          "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
+          "Busca un cliente por su nombre en Menos Líos.",
+          "Te voy a pegar un aviso: conviértelo en un trabajo para revisar, sin programarlo."
+        ],
+        "brandColor": "#2A4227",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "privacyPolicyURL": "https://www.menoslios.com/privacidad-mcp",
+        "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
+      },
+      "publication": {
+        "release_notes": "Refines the English and Spanish listing copy to make everyday workflows and human review clearer.",
+        "translations": {
+          "es-ES": {
+            "subtitle": "Tu oficina en ChatGPT",
+            "description": "Consulta qué trabajos tienes mañana, busca clientes y revisa presupuestos sin salir de ChatGPT. Pega un aviso para preparar un trabajo o convierte las notas de una visita en un parte. Tú decides qué se guarda: revisa y confirma cada propuesta en Menos Líos. Requiere Lía activa y respeta los permisos de tu cuenta."
+          }
+        }
+      },
+      "review": {
+        "prompts": [
+          "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
+          "Prepara un trabajo para revisar a partir del aviso que voy a pegar, sin programarlo.",
+          "Prepara un borrador de parte para la visita que te indique, sin guardarlo ni enviarlo."
+        ],
+        "commerce": false,
+        "commerce_description": "The plugin does not sell anything or process payments. It requires an eligible Menos Líos account with Lía already enabled; subscriptions are managed outside ChatGPT."
+      }
+    }
+  }
+}

@@ -8,6 +8,22 @@ import {
 } from '@/shared/domain/estimate-document'
 import type { Estimate, EstimateLine } from '@/shared/domain/types'
 
+/** Line descriptions offered as titles for a text section; the title itself stays free text. */
+export function suggestedSectionTitles(estimate: Estimate, currentTitle: string, limit = 8) {
+  const current = currentTitle.trim().toLowerCase()
+  const seen = new Set<string>()
+  const titles: string[] = []
+  for (const line of estimate.lines) {
+    const title = line.description.trim()
+    const key = title.toLowerCase()
+    if (!title || key === current || seen.has(key)) continue
+    seen.add(key)
+    titles.push(title.slice(0, 200))
+    if (titles.length === limit) break
+  }
+  return titles
+}
+
 export function createEstimateSection(
   type: EstimateSectionType,
   newId: () => string,

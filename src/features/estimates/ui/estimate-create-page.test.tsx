@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   navigate: vi.fn(),
   issues: vi.fn(),
+  blocker: vi.fn(),
   setters: [] as ReturnType<typeof vi.fn>[],
 }))
 vi.mock('react', async (original) => ({
@@ -20,7 +21,7 @@ vi.mock('react', async (original) => ({
   },
 }))
 vi.mock('@tanstack/react-router', () => ({
-  useBlocker: vi.fn(),
+  useBlocker: mocks.blocker,
   useNavigate: () => mocks.navigate,
 }))
 vi.mock('@/shared/store/store', () => ({
@@ -74,6 +75,7 @@ beforeEach(() => {
   mocks.issues.mockReturnValue({})
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('HTMLElement', class {})
+  vi.stubGlobal('window', { confirm: vi.fn(() => false) })
 })
 
 describe('creation synchronization', () => {
@@ -130,6 +132,11 @@ describe('creation synchronization', () => {
     page.submit()
     await vi.waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce())
     expect(mocks.navigate).not.toHaveBeenCalled()
+    const guard = mocks.blocker.mock.calls[0]?.[0] as {
+      shouldBlockFn: () => boolean
+      enableBeforeUnload: () => boolean
+    }
+    expect(guard.enableBeforeUnload()).toBe(true)
     const draft = mocks.submit.mock.calls[0]?.[0] as { id: string }
     resolve()
     await vi.waitFor(() =>
@@ -137,8 +144,12 @@ describe('creation synchronization', () => {
         to: '/presupuestos/$estimateId',
         params: { estimateId: draft.id },
         replace: true,
+        ignoreBlocker: true,
       }),
     )
+    expect(guard.shouldBlockFn()).toBe(false)
+    expect(guard.enableBeforeUnload()).toBe(false)
+    expect(window.confirm).not.toHaveBeenCalled()
   })
 
   it('does not submit an AI proposal with unresolved lines', () => {
@@ -180,6 +191,9 @@ describe('creation synchronization', () => {
     page.submit()
     await vi.waitFor(() => expect(mocks.setters[4]).toHaveBeenLastCalledWith('Sin conexión'))
     expect(mocks.navigate).not.toHaveBeenCalled()
+    const guard = mocks.blocker.mock.calls[0]?.[0] as { shouldBlockFn: () => boolean }
+    expect(guard.shouldBlockFn()).toBe(true)
+    expect(window.confirm).toHaveBeenCalledOnce()
     page.submit()
     await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce())
     expect(mocks.submit).toHaveBeenCalledOnce()

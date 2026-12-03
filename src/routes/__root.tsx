@@ -20,6 +20,7 @@ import {
   onboardingDraftKey,
 } from '@/features/onboarding/application/onboarding-draft-storage'
 import { purgeWorkerOfflinePackForVerifiedScope } from '@/features/visits/application/worker-offline-pack'
+import { mcpVisitReportPagePath } from '@/shared/domain/mcp-visit-report'
 import { AppCheckError } from '@/shared/lib/app-error-feedback'
 import { hydrateStore, refreshStore, setActiveTenantId } from '@/shared/store/store'
 import { PageError, PageLoading, PageNotFound } from '@/shared/ui/page-states'
@@ -49,6 +50,7 @@ const publicPaths = [
   '/acceso-google',
   '/cita',
   '/factura',
+  '/conexion-chatgpt',
 ]
 /** Signed-in users have no reason to see these. */
 const guestOnlyPaths = ['/entrar', '/registro', '/recuperar']
@@ -118,6 +120,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       !isPlatformPage &&
       path !== '/ajustes' &&
       path !== '/mi-jornada' &&
+      path !== mcpVisitReportPagePath &&
       path !== equipmentScanPath &&
       path !== '/horarios' &&
       path !== '/mis-vacaciones' &&

@@ -14,6 +14,16 @@ export const searchRecordsSchema = z.object({
 
 export const showWorkBillingSchema = z.object({}).strict()
 
+/** The client or estimate whose page is open when the user writes. */
+export const screenFocusSchema = z
+  .object({
+    type: z.enum(['cliente', 'presupuesto']),
+    id: z.string().uuid(),
+    name: z.string().max(200),
+  })
+  .strict()
+export type ScreenFocus = z.infer<typeof screenFocusSchema>
+
 export const clientProposalSchema = z.object({
   name: z.string().trim().min(1).max(formLimits.clientName),
   taxId: z.string().max(formLimits.taxId).nullable(),
@@ -22,8 +32,20 @@ export const clientProposalSchema = z.object({
   address: z.string().max(formLimits.address).nullable(),
 })
 
+export const clientCreateToolSchema = clientProposalSchema.extend({
+  continuar: z
+    .boolean()
+    .optional()
+    .describe('Hay otra tarea de la misma petición pendiente tras guardar el cliente.'),
+})
+
+export const clientSavedOutputSchema = z.object({
+  estado: z.literal('cliente_guardado'),
+  clientId: z.string().uuid(),
+})
+
 // Tool arguments arrive incrementally and may contain an unfinished name.
-export const clientProposalProgressSchema = clientProposalSchema.partial().extend({
+export const clientProposalProgressSchema = clientCreateToolSchema.partial().extend({
   name: z.string().max(formLimits.clientName).optional(),
 })
 

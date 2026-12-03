@@ -128,6 +128,10 @@ export function clientFromRow(row: Row): Client {
     phone: str(row.phone),
     address: str(row.address),
     billingAddress: str(row.billing_address),
+    ...(typeof row.billing_postal_code === 'string'
+      ? { billingPostalCode: row.billing_postal_code }
+      : {}),
+    ...(typeof row.billing_city === 'string' ? { billingCity: row.billing_city } : {}),
     archivedAt: typeof row.archived_at === 'string' ? row.archived_at : null,
     notes: str(row.notes),
   }
@@ -143,6 +147,8 @@ export const clientToRow = (c: Client): Row => ({
   phone: c.phone,
   address: c.address,
   billing_address: c.billingAddress ?? '',
+  ...(c.billingPostalCode !== undefined ? { billing_postal_code: c.billingPostalCode } : {}),
+  ...(c.billingCity !== undefined ? { billing_city: c.billingCity } : {}),
   archived_at: c.archivedAt ?? null,
   notes: c.notes,
 })
@@ -157,6 +163,12 @@ export function catalogFromRow(row: Row): CatalogItem {
     category: str(row.category),
     unit: str(row.unit),
     unitPriceCents: row.unit_price_cents == null ? null : num(row.unit_price_cents),
+    ...(row.custom_attributes &&
+    typeof row.custom_attributes === 'object' &&
+    !Array.isArray(row.custom_attributes)
+      ? { customAttributes: row.custom_attributes as NonNullable<CatalogItem['customAttributes']> }
+      : {}),
+    ...(typeof row.updated_at === 'string' ? { catalogRevision: row.updated_at } : {}),
   }
 }
 

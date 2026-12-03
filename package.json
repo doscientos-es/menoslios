@@ -1,6 +1,6 @@
 {
   "name": "@doscientos-es/menoslios-app",
-  "version": "0.0.90",
+  "version": "0.0.104",
   "private": false,
   "type": "module",
   "scripts": {
@@ -23,7 +23,9 @@
     "quality:quick": "pnpm format:check && pnpm lint",
     "hooks:install": "node .githooks/install.mjs",
     "changelog:sync": "changelog generate src/shared/lib/changelog.json --md CHANGELOG.md",
-    "changelog:check": "changelog generate src/shared/lib/changelog.json --md CHANGELOG.md --check"
+    "changelog:check": "changelog generate src/shared/lib/changelog.json --md CHANGELOG.md --check",
+    "mcp:plugin:package": "node scripts/package-chatgpt-plugin.mjs",
+    "test:worker:mcp": "wrangler deploy --config wrangler.mcp.jsonc --dry-run --outdir .wrangler-dry-run/mcp && node --test cloudflare/mcp-worker.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.126",
@@ -31,10 +33,12 @@
     "@ai-sdk/react": "^4.0.186",
     "@assistant-ui/ai-sdk": "^0.0.20",
     "@assistant-ui/react": "^0.15.38",
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@dnd-kit/react": "^0.5.3",
     "@doscientos/files-core": "0.1.0",
     "@doscientos/files-supabase": "0.1.0",
     "@doscientos/ui": "^0.1.43",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@phosphor-icons/react": "^2.1.10",
     "@react-pdf/pdfkit": "5.1.1",
     "@react-pdf/renderer": "4.5.1",
@@ -66,6 +70,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^5.2.0",
+    "fflate": "0.8.3",
     "oxfmt": "^0.65.0",
     "oxlint": "^1.75.0",
     "oxlint-tsgolint": "^7.0.2001",

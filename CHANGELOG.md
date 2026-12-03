@@ -2,6 +2,105 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-03 — v0.0.104
+
+### Nuevas funciones
+
+- Add Redsys test company function for onboarding payments
+
+## 2026-12-02 — v0.0.103
+
+### Nuevas funciones
+
+- Prepara Menos Líos MCP para el directorio de ChatGPT (#172)
+- Implement chat activity tracking and slow wait functionality
+- Add chat panel behavior and scrolling functionality
+- Implement client proposal card and auto-save functionality
+- Add chat request body and estimate context functions
+- Disable button based on client write permissions
+
+### Correcciones
+
+- Usa políticas específicas en ficha pública
+
+## 2026-12-02 — v0.0.102
+
+### Nuevas funciones
+
+- Implement auto-save functionality for client proposals and estimates
+
+## 2026-12-02 — v0.0.101
+
+### Nuevas funciones
+
+- Add draft untouched validation and corresponding tests
+- Update office inbox visibility for admin users
+- Add incident tagging for configuration and database issues
+- Implement auto-saving of draft estimates and undo functionality
+- Enhance client proposal handling and add confirmation logic
+- Add direct link for material creation in inventory search
+
+## 2026-12-02 — v0.0.100
+
+### Nuevas funciones
+
+- Prepara trabajos y partes desde ChatGPT (#171)
+
+## 2026-12-02 — v0.0.99
+
+### Correcciones
+
+- Preserve cancellation for legacy MCP (#168)
+
+## 2026-12-02 — v0.0.98
+
+### Nuevas funciones
+
+- Amplía Lía en ChatGPT y aclara los planes (#166)
+
+## 2026-12-02 — v0.0.97
+
+### Nuevas funciones
+
+- Include ChatGPT access in Lía (#164)
+- DEV-177: datos fiscales y centro al aceptar presupuestos (#162)
+- Unificar la navegación de planificación del equipo (#163)
+
+## 2026-12-02 — v0.0.96
+
+### Nuevas funciones
+
+- Preparar el Worker MCP y la conexión OAuth de Menos Líos (#160)
+- Atributos de catálogo y mapeo de Excel (#161)
+
+## 2026-12-02 — v0.0.95
+
+### Correcciones
+
+- Esperar el guardado real de las propuestas de Lía (#159)
+
+## 2026-12-02 — v0.0.94
+
+### Correcciones
+
+- Simplificar el dictado en la nube de Lía (#158)
+
+## 2026-12-02 — v0.0.93
+
+### Nuevas funciones
+
+- Preparar la base del MCP de Menos Líos (#156)
+
+### Correcciones
+
+- Evitar el aviso al guardar un presupuesto (#157)
+
+## 2026-12-02 — v0.0.91
+
+### Mejoras
+
+- Increase maxWorkers for improved test performance
+
 ## 2026-12-01 — v0.0.89
 
 ### Nuevas funciones

@@ -1,4 +1,5 @@
 import { receiptUpload, uploadExtension } from '@/shared/domain/upload-file'
+import { withSupportReference } from '@/shared/lib/public-error-feedback'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import type { AiDocument, AiRequest } from '../domain/requests'
@@ -75,9 +76,19 @@ export async function requestSuggestion(
     if (response.status === 503) {
       const body: unknown = await response.json().catch(() => null)
       if (body && typeof body === 'object' && 'error' in body && body.error === 'provider_limit')
-        throw new Error('El proveedor de IA ha alcanzado un límite. Contacta con soporte.')
+        throw new Error(
+          withSupportReference(
+            'El proveedor de IA ha alcanzado un límite. Contacta con soporte.',
+            response.headers,
+          ),
+        )
     }
-    throw new Error('No se pudo generar la propuesta. Inténtalo de nuevo.')
+    throw new Error(
+      withSupportReference(
+        'No se pudo generar la propuesta. Inténtalo de nuevo.',
+        response.headers,
+      ),
+    )
   }
   const body: unknown = await response.json()
   const suggestion =

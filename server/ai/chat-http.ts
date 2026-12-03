@@ -10,6 +10,7 @@ import {
 import { z } from 'zod'
 
 import { maxChatRequestBytes } from '../../src/features/ai/domain/chat-attachment-limits.js'
+import { screenFocusSchema, type ScreenFocus } from '../../src/features/ai/domain/chat-tools.js'
 import {
   applyChatTranscripts,
   chatTranscriptSchema,
@@ -40,6 +41,7 @@ type Dependencies = {
     messages: UIMessage[],
     context: ChatContext,
     signal: AbortSignal,
+    focus?: ScreenFocus,
   ) => ReturnType<typeof streamChat>
 }
 
@@ -72,6 +74,7 @@ const envelope = z
     tenantId: z.string().uuid(),
     messages: z.array(z.unknown()).min(1).max(20),
     context: contextSchema,
+    focus: screenFocusSchema.optional(),
   })
   .strict()
 
@@ -120,6 +123,7 @@ export function createChatHandler(dependencies: Dependencies) {
     let tenantId: string
     let messages: UIMessage[] | undefined
     let context: ChatContext = null
+    let focus: ScreenFocus | undefined
     let audio: Awaited<ReturnType<typeof validateChatAttachments>>
     let dictation: Buffer | undefined
     let visitId: string | undefined
@@ -139,6 +143,7 @@ export function createChatHandler(dependencies: Dependencies) {
         const parsed = envelope.parse(body)
         tenantId = parsed.tenantId
         context = parsed.context
+        focus = parsed.focus
         const validated = await validateUIMessages({ messages: parsed.messages, tools: chatTools })
         // Older clients can resend reasoning emitted by a previous version of the stream.
         // Keep the answers and tool calls, but never pass reasoning back as part of the prompt.
@@ -231,7 +236,9 @@ export function createChatHandler(dependencies: Dependencies) {
       const input = transcript
         ? applyChatTranscripts(messages, new Map([[transcript.messageId, transcript.text]]))
         : messages
-      const result = await dependencies.stream(input, context, abort.signal)
+      const result = await (focus
+        ? dependencies.stream(input, context, abort.signal, focus)
+        : dependencies.stream(input, context, abort.signal))
       const output = toUIMessageStream({
         stream: result.stream,
         sendReasoning: false,

@@ -101,8 +101,8 @@ describe('ordinary subscription issuance and access', () => {
     expect(await one('select public.issue_next_ordinary_subscription_invoice() result')).toBe(true)
     expect(await one('select public.issue_next_ordinary_subscription_invoice() result')).toBe(true)
     expect(await one('select public.issue_next_ordinary_subscription_invoice() result')).toBe(false)
-    const issued = await db.query<{ invoice_number: string }>(
-      "select invoice_number from public.billing_payments where invoice_status='issued' order by invoice_number",
+    const issued = await db.query<{ invoice_number: string; issue_date: string }>(
+      "select p.invoice_number, q.ordinary_issue_date::text issue_date from public.billing_payments p join app_private.subscription_invoice_handoffs q on q.payment_id = p.id where p.invoice_status='issued' order by p.invoice_number",
     )
     expect(issued.rows.map(({ invoice_number }) => invoice_number.slice(-6))).toEqual([
       '000001',
@@ -139,8 +139,10 @@ describe('ordinary subscription issuance and access', () => {
     await db.exec('reset role')
 
     await assume(admin)
+    const issueDates = issued.rows.map(({ issue_date }) => issue_date).sort()
     const exported = await db.query(
-      'select public.export_ordinary_subscription_invoices(current_date-1,current_date+1)',
+      'select public.export_ordinary_subscription_invoices($1::date,$2::date+1)',
+      [issueDates[0], issueDates.at(-1)],
     )
     expect(exported.rows).toHaveLength(2)
     await db.exec('reset role')

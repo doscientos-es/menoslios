@@ -5,7 +5,11 @@ export {
   type SupplierCatalogSource,
   type SupplierCatalogSuggestion,
 } from './domain/supplier-catalog-suggestion'
-export type { ClientProposal, EstimateDraftProposal } from './domain/chat-tools'
+export {
+  estimateDraftProposalSchema,
+  type ClientProposal,
+  type EstimateDraftProposal,
+} from './domain/chat-tools'
 export type { ClientProgress } from './ui/chat-context'
 export {
   appendEstimateSuggestion,

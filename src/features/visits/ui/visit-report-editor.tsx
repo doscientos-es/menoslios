@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
+import type { VisitReportSuggestion } from '@/features/ai'
 import { useSession } from '@/features/auth'
 import { VisitFieldEntriesPanel } from '@/features/field-entries/ui/visit-field-entries-panel'
 import { IncidentPanel } from '@/features/incidents/ui/incident-panel'
@@ -60,8 +61,10 @@ export function VisitReportEditor({
   guardRef,
   offlineBase,
   allowAutomaticQueue = false,
+  incomingMcpProposal,
 }: {
-  visit: VisitSummary
+  visit: Pick<VisitSummary, 'id' | 'status' | 'updated_at' | 'scheduled_start_at' | 'timezone'>
+  incomingMcpProposal?: VisitReportSuggestion | undefined
   tenantId: string
   userId: string
   guardRef?: RefObject<'saving' | 'unpersisted' | null>
@@ -454,6 +457,7 @@ export function VisitReportEditor({
                   session.userId === userId
                 }
                 data={data}
+                incomingMcpProposal={incomingMcpProposal}
                 onApply={change}
               />
             ) : null}

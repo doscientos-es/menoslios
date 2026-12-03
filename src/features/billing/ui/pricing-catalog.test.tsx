@@ -39,6 +39,7 @@ function catalogClient() {
     { code: 'workers', monthly_cents: 900, yearly_cents: 9000 },
     { code: 'procurement', monthly_cents: 1500, yearly_cents: 15000 },
     { code: 'mcp', monthly_cents: 900, yearly_cents: 9000 },
+    { code: 'ai', monthly_cents: 1200, yearly_cents: 12000 },
   ])
   return queryClient
 }
@@ -83,7 +84,7 @@ it('does not expose checkout when a company exceeds 1000 people', () => {
   expect(action).not.toHaveBeenCalled()
 })
 
-it('lists the pilot surcharge separately from the amount sent to plan checkout', () => {
+it('shows Lía and its ChatGPT connection without listing a separate MCP charge', () => {
   const queryClient = catalogClient()
   const action = vi.fn(() => null)
 
@@ -99,6 +100,8 @@ it('lists the pilot surcharge separately from the amount sent to plan checkout',
   expect(html).toMatch(/\+90,00\s*€ al año/)
   expect(html).toMatch(/\+150,00\s*€ al año/)
   expect(html).toContain('los ajustes de suscripción')
+  expect(html).toContain('conexión con ChatGPT')
+  expect(html).not.toContain('>MCP</strong>')
   expect(action).toHaveBeenCalledWith(
     expect.objectContaining({ net_cents: 34800, amount_cents: 42108 }),
     expect.objectContaining({ id: 'standard', name: 'Menos Líos', benefit: 'Coordina el equipo' }),

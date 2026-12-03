@@ -1,0 +1,17 @@
+/* Short entrance for what the assistant adds to the conversation, so it never pops in. */
+@keyframes ai-chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.ai-chat-enter {
+  animation: ai-chat-enter 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-enter {
+    animation: none;
+  }
+}

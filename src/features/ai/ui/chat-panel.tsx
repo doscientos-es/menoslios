@@ -2,23 +2,31 @@ import { useChat } from '@ai-sdk/react'
 import { useAISDKRuntime } from '@assistant-ui/ai-sdk'
 import { AssistantRuntimeProvider, ComposerPrimitive } from '@assistant-ui/react'
 import { Button } from '@doscientos/ui'
-import { ArrowDown, ArrowUp, DotsThree, Stop, X } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, DotsThree, NotePencil, Stop, X } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 
 import { can, useSession } from '@/features/auth'
-import { saveChatEstimate } from '@/features/estimates/application/save-chat-estimate'
+import { undoChatClient } from '@/features/clients/application/save-chat-client'
+import {
+  saveChatEstimate,
+  undoChatEstimate,
+} from '@/features/estimates/application/save-chat-estimate'
 import { useModuleEnabled } from '@/features/product-modules'
-import { formatEuros } from '@/shared/domain/money'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { newId, useTenantData } from '@/shared/store/store'
 
 import { useAiAccess, useAiCredits } from '../application/ai-access'
-import { chatContextWindow } from '../application/chat-context-window'
-import { chatFailure, isNearChatEnd } from '../application/chat-feedback'
+import { chatActivity } from '../application/chat-activity'
+import { chatFailure } from '../application/chat-feedback'
 import { clearChatHistory, persistChatHistory, readChatHistory } from '../application/chat-history'
+import { chatPlan } from '../application/chat-plan'
+import { chatRequestBody } from '../application/chat-request'
+import { confirmClientProposal, resumedAfterClient } from '../application/client-continuation'
+import { draftIsUntouched } from '../application/draft-untouched'
+import { screenFocus } from '../application/screen-focus'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
 import {
@@ -26,7 +34,7 @@ import {
   catalogPriceProposalSchema,
   catalogReferenceProposalSchema,
   clientProposalSchema,
-  clientProposalProgressSchema,
+  clientSavedOutputSchema,
   clientEditProposalSchema,
   applyEstimateLineEdit,
   estimateDraftProposalSchema,
@@ -37,26 +45,30 @@ import {
   type ClientProposal,
   type EstimateDraftProposal,
 } from '../domain/chat-tools'
-import { applyChatTranscripts, chatTranscriptSchema } from '../domain/chat-transcript'
+import { chatTranscriptSchema } from '../domain/chat-transcript'
 import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
 import { CatalogBatchProposal } from './catalog-batch-proposal'
 import { CatalogReferenceProposal } from './catalog-reference-proposal'
 import { ChatAttachments } from './chat-attachments'
-import type { ClientProgress, DraftTarget } from './chat-context'
+import type { DraftTarget } from './chat-context'
 import { mergeDictation } from './chat-dictation-speech'
+import { ChatActivity, ChatPlan, ChatCredits, ChatMessage, ChatWelcome } from './chat-presentation'
 import {
-  ChatActivity,
-  ChatCredits,
-  ChatMessage,
-  ChatProposal,
-  ChatWelcome,
-} from './chat-presentation'
-import { ChatSearchResults, emptySearchFallbacks } from './chat-search-results'
+  ChatSearchResults,
+  emptyInventorySearches,
+  emptySearchFallbacks,
+} from './chat-search-results'
 import { ChatWorkBillingCard } from './chat-work-billing-card'
+import { ClientProposalCard } from './client-proposal-card'
 import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-proposal-presentation'
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
+import { LineEditProposalCard } from './line-edit-proposal-card'
 import { RecordProposal } from './record-proposal'
+import { useAssistantAutoSave } from './use-assistant-autosave'
+import { useChatPanelBehavior } from './use-chat-panel-behavior'
+import { useChatScroll } from './use-chat-scroll'
+import { useSlowWait } from './use-slow-wait'
 
 export function AiChatPanel({
   open,
@@ -67,8 +79,7 @@ export function AiChatPanel({
   tenantId,
   userId,
   onCreateClient,
-  onClientProgress,
-  completedClientProposalId,
+  completedClientProposal,
   target,
 }: {
   open: boolean
@@ -79,8 +90,7 @@ export function AiChatPanel({
   tenantId: string
   userId: string
   onCreateClient: (proposal: ClientProposal, proposalId: string) => void
-  onClientProgress: (progress: ClientProgress) => void
-  completedClientProposalId: string | null
+  completedClientProposal: { id: string; clientId: string } | null
   target: DraftTarget | null
 }) {
   const access = useAiAccess(tenantId, userId)
@@ -104,39 +114,45 @@ export function AiChatPanel({
     setDictating(false)
   }
   const dictating = open && dictationOpen
-  const [savingEstimate, setSavingEstimate] = useState(false)
   const [estimateCommand, setEstimateCommand] = useState<{ message: string; id?: string } | null>(
     null,
   )
-  const savingEstimateRef = useRef(false)
+  const [undoneClients, setUndoneClients] = useState<ReadonlySet<string>>(() => new Set())
+  const [undoneDrafts, setUndoneDrafts] = useState<ReadonlySet<string>>(() => new Set())
   const [addedEstimateLines, setAddedEstimateLines] = useState<
     ReadonlyMap<string, { draftId: string; isNew: boolean }>
   >(() => new Map())
   const addedEstimateCalls = useRef(new Set<string>())
-  const messagesRef = useRef<HTMLDivElement>(null)
-  const panelRef = useRef<HTMLElement>(null)
-  const optionsRef = useRef<HTMLDetailsElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const stickToLatest = useRef(true)
-  const scrollPosition = useRef(0)
-  const lastSent = useRef<string | null>(null)
-  const [showLatest, setShowLatest] = useState(false)
   const latest = useRef(data)
   const targetRef = useRef(target)
   const completedProposals = useRef(new Set<string>())
+  const continuedClients = useRef(new Set<string>())
   const transcripts = useRef(new Map<string, string>())
   const dismissedFailedTurns = useRef(new Set<string>())
   const historyScope = `${tenantId}:${userId}`
   const [restoredMessages] = useState(() => readChatHistory(historyScope))
-  const clientProgress = useRef(
-    new Map<string, { fingerprint: string; values: ClientProgress['values'] }>(),
-  )
   useEffect(() => {
     latest.current = data
     targetRef.current = target
   }, [data, target])
+  const autoSave = useAssistantAutoSave({
+    tenantId,
+    userId,
+    session,
+    enabled: Boolean(access.data),
+    estimateReviews,
+    isEditorOpen: () => targetRef.current !== null,
+    onReviewClient: onCreateClient,
+    onNotice: (message) => setEstimateCommand({ message }),
+  })
   const navigate = useNavigate()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const openScreen = useMemo(
+    () => screenFocus(pathname, data, tenantId),
+    [pathname, data, tenantId],
+  )
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -144,39 +160,17 @@ export function AiChatPanel({
         prepareSendMessagesRequest: async ({ messages }) => {
           const { data: session } = await createBrowserSupabaseClient().auth.getSession()
           if (!session.session) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.')
-          const bounded = chatContextWindow(
-            applyChatTranscripts(
-              messages.filter((message) => !dismissedFailedTurns.current.has(message.id)),
-              transcripts.current,
-            ),
-            completedProposals.current,
-          )
-          const estimate = targetRef.current?.estimate
-          const context = estimate
-            ? {
-                id: estimate.id,
-                title: estimate.title.slice(0, 200),
-                number: estimate.number.slice(0, 100),
-                clientName:
-                  latest.current.clients
-                    .find((client) => client.id === estimate.clientId)
-                    ?.name.slice(0, 200) ?? null,
-                lines: estimate.lines.slice(0, 10).map((line) => ({
-                  id: line.id,
-                  description: line.description.slice(0, 200),
-                  quantity: line.quantity,
-                  unit: line.unit,
-                  unitPriceCents: line.unitPriceCents,
-                })),
-                moreLines: estimate.lines.length > 10,
-              }
-            : null
           return {
-            body: {
+            body: chatRequestBody({
               tenantId,
-              messages: bounded,
-              context,
-            },
+              messages,
+              dismissed: dismissedFailedTurns.current,
+              transcripts: transcripts.current,
+              completed: completedProposals.current,
+              pathname: typeof window === 'undefined' ? null : window.location.pathname,
+              data: latest.current,
+              estimate: targetRef.current?.estimate,
+            }),
             headers: { Authorization: `Bearer ${session.session.access_token}` },
           }
         },
@@ -195,8 +189,9 @@ export function AiChatPanel({
       const oldest = cache.keys().next().value
       if (cache.size > 20 && oldest) cache.delete(oldest)
     },
-    onFinish: () => {
+    onFinish: ({ message, isAbort, isError }) => {
       void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
+      if (!isAbort && !isError) autoSave.run(message)
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: ['ai-credits', tenantId, userId] })
@@ -213,7 +208,11 @@ export function AiChatPanel({
         parts.some((part) => part.type === 'tool-buscar') &&
         !parts.some(
           (part) =>
-            part.type === 'tool-proponer_cliente' ||
+            (part.type === 'tool-proponer_cliente' &&
+              !(
+                part.state === 'output-available' &&
+                clientSavedOutputSchema.safeParse(part.output).success
+              )) ||
             part.type === 'tool-proponer_edicion_cliente' ||
             part.type === 'tool-proponer_stock' ||
             part.type === 'tool-proponer_materiales' ||
@@ -305,7 +304,7 @@ export function AiChatPanel({
     },
   })
   const runtime = useAISDKRuntime(chat, {
-    isSendDisabled: preparingAttachments || savingEstimate || dictating,
+    isSendDisabled: preparingAttachments || autoSave.saving || dictating,
   })
   const stop = chat.stop
   const busy = chat.status === 'streaming' || chat.status === 'submitted'
@@ -316,46 +315,61 @@ export function AiChatPanel({
   const latestHasEstimateCard =
     latestMessage !== undefined && Boolean(proposalNotes.get(latestMessage.id)?.length)
   const searchFallbacks = emptySearchFallbacks(chat.messages, busy)
-  const currentTool =
-    latestMessage?.role === 'assistant'
-      ? latestMessage.parts.find((part) => 'state' in part && part.state === 'input-streaming')
-      : undefined
-  const searching = chat.messages
-    .at(-1)
-    ?.parts.some((part) => part.type === 'tool-buscar' && part.state !== 'output-available')
-  const lastUser = [...chat.messages].reverse().find((message) => message.role === 'user')
-  const pendingImages =
-    lastUser?.parts.filter((part) => part.type === 'file' && part.mediaType === 'image/jpeg')
-      .length ?? 0
-  const pendingAudio = lastUser?.parts.some(
-    (part) => part.type === 'file' && part.mediaType === 'audio/wav',
+  const emptyInventory = emptyInventorySearches(chat.messages, busy)
+  const activity = useMemo(() => chatActivity(chat.messages), [chat.messages])
+  const slowWait = useSlowWait(busy, activity.label)
+  // Recomputed only when something it reads changes, not on every streamed chunk of a reply.
+  const savedEstimateIds = estimateReviews?.completedToolIds
+  const plan = useMemo(
+    () =>
+      chatPlan(chat.messages, {
+        undoneClients,
+        estimateState: (key) => {
+          const review = estimateReviews?.byMessage(key)
+          if (!review?.saved) return 'pending'
+          return undoneDrafts.has(review.draftId) ? 'undone' : 'saved'
+        },
+      }),
+    // `estimateReviews` is rebuilt every render; `savedEstimateIds` changes when a draft is saved.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [chat.messages, undoneClients, undoneDrafts, savedEstimateIds],
   )
-  const hasStreamingText =
-    latestMessage?.role === 'assistant' &&
-    latestMessage.parts.some(
-      (part) => part.type === 'text' && part.state === 'streaming' && part.text.length > 0,
-    )
-  const activity = searching
-    ? 'Buscando en Menos Líos…'
-    : currentTool?.type === 'tool-proponer_cliente'
-      ? 'Preparando los datos del cliente…'
-      : currentTool?.type === 'tool-proponer_materiales' ||
-          currentTool?.type === 'tool-proponer_referencia_catalogo' ||
-          currentTool?.type === 'tool-proponer_precios_catalogo'
-        ? 'Preparando la propuesta del catálogo…'
-        : currentTool?.type === 'tool-proponer_partidas' ||
-            currentTool?.type === 'tool-proponer_presupuesto'
-          ? 'Preparando las partidas…'
-          : pendingAudio && !hasStreamingText
-            ? 'Procesando el audio…'
-            : pendingImages && !hasStreamingText
-              ? pendingImages === 1
-                ? 'Analizando la foto…'
-                : `Analizando ${pendingImages} fotos…`
-              : 'Preparando respuesta…'
+  const { messages, setMessages, clearError, sendMessage } = chat
   useEffect(() => {
-    if (completedClientProposalId) completedProposals.current.add(completedClientProposalId)
-  }, [completedClientProposalId])
+    // A client saved from the review form or directly by the assistant resumes the request once.
+    for (const completed of [completedClientProposal, autoSave.autoSavedClient]) {
+      if (!completed) continue
+      completedProposals.current.add(completed.id)
+      if (
+        busy ||
+        !access.data ||
+        !can(session?.role, 'clients:write') ||
+        continuedClients.current.has(completed.id)
+      )
+        continue
+      const result = confirmClientProposal(messages, completed)
+      if (!result) continue
+      continuedClients.current.add(completed.id)
+      setMessages(result.messages)
+      if (result.shouldContinue) {
+        clearError()
+        onOpenChange(true, false)
+        void sendMessage()
+      }
+      return
+    }
+  }, [
+    completedClientProposal,
+    autoSave.autoSavedClient,
+    busy,
+    access.data,
+    session?.role,
+    messages,
+    setMessages,
+    clearError,
+    sendMessage,
+    onOpenChange,
+  ])
   useEffect(() => {
     persistChatHistory(historyScope, chat.messages)
   }, [chat.messages, historyScope])
@@ -369,95 +383,13 @@ export function AiChatPanel({
     },
     [stop],
   )
-  useEffect(() => {
-    if (open) {
-      titleRef.current?.focus()
-      if (messagesRef.current && !stickToLatest.current)
-        messagesRef.current.scrollTop = scrollPosition.current
-    }
-  }, [open])
-  useEffect(() => {
-    if (!open || !panelRef.current) return
-    const dismissOptions = (event: PointerEvent) => {
-      const options = optionsRef.current
-      if (options?.open && event.target instanceof Node && !options.contains(event.target))
-        options.open = false
-    }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (!panelRef.current?.contains(document.activeElement)) return
-      event.preventDefault()
-      const options = optionsRef.current
-      if (options?.open) {
-        options.open = false
-        options.querySelector('summary')?.focus()
-      } else onOpenChange(false)
-    }
-    document.addEventListener('pointerdown', dismissOptions)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('pointerdown', dismissOptions)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [onOpenChange, open])
-  useEffect(() => {
-    if (!mobile || !open) return
-    const panel = panelRef.current
-    const viewport = window.visualViewport
-    if (!panel || !viewport) return
-    const update = () => {
-      panel.style.setProperty('--ai-chat-viewport-height', `${viewport.height}px`)
-      panel.style.setProperty('--ai-chat-viewport-top', `${viewport.offsetTop}px`)
-    }
-    update()
-    viewport.addEventListener('resize', update)
-    viewport.addEventListener('scroll', update)
-    return () => {
-      viewport.removeEventListener('resize', update)
-      viewport.removeEventListener('scroll', update)
-      panel.style.removeProperty('--ai-chat-viewport-height')
-      panel.style.removeProperty('--ai-chat-viewport-top')
-    }
-  }, [mobile, open])
-  useEffect(() => {
-    if (latestMessage?.role === 'user' && lastSent.current !== latestMessage.id) {
-      lastSent.current = latestMessage.id
-      stickToLatest.current = true
-    }
-    const element = messagesRef.current
-    if (element && stickToLatest.current) element.scrollTop = element.scrollHeight
-  }, [chat.messages, latestMessage, open])
+  const { panelRef, optionsRef, titleRef } = useChatPanelBehavior({ open, mobile, onOpenChange })
+  const scroll = useChatScroll({ open, messages: chat.messages })
   useEffect(() => {
     if (!prompt) return
     runtime.thread.composer.setText(prompt)
     onPromptUsed()
   }, [prompt, runtime, onPromptUsed])
-  useEffect(() => {
-    if (!access.data || !can(session?.role, 'clients:write')) return
-    const message = chat.messages.at(-1)
-    if (message?.role !== 'assistant') return
-    for (const part of message.parts) {
-      if (part.type !== 'tool-proponer_cliente') continue
-      const previous = clientProgress.current.get(part.toolCallId)
-      if (!open && !previous) continue
-      const parsed = clientProposalProgressSchema.safeParse(part.input)
-      const values = parsed.success ? parsed.data : previous?.values
-      if (!values) continue
-      const streaming = busy && part.state === 'input-streaming'
-      const fingerprint = JSON.stringify({ values, streaming })
-      if (previous?.fingerprint === fingerprint) continue
-      clientProgress.current.set(part.toolCallId, { fingerprint, values })
-      onClientProgress({
-        id: part.toolCallId,
-        values,
-        streaming,
-        stop: () => {
-          void stop()
-        },
-      })
-    }
-  }, [chat.messages, busy, onClientProgress, session?.role, stop, access.data, open])
-
   const failure =
     !busy && chat.error
       ? chatFailure(chat.error, typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -465,7 +397,8 @@ export function AiChatPanel({
   const canRetry =
     failure?.retry &&
     !busy &&
-    (latestMessage?.role === 'user' ||
+    (resumedAfterClient(chat.messages) ||
+      latestMessage?.role === 'user' ||
       (latestMessage?.role === 'assistant' &&
         !latestMessage.parts.some((part) => part.type.startsWith('tool-'))))
   const failedText =
@@ -492,14 +425,27 @@ export function AiChatPanel({
     composer.setText(failedText)
     inputRef.current?.focus()
   }
-  function jumpToLatest() {
-    stickToLatest.current = true
-    const element = messagesRef.current
-    if (element) {
-      element.scrollTop = element.scrollHeight
-      element.focus({ preventScroll: true })
-    }
-    setShowLatest(false)
+  /** A proposal that was applied (or attempted) must not be offered again, nor resent to the model. */
+  function markApplied(toolCallId: string) {
+    completedProposals.current.add(toolCallId)
+    setApplied((previous) => new Set(previous).add(toolCallId))
+  }
+  function newConversation() {
+    chat.clearError()
+    chat.setMessages([])
+    clearChatHistory(historyScope)
+    setApplied(new Set())
+    autoSave.reset()
+    completedProposals.current.clear()
+    continuedClients.current.clear()
+    addedEstimateCalls.current.clear()
+    setAddedEstimateLines(new Map())
+    transcripts.current.clear()
+    dismissedFailedTurns.current.clear()
+    setApplyError('')
+    setEstimateCommand(null)
+    scroll.followLatest()
+    titleRef.current?.focus()
   }
   function close() {
     setDictating(false)
@@ -524,6 +470,12 @@ export function AiChatPanel({
     }
   }
 
+  function undoSavedDraft(draftId: string) {
+    const result = undoChatEstimate(draftId)
+    if (result.undone) setUndoneDrafts((previous) => new Set(previous).add(draftId))
+    else setEstimateCommand({ message: result.reason })
+  }
+
   function reviewEstimateProposal(
     key: string,
     toolCallId: string,
@@ -531,16 +483,45 @@ export function AiChatPanel({
     fromLines = false,
   ) {
     const existing = estimateReviews?.byMessage(key)
-    const allowed = estimateReviews && can(session?.role, 'estimates:write') && !savingEstimate
+    const allowed = estimateReviews && can(session?.role, 'estimates:write') && !autoSave.saving
     const client = estimateClientName(proposal.clientId)
+    const undone = existing ? undoneDrafts.has(existing.draftId) : false
+    const persisted = existing?.saved
+      ? latest.current.estimates.find(
+          (item) => item.id === existing.draftId && item.tenantId === tenantId,
+        )
+      : undefined
+    const draftActions =
+      allowed &&
+      existing?.saved &&
+      persisted?.status === 'draft' &&
+      !undone &&
+      draftIsUntouched(persisted, proposal)
+        ? {
+            onUndo: () => undoSavedDraft(existing.draftId),
+            ...(client &&
+            latest.current.clients.find((item) => item.id === persisted.clientId)?.email
+              ? {
+                  onReviewSend: () => {
+                    onOpenChange(false, false)
+                    void navigate({
+                      href: `/presupuestos/${encodeURIComponent(persisted.id)}?revisarEnvio=true`,
+                    })
+                  },
+                }
+              : {}),
+          }
+        : {}
     return {
       ...(fromLines ? {} : { title: proposal.title?.trim() || 'Presupuesto sin título' }),
       ...(client ? { client } : {}),
-      ...(allowed && existing?.saved ? { savedId: existing.draftId } : {}),
+      ...(undone ? { undone: true } : {}),
+      ...draftActions,
+      ...(allowed && existing?.saved && !undone ? { savedId: existing.draftId } : {}),
       onOpen:
         allowed && (existing || !fromLines || proposal.suggestion.lines.length)
           ? () => {
-              if (savingEstimateRef.current) return
+              if (autoSave.isSaving()) return
               if (existing?.saved) return
               const review = estimateReviews.stage(key, toolCallId, proposal)
               onOpenChange(false, false)
@@ -572,7 +553,7 @@ export function AiChatPanel({
       return
     }
     event.preventDefault()
-    if (busy || preparingAttachments || savingEstimateRef.current) return
+    if (busy || preparingAttachments || autoSave.isSaving()) return
     if (state.attachments.length || state.quote) {
       setEstimateCommand({
         message: 'Envía la orden por separado, sin adjuntos ni citas.',
@@ -638,16 +619,17 @@ export function AiChatPanel({
       estimate.proposal,
       'chat',
     )
-    savingEstimateRef.current = true
-    setSavingEstimate(true)
     setEstimateCommand(null)
-    void saveChatEstimate({
-      tenantId,
-      userId,
-      session,
-      draftId: review.draftId,
-      proposal: estimate.proposal,
-    })
+    void autoSave
+      .trackSave(
+        saveChatEstimate({
+          tenantId,
+          userId,
+          session,
+          draftId: review.draftId,
+          proposal: estimate.proposal,
+        }),
+      )
       .then((result) => {
         if (!result.saved) {
           setEstimateCommand({ message: result.reason })
@@ -661,10 +643,6 @@ export function AiChatPanel({
         setEstimateCommand({
           message: 'No pude confirmar el guardado. Reintenta con «guardar borrador».',
         })
-      })
-      .finally(() => {
-        savingEstimateRef.current = false
-        setSavingEstimate(false)
       })
   }
 
@@ -688,6 +666,17 @@ export function AiChatPanel({
             >
               Lía
             </h2>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 shrink-0"
+              isDisabled={busy || autoSave.saving || !chat.messages.length}
+              onPress={newConversation}
+            >
+              <NotePencil aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">Nueva conversación</span>
+            </Button>
             <details ref={optionsRef} className="relative">
               <summary
                 aria-label="Opciones de Lía"
@@ -697,33 +686,6 @@ export function AiChatPanel({
               </summary>
               <div className="bg-popover text-popover-foreground border-border absolute top-full right-0 z-20 mt-1 w-64 max-w-[calc(100vw-5.5rem)] space-y-2 rounded-xl border p-3 shadow-lg">
                 <ChatCredits credits={credits.data} error={credits.isError} />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11 w-full justify-start"
-                  aria-label="Limpiar chat"
-                  isDisabled={busy || savingEstimate || !chat.messages.length}
-                  onPress={() => {
-                    chat.clearError()
-                    chat.setMessages([])
-                    clearChatHistory(historyScope)
-                    setApplied(new Set())
-                    clientProgress.current.clear()
-                    completedProposals.current.clear()
-                    addedEstimateCalls.current.clear()
-                    setAddedEstimateLines(new Map())
-                    transcripts.current.clear()
-                    dismissedFailedTurns.current.clear()
-                    setApplyError('')
-                    setEstimateCommand(null)
-                    stickToLatest.current = true
-                    setShowLatest(false)
-                    titleRef.current?.focus()
-                    if (optionsRef.current) optionsRef.current.open = false
-                  }}
-                >
-                  Nueva conversación
-                </Button>
               </div>
             </details>
             <Button
@@ -738,16 +700,11 @@ export function AiChatPanel({
             </Button>
           </header>
           <section
-            ref={messagesRef}
+            ref={scroll.ref}
             tabIndex={-1}
             aria-label="Conversación"
             className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
-            onScroll={(event) => {
-              scrollPosition.current = event.currentTarget.scrollTop
-              const nearEnd = isNearChatEnd(event.currentTarget)
-              stickToLatest.current = nearEnd
-              setShowLatest(!nearEnd)
-            }}
+            onScroll={scroll.onScroll}
           >
             {!chat.messages.length ? (
               <ChatWelcome
@@ -756,6 +713,7 @@ export function AiChatPanel({
                 estimates={can(session?.role, 'estimates:write')}
                 inventory={procurement && can(session?.role, 'catalog:read')}
                 workBilling={canReviewWorkBilling}
+                focus={openScreen}
               />
             ) : null}
             {chat.messages.map((message) => (
@@ -823,6 +781,12 @@ export function AiChatPanel({
                         key={part.toolCallId}
                         output={part.output}
                         showEmpty={searchFallbacks.has(part.toolCallId)}
+                        showEmptyInventory={
+                          procurement &&
+                          can(session?.role, 'catalog:read') &&
+                          emptyInventory.has(part.toolCallId)
+                        }
+                        canCreateCatalog={can(session?.role, 'catalog:write')}
                         clients={can(session?.role, 'clients:read') ? data.clients : []}
                         tenantId={tenantId}
                         onOpen={() => {
@@ -861,10 +825,7 @@ export function AiChatPanel({
                         proposal={proposal}
                         tenantId={tenantId}
                         enabled={!applied.has(part.toolCallId)}
-                        onAttempt={() => {
-                          completedProposals.current.add(part.toolCallId)
-                          setApplied((previous) => new Set(previous).add(part.toolCallId))
-                        }}
+                        onAttempt={() => markApplied(part.toolCallId)}
                       />
                     ) : null
                   }
@@ -879,10 +840,7 @@ export function AiChatPanel({
                         proposal={parsed.data}
                         tenantId={tenantId}
                         enabled={!applied.has(part.toolCallId)}
-                        onSaved={() => {
-                          completedProposals.current.add(part.toolCallId)
-                          setApplied((previous) => new Set(previous).add(part.toolCallId))
-                        }}
+                        onSaved={() => markApplied(part.toolCallId)}
                       />
                     ) : null
                   }
@@ -913,10 +871,7 @@ export function AiChatPanel({
                           !applied.has(part.toolCallId) &&
                           (proposal.type !== 'stock' || procurement)
                         }
-                        onSaved={() => {
-                          completedProposals.current.add(part.toolCallId)
-                          setApplied((previous) => new Set(previous).add(part.toolCallId))
-                        }}
+                        onSaved={() => markApplied(part.toolCallId)}
                       />
                     ) : null
                   }
@@ -933,50 +888,18 @@ export function AiChatPanel({
                         : undefined
                     const patch = target ? applyEstimateLineEdit(target.estimate, proposal) : null
                     return (
-                      <ChatProposal key={index} title="Editar partida">
-                        {line ? (
-                          <div className="bg-muted/40 space-y-2 rounded-xl p-3 text-xs leading-relaxed">
-                            <p className="text-muted-foreground">
-                              Actual: {line.description} · {line.quantity} {line.unit} ·{' '}
-                              {formatEuros(line.unitPriceCents)} / unidad
-                            </p>
-                            <p className="font-medium">
-                              Propuesta: {proposal.description ?? line.description} ·{' '}
-                              {proposal.quantity ?? line.quantity} {proposal.unit ?? line.unit} ·{' '}
-                              {formatEuros(proposal.unitPriceCents ?? line.unitPriceCents)} / unidad
-                            </p>
-                          </div>
-                        ) : (
-                          <p>Abre el presupuesto en borrador para revisar esta partida.</p>
-                        )}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          isDisabled={
-                            !patch ||
-                            !target ||
-                            !can(session?.role, 'estimates:write') ||
-                            applied.has(part.toolCallId)
-                          }
-                          onPress={() => {
-                            if (
-                              !patch ||
-                              !target ||
-                              !can(session?.role, 'estimates:write') ||
-                              applied.has(part.toolCallId)
-                            )
-                              return
-                            target.apply(patch)
-                            completedProposals.current.add(part.toolCallId)
-                            setApplied((previous) => new Set(previous).add(part.toolCallId))
-                          }}
-                        >
-                          Aplicar al borrador
-                        </Button>
-                        {applied.has(part.toolCallId) ? (
-                          <p>Partida actualizada en el borrador. Revisa el presupuesto.</p>
-                        ) : null}
-                      </ChatProposal>
+                      <LineEditProposalCard
+                        key={index}
+                        proposal={proposal}
+                        line={line}
+                        canApply={Boolean(patch && target && can(session?.role, 'estimates:write'))}
+                        applied={applied.has(part.toolCallId)}
+                        onApply={() => {
+                          if (!patch || !target) return
+                          target.apply(patch)
+                          markApplied(part.toolCallId)
+                        }}
+                      />
                     )
                   }
                   if (
@@ -992,30 +915,31 @@ export function AiChatPanel({
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
                     const proposal = clientProposalSchema.safeParse(part.input)
-                    return proposal.success ? (
-                      <ChatProposal key={index} title={`Nuevo cliente: ${proposal.data.name}`}>
-                        <p className="text-muted-foreground break-words">
-                          {[
-                            proposal.data.email,
-                            proposal.data.phone,
-                            proposal.data.taxId,
-                            proposal.data.address,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                        <Button
-                          type="button"
-                          isDisabled={!can(session?.role, 'clients:write')}
-                          onPress={() => {
-                            onOpenChange(false, false)
-                            onCreateClient(proposal.data, part.toolCallId)
-                          }}
-                        >
-                          Revisar formulario
-                        </Button>
-                      </ChatProposal>
-                    ) : null
+                    if (!proposal.success) return null
+                    const saved = clientSavedOutputSchema.safeParse(part.output)
+                    const savedClientId = saved.success ? saved.data.clientId : null
+                    return (
+                      <ClientProposalCard
+                        key={index}
+                        proposal={proposal.data}
+                        savedClientId={savedClientId}
+                        undone={savedClientId !== null && undoneClients.has(savedClientId)}
+                        canWriteClients={can(session?.role, 'clients:write')}
+                        canWriteEstimates={can(session?.role, 'estimates:write')}
+                        onNavigate={() => onOpenChange(false, false)}
+                        onReview={() => {
+                          onOpenChange(false, false)
+                          onCreateClient(proposal.data, part.toolCallId)
+                        }}
+                        onUndo={() => {
+                          if (!savedClientId) return
+                          const result = undoChatClient(savedClientId)
+                          if (result.undone)
+                            setUndoneClients((previous) => new Set(previous).add(savedClientId))
+                          else setApplyError(result.reason)
+                        }}
+                      />
+                    )
                   }
                   if (
                     (part.type === 'tool-proponer_presupuesto' ||
@@ -1160,8 +1084,11 @@ export function AiChatPanel({
                 })}
               </div>
             ))}
-            {busy && (searching || currentTool || (!hasStreamingText && !latestHasEstimateCard)) ? (
-              <ChatActivity>{activity}</ChatActivity>
+            <ChatPlan steps={plan} />
+            {busy && (activity.inTool || (!activity.streamingText && !latestHasEstimateCard)) ? (
+              <ChatActivity steps={activity.done} slow={slowWait} onStop={() => void stop()}>
+                {activity.label}
+              </ChatActivity>
             ) : null}
             {failure ? (
               <div className="border-destructive/25 bg-destructive/5 flex items-start gap-2 rounded-xl border p-3">
@@ -1175,7 +1102,11 @@ export function AiChatPanel({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onPress={() => void chat.regenerate()}
+                        onPress={() =>
+                          void (resumedAfterClient(chat.messages)
+                            ? chat.sendMessage()
+                            : chat.regenerate())
+                        }
                       >
                         Reintentar
                       </Button>
@@ -1205,18 +1136,18 @@ export function AiChatPanel({
             ) : null}
           </section>
           <div className="border-border relative shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            {showLatest ? (
+            {scroll.showLatest ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="bg-background absolute right-4 bottom-full mb-2 shadow-sm"
-                onPress={jumpToLatest}
+                onPress={scroll.jumpToLatest}
               >
                 <ArrowDown aria-hidden="true" /> Ir al final
               </Button>
             ) : null}
-            {savingEstimate ? <ChatActivity>Guardando el borrador…</ChatActivity> : null}
+            {autoSave.saving ? <ChatActivity>Guardando el borrador…</ChatActivity> : null}
             {estimateCommand ? (
               <output className="block text-sm">
                 {estimateCommand.message}

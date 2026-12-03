@@ -1,6 +1,422 @@
 {
   "releases": [
     {
+      "version": "0.0.104",
+      "date": "2026-12-03",
+      "title": "v0.0.104",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add Redsys test company function for onboarding payments"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "460ac9c96f48cb63897cb03d60398d23afd01c01",
+          "type": "feat",
+          "scope": "sql",
+          "breaking": false,
+          "description": "Add Redsys test company function for onboarding payments"
+        }
+      ]
+    },
+    {
+      "version": "0.0.103",
+      "date": "2026-12-02",
+      "title": "v0.0.103",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Prepara Menos Líos MCP para el directorio de ChatGPT (#172)",
+            "Implement chat activity tracking and slow wait functionality",
+            "Add chat panel behavior and scrolling functionality",
+            "Implement client proposal card and auto-save functionality",
+            "Add chat request body and estimate context functions",
+            "Disable button based on client write permissions"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Usa políticas específicas en ficha pública"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9678cd00da0a9925b948a902315eca23ad2638d4",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prepara Menos Líos MCP para el directorio de ChatGPT (#172)"
+        },
+        {
+          "sha": "5b70ab2c42340f7eeee85cc9f2d1b5ea134ce66b",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement chat activity tracking and slow wait functionality"
+        },
+        {
+          "sha": "e793ed8a2f86275a3fc5589f54648a726416680a",
+          "type": "fix",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Usa políticas específicas en ficha pública"
+        },
+        {
+          "sha": "fb11966cf99e8605fe4fd812e2fd7efce1109bd3",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Add chat panel behavior and scrolling functionality"
+        },
+        {
+          "sha": "86d1c49ebed14a146bb40d234bb45fb54f2395da",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement client proposal card and auto-save functionality"
+        },
+        {
+          "sha": "7df178ff1a35151bd0095cb2489b13b196538cae",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Add chat request body and estimate context functions"
+        },
+        {
+          "sha": "d5a4203ad3f6ee6d0fc67aff8cba96f50494d9ce",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Disable button based on client write permissions"
+        }
+      ]
+    },
+    {
+      "version": "0.0.102",
+      "date": "2026-12-02",
+      "title": "v0.0.102",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Implement auto-save functionality for client proposals and estimates"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "bf0a75826d78ebd2804cb717cf0bc6a76005daf9",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement auto-save functionality for client proposals and estimates"
+        }
+      ]
+    },
+    {
+      "version": "0.0.101",
+      "date": "2026-12-02",
+      "title": "v0.0.101",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add draft untouched validation and corresponding tests",
+            "Update office inbox visibility for admin users",
+            "Add incident tagging for configuration and database issues",
+            "Implement auto-saving of draft estimates and undo functionality",
+            "Enhance client proposal handling and add confirmation logic",
+            "Add direct link for material creation in inventory search"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "675821b806b2da7f963295aead6890122494c433",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Add draft untouched validation and corresponding tests"
+        },
+        {
+          "sha": "44b714cad0933a812c448f2261aa36104b6d545c",
+          "type": "feat",
+          "scope": "dashboard",
+          "breaking": false,
+          "description": "Update office inbox visibility for admin users"
+        },
+        {
+          "sha": "32586e2c002c17e449bcbe6e750fd360d51f2fec",
+          "type": "feat",
+          "scope": "stripe",
+          "breaking": false,
+          "description": "Add incident tagging for configuration and database issues"
+        },
+        {
+          "sha": "a4682e9a7e1b6ae96b9e4c79ab076a7e320eb57f",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Implement auto-saving of draft estimates and undo functionality"
+        },
+        {
+          "sha": "1bb15eb8fc6a9a65dc46c5c76d363b079ae8b906",
+          "type": "feat",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Enhance client proposal handling and add confirmation logic"
+        },
+        {
+          "sha": "da9fcc222d4a05956fa780b3736c4caf2fc4930a",
+          "type": "feat",
+          "scope": "catalog",
+          "breaking": false,
+          "description": "Add direct link for material creation in inventory search"
+        }
+      ]
+    },
+    {
+      "version": "0.0.100",
+      "date": "2026-12-02",
+      "title": "v0.0.100",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Prepara trabajos y partes desde ChatGPT (#171)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "7460a46179bc07813056b9ecf17790d0312e338c",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prepara trabajos y partes desde ChatGPT (#171)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.99",
+      "date": "2026-12-02",
+      "title": "v0.0.99",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Preserve cancellation for legacy MCP (#168)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "3864e43c540323e678a2b7d20568a672bb2fb4c0",
+          "type": "fix",
+          "scope": "billing",
+          "breaking": false,
+          "description": "Preserve cancellation for legacy MCP (#168)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.98",
+      "date": "2026-12-02",
+      "title": "v0.0.98",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Amplía Lía en ChatGPT y aclara los planes (#166)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9f529a31c1e6856d230cfb851c3835686e22b888",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Amplía Lía en ChatGPT y aclara los planes (#166)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.97",
+      "date": "2026-12-02",
+      "title": "v0.0.97",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Include ChatGPT access in Lía (#164)",
+            "DEV-177: datos fiscales y centro al aceptar presupuestos (#162)",
+            "Unificar la navegación de planificación del equipo (#163)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9ceeb52fa79438a0b055c1637c8c46808d524336",
+          "type": "feat",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Include ChatGPT access in Lía (#164)"
+        },
+        {
+          "sha": "3e443cb3593d59075169eaa209829fc57f353e4e",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-177: datos fiscales y centro al aceptar presupuestos (#162)"
+        },
+        {
+          "sha": "65d839b357b8b492457f5e4b010342936c0a9bd9",
+          "type": "feat",
+          "scope": "DEV-178",
+          "breaking": false,
+          "description": "Unificar la navegación de planificación del equipo (#163)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.96",
+      "date": "2026-12-02",
+      "title": "v0.0.96",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Preparar el Worker MCP y la conexión OAuth de Menos Líos (#160)",
+            "Atributos de catálogo y mapeo de Excel (#161)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "361ccec02109e1f1a56d780dbc6f1b272dc1c8ae",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Preparar el Worker MCP y la conexión OAuth de Menos Líos (#160)"
+        },
+        {
+          "sha": "1798a712ef43ee7ada6309e8de1df8701fcb8221",
+          "type": "feat",
+          "scope": "DEV-176",
+          "breaking": false,
+          "description": "Atributos de catálogo y mapeo de Excel (#161)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.95",
+      "date": "2026-12-02",
+      "title": "v0.0.95",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Esperar el guardado real de las propuestas de Lía (#159)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ed703dc2de0b023d2139da7bbbd96068d79db9e4",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Esperar el guardado real de las propuestas de Lía (#159)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.94",
+      "date": "2026-12-02",
+      "title": "v0.0.94",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Simplificar el dictado en la nube de Lía (#158)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6ca96fc44e0f6f2807ceb75f9b1c9b3281a969b8",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplificar el dictado en la nube de Lía (#158)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.93",
+      "date": "2026-12-02",
+      "title": "v0.0.93",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Preparar la base del MCP de Menos Líos (#156)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Evitar el aviso al guardar un presupuesto (#157)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "76f7c8bd86852a19fe83f32321743132df6a5653",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Evitar el aviso al guardar un presupuesto (#157)"
+        },
+        {
+          "sha": "92e1140b1104f34d40b93041fe134058cd3f376f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Preparar la base del MCP de Menos Líos (#156)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.91",
+      "date": "2026-12-02",
+      "title": "v0.0.91",
+      "sections": [
+        {
+          "title": "Mejoras",
+          "items": [
+            "Increase maxWorkers for improved test performance"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "29e997d75071ecb5cfe0d65eda9397e1189d537a",
+          "type": "perf",
+          "scope": "vitest",
+          "breaking": false,
+          "description": "Increase maxWorkers for improved test performance"
+        }
+      ]
+    },
+    {
       "version": "0.0.89",
       "date": "2026-12-01",
       "title": "v0.0.89",

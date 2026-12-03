@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { z } from 'zod'
 
-import { incidentReferenceHeader, newIncidentReference } from '../incident-reference.js'
+import { tagIncident } from '../incident-reference.js'
 import { readJson, reply } from '../visit-report-pdf/http.js'
 import { parseAiRequest, type AiRequest } from './request.js'
 import { AiProviderHttpError } from './token-budget.js'
@@ -40,6 +40,7 @@ export function createAiHandler(dependencies: Dependencies) {
     try {
       userId = await dependencies.authenticate(token)
     } catch {
+      tagIncident(response, { area: 'ai_suggestion', reason: 'database_unavailable' })
       return reply(response, 503, { error: 'unavailable' })
     }
     if (!userId) return reply(response, 401, { error: 'unauthorized' })
@@ -70,12 +71,22 @@ export function createAiHandler(dependencies: Dependencies) {
         )
       }
     } catch {
+      tagIncident(response, {
+        area: 'ai_suggestion',
+        reason: 'database_unavailable',
+        tenant: tenantId,
+      })
       return reply(response, 503, { error: 'unavailable' })
     }
     if (reservation === 'forbidden') return reply(response, 403, { error: 'forbidden' })
     if (reservation === 'limit') return reply(response, 429, { error: 'limit_reached' })
     // Unknown values must never grant access, even if the backing RPC changes.
     if (reservation !== 'allowed') {
+      tagIncident(response, {
+        area: 'ai_suggestion',
+        reason: 'database_unavailable',
+        tenant: tenantId,
+      })
       return reply(response, 503, { error: 'unavailable' })
     }
     try {
@@ -89,10 +100,7 @@ export function createAiHandler(dependencies: Dependencies) {
       const providerLimit =
         error instanceof AiProviderHttpError && [402, 429].includes(error.status)
       const reason = providerLimit ? 'provider_limit' : 'ai_unavailable'
-      response.setHeader(
-        incidentReferenceHeader,
-        newIncidentReference({ area: 'ai_suggestion', reason, tenant: tenantId }),
-      )
+      tagIncident(response, { area: 'ai_suggestion', reason, tenant: tenantId })
       return reply(response, 503, { error: providerLimit ? 'provider_limit' : 'unavailable' })
     }
   }
