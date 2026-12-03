@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.105",
+      "date": "2026-12-03",
+      "title": "v0.0.105",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Dev 175 buscar bugs y sugerencias a menos lios (#173)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "7c5207978635dc55f8ef7f59ff45b370f05df98b",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Dev 175 buscar bugs y sugerencias a menos lios (#173)"
+        }
+      ]
+    },
+    {
       "version": "0.0.104",
       "date": "2026-12-03",
       "title": "v0.0.104",

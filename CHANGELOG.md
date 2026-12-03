@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-03 — v0.0.105
+
+### Nuevas funciones
+
+- Dev 175 buscar bugs y sugerencias a menos lios (#173)
+
 ## 2026-12-03 — v0.0.104
 
 ### Nuevas funciones
