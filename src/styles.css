@@ -726,3 +726,11 @@ body.invoice-print .paper-sheet section {
     break-before: page;
   }
 }
+
+
+
+input::placeholder,
+textarea::placeholder {
+  color: #cccfca;
+  opacity: 1;
+}

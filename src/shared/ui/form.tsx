@@ -26,6 +26,16 @@ function Helper({ children }: { children: ReactNode }) {
   return <span className="text-muted-foreground/80 text-xs font-normal">{children}</span>
 }
 
+/** Mensaje de error reutilizable. No renderiza nada si no hay error. */
+function FieldError({ id, children }: { id?: string; children?: string | undefined }) {
+  if (!children) return null
+  return (
+    <span id={id} role="alert" className="text-destructive mt-1 block text-xs">
+      {children}
+    </span>
+  )
+}
+
 export function FormField({
   label,
   helper,
@@ -62,7 +72,7 @@ export function FormField({
   )
 }
 
-/** Text input with a required placeholder, an optional leading icon and helper text. */
+/** Text input with a required placeholder, an optional leading icon, helper text and error message. */
 export function TextField({
   label,
   value,
@@ -155,11 +165,6 @@ export function TextField({
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
         />
-        {error ? (
-          <span id={errorId} role="alert" className="text-destructive mt-1 block text-xs">
-            {error}
-          </span>
-        ) : null}
         {hasCount ? (
           <>
             <span
@@ -174,11 +179,13 @@ export function TextField({
           </>
         ) : null}
       </div>
+      {/* Fuera del div.relative para que el contador no se desplace */}
+      <FieldError id={errorId}>{error}</FieldError>
     </FormField>
   )
 }
 
-/** Password input with an explicit label, visibility toggle and optional helper text. */
+/** Password input with an explicit label, visibility toggle, optional helper text and error message. */
 export function PasswordField({
   label,
   value,
@@ -189,6 +196,7 @@ export function PasswordField({
   name,
   autoComplete,
   maxLength,
+  error,
 }: {
   label: string
   value: string
@@ -199,10 +207,12 @@ export function PasswordField({
   name?: string
   autoComplete?: string
   maxLength?: number
+  error?: string | undefined
 }) {
   const id = useId()
+  const errorId = useId()
   return (
-    <Field className={`gap-1.5 ${className ?? ''}`}>
+    <Field className={`gap-1.5 ${className ?? ''}`} data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={id} className="text-muted-foreground text-xs font-medium">
         {label}
       </FieldLabel>
@@ -213,9 +223,12 @@ export function PasswordField({
         maxLength={maxLength}
         placeholder={placeholder}
         value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
       {helper ? <Helper>{helper}</Helper> : null}
+      <FieldError id={errorId}>{error}</FieldError>
     </Field>
   )
 }
@@ -236,6 +249,7 @@ export function SelectField({
   className,
   controlClassName,
   searchable,
+  error,
 }: {
   label: string
   hideLabel?: boolean
@@ -247,7 +261,9 @@ export function SelectField({
   className?: string
   controlClassName?: string
   searchable?: boolean
+  error?: string | undefined
 }) {
+  const errorId = useId()
   const hasEmpty = options.some((option) => option.value === '')
   const selectedKey = value === '' && !hasEmpty ? null : value || NONE_KEY
   const control =
@@ -255,6 +271,7 @@ export function SelectField({
       <Combobox
         aria-label={label}
         isDisabled={isDisabled}
+        isInvalid={Boolean(error)}
         selectedKey={selectedKey}
         defaultFilter={(text, query) => fuzzySearch(query, text)}
         menuTrigger="focus"
@@ -292,6 +309,7 @@ export function SelectField({
       <Select
         aria-label={label}
         isDisabled={isDisabled}
+        isInvalid={Boolean(error)}
         selectedKey={selectedKey}
         onSelectionChange={(key) => {
           if (key === null) return
@@ -313,11 +331,22 @@ export function SelectField({
         </SelectContent>
       </Select>
     )
-  if (hideLabel) return <div className={className}>{control}</div>
+
+  const errorText = <FieldError id={errorId}>{error}</FieldError>
+
+  if (hideLabel) {
+    return (
+      <div className={className}>
+        {control}
+        {errorText}
+      </div>
+    )
+  }
   return (
-    <Field className={className}>
+    <Field className={className} data-invalid={error ? true : undefined}>
       <FieldTitle className="text-muted-foreground text-xs">{label}</FieldTitle>
       {control}
+      {errorText}
     </Field>
   )
 }
@@ -332,6 +361,7 @@ export function TextareaField({
   className,
   maxLength,
   minLength,
+  error,
 }: {
   label: string
   hideLabel?: boolean
@@ -342,10 +372,14 @@ export function TextareaField({
   className?: string
   maxLength?: number
   minLength?: number
+  error?: string | undefined
 }) {
+  const errorId = useId()
   const control = (
     <Textarea
       aria-label={label}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
       value={value}
       placeholder={placeholder}
       {...(maxLength === undefined ? {} : { maxLength })}
@@ -353,12 +387,22 @@ export function TextareaField({
       onChange={(event) => onChange(event.target.value)}
     />
   )
-  if (hideLabel) return <div className={className}>{control}</div>
+  const errorText = <FieldError id={errorId}>{error}</FieldError>
+
+  if (hideLabel) {
+    return (
+      <div className={className}>
+        {control}
+        {errorText}
+      </div>
+    )
+  }
   return (
-    <Field className={className}>
+    <Field className={className} data-invalid={error ? true : undefined}>
       <FieldTitle className="text-muted-foreground text-xs">{label}</FieldTitle>
       {control}
       {helper ? <Helper>{helper}</Helper> : null}
+      {errorText}
     </Field>
   )
 }

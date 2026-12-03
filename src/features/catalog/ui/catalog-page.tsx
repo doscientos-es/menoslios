@@ -117,6 +117,7 @@ export function CatalogPage() {
   const [form, setForm] = useState(empty)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [showErrors, setShowErrors] = useState(false)
   const saveRunning = useRef(false)
   const pendingImport = useRef<{
     tenantId: string
@@ -126,6 +127,17 @@ export function CatalogPage() {
   const price = parseOptionalUnitPrice(form.price, Math.round(formLimits.monetaryAmount * 100))
   const editing = catalog.find((item) => item.id === editingId)
   const referenceError = catalogReferenceError(form.sku, catalog, editing)
+  const referenceRequired = !editing || !!editing.sku.trim()
+  const nameError = !form.name.trim()
+    ? 'Escribe un nombre para el artículo.'
+    : form.name.trim().length > formLimits.catalogName
+      ? `Máximo ${formLimits.catalogName} caracteres.`
+      : undefined
+  const skuError =
+    referenceRequired && !form.sku.trim()
+      ? 'Indica una referencia.'
+      : (referenceError ?? undefined)
+  const priceError = price.ok ? undefined : 'Introduce un importe válido en euros.'
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null)
   const [stockItem, setStockItem] = useState<CatalogItem | null>(null)
 
@@ -159,6 +171,7 @@ export function CatalogPage() {
 
   function reset() {
     setSaveError('')
+    setShowErrors(false)
     setDialogOpen(false)
     setForm(empty)
     setEditingId(null)
@@ -166,6 +179,7 @@ export function CatalogPage() {
 
   function create() {
     setSaveError('')
+    setShowErrors(false)
     setForm(empty)
     setEditingId(null)
     setDialogOpen(true)
@@ -177,15 +191,26 @@ export function CatalogPage() {
       setSaveError('El artículo ya no está en el catálogo.')
       return
     }
+
+    setShowErrors(true)
+    const firstInvalid = nameError
+      ? 'catalog-name'
+      : skuError
+        ? 'catalog-sku'
+        : priceError
+          ? 'catalog-price'
+          : null
+    if (firstInvalid) {
+      document.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus()
+      return
+    }
     if (
-      !form.name.trim() ||
-      form.name.trim().length > formLimits.catalogName ||
-      referenceError !== null ||
       form.category.trim().length > formLimits.category ||
       form.unit.trim().length > formLimits.unit ||
       !price.ok
     )
       return
+
     const values = {
       sku: editing?.sku === form.sku ? editing.sku : form.sku.trim(),
       name: form.name.trim(),
@@ -225,6 +250,7 @@ export function CatalogPage() {
 
   function edit(item: CatalogItem) {
     setSaveError('')
+    setShowErrors(false)
     setDialogOpen(true)
     setEditingId(item.id)
     setForm({
@@ -312,17 +338,12 @@ export function CatalogPage() {
         title={editingId ? 'Editar artículo' : 'Nuevo artículo'}
         description="Podrás usarlo al crear presupuestos."
         submitLabel={editingId ? 'Guardar cambios' : 'Añadir al catálogo'}
-        submitDisabled={
-          !form.name.trim() ||
-          form.name.trim().length > formLimits.catalogName ||
-          referenceError !== null ||
-          !price.ok
-        }
         isSubmitting={saving}
         onSubmit={() => void save()}
       >
         <TextField
           label="Nombre"
+          name="catalog-name"
           minLength={1}
           maxLength={formLimits.catalogName}
           required
@@ -332,22 +353,23 @@ export function CatalogPage() {
           icon={fieldIcons.tag}
           value={form.name}
           onChange={(v) => set('name', v)}
+          error={showErrors ? nameError : undefined}
         />
         <TextField
           label="Referencia"
-          required={!editing || !!editing.sku.trim()}
+          name="catalog-sku"
+          required={referenceRequired}
           maxLength={formLimits.sku}
           placeholder="MAT-001"
           icon={fieldIcons.hash}
           helper={
-            referenceError && form.sku.trim()
-              ? referenceError
-              : editing && !editing.sku.trim()
-                ? 'Este artículo aún no tiene referencia. Puedes asignarla ahora.'
-                : 'Tu código interno, único en esta empresa.'
+            editing && !editing.sku.trim()
+              ? 'Este artículo aún no tiene referencia. Puedes asignarla ahora.'
+              : 'Tu código interno, único en esta empresa.'
           }
           value={form.sku}
           onChange={(v) => set('sku', v)}
+          error={showErrors || form.sku.trim() ? skuError : undefined}
         />
         <SelectField
           label="Tipo"
@@ -373,17 +395,15 @@ export function CatalogPage() {
         />
         <TextField
           label="Precio unitario (€, sin IVA, opcional)"
+          name="catalog-price"
           maxLength={18}
           className="sm:col-span-2"
           placeholder="Sin precio"
           icon={fieldIcons.euro}
-          helper={
-            !price.ok
-              ? 'Introduce un importe válido en euros.'
-              : 'Si lo dejas vacío, lo indicarás al añadir una partida.'
-          }
+          helper="Si lo dejas vacío, lo indicarás al añadir una partida."
           value={form.price}
           onChange={(v) => set('price', v)}
+          error={priceError}
         />
         {saveError ? (
           <p role="alert" className="text-destructive text-sm sm:col-span-2">
