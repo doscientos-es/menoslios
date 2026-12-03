@@ -2,7 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
-## 2026-12-03 — v0.0.103
+## 2026-12-03 — v0.0.104
+
+### Nuevas funciones
+
+- Add Redsys test company function for onboarding payments
+
+## 2026-12-02 — v0.0.103
 
 ### Nuevas funciones
 

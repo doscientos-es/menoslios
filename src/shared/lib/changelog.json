@@ -1,8 +1,30 @@
 {
   "releases": [
     {
-      "version": "0.0.103",
+      "version": "0.0.104",
       "date": "2026-12-03",
+      "title": "v0.0.104",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add Redsys test company function for onboarding payments"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "460ac9c96f48cb63897cb03d60398d23afd01c01",
+          "type": "feat",
+          "scope": "sql",
+          "breaking": false,
+          "description": "Add Redsys test company function for onboarding payments"
+        }
+      ]
+    },
+    {
+      "version": "0.0.103",
+      "date": "2026-12-02",
       "title": "v0.0.103",
       "sections": [
         {
