@@ -2,6 +2,8 @@ import type { FormEvent, ReactElement } from 'react'
 import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as NewEstimate from '../domain/new-estimate'
+
 const mocks = vi.hoisted(() => ({
   synchronize: vi.fn(),
   submit: vi.fn(),
@@ -41,7 +43,7 @@ vi.mock('@/shared/store/store', () => ({
 }))
 vi.mock('../application/estimate-actions', () => ({ submitEstimateDraft: mocks.submit }))
 vi.mock('../domain/new-estimate', async (original) => ({
-  ...(await original<typeof import('../domain/new-estimate')>()),
+  ...(await original<typeof NewEstimate>()),
   newEstimateIssues: mocks.issues,
 }))
 vi.mock('./estimate-editor-page', () => ({ EstimateEditorPage: () => null }))
