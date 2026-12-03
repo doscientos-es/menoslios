@@ -1,5 +1,9 @@
 @media screen {
+  /* The main area must be a flex column so the page below gets a fixed height and its
+     preview and controls can scroll on their own. */
   .admin-frame [data-slot='app-shell-main']:has(.personalization-preview-page) {
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
   }
 

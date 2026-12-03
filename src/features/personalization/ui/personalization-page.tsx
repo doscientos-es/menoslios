@@ -233,28 +233,30 @@ function PersonalizationContent({ tenant, isAdmin }: { tenant: Tenant; isAdmin: 
       ) : null}
 
       {tab === 'documentos' ? (
-        <div className="space-y-5">
-          <DocumentDesignWorkspace
-            tenant={tenant}
-            design={design}
-            invoiceDesign={invoiceDesign}
-            library={library}
-            onLibraryChange={(next) => {
-              setLibrary(next)
-              setSaved(false)
-            }}
-            footer={messages.documentFooter}
-            saveActions={saveActions}
-            onFooterChange={setMessage('documentFooter')}
-            onDesignChange={(next) => {
-              setDesign(next)
-              setSaved(false)
-            }}
-            onInvoiceDesignChange={(next) => {
-              setInvoiceDesign(next)
-              setSaved(false)
-            }}
-          />
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+          <div className="flex h-[calc(100dvh-14rem)] min-h-[32rem] shrink-0 flex-col">
+            <DocumentDesignWorkspace
+              tenant={tenant}
+              design={design}
+              invoiceDesign={invoiceDesign}
+              library={library}
+              onLibraryChange={(next) => {
+                setLibrary(next)
+                setSaved(false)
+              }}
+              footer={messages.documentFooter}
+              saveActions={saveActions}
+              onFooterChange={setMessage('documentFooter')}
+              onDesignChange={(next) => {
+                setDesign(next)
+                setSaved(false)
+              }}
+              onInvoiceDesignChange={(next) => {
+                setInvoiceDesign(next)
+                setSaved(false)
+              }}
+            />
+          </div>
           <VisitReportTemplateLibrary tenantId={tenant.id} />
         </div>
       ) : null}
