@@ -147,7 +147,7 @@ function CompanyCatalog() {
   const saveRunning = useRef(false)
   const price = parseOptionalUnitPrice(form.price, Math.round(formLimits.monetaryAmount * 100))
   const editing = catalog.find((item) => item.id === editingId)
-    const referenceError =
+  const referenceError =
     form.sku.trim() || editing?.sku?.trim()
       ? catalogReferenceError(form.sku, catalog, editing)
       : null
@@ -430,7 +430,7 @@ function CompanyCatalog() {
           onChange={(v) => set('name', v)}
           error={showErrors ? nameError : undefined}
         />
-                <TextField
+        <TextField
           label="Referencia"
           name="catalog-sku"
           maxLength={formLimits.sku}
