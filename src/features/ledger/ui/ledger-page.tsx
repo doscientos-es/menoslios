@@ -217,6 +217,11 @@ function LedgerContent({
     entry: LedgerEntry
     pending: PendingLedgerAttachment | null
   } | null>(null)
+  const [stockRetry, setStockRetry] = useState<{
+    operationId: string
+    items: CatalogItem[]
+    rows: { catalogItemId: string; quantity: number; lineKey: string }[]
+  } | null>(null)
   const [form, setForm] = useState<ReceiptFields>(() =>
     receiptDefaults('expense', tenant.defaultVatRate),
   )
@@ -338,10 +343,14 @@ function LedgerContent({
             .map((material, index) => ({ material, index }))
             .filter(({ material }) => material.quantity !== null)
         : []
+    let retrySnapshot: typeof stockRetry = null
+    let expenseSaved = false
+    let stockStarted = false
     if (pending || receive.length) {
       setAdding(true)
       try {
         await save
+        expenseSaved = true
         if (currentTenantData()?.tenant.id === entry.tenantId) {
           if (pending) await uploadLedgerAttachment(entry, pending)
           if (receive.length) {
@@ -378,17 +387,33 @@ function LedgerContent({
             )
             const operationId = entry.id
             const receivedCatalogIds = new Set<string>()
-            for (const { material, match } of candidates) {
-              const item = match ?? newByName.get(material.name.toLocaleLowerCase('es'))
-              if (!item || receivedCatalogIds.has(item.id) || material.quantity === null) continue
-              receivedCatalogIds.add(item.id)
+            const retryRows: NonNullable<typeof stockRetry>['rows'] = candidates.flatMap(
+              ({ material, match }) => {
+                const item = match ?? newByName.get(material.name.toLocaleLowerCase('es'))
+                if (!item || receivedCatalogIds.has(item.id) || material.quantity === null)
+                  return []
+                receivedCatalogIds.add(item.id)
+                return [
+                  {
+                    catalogItemId: item.id,
+                    quantity: material.quantity,
+                    lineKey: String(
+                      receive.find(({ material: row }) => row === material)?.index ?? 0,
+                    ),
+                  },
+                ]
+              },
+            )
+            retrySnapshot = { operationId, items: newItems, rows: retryRows }
+            stockStarted = retryRows.length > 0
+            for (const row of retryRows) {
               await receiveInventory({
                 tenantId: tenant.id,
-                catalogItemId: item.id,
-                quantity: material.quantity,
+                catalogItemId: row.catalogItemId,
+                quantity: row.quantity,
                 supplierId: null,
                 operationId,
-                lineKey: String(receive.find(({ material: row }) => row === material)?.index ?? 0),
+                lineKey: row.lineKey,
               })
             }
             await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
@@ -402,13 +427,20 @@ function LedgerContent({
           )
         }
       } catch (error) {
-        if (receive.length) {
+        if (stockStarted && retrySnapshot) {
+          setStockRetry(retrySnapshot)
           toast.error('El gasto se guardó, pero no se completó el stock', {
             description: error instanceof Error ? error.message : 'Vuelve a revisar la compra.',
           })
         }
-        if (pending && currentTenantData()?.tenant.id === entry.tenantId)
+        if (!expenseSaved) {
+          toast.error('No se pudo guardar el gasto', {
+            description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
+          })
+        } else if (pending && currentTenantData()?.tenant.id === entry.tenantId) {
           setAttachments({ entry, pending })
+          toast.error('El gasto se guardó, pero no se adjuntó el justificante')
+        }
       } finally {
         setAdding(false)
       }
@@ -420,6 +452,33 @@ function LedgerContent({
     setForm(receiptDefaults(form.kind, tenant.defaultVatRate))
     setReceipt(null)
     setDialogOpen(false)
+  }
+
+  async function retryStockUpdate() {
+    if (!stockRetry || adding) return
+    setAdding(true)
+    try {
+      if (stockRetry.items.length) await saveCatalogItems(tenant.id, stockRetry.items, true)
+      for (const row of stockRetry.rows) {
+        await receiveInventory({
+          tenantId: tenant.id,
+          catalogItemId: row.catalogItemId,
+          quantity: row.quantity,
+          supplierId: null,
+          operationId: stockRetry.operationId,
+          lineKey: row.lineKey,
+        })
+      }
+      await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
+      setStockRetry(null)
+      toast.success('Stock actualizado')
+    } catch (error) {
+      toast.error('No se pudo completar el stock', {
+        description: error instanceof Error ? error.message : 'Puedes volver a intentarlo.',
+      })
+    } finally {
+      setAdding(false)
+    }
   }
 
   async function confirmDeletion(entry: LedgerEntry) {
@@ -455,6 +514,21 @@ function LedgerContent({
 
   return (
     <div className="space-y-6">
+      {stockRetry ? (
+        <div className="border-warning/30 bg-warning/10 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+          <p className="text-sm">
+            El gasto está guardado. Falta completar la entrada de materiales en el inventario.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            isDisabled={adding}
+            onPress={() => void retryStockUpdate()}
+          >
+            {adding ? 'Actualizando…' : 'Completar stock'}
+          </Button>
+        </div>
+      ) : null}
       <DashboardPageHeading
         title="Contabilidad"
         editor={tab === 'resumen' ? summary.editor : undefined}
