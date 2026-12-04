@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.106",
+      "date": "2026-12-04",
+      "title": "v0.0.106",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Enhance accessibility and layout in CompanyDirectory and PlatformShell",
+            "Add plans to PlatformModuleCatalog and improve layout"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "acb29c811c9dbbab1a737ec041cc2970e549daff",
+          "type": "feat",
+          "scope": "ui",
+          "breaking": false,
+          "description": "Enhance accessibility and layout in CompanyDirectory and PlatformShell"
+        },
+        {
+          "sha": "1845835eceff98f55c5b143f28bb4fc1fbb13d0d",
+          "type": "feat",
+          "scope": "platform",
+          "breaking": false,
+          "description": "Add plans to PlatformModuleCatalog and improve layout"
+        }
+      ]
+    },
+    {
       "version": "0.0.105",
       "date": "2026-12-03",
       "title": "v0.0.105",

@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-04 — v0.0.106
+
+### Nuevas funciones
+
+- Enhance accessibility and layout in CompanyDirectory and PlatformShell
+- Add plans to PlatformModuleCatalog and improve layout
+
 ## 2026-12-03 — v0.0.105
 
 ### Nuevas funciones
