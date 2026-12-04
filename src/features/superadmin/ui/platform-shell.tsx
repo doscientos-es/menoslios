@@ -133,7 +133,10 @@ export function PlatformShell({
             <PlatformBrand />
             <ReturnToWorkspace session={session} />
           </div>
-          <nav aria-label="Navegación de plataforma">
+          <nav
+            aria-label="Navegación de plataforma"
+            className="-mx-3 [scrollbar-width:thin] overflow-x-auto px-3"
+          >
             <PlatformNavigation search={search} mobile />
           </nav>
         </AppShellMobileHeader>
@@ -170,13 +173,7 @@ const platformSections = [
 
 function PlatformNavigation({ search, mobile }: { search: PlatformSearch; mobile?: boolean }) {
   return (
-    <ul
-      className={
-        mobile
-          ? 'grid grid-cols-2 gap-1 min-[440px]:grid-cols-3 min-[680px]:grid-cols-6'
-          : 'space-y-1'
-      }
-    >
+    <ul className={mobile ? 'flex min-w-max gap-1' : 'space-y-1'}>
       {platformSections.map(({ id, label, icon: Icon }) => (
         <li key={label} className="min-w-0">
           <Link
@@ -199,7 +196,7 @@ function PlatformNavigation({ search, mobile }: { search: PlatformSearch; mobile
             className={cn(
               buttonVariants({ variant: search.vista === id ? 'secondary' : 'ghost', size: 'sm' }),
               'w-full',
-              mobile ? 'min-h-10 px-2' : 'justify-start',
+              mobile ? 'min-h-10 px-3' : 'justify-start',
             )}
           >
             <Icon aria-hidden="true" className={mobile ? 'hidden min-[380px]:block' : undefined} />

@@ -199,6 +199,10 @@ export function PlatformCatalog({ search }: { search: PlatformSearch }) {
                           <p className="text-muted-foreground text-xs">
                             {info?.audience ?? 'Sin datos comerciales'}
                           </p>
+                          <p className="text-muted-foreground text-xs">
+                            {planRates.length} {planRates.length === 1 ? 'tramo' : 'tramos'} de
+                            capacidad
+                          </p>
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {planRates.length > 1 ? (
@@ -215,7 +219,20 @@ export function PlatformCatalog({ search }: { search: PlatformSearch }) {
           ) : null}
         </section>
       ) : null}
-      {!plan ? <PlatformModuleCatalog plans={plans} /> : null}
+      {!plan ? (
+        <section aria-labelledby="platform-module-catalog" className="space-y-3">
+          <div>
+            <h2 id="platform-module-catalog" className="text-lg font-semibold">
+              Módulos y suplementos
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Consulta el precio unitario y en qué planes se incluye cada módulo. Los cambios se
+              aplican a nuevas activaciones.
+            </p>
+          </div>
+          <PlatformModuleCatalog plans={plans} />
+        </section>
+      ) : null}
     </PageStack>
   )
 }

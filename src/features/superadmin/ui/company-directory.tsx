@@ -110,6 +110,7 @@ export function CompanyDirectory({
   const actionLock = useActionLock()
   const [target, setTarget] = useState<ActionRequest | null>(null)
   const [notice, setNotice] = useState('')
+  const noticeRef = useRef<HTMLOutputElement>(null)
   const clearable = Boolean(q || search.estado || search.periodo || search.orden)
   const mutation = useMutation({
     mutationFn: ({ company, action }: ActionRequest) => applyPlatformCompanyAction(company, action),
@@ -122,8 +123,11 @@ export function CompanyDirectory({
       ])
       if (!error) {
         setTarget(null)
-        setNotice(actionResult[action])
-        requestAnimationFrame(() => results.current?.focus())
+        setNotice(`${company.name}: ${actionResult[action]}`)
+        requestAnimationFrame(() => {
+          noticeRef.current?.focus()
+          results.current?.scrollIntoView({ block: 'nearest' })
+        })
       }
       actionLock.release()
     },
@@ -223,7 +227,12 @@ export function CompanyDirectory({
           </ul>
         </nav>
       </section>
-      <output aria-live="polite" className={notice ? 'text-sm font-medium' : 'sr-only'}>
+      <output
+        ref={noticeRef}
+        tabIndex={-1}
+        aria-live="polite"
+        className={notice ? 'text-sm font-medium' : 'sr-only'}
+      >
         {notice}
       </output>
       <section aria-labelledby="company-directory-results" className={platformPanelClass}>
@@ -235,7 +244,11 @@ export function CompanyDirectory({
             className="flex items-center gap-2 text-sm font-semibold focus-visible:outline-offset-4"
           >
             <Buildings aria-hidden="true" className="size-4" />
-            Directorio de empresas
+            {q
+              ? `Resultados para «${q}»`
+              : search.estado
+                ? `Empresas · ${companyFilters.find(({ id }) => id === search.estado)?.label ?? 'Filtradas'}`
+                : 'Directorio de empresas'}
           </h2>
           {total !== undefined ? (
             <output className="text-muted-foreground text-xs tabular-nums">
@@ -434,12 +447,12 @@ function CompanyTable({
                 </p>
                 <div className="mt-2 space-y-1.5 lg:hidden">
                   <CompanyDirectoryStatus company={company} />
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-xs lg:hidden">
                     {plan} · {period} · {members}{' '}
                     {company.member_count === 1 ? 'persona' : 'personas'}
                   </p>
                   {company.current_period_end ? (
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-muted-foreground text-xs lg:hidden">
                       {external ? 'Acceso hasta' : 'Fin de periodo'}: {ends}
                     </p>
                   ) : null}
