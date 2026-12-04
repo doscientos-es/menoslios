@@ -3,6 +3,7 @@ export {
   listShortages,
   listSuppliers,
   resolveShortage,
+  receiveInventory,
   saveInventory,
   saveSupplier,
   type InventoryItem,

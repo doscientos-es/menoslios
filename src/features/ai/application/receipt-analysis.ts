@@ -20,7 +20,10 @@ export function createReceiptAnalysis(tenantId: string) {
         if (current !== version) return { status: 'obsolete' }
         const suggestion = await requestSuggestion(tenantId, { task: 'receipt', document })
         if (current !== version) return { status: 'obsolete' }
-        return { status: 'success', suggestion }
+        return {
+          status: 'success',
+          suggestion: { ...suggestion, materials: suggestion.materials ?? [] },
+        }
       } catch (cause) {
         if (current !== version) return { status: 'obsolete' }
         return {

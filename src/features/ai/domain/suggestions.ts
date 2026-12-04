@@ -27,6 +27,7 @@ export const receiptSuggestionSchema = z
     recipientTaxId: optionalText(40),
     documentNumber: optionalText(100),
     vatLines: ledgerVatBreakdownSchema.nullable(),
+    materials: receiptMaterialsSuggestionSchema.array().max(25).optional(),
     grossCents: z
       .number()
       .int()
@@ -36,6 +37,22 @@ export const receiptSuggestionSchema = z
     vatRate: z.number().finite().min(0).max(100).nullable(),
   })
   .strict()
+
+/** Recognized materials on a purchase receipt; price is purchase cost, never sale price. */
+export const receiptMaterialSuggestionSchema = z.object({
+  name: z.string().trim().min(1).max(formLimits.catalogName),
+  reference: z.string().trim().min(1).max(formLimits.sku).nullable(),
+  unit: z.string().trim().min(1).max(formLimits.unit).nullable(),
+  quantity: z.number().finite().positive().max(999999999.999).multipleOf(0.001).nullable(),
+  netUnitCostCents: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(formLimits.monetaryAmount * 100)
+    .nullable(),
+})
+export const receiptMaterialsSuggestionSchema = z.array(receiptMaterialSuggestionSchema).max(25)
+export type ReceiptMaterialSuggestion = z.infer<typeof receiptMaterialSuggestionSchema>
 
 export type ReceiptSuggestion = z.infer<typeof receiptSuggestionSchema>
 export type ReceiptFields = {

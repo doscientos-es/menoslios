@@ -100,7 +100,7 @@ export function ReceiptAiReview({
       {suggestion && !busy ? (
         <output className="text-muted-foreground block text-sm">
           {detected
-            ? 'Análisis finalizado. Revisa todos los campos antes de guardar.'
+            ? `Análisis finalizado. Revisa todos los campos antes de guardar.${suggestion.materials.length ? ` Se han reconocido ${suggestion.materials.length} líneas de material; podrás vincularlas al catálogo y revisar el stock al guardar el gasto.` : ''}`
             : 'No se han detectado datos fiables. Completa el apunte manualmente.'}
           {suggestion.date === null ? ' No se ha identificado la fecha.' : ''}
           {suggestion.vatRate === null && !suggestion.vatLines

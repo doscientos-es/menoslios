@@ -69,6 +69,24 @@ export async function saveInventory(input: {
   if (error) throw new Error(error.message)
 }
 
+/** Adds received stock atomically and ignores retries of the same purchase operation. */
+export async function receiveInventory(input: {
+  tenantId: string
+  catalogItemId: string
+  quantity: number
+  supplierId: string | null
+  operationId: string
+}): Promise<void> {
+  const { error } = await createBrowserSupabaseClient().rpc('receive_inventory_item', {
+    p_tenant_id: input.tenantId,
+    p_catalog_item_id: input.catalogItemId,
+    p_quantity: input.quantity,
+    p_supplier_id: input.supplierId,
+    p_operation_id: input.operationId,
+  })
+  if (error) throw new Error(error.message)
+}
+
 export async function listShortages(
   tenantId: string,
   estimateId?: string,

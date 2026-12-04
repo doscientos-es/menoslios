@@ -18,6 +18,7 @@ export {
   applyReceiptSuggestion,
   resetReceiptAutofill,
   type ReceiptFields,
+  type ReceiptMaterialSuggestion,
 } from './domain/suggestions'
 export { AiTestSettings } from './ui/ai-test-settings'
 export { AiChatProvider, useAiChat } from './ui/chat-context'
