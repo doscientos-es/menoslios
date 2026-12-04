@@ -9,8 +9,10 @@ import {
   MagnifyingGlass,
   Package,
   Question,
+  SpeakerHigh,
+  Stop,
 } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 
 import type { AiCredits } from '../application/ai-access'
@@ -23,6 +25,7 @@ const renewalDate = new Intl.DateTimeFormat('es-ES', {
   month: 'long',
   timeZone: 'Europe/Madrid',
 })
+let activeSpeech: SpeechSynthesisUtterance | null = null
 
 export function ChatCredits({
   credits,
@@ -295,6 +298,16 @@ export function ChatMessage({
   user: boolean
   streaming?: boolean
 }) {
+  const [speaking, setSpeaking] = useState(false)
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null)
+  useEffect(
+    () => () => {
+      if (activeSpeech !== utterance.current) return
+      window.speechSynthesis.cancel()
+      activeSpeech = null
+    },
+    [],
+  )
   if (user)
     return (
       <div className="bg-primary text-primary-foreground ml-auto max-w-[90%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap">
@@ -312,6 +325,49 @@ export function ChatMessage({
           data-streaming-cursor=""
           className="bg-primary/70 ml-0.5 inline-block h-3 w-1 rounded-full align-middle motion-safe:animate-pulse"
         />
+      ) : null}
+      {!streaming && text.trim() && typeof window !== 'undefined' && 'speechSynthesis' in window ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-1 min-h-9 px-2 text-xs"
+          aria-label={speaking ? 'Detener lectura de Lía' : 'Escuchar respuesta de Lía'}
+          onPress={() => {
+            if (speaking) {
+              window.speechSynthesis.cancel()
+              if (activeSpeech === utterance.current) activeSpeech = null
+              utterance.current = null
+              setSpeaking(false)
+              return
+            }
+            window.speechSynthesis.cancel()
+            activeSpeech = null
+            const next = new SpeechSynthesisUtterance(text)
+            next.lang = 'es-ES'
+            next.onend = () => {
+              if (utterance.current === next) {
+                if (activeSpeech === next) activeSpeech = null
+                utterance.current = null
+                setSpeaking(false)
+              }
+            }
+            next.onerror = () => {
+              if (utterance.current === next) {
+                if (activeSpeech === next) activeSpeech = null
+                utterance.current = null
+                setSpeaking(false)
+              }
+            }
+            utterance.current = next
+            activeSpeech = next
+            setSpeaking(true)
+            window.speechSynthesis.speak(next)
+          }}
+        >
+          {speaking ? <Stop aria-hidden="true" /> : <SpeakerHigh aria-hidden="true" />}
+          {speaking ? 'Detener voz' : 'Escuchar respuesta'}
+        </Button>
       ) : null}
     </div>
   )
