@@ -2,7 +2,15 @@ import { z } from 'zod'
 
 import { formLimits } from '../../../shared/domain/form-limits.js'
 import type { Estimate } from '../../../shared/domain/types.js'
-import { estimateSuggestionSchema } from './suggestions.js'
+import {
+  estimateSuggestionSchema,
+  receiptSuggestionSchema,
+  receiptMaterialsSuggestionSchema,
+} from './suggestions.js'
+
+export const purchaseProposalSchema = receiptSuggestionSchema.extend({
+  materials: receiptMaterialsSuggestionSchema,
+})
 
 export const searchRecordsSchema = z.object({
   type: z.enum(['clientes', 'presupuestos', 'inventario', 'catalogo']),

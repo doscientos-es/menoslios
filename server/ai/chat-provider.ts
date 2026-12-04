@@ -19,6 +19,7 @@ import {
   estimateLineEditSchema,
   estimateProposalSchema,
   inventoryProposalSchema,
+  purchaseProposalSchema,
   searchRecordsSchema,
   showWorkBillingSchema,
   type ScreenFocus,
@@ -31,6 +32,11 @@ export const chatTools = {
     description:
       'Consulta datos actuales de clientes, presupuestos, catálogo o inventario de la empresa activa. Usa query vacío para listar, recordId para un registro concreto; en presupuestos puedes filtrar por clientId y status.',
     inputSchema: searchRecordsSchema,
+  },
+  proponer_compra: {
+    description:
+      'Cuando el usuario pida registrar una compra y adjunte una foto de ticket o factura, extrae solo los datos legibles y prepara una propuesta para revisar en Contabilidad. No guarda nada. No inventes importes ni materiales; usa null cuando un dato no esté claro.',
+    inputSchema: purchaseProposalSchema,
   },
   mostrar_trabajos_por_facturar: {
     description:
@@ -118,6 +124,7 @@ export function chatHistoryForProvider(messages: UIMessage[]): UIMessage[] {
 }
 
 const instructions = `Eres el asistente de Menos Líos. Responde en español y ayuda con clientes, presupuestos e inventario.
+Si el usuario quiere registrar una compra a partir de una foto adjunta, usa proponer_compra con fecha, proveedor, total e IVA visibles y las líneas de material que se lean claramente. El coste de compra nunca es el precio de venta. No afirmes que el gasto o el stock se han guardado: la aplicación abrirá una revisión y pedirá confirmación.
 Usa buscar para consultar datos reales; no inventes resultados ni afirmes que se han guardado cambios.
 Consulta antes de responder sobre datos del negocio o proponer cambios a un registro existente. Las búsquedas y algunos textos están limitados; no extrapoles resultados parciales ni afirmes totales no calculados. totalCents null indica que el importe no se pudo calcular. Si hay un error, comunícalo.
 Si un presupuesto tiene totalCents null, búscalo por recordId para calcular el total con todas sus partidas. Solo se muestran las primeras cinco partidas; si moreLines es true no describas la lista como completa. Las secciones del documento no se consultan.

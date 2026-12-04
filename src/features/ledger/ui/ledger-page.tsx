@@ -37,7 +37,7 @@ import { ledgerNetCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
-import type { LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
+import type { CatalogItem, LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
 import {
   currentTenantData,
   newId,
@@ -346,13 +346,14 @@ function LedgerContent({
     let retrySnapshot: typeof stockRetry = null
     let expenseSaved = false
     let stockStarted = false
+    let stockComplete = false
+    let unitSkipped = 0
     if (pending || receive.length) {
       setAdding(true)
       try {
         await save
         expenseSaved = true
         if (currentTenantData()?.tenant.id === entry.tenantId) {
-          if (pending) await uploadLedgerAttachment(entry, pending)
           if (receive.length) {
             const candidates = receive.map(({ material, index }) => {
               const selectedId = receiptSelections[index]
@@ -370,40 +371,52 @@ function LedgerContent({
                     )
               return { material, match }
             })
-            const toCreate = candidates
-              .filter(({ match }) => !match)
-              .map(({ material }) => ({
-                name: material.name,
-                sku: material.reference ?? '',
-                kind: 'material' as const,
-                category: 'Materiales',
-                unit: material.unit ?? 'ud',
-                unitPriceCents: null,
-              }))
+            const materialKey = (material: ReceiptMaterialSuggestion) =>
+              material.reference
+                ? `ref:${material.reference.trim().toLocaleLowerCase('es')}`
+                : `name:${material.name.trim().toLocaleLowerCase('es')}`
+            const uniqueToCreate = new Map<string, ReceiptMaterialSuggestion>()
+            for (const { material, match } of candidates) {
+              if (!match && !uniqueToCreate.has(materialKey(material)))
+                uniqueToCreate.set(materialKey(material), material)
+            }
+            const creationRows = [...uniqueToCreate.entries()]
+            const toCreate = creationRows.map(([, material]) => ({
+              name: material.name,
+              sku: material.reference ?? '',
+              kind: 'material' as const,
+              category: 'Materiales',
+              unit: material.unit ?? 'ud',
+              unitPriceCents: null,
+            }))
             const newItems = prepareCatalogImports(toCreate, catalog, tenant.id, newId)
             if (newItems.length) await saveCatalogItems(tenant.id, newItems, true)
-            const newByName = new Map(
-              newItems.map((item) => [item.name.toLocaleLowerCase('es'), item]),
-            )
+            const newByName = new Map<string, CatalogItem>()
+            creationRows.forEach(([key], index) => {
+              const item = newItems[index]
+              if (item) newByName.set(key, item)
+            })
             const operationId = entry.id
-            const receivedCatalogIds = new Set<string>()
-            const retryRows: NonNullable<typeof stockRetry>['rows'] = candidates.flatMap(
-              ({ material, match }) => {
-                const item = match ?? newByName.get(material.name.toLocaleLowerCase('es'))
-                if (!item || receivedCatalogIds.has(item.id) || material.quantity === null)
-                  return []
-                receivedCatalogIds.add(item.id)
-                return [
-                  {
-                    catalogItemId: item.id,
-                    quantity: material.quantity,
-                    lineKey: String(
-                      receive.find(({ material: row }) => row === material)?.index ?? 0,
-                    ),
-                  },
-                ]
-              },
-            )
+            const groupedRows = new Map<string, NonNullable<typeof stockRetry>['rows'][number]>()
+            for (const { material, match } of candidates) {
+              const item = match ?? newByName.get(materialKey(material))
+              if (!item || material.quantity === null) continue
+              if (
+                material.unit === null ||
+                item.unit.trim().toLocaleLowerCase('es') !==
+                  material.unit.trim().toLocaleLowerCase('es')
+              ) {
+                unitSkipped += 1
+                continue
+              }
+              const prior = groupedRows.get(item.id)
+              groupedRows.set(item.id, {
+                catalogItemId: item.id,
+                quantity: (prior?.quantity ?? 0) + material.quantity,
+                lineKey: item.id,
+              })
+            }
+            const retryRows = [...groupedRows.values()]
             retrySnapshot = { operationId, items: newItems, rows: retryRows }
             stockStarted = retryRows.length > 0
             for (const row of retryRows) {
@@ -416,18 +429,26 @@ function LedgerContent({
                 lineKey: row.lineKey,
               })
             }
+            stockComplete = true
             await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
           }
-          toast.success(
-            receive.length
-              ? 'Gasto guardado y stock actualizado'
-              : pending
-                ? 'Apunte y justificante guardados'
-                : 'Gasto guardado',
-          )
+          if (pending) await uploadLedgerAttachment(entry, pending)
+          if (unitSkipped) {
+            toast.success('Gasto guardado y stock compatible actualizado', {
+              description: `${unitSkipped} línea${unitSkipped === 1 ? '' : 's'} sin sumar: la unidad no se reconoció o no coincide con el catálogo.`,
+            })
+          } else {
+            toast.success(
+              receive.length
+                ? 'Gasto guardado y stock actualizado'
+                : pending
+                  ? 'Apunte y justificante guardados'
+                  : 'Gasto guardado',
+            )
+          }
         }
       } catch (error) {
-        if (stockStarted && retrySnapshot) {
+        if (stockStarted && !stockComplete && retrySnapshot) {
           setStockRetry(retrySnapshot)
           toast.error('El gasto se guardó, pero no se completó el stock', {
             description: error instanceof Error ? error.message : 'Vuelve a revisar la compra.',
@@ -437,9 +458,11 @@ function LedgerContent({
           toast.error('No se pudo guardar el gasto', {
             description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
           })
-        } else if (pending && currentTenantData()?.tenant.id === entry.tenantId) {
+        }
+        if (expenseSaved && pending && currentTenantData()?.tenant.id === entry.tenantId) {
           setAttachments({ entry, pending })
-          toast.error('El gasto se guardó, pero no se adjuntó el justificante')
+          if (stockComplete || !stockStarted)
+            toast.error('El gasto se guardó, pero no se adjuntó el justificante')
         }
       } finally {
         setAdding(false)
