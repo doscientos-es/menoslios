@@ -1,8 +1,25 @@
-import { Badge, Button, Input } from '@doscientos/ui'
+import {
+  Badge,
+  Button,
+  Input,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@doscientos/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { moduleCatalogQuery, modules, type ModuleRate } from '@/features/product-modules'
+import type { CatalogRate } from '@/features/billing'
+import {
+  isModuleIncludedInPlan,
+  moduleCatalogQuery,
+  modules,
+  type ModuleCode,
+  type ModuleRate,
+} from '@/features/product-modules'
 import { centsToInput, formatEuros, parseEuros } from '@/shared/domain/money'
 
 import { saveModulePrice } from '../application/platform-billing'
@@ -22,19 +39,14 @@ const readPrice = (value: string, max: number) => {
   return cents >= 1 && cents <= max ? cents : null
 }
 
-export function PlatformModuleCatalog() {
+export function PlatformModuleCatalog({
+  plans,
+}: {
+  plans: Map<CatalogRate['plan'], CatalogRate[]>
+}) {
   const query = useQuery(moduleCatalogQuery)
   return (
-    <section aria-labelledby="catalog-module-prices" className="space-y-3">
-      <div>
-        <h2 id="catalog-module-prices" className="text-lg font-semibold">
-          Módulos opcionales
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          Precios sin IVA para nuevas activaciones. No cambian los precios de módulos ya
-          contratados.
-        </p>
-      </div>
+    <section aria-label="Módulos y precios">
       {query.isPending ? (
         <PlatformLoading>Cargando precios de módulos…</PlatformLoading>
       ) : query.isError ? (
@@ -53,6 +65,35 @@ export function PlatformModuleCatalog() {
       ) : (
         <PlatformMessage title="No hay módulos disponibles en el catálogo." />
       )}
+      {!query.isPending && !query.isError ? (
+        <div className={`${platformPanelClass} mt-4 p-4`}>
+          <h3 className="font-semibold">Qué incluye cada plan</h3>
+          <Table aria-label="Módulos incluidos por plan" density="compact">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Módulo</TableHead>
+                {(['solo', 'team', 'business', 'scale'] as const).map((id) => (
+                  <TableHead key={id} scope="col" className="text-center">
+                    {plans.get(id)?.[0]?.plan_info?.name ?? id}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(Object.keys(modules) as ModuleCode[]).map((code) => (
+                <TableRow key={code}>
+                  <TableCell className="font-medium">{modules[code].name}</TableCell>
+                  {(['solo', 'team', 'business', 'scale'] as const).map((id) => (
+                    <TableCell key={id} className="text-center">
+                      {isModuleIncludedInPlan(code, id) ? 'Incluido' : 'Opcional'}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -215,7 +215,7 @@ export function PlatformCatalog({ search }: { search: PlatformSearch }) {
           ) : null}
         </section>
       ) : null}
-      {!plan ? <PlatformModuleCatalog /> : null}
+      {!plan ? <PlatformModuleCatalog plans={plans} /> : null}
     </PageStack>
   )
 }

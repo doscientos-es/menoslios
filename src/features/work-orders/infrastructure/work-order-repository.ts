@@ -163,7 +163,7 @@ export async function loadWorkTargetOptions(
   clientId: string,
 ): Promise<WorkTargetOptions> {
   const db = createBrowserSupabaseClient()
-  const { data: locations, error: locationError } = await db
+  const { data: existingLocations, error: locationError } = await db
     .from('service_locations')
     .select('id,name,address,timezone')
     .eq('tenant_id', tenantId)
@@ -172,7 +172,45 @@ export async function loadWorkTargetOptions(
     .in('kind', ['service', 'both'])
     .order('name')
   if (locationError) throw new Error(locationError.message)
-  return { locations: locations ?? [] }
+  if (existingLocations?.length) return { locations: existingLocations }
+
+  // A client's primary service address is also its sole service centre until
+  // the client has explicitly configured one or more centres.
+  const { data: client, error: clientError } = await db
+    .from('clients')
+    .select('address')
+    .eq('tenant_id', tenantId)
+    .eq('id', clientId)
+    .maybeSingle()
+  if (clientError) throw new Error(clientError.message)
+  const address = typeof client?.address === 'string' ? client.address.trim() : ''
+  if (!address) return { locations: [] }
+
+  const { data: inserted, error: insertError } = await db
+    .from('service_locations')
+    .insert({
+      tenant_id: tenantId,
+      client_id: clientId,
+      name: 'Centro principal',
+      kind: 'service',
+      address,
+    })
+    .select('id,name,address,timezone')
+    .single()
+  if (!insertError && inserted) return { locations: [inserted] }
+
+  // A concurrent visit may have created the centre while this lookup ran.
+  const { data: locations, error: retryError } = await db
+    .from('service_locations')
+    .select('id,name,address,timezone')
+    .eq('tenant_id', tenantId)
+    .eq('client_id', clientId)
+    .eq('active', true)
+    .in('kind', ['service', 'both'])
+    .order('name')
+  if (retryError) throw new Error(retryError.message)
+  if (locations?.length) return { locations }
+  throw new Error(insertError?.message ?? 'No se pudo crear el centro principal del cliente.')
 }
 
 export type WorkMemberOption = { id: string; label: string }
