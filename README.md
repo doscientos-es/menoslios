@@ -46,9 +46,9 @@ equivale a una firma digital del cliente.
 
 **Estado:** el repositorio contiene funcionalidad en evolución. La existencia de
 código o migraciones no garantiza su despliegue ni su validación en un entorno.
-Quedan pendientes, entre otros, la firma digital del cliente y partes del circuito
-operativo. Consulta el [flujo operativo](docs/FLUJO_OPERATIVO.md) y comprueba su fecha y sus referencias
-a ramas antes de usarlo como estado actual.
+Consulta la [guía de uso](GUIA_DE_USO.md) para orientarte y el
+[registro de decisiones pendientes](docs/FLUJO_OPERATIVO.md) para los límites de producto.
+Comprueba siempre el entorno antes de afirmar que una capacidad está disponible.
 
 ### Del dictado al parte
 
