@@ -21,12 +21,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
+  type ReceiptSuggestion,
   ReceiptAiReview,
   resetReceiptAutofill,
   useAiAccess,
   type ReceiptMaterialSuggestion,
   type ReceiptFields,
 } from '@/features/ai'
+import { consumePurchaseHandoff } from '@/features/ai/application/purchase-handoff'
 import { useSession } from '@/features/auth'
 import { saveCatalogItems } from '@/features/catalog/application/catalog-actions'
 import { prepareCatalogImports } from '@/features/catalog/application/catalog-import'
@@ -225,6 +227,35 @@ function LedgerContent({
   const [form, setForm] = useState<ReceiptFields>(() =>
     receiptDefaults('expense', tenant.defaultVatRate),
   )
+  const purchaseHandoffHandled = useRef(false)
+
+  // Consume the one-shot handoff written by Lía before opening the existing review form.
+  useEffect(() => {
+    if (!search.purchase) {
+      purchaseHandoffHandled.current = false
+      return
+    }
+    if (purchaseHandoffHandled.current) return
+    purchaseHandoffHandled.current = true
+    const handoff = consumePurchaseHandoff()
+    void navigate({ to: '/contabilidad', search: { tab: 'apuntes' }, replace: true })
+    if (!isAdmin) {
+      toast.error('Tu usuario no puede registrar gastos.')
+      return
+    }
+    if (!handoff) {
+      toast.error('No se pudo recuperar la compra preparada por Lía. Vuelve a adjuntar el ticket.')
+      return
+    }
+    const suggestion: ReceiptSuggestion = handoff.suggestion
+    setForm(applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion))
+    setReceipt(handoff.file)
+    setReceiptMaterials(suggestion.materials ?? [])
+    setReceiptSelections({})
+    setReceiptCreateChoices(new Set())
+    setAddMaterialsToStock(true)
+    setDialogOpen(true)
+  }, [isAdmin, navigate, search.purchase, tenant.defaultVatRate])
 
   const filterKey = `${month}|${kindFilter}|${query.trim().toLocaleLowerCase('es')}`
   const pager = useServerPagination(filterKey)

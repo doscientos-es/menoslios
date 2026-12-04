@@ -26,6 +26,7 @@ import { chatPlan } from '../application/chat-plan'
 import { chatRequestBody } from '../application/chat-request'
 import { confirmClientProposal, resumedAfterClient } from '../application/client-continuation'
 import { draftIsUntouched } from '../application/draft-untouched'
+import { stagePurchaseHandoff } from '../application/purchase-handoff'
 import { screenFocus } from '../application/screen-focus'
 import { searchRecords } from '../application/search-records'
 import { latestEstimateProposal, typedEstimateCommand } from '../application/typed-estimate-command'
@@ -40,6 +41,7 @@ import {
   estimateDraftProposalSchema,
   estimateLineEditSchema,
   inventoryProposalSchema,
+  purchaseProposalSchema,
   searchRecordsSchema,
   showWorkBillingSchema,
   type ClientProposal,
@@ -64,6 +66,7 @@ import { repeatsEstimateProposal, visibleProposalNotes } from './estimate-propos
 import { useEstimateReviews } from './estimate-reviews-context'
 import { EstimateSuggestionPreview } from './estimate-suggestion-preview'
 import { LineEditProposalCard } from './line-edit-proposal-card'
+import { PurchaseProposalCard } from './purchase-proposal-card'
 import { RecordProposal } from './record-proposal'
 import { useAssistantAutoSave } from './use-assistant-autosave'
 import { useChatPanelBehavior } from './use-chat-panel-behavior'
@@ -808,6 +811,38 @@ export function AiChatPanel({
                         }}
                       />
                     )
+                  if (
+                    part.type === 'tool-proponer_compra' &&
+                    (part.state === 'input-available' || part.state === 'output-available')
+                  ) {
+                    const parsed = purchaseProposalSchema.safeParse(part.input)
+                    const previousUser = chat.messages
+                      .slice(0, chat.messages.indexOf(message))
+                      .reverse()
+                      .find((candidate) => candidate.role === 'user')
+                    const image = previousUser?.parts.find(
+                      (candidate) =>
+                        candidate.type === 'file' && candidate.mediaType.startsWith('image/'),
+                    )
+                    if (!parsed.success) return null
+                    return session?.tenantId === tenantId && session.role === 'admin' ? (
+                      <PurchaseProposalCard
+                        key={part.toolCallId}
+                        proposal={parsed.data}
+                        hasPhoto={!!image && image.type === 'file'}
+                        onContinue={async () => {
+                          if (!image || image.type !== 'file')
+                            throw new Error('Vuelve a adjuntar la foto del ticket.')
+                          await stagePurchaseHandoff(parsed.data, image.url)
+                          await navigate({
+                            to: '/contabilidad',
+                            search: { tab: 'apuntes', purchase: true },
+                          })
+                          onOpenChange(false, false)
+                        }}
+                      />
+                    ) : null
+                  }
                   if (
                     (part.type === 'tool-proponer_materiales' ||
                       part.type === 'tool-proponer_precios_catalogo') &&
