@@ -708,10 +708,24 @@ export function AiChatPanel({
           >
             {!chat.messages.length ? (
               <ChatWelcome
-                onSuggest={(value) => runtime.thread.composer.setText(value)}
+                onSuggest={(value) => {
+                  runtime.thread.composer.setText(value)
+                  if (value.includes('registrar una compra')) {
+                    requestAnimationFrame(() => {
+                      const input =
+                        document.querySelector<HTMLButtonElement>('[aria-label="Adjuntar"]')
+                      input?.focus({ preventScroll: true })
+                    })
+                  }
+                }}
                 clients={can(session?.role, 'clients:read')}
                 estimates={can(session?.role, 'estimates:write')}
                 inventory={procurement && can(session?.role, 'catalog:read')}
+                purchases={
+                  session?.tenantId === tenantId &&
+                  session.userId === userId &&
+                  session.role === 'admin'
+                }
                 workBilling={canReviewWorkBilling}
                 focus={openScreen}
               />

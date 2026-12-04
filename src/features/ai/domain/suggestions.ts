@@ -15,29 +15,6 @@ const date = z
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
   })
 
-/** Unrecognized values are null, never guessed. Amount is the gross amount including VAT. */
-export const receiptSuggestionSchema = z
-  .object({
-    date: date.nullable(),
-    concept: optionalText(formLimits.ledgerConcept),
-    category: optionalText(formLimits.ledgerCategory),
-    issuerName: optionalText(200),
-    issuerTaxId: optionalText(40),
-    recipientName: optionalText(200),
-    recipientTaxId: optionalText(40),
-    documentNumber: optionalText(100),
-    vatLines: ledgerVatBreakdownSchema.nullable(),
-    materials: receiptMaterialsSuggestionSchema.array().max(25).optional(),
-    grossCents: z
-      .number()
-      .int()
-      .positive()
-      .max(formLimits.monetaryAmount * 100)
-      .nullable(),
-    vatRate: z.number().finite().min(0).max(100).nullable(),
-  })
-  .strict()
-
 /** Recognized materials on a purchase receipt; price is purchase cost, never sale price. */
 export const receiptMaterialSuggestionSchema = z.object({
   name: z.string().trim().min(1).max(formLimits.catalogName),
@@ -53,6 +30,29 @@ export const receiptMaterialSuggestionSchema = z.object({
 })
 export const receiptMaterialsSuggestionSchema = z.array(receiptMaterialSuggestionSchema).max(25)
 export type ReceiptMaterialSuggestion = z.infer<typeof receiptMaterialSuggestionSchema>
+
+/** Unrecognized values are null, never guessed. Amount is the gross amount including VAT. */
+export const receiptSuggestionSchema = z
+  .object({
+    date: date.nullable(),
+    concept: optionalText(formLimits.ledgerConcept),
+    category: optionalText(formLimits.ledgerCategory),
+    issuerName: optionalText(200),
+    issuerTaxId: optionalText(40),
+    recipientName: optionalText(200),
+    recipientTaxId: optionalText(40),
+    documentNumber: optionalText(100),
+    vatLines: ledgerVatBreakdownSchema.nullable(),
+    materials: receiptMaterialsSuggestionSchema.optional(),
+    grossCents: z
+      .number()
+      .int()
+      .positive()
+      .max(formLimits.monetaryAmount * 100)
+      .nullable(),
+    vatRate: z.number().finite().min(0).max(100).nullable(),
+  })
+  .strict()
 
 export type ReceiptSuggestion = z.infer<typeof receiptSuggestionSchema>
 export type ReceiptFields = {

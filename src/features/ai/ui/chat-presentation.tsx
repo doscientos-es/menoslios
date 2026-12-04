@@ -8,6 +8,7 @@ import {
   FileText,
   MagnifyingGlass,
   Package,
+  Receipt,
   Question,
   SpeakerHigh,
   Stop,
@@ -134,6 +135,7 @@ export function ChatWelcome({
   estimates,
   inventory,
   workBilling = false,
+  purchases = false,
   focus = null,
 }: {
   onSuggest: (prompt: string) => void
@@ -141,6 +143,7 @@ export function ChatWelcome({
   estimates: boolean
   inventory: boolean
   workBilling?: boolean
+  purchases?: boolean
   /** The client or estimate open on screen; its quick actions come first. */
   focus?: { type: 'cliente' | 'presupuesto'; name: string } | null
 }) {
@@ -215,6 +218,15 @@ export function ChatWelcome({
             label: 'Consultar inventario',
             prompt: 'Ayúdame a consultar el inventario',
             icon: Package,
+          },
+        ]
+      : []),
+    ...(purchases
+      ? [
+          {
+            label: 'Registrar una compra',
+            prompt: 'Quiero registrar una compra con el ticket o factura',
+            icon: Receipt,
           },
         ]
       : []),

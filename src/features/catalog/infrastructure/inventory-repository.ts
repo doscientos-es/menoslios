@@ -76,6 +76,7 @@ export async function receiveInventory(input: {
   quantity: number
   supplierId: string | null
   operationId: string
+  lineKey: string
 }): Promise<void> {
   const { error } = await createBrowserSupabaseClient().rpc('receive_inventory_item', {
     p_tenant_id: input.tenantId,
@@ -83,6 +84,7 @@ export async function receiveInventory(input: {
     p_quantity: input.quantity,
     p_supplier_id: input.supplierId,
     p_operation_id: input.operationId,
+    p_line_key: input.lineKey,
   })
   if (error) throw new Error(error.message)
 }

@@ -24,9 +24,14 @@ import {
   ReceiptAiReview,
   resetReceiptAutofill,
   useAiAccess,
+  type ReceiptMaterialSuggestion,
   type ReceiptFields,
 } from '@/features/ai'
 import { useSession } from '@/features/auth'
+import { saveCatalogItems } from '@/features/catalog/application/catalog-actions'
+import { prepareCatalogImports } from '@/features/catalog/application/catalog-import'
+import { listInventory, receiveInventory } from '@/features/catalog/application/inventory-actions'
+import { useModuleEnabled } from '@/features/product-modules'
 import { quarterlyVat } from '@/shared/domain/csv'
 import { ledgerNetCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -172,6 +177,7 @@ function LedgerContent({
 }: Pick<TenantData, 'ledger' | 'tenant'> & { isAdmin: boolean; storageKey: string }) {
   const session = useSession()
   const aiAccess = useAiAccess(tenant.id, isAdmin ? session?.userId : undefined)
+  const procurement = useModuleEnabled(tenant.id, 'procurement')
   const columns = useTableColumns('apuntes', ledgerColumns)
   const navigate = useNavigate()
   const search = useSearch({ from: '/contabilidad' })
@@ -194,6 +200,16 @@ function LedgerContent({
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
   const [toAllocate, setToAllocate] = useState<LedgerEntry | null>(null)
   const [receipt, setReceipt] = useState<File | null>(null)
+  const [receiptMaterials, setReceiptMaterials] = useState<ReceiptMaterialSuggestion[]>([])
+  const [receiptSelections, setReceiptSelections] = useState<Record<number, string>>({})
+  const [receiptCreateChoices, setReceiptCreateChoices] = useState<Set<number>>(() => new Set())
+  const [addMaterialsToStock, setAddMaterialsToStock] = useState(true)
+  const inventoryQuery = useQuery({
+    queryKey: ['inventory', tenant.id],
+    queryFn: () => listInventory(tenant.id),
+    enabled: dialogOpen && procurement && isAdmin,
+  })
+  const { catalog } = useTenantData()
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false)
   const editedReceiptFields = useRef(new Set<keyof ReceiptFields>())
   const [adding, setAdding] = useState(false)
@@ -261,6 +277,10 @@ function LedgerContent({
   function openAdd(kind: LedgerKind) {
     editedReceiptFields.current.clear()
     setReceipt(null)
+    setReceiptMaterials([])
+    setReceiptSelections({})
+    setReceiptCreateChoices(new Set())
+    setAddMaterialsToStock(true)
     setForm(receiptDefaults(kind, tenant.defaultVatRate))
     setDialogOpen(true)
   }
@@ -312,21 +332,91 @@ function LedgerContent({
       () => undefined,
     )
     const pending = receipt && isAdmin ? { id: newId(), file: receipt } : null
-    if (pending) {
+    const receive =
+      form.kind === 'expense' && procurement && isAdmin && addMaterialsToStock
+        ? receiptMaterials
+            .map((material, index) => ({ material, index }))
+            .filter(({ material }) => material.quantity !== null)
+        : []
+    if (pending || receive.length) {
       setAdding(true)
       try {
         await save
         if (currentTenantData()?.tenant.id === entry.tenantId) {
-          await uploadLedgerAttachment(entry, pending)
-          toast.success('Apunte y justificante guardados')
+          if (pending) await uploadLedgerAttachment(entry, pending)
+          if (receive.length) {
+            const candidates = receive.map(({ material, index }) => {
+              const selectedId = receiptSelections[index]
+              const match = receiptCreateChoices.has(index)
+                ? undefined
+                : selectedId
+                  ? catalog.find((item) => item.id === selectedId)
+                  : catalog.find(
+                      (item) =>
+                        (material.reference &&
+                          item.sku.trim().toLocaleLowerCase('es') ===
+                            material.reference.toLocaleLowerCase('es')) ||
+                        item.name.trim().toLocaleLowerCase('es') ===
+                          material.name.toLocaleLowerCase('es'),
+                    )
+              return { material, match }
+            })
+            const toCreate = candidates
+              .filter(({ match }) => !match)
+              .map(({ material }) => ({
+                name: material.name,
+                sku: material.reference ?? '',
+                kind: 'material' as const,
+                category: 'Materiales',
+                unit: material.unit ?? 'ud',
+                unitPriceCents: null,
+              }))
+            const newItems = prepareCatalogImports(toCreate, catalog, tenant.id, newId)
+            if (newItems.length) await saveCatalogItems(tenant.id, newItems, true)
+            const newByName = new Map(
+              newItems.map((item) => [item.name.toLocaleLowerCase('es'), item]),
+            )
+            const operationId = entry.id
+            const receivedCatalogIds = new Set<string>()
+            for (const { material, match } of candidates) {
+              const item = match ?? newByName.get(material.name.toLocaleLowerCase('es'))
+              if (!item || receivedCatalogIds.has(item.id) || material.quantity === null) continue
+              receivedCatalogIds.add(item.id)
+              await receiveInventory({
+                tenantId: tenant.id,
+                catalogItemId: item.id,
+                quantity: material.quantity,
+                supplierId: null,
+                operationId,
+                lineKey: String(receive.find(({ material: row }) => row === material)?.index ?? 0),
+              })
+            }
+            await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
+          }
+          toast.success(
+            receive.length
+              ? 'Gasto guardado y stock actualizado'
+              : pending
+                ? 'Apunte y justificante guardados'
+                : 'Gasto guardado',
+          )
         }
-      } catch {
-        if (currentTenantData()?.tenant.id === entry.tenantId) setAttachments({ entry, pending })
+      } catch (error) {
+        if (receive.length) {
+          toast.error('El gasto se guardó, pero no se completó el stock', {
+            description: error instanceof Error ? error.message : 'Vuelve a revisar la compra.',
+          })
+        }
+        if (pending && currentTenantData()?.tenant.id === entry.tenantId)
+          setAttachments({ entry, pending })
       } finally {
         setAdding(false)
       }
     }
     editedReceiptFields.current.clear()
+    setReceiptMaterials([])
+    setReceiptSelections({})
+    setReceiptCreateChoices(new Set())
     setForm(receiptDefaults(form.kind, tenant.defaultVatRate))
     setReceipt(null)
     setDialogOpen(false)
@@ -720,6 +810,108 @@ function LedgerContent({
             Desglosar varios tipos de IVA
           </Button>
         )}
+        {receiptMaterials.length > 0 && procurement && form.kind === 'expense' ? (
+          <section
+            className="border-border bg-muted/30 space-y-3 rounded-xl border p-3 sm:col-span-2"
+            aria-label="Materiales de la compra"
+          >
+            <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={addMaterialsToStock}
+                onChange={(event) => setAddMaterialsToStock(event.target.checked)}
+              />
+              Añadir materiales de esta compra al inventario
+            </label>
+            {addMaterialsToStock
+              ? receiptMaterials.map((material, index) => {
+                  const referenceMatch = material.reference
+                    ? catalog.find(
+                        (item) =>
+                          item.sku.trim().toLocaleLowerCase('es') ===
+                          material.reference?.toLocaleLowerCase('es'),
+                      )
+                    : undefined
+                  const nameMatch = catalog.find(
+                    (item) =>
+                      item.name.trim().toLocaleLowerCase('es') ===
+                      material.name.toLocaleLowerCase('es'),
+                  )
+                  const match = referenceMatch ?? nameMatch
+                  const choices = catalog.filter((item) => item.kind === 'material')
+                  return (
+                    <div
+                      key={`${material.reference ?? material.name}-${index}`}
+                      className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2"
+                    >
+                      <p className="text-sm font-medium sm:col-span-2">
+                        {material.name}
+                        {material.reference ? ` · Ref. ${material.reference}` : ''}
+                      </p>
+                      <SelectField
+                        label="Material de catálogo"
+                        value={receiptSelections[index] ?? match?.id ?? '__new__'}
+                        onChange={(id) => {
+                          setReceiptSelections((current) => ({
+                            ...current,
+                            [index]: id === '__new__' ? '' : id,
+                          }))
+                          setReceiptCreateChoices((current) => {
+                            const next = new Set(current)
+                            if (id === '__new__') next.add(index)
+                            else next.delete(index)
+                            return next
+                          })
+                        }}
+                        options={[
+                          { value: '__new__', label: `Crear «${material.name}»` },
+                          ...choices.map((item) => ({
+                            value: item.id,
+                            label: `${item.name}${item.sku ? ` · ${item.sku}` : ''}`,
+                          })),
+                        ]}
+                      />
+                      <TextField
+                        label={`Cantidad recibida (${material.unit ?? 'ud'})`}
+                        placeholder="No reconocida"
+                        value={material.quantity === null ? '' : String(material.quantity)}
+                        onChange={(value) =>
+                          setReceiptMaterials((current) =>
+                            current.map((item, row) =>
+                              row === index
+                                ? {
+                                    ...item,
+                                    quantity:
+                                      /^\d+(?:[.,]\d{1,3})?$/.test(value) &&
+                                      Number(value.replace(',', '.')) > 0
+                                        ? Number(value.replace(',', '.'))
+                                        : null,
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                      <p className="text-muted-foreground text-xs sm:col-span-2">
+                        {material.netUnitCostCents === null
+                          ? 'Coste de compra no identificado.'
+                          : `Coste detectado: ${formatEuros(material.netUnitCostCents)} por unidad sin IVA.`}{' '}
+                        El precio de venta del catálogo no se modificará.
+                        {match
+                          ? ' Se sumará a su stock actual.'
+                          : ' Se creará sin precio de venta.'}
+                      </p>
+                    </div>
+                  )
+                })
+              : null}
+            {inventoryQuery.isError ? (
+              <p role="alert" className="text-destructive text-sm">
+                No se pudo consultar el inventario; vuelve a intentarlo.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
         {isAdmin && dialogOpen ? (
           <div className="sm:col-span-2">
             <ReceiptAiReview
@@ -735,6 +927,9 @@ function LedgerContent({
               }}
               onApply={(suggestion) => {
                 const edited = new Set(editedReceiptFields.current)
+                setReceiptMaterials(suggestion.materials ?? [])
+                setReceiptSelections({})
+                setReceiptCreateChoices(new Set())
                 setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
               }}
             />
