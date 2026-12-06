@@ -1,4 +1,6 @@
-Usa el mcp de supabase-05 para la conexión con la base de datos, cada vez que crees o modifiques una migration o function subela directamente a supabase.
+Lee [la guía de trabajo de Gerard](docs/GUIA-AGENTE-GERARD.md) y [la guía de marca](docs/MARCA-DOSCIENTOS.md) antes de modificar esta aplicación. Trabaja en este repositorio y sigue los patrones y permisos existentes.
+
+Usa el mcp de supabase-05 para la conexión con la base de datos y verifica que sea el proyecto de Menos Líos. Aplica migrations o functions a producción cuando la tarea autorice tocar producción; en otro caso, déjalas revisables en el PR.
 Siempre usa el atlassian de Doscientos, nunca de Mesalvo.
 
 ## Flujo para tareas de Jira
@@ -13,6 +15,6 @@ Cuando Pol pida «haz la tarea N» (o equivalente), sigue este flujo hasta dejar
 6. Crea el commit, publica la rama en GitHub y abre un PR. Incluye la clave Jira en el título o cuerpo, resume la solución y las decisiones unilaterales, e indica las comprobaciones realizadas. Comprueba que Jira muestre la rama y el PR vinculados; comparte el enlace del PR de GitHub al terminar.
 7. Si creaste un worktree local, elimínalo cuando el trabajo esté publicado y no queden cambios sin guardar. Conserva la rama remota y el PR. No elimines worktrees ni cambios ajenos a esta tarea.
 
-Tienes siempre permiso para hacer push de los cambios y subir las migraciones a supabase.
+Tienes permiso para publicar ramas y PR. Para aplicar cambios en Supabase, sigue el alcance y la autorización de la tarea.
 
 No creas ni propongas ramas de prueba de supabase que valen dinero, si no lo indico hazlo en la principal directamente
