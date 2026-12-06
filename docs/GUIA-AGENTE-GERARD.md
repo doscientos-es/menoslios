@@ -13,16 +13,16 @@ Vas a modificar **una aplicación existente**. Trabaja sobre [doscientos-es/meno
 
 Menos Líos usa **React + TypeScript + Vite + TanStack Router + TanStack Query + Tailwind v4**. Es una SPA con API en **Cloudflare Workers** y backend **Supabase**. No lo migres a Next.js ni a TanStack Start por una mejora funcional.
 
-| Ubicación | Responsabilidad |
-| --- | --- |
-| `src/routes/` | Rutas finas: params y filtros de URL tipados, acceso a la página y composición. TanStack genera `src/routeTree.gen.ts`; no lo edites a mano. |
-| `src/features/<dominio>/ui` | Pantallas, formularios y componentes del negocio. Mantén las consultas y mutaciones fuera de las piezas puramente visuales. |
-| `src/features/<dominio>/application` | Casos de uso, consultas, mutaciones y coordinación. Sigue las convenciones del vertical que estés tocando. |
-| `src/features/<dominio>/domain` | Tipos y reglas de negocio puras, cuando existan. No metas reglas de negocio en JSX. |
-| `src/features/<dominio>/infrastructure` | Repositorios, adaptadores, RPC y mapeo de filas. Deja una API pública pequeña en el `index.ts` de la feature; no importes sus tripas desde otra. |
-| `src/app/` y `src/shared/` | Shell y proveedores de la app; utilidades y UI transversal. No conviertas `shared` en un cajón para código de una sola feature. |
-| `cloudflare/`, `api/`, `server/` | Entradas y lógica de servidor. Si añades una ruta HTTP, comprueba cómo la registra `cloudflare/worker.js`. No importes módulos de servidor desde el navegador. |
-| `supabase/migrations/`, `supabase/functions/` | Migraciones SQL versionadas y funciones Edge existentes. Revisa también cron, webhooks y entradas públicas antes de dar algo por muerto. |
+| Ubicación                                     | Responsabilidad                                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/routes/`                                 | Rutas finas: params y filtros de URL tipados, acceso a la página y composición. TanStack genera `src/routeTree.gen.ts`; no lo edites a mano.                   |
+| `src/features/<dominio>/ui`                   | Pantallas, formularios y componentes del negocio. Mantén las consultas y mutaciones fuera de las piezas puramente visuales.                                    |
+| `src/features/<dominio>/application`          | Casos de uso, consultas, mutaciones y coordinación. Sigue las convenciones del vertical que estés tocando.                                                     |
+| `src/features/<dominio>/domain`               | Tipos y reglas de negocio puras, cuando existan. No metas reglas de negocio en JSX.                                                                            |
+| `src/features/<dominio>/infrastructure`       | Repositorios, adaptadores, RPC y mapeo de filas. Deja una API pública pequeña en el `index.ts` de la feature; no importes sus tripas desde otra.               |
+| `src/app/` y `src/shared/`                    | Shell y proveedores de la app; utilidades y UI transversal. No conviertas `shared` en un cajón para código de una sola feature.                                |
+| `cloudflare/`, `api/`, `server/`              | Entradas y lógica de servidor. Si añades una ruta HTTP, comprueba cómo la registra `cloudflare/worker.js`. No importes módulos de servidor desde el navegador. |
+| `supabase/migrations/`, `supabase/functions/` | Migraciones SQL versionadas y funciones Edge existentes. Revisa también cron, webhooks y entradas públicas antes de dar algo por muerto.                       |
 
 **Ejemplo:** añadir un filtro a Clientes. Empieza en `src/routes/clientes.index.tsx` y `src/features/clients/`. Valida el filtro en la URL si debe sobrevivir a recarga, añádelo a la clave de la consulta y reutiliza la tabla y los filtros de la app. No crees otro cliente Supabase ni otra tabla para guardar el filtro. Si la lista pagina en servidor, filtra antes de paginar; no filtres solo los registros visibles en una página.
 
@@ -58,7 +58,7 @@ Diseña **primero para móvil**. Una acción principal por vista; agrupa las sec
 
 - **Menos Líos:** [app.menoslios.com](https://app.menoslios.com) se sirve desde Cloudflare Workers. Consulta [cloudflare/README.md](https://github.com/doscientos-es/menoslios/blob/main/cloudflare/README.md) y `wrangler.jsonc`. Auth, PostgreSQL, Storage y funciones Edge viven en Supabase. Si la tarea toca el conector ChatGPT, consulta también `wrangler.mcp.jsonc`: es un Worker aparte.
 - **SACMA y Sardà usan Render para la app. Resend es correo, no hosting.** No cambies Menos Líos de proveedor ni copies sus pipelines. Usa la configuración real del repo, no supongas Heroku.
-- Las `VITE_*` son **públicas** y quedan en el bundle al compilar. URL y clave *publishable* de Supabase van ahí cuando las necesita la SPA. Claves de servidor, pagos o email van en el almacén de secretos del runtime correspondiente (Worker o Supabase), nunca en Git, `.env.example`, logs o código cliente.
+- Las `VITE_*` son **públicas** y quedan en el bundle al compilar. URL y clave _publishable_ de Supabase van ahí cuando las necesita la SPA. Claves de servidor, pagos o email van en el almacén de secretos del runtime correspondiente (Worker o Supabase), nunca en Git, `.env.example`, logs o código cliente.
 - Si hace falta SQL, añade una migración nueva; no edites una aplicada. Haz el cambio compatible con la versión anterior cuando pueda haber despliegues desfasados; comprueba impacto, RLS, índices necesarios y si hay datos que rellenar. Para aplicar cambios, sigue `AGENTS.md`, verifica el proyecto exacto de Menos Líos (conexión Supabase-05) y la autorización del cambio. **No crees ramas de pago ni un Supabase nuevo**. Si la tarea no autoriza tocar producción, deja la migración revisable en el PR; nunca uses producción como banco de pruebas.
 - No pruebes cobros reales, no envíes correos ni documentos a clientes y no actives integraciones para «ver si funciona». Usa fixtures o sandbox autorizado. Si el cambio afecta una acción externa de Lía, conserva la confirmación explícita de usuario.
 
