@@ -3,8 +3,23 @@ import { describe, expect, it } from 'vitest'
 import { validateLedgerSearch } from './ledger-tabs'
 
 describe('contabilidad tabs', () => {
-  it.each(['resumen', 'apuntes', 'iva', 'calendario'])('supports direct links to %s', (tab) => {
-    expect(validateLedgerSearch({ tab })).toEqual({ tab })
+  it.each(['resumen', 'apuntes', 'iva', 'calendario', 'proyectos'])(
+    'supports direct links to %s',
+    (tab) => {
+      expect(validateLedgerSearch({ tab })).toEqual({ tab })
+    },
+  )
+
+  it('keeps only a valid project ID on the projects tab', () => {
+    const project = '00000000-0000-4000-8000-000000000001'
+    expect(validateLedgerSearch({ tab: 'proyectos', project })).toEqual({
+      tab: 'proyectos',
+      project,
+    })
+    expect(validateLedgerSearch({ tab: 'proyectos', project: 'invalid' })).toEqual({
+      tab: 'proyectos',
+    })
+    expect(validateLedgerSearch({ tab: 'apuntes', project })).toEqual({ tab: 'apuntes' })
   })
 
   it('ignores unknown tab values', () => {
