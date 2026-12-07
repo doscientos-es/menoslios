@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { streamChat } from './chat-provider'
+import { maxChatInputTokens } from './token-budget'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -68,7 +69,7 @@ it('streams a search tool call with validated arguments', async () => {
 
 it('counts image and audio content before allowing a Gemini request', async () => {
   const fetcher = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ totalTokens: 3001 }), {
+    new Response(JSON.stringify({ totalTokens: maxChatInputTokens + 1 }), {
       headers: { 'content-type': 'application/json' },
     }),
   )
