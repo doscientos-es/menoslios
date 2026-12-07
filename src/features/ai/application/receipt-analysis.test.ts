@@ -15,7 +15,14 @@ function deferred<T>() {
 
 const file = {} as File
 const doc = { mimeType: 'application/pdf', data: 'abc' }
-const suggestion = { date: null, concept: 'Cable', category: null, grossCents: 1210, vatRate: 21 }
+const suggestion = {
+  date: null,
+  concept: 'Cable',
+  category: null,
+  grossCents: 1210,
+  vatRate: 21,
+  materials: [],
+}
 
 beforeEach(() => {
   mocks.document.mockReset().mockResolvedValue(doc)

@@ -471,7 +471,7 @@ describe('chat HTTP boundary', () => {
   it('preserves the real input count error through an OpenAI SDK wrapper on the SSE path', async () => {
     const networkFetch = globalThis.fetch
     const providerFetch = vi.fn(async () =>
-      Response.json({ input_tokens: tokenBudget.maxCountedInputTokens + 1 }),
+      Response.json({ input_tokens: tokenBudget.maxChatInputTokens + 1 }),
     )
     vi.stubGlobal('fetch', (input: URL | RequestInfo, init?: RequestInit) => {
       if (String(input).startsWith('http://127.0.0.1:')) return networkFetch(input, init)

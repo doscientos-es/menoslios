@@ -5,6 +5,10 @@ import type { AiConfig } from './provider-config.js'
 // Leave headroom for provider overhead; this is not a hard monetary cap.
 export const maxCountedInputTokens = 3000
 
+// Lía's system instructions and tool schemas already use more than the small
+// budget intended for one-shot document suggestions.
+export const maxChatInputTokens = 16_000
+
 export class AiProviderHttpError extends Error {
   constructor(
     readonly operation: 'countTokens' | 'generateContent',
@@ -20,6 +24,7 @@ export async function countInput(
   url: string,
   init: RequestInit | undefined,
   fetcher: typeof fetch,
+  maxInputTokens = maxCountedInputTokens,
 ) {
   const parsedUrl = new URL(url)
   const expectedOrigin =
@@ -66,5 +71,5 @@ export async function countInput(
           .transform((value) => value.input_tokens)
   const count = schema.safeParse(result)
   if (!count.success) throw new Error('ai_provider_response_invalid')
-  if (count.data > maxCountedInputTokens) throw new Error('ai_input_too_large')
+  if (count.data > maxInputTokens) throw new Error('ai_input_too_large')
 }

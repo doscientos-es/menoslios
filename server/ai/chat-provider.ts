@@ -25,7 +25,7 @@ import {
   type ScreenFocus,
 } from '../../src/features/ai/domain/chat-tools.js'
 import type { AiConfig } from './provider-config.js'
-import { countInput } from './token-budget.js'
+import { countInput, maxChatInputTokens } from './token-budget.js'
 
 export const chatTools = {
   buscar: {
@@ -157,7 +157,7 @@ export async function streamChat(
   const guardedFetch: typeof fetch = async (url, init) => {
     const requestUrl = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
     try {
-      await countInput(config, requestUrl, init, fetch)
+      await countInput(config, requestUrl, init, fetch, maxChatInputTokens)
     } catch (cause) {
       if (cause instanceof Error && cause.message === 'ai_input_too_large') inputBudgetError = cause
       throw cause

@@ -1,6 +1,97 @@
 {
   "releases": [
     {
+      "version": "0.0.108",
+      "date": "2026-12-07",
+      "title": "v0.0.108",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add purchase proposal handling in AI chat panel",
+            "Add staging and consumption of purchase handoff",
+            "Add stock retry mechanism for inventory updates",
+            "Add support for receipt materials and inventory updates",
+            "Add receiveInventory function and inventory_receipts table",
+            "Add speech synthesis functionality to ChatMessage component"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Raise Lía chat input budget (#175)",
+            "Correct identity responsive layout",
+            "Ensure stock updates complete before saving expense"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ec101340d8e3072a9f418ab3899947f0e2cb2ac2",
+          "type": "fix",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Raise Lía chat input budget (#175)"
+        },
+        {
+          "sha": "a25b8ceded2147461d5fa813bc2bc932a38de31a",
+          "type": "fix",
+          "scope": "personalization",
+          "breaking": false,
+          "description": "Correct identity responsive layout"
+        },
+        {
+          "sha": "d566eff51f26eece291f38aae91c15f6e579a7c1",
+          "type": "feat",
+          "scope": "chat-panel",
+          "breaking": false,
+          "description": "Add purchase proposal handling in AI chat panel"
+        },
+        {
+          "sha": "8a85259ca17a8bcb33f51812a74394c0a33d9773",
+          "type": "feat",
+          "scope": "purchase-handoff",
+          "breaking": false,
+          "description": "Add staging and consumption of purchase handoff"
+        },
+        {
+          "sha": "0a4d50e7d14dd087a15032adcfc3b431f221ff76",
+          "type": "fix",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Ensure stock updates complete before saving expense"
+        },
+        {
+          "sha": "055c71d3b77b1eabe8e12099dfcfe0620e058fb7",
+          "type": "feat",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Add stock retry mechanism for inventory updates"
+        },
+        {
+          "sha": "a4f6e90f9036a0b1e68ebd3e0bc1e86ad1d901ab",
+          "type": "feat",
+          "scope": "receipt",
+          "breaking": false,
+          "description": "Add support for receipt materials and inventory updates"
+        },
+        {
+          "sha": "e38cdcd6550f481409157e6a66c6502f610603a8",
+          "type": "feat",
+          "scope": "inventory",
+          "breaking": false,
+          "description": "Add receiveInventory function and inventory_receipts table"
+        },
+        {
+          "sha": "af73d0058b85a5a9542d5ce74f313f1a831d892f",
+          "type": "feat",
+          "scope": "ui",
+          "breaking": false,
+          "description": "Add speech synthesis functionality to ChatMessage component"
+        }
+      ]
+    },
+    {
       "version": "0.0.106",
       "date": "2026-12-04",
       "title": "v0.0.106",
