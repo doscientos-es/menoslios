@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Estimate, EstimateLine } from '../domain/types'
-import { estimateFromRow, lineToRow } from './supabase-mappers'
+import { estimateFromRow, lineToRow, milestoneToRow } from './supabase-mappers'
 
 const estimate = { id: 'estimate-1', tenantId: 'tenant-1' } as Estimate
 const line: EstimateLine = {
@@ -34,4 +34,46 @@ describe('estimate line details persistence', () => {
   it('stores an empty optional description as null', () => {
     expect(lineToRow(estimate, { ...line, details: '  ' }, 0).details).toBeNull()
   })
+})
+
+it('round trips explicit acceptance triggers and preserves missing legacy flags', () => {
+  for (const flag of [true, false, undefined]) {
+    const milestone = {
+      id: 'm',
+      label: 'Al finalizar',
+      percent: 100,
+      ...(flag === undefined ? {} : { invoiceOnAcceptance: flag }),
+    }
+    const row = milestoneToRow(estimate, milestone, 0)
+    expect(row.invoice_on_acceptance).toBe(flag ?? null)
+    const mapped = estimateFromRow({
+      id: estimate.id,
+      estimate_lines: [],
+      estimate_milestones: [{ ...row, id: 'm', estimate_id: estimate.id }],
+    })
+    expect(mapped.milestones[0]).toMatchObject(milestone)
+    expect(mapped.milestones[0]?.invoiceOnAcceptance).toBe(flag)
+  }
+})
+
+it('keeps the legacy factory acceptance trigger when its label is renamed', () => {
+  const mapped = estimateFromRow({
+    id: estimate.id,
+    estimate_lines: [],
+    estimate_milestones: [
+      {
+        id: 'm',
+        estimate_id: estimate.id,
+        label: 'Señal a la aceptación',
+        percent: 50,
+        invoice_on_acceptance: null,
+      },
+    ],
+  })
+  const milestone = mapped.milestones[0]
+  expect(milestone?.invoiceOnAcceptance).toBe(true)
+  if (!milestone) throw new Error('Missing fixture milestone')
+  expect(milestoneToRow(mapped, { ...milestone, label: 'Anticipo' }, 0).invoice_on_acceptance).toBe(
+    true,
+  )
 })

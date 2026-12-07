@@ -108,6 +108,8 @@ export type EstimateLine = {
 }
 
 export type Milestone = {
+  /** Explicit issuance trigger; absent on legacy payment plans. */
+  invoiceOnAcceptance?: boolean
   id: string
   label: string
   description?: string

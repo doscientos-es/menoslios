@@ -154,11 +154,21 @@ export function paymentMilestonesError(estimate: Estimate): string | null {
   return null
 }
 
+/** Only the factory acceptance label is recognized on historical plans without a trigger. */
+export function invoicesOnAcceptance(milestone: Milestone): boolean {
+  return milestone.invoiceOnAcceptance ?? milestone.label === 'Señal a la aceptación'
+}
+
 export function defaultMilestones(depositPercent: number): Milestone[] {
   const rest = 100 - depositPercent
   const mid = Math.round(rest / 2)
   return [
-    { id: 'm1', label: 'Señal a la aceptación', percent: depositPercent },
+    {
+      id: 'm1',
+      label: 'Señal a la aceptación',
+      percent: depositPercent,
+      invoiceOnAcceptance: true,
+    },
     { id: 'm2', label: 'Mitad de obra', percent: mid },
     { id: 'm3', label: 'Entrega final', percent: rest - mid },
   ]
