@@ -68,6 +68,7 @@ import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
 import { listLedgerEntries } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
+import { AccountingProjects } from './accounting-projects'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
@@ -94,6 +95,7 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
   apuntes: 'Apuntes',
   iva: 'IVA trimestral',
   calendario: 'Cobros y pagos',
+  proyectos: 'Proyectos',
 }
 
 const ledgerColumns = [
@@ -602,7 +604,10 @@ function LedgerContent({
         <Tabs
           selectedKey={tab}
           onSelectionChange={(key) =>
-            void navigate({ to: '/contabilidad', search: { ...search, tab: key as LedgerTab } })
+            void navigate({
+              to: '/contabilidad',
+              search: { ...(search.q ? { q: search.q } : {}), tab: key as LedgerTab },
+            })
           }
         >
           <TabsList aria-label="Secciones de contabilidad">
@@ -614,6 +619,14 @@ function LedgerContent({
           </TabsList>
         </Tabs>
       </WorkspacePageTabs>
+
+      {tab === 'proyectos' ? (
+        <AccountingProjects
+          key={tenant.id}
+          tenantId={tenant.id}
+          selectedProjectId={search.project}
+        />
+      ) : null}
 
       {tab === 'calendario' ? (
         <PaymentCalendar

@@ -68,6 +68,7 @@ export function ExpenseAllocationDialog({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['expense-allocations', tenantId, expenseId] }),
         queryClient.invalidateQueries({ queryKey: ['work-profitability', tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
         queryClient.invalidateQueries({ queryKey: ['contract-profitability', tenantId] }),
       ])
       setAmount('')
@@ -90,6 +91,7 @@ export function ExpenseAllocationDialog({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['expense-allocations', tenantId, expenseId] }),
         queryClient.invalidateQueries({ queryKey: ['work-profitability', tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
         queryClient.invalidateQueries({ queryKey: ['contract-profitability', tenantId] }),
       ])
       toast.success('Imputación anulada')
