@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.109",
+      "date": "2026-12-07",
+      "title": "v0.0.109",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add accounting projects and profitability details (#176)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "23313de59eaf7d0056cdcef9ea13e6c6d046173a",
+          "type": "feat",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Add accounting projects and profitability details (#176)"
+        }
+      ]
+    },
+    {
       "version": "0.0.108",
       "date": "2026-12-07",
       "title": "v0.0.108",

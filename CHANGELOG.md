@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-07 — v0.0.109
+
+### Nuevas funciones
+
+- Add accounting projects and profitability details (#176)
+
 ## 2026-12-07 — v0.0.108
 
 ### Nuevas funciones
