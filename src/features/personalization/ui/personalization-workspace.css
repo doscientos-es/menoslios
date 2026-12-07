@@ -21,6 +21,7 @@
   }
 
   .personalization-preview-page {
+    flex-direction: column;
     container-type: inline-size;
     container-name: personalization;
   }
@@ -50,7 +51,7 @@
     }
   }
 
-  @media screen and (max-width: 47.999rem), screen and (max-height: 44rem) {
+  @media screen and (max-width: 47.999rem) {
     .admin-frame:has(.personalization-preview-page) {
       height: 100dvh;
       min-height: 0;

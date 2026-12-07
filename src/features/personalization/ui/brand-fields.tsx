@@ -62,15 +62,15 @@ export function BrandFields({
             </button>
           ))}
         </div>
-        <div className="flex items-start gap-3">
-          <label className="text-muted-foreground flex flex-col gap-1.5 text-xs font-medium">
+        <div className="grid min-w-0 grid-cols-[minmax(8.5rem,1fr)_minmax(0,2fr)] items-start gap-3">
+          <label className="text-muted-foreground flex min-w-0 flex-col gap-1.5 text-xs font-medium">
             Color personalizado
             <input
               type="color"
               aria-label="Elegir color principal"
               value={color}
               onChange={(event) => onColorChange(event.target.value)}
-              className="border-border h-10 w-12 cursor-pointer rounded-md border bg-transparent p-1"
+              className="border-border h-10 w-12 max-w-full cursor-pointer rounded-md border bg-transparent p-1"
             />
           </label>
           <TextField
