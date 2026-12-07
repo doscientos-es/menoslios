@@ -5,6 +5,7 @@ export type NavTo =
   | '/presupuestos'
   | '/clientes'
   | '/trabajos'
+  | '/proyectos'
   | '/trabajadores'
   | '/contratos'
   | '/vacaciones'
@@ -82,6 +83,7 @@ const navigationGroups: readonly NavigationGroup[] = [
     label: 'Operaciones',
     items: [
       { to: '/trabajos', label: 'Planificación', mobileLabel: 'Trabajos', icon: 'work' },
+      { to: '/proyectos', label: 'Proyectos', icon: 'work' },
       { to: '/trabajadores', label: 'Trabajadores', icon: 'clients' },
     ],
   },
@@ -122,6 +124,7 @@ const settingsItem: NavigationItem = { to: '/ajustes', label: 'Ajustes', icon: '
 const requiredPermissions: Partial<Record<NavTo, Permission>> = {
   '/trabajadores': 'team:manage',
   '/trabajos': 'work:read',
+  '/proyectos': 'work:read',
   '/horarios': 'settings:personal',
   '/mi-jornada': 'visits:assigned',
   '/mis-vacaciones': 'vacations:request',

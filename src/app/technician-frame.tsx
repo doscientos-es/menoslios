@@ -17,7 +17,12 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 
 import { roleLabels, useSession, useSignOut, UserAvatar } from '@/features/auth'
-import { GlobalSearch, recentSectionScope, type SearchMode } from '@/features/global-search'
+import {
+  GlobalSearch,
+  recentSectionScope,
+  type SearchMode,
+  type SearchTarget,
+} from '@/features/global-search'
 import { NavigationLayoutContext, useNavigationLayout } from '@/features/interface-preferences'
 import { platformAccessQuery } from '@/features/superadmin'
 import { brand } from '@/shared/lib/brand'
@@ -163,7 +168,7 @@ export function UserFrame({ children }: { children: ReactNode }) {
               id: `page:${item.to}`,
               title: item.label,
               category: 'Navegación',
-              target: { to: item.to },
+              target: { to: item.to } as SearchTarget,
             }))}
           />
         </div>
