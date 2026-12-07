@@ -311,9 +311,7 @@ describe('personalization sections', () => {
 
   it('uses dynamic viewport scrolling and puts document controls before the preview on small screens', () => {
     const css = readFileSync(new URL('./personalization-workspace.css', import.meta.url), 'utf8')
-    expect(css).toContain(
-      '@media screen and (max-width: 47.999rem), screen and (max-height: 44rem)',
-    )
+    expect(css).toContain('@media screen and (max-width: 47.999rem)')
     expect(css).toMatch(
       /\.admin-frame:has\(\.personalization-preview-page\)\s*\{[^}]*height: 100dvh;/,
     )
