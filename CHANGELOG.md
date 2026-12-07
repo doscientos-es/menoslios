@@ -2,6 +2,23 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-07 — v0.0.108
+
+### Nuevas funciones
+
+- Add purchase proposal handling in AI chat panel
+- Add staging and consumption of purchase handoff
+- Add stock retry mechanism for inventory updates
+- Add support for receipt materials and inventory updates
+- Add receiveInventory function and inventory_receipts table
+- Add speech synthesis functionality to ChatMessage component
+
+### Correcciones
+
+- Raise Lía chat input budget (#175)
+- Correct identity responsive layout
+- Ensure stock updates complete before saving expense
+
 ## 2026-12-04 — v0.0.106
 
 ### Nuevas funciones
