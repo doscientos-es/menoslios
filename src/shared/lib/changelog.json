@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.111",
+      "date": "2026-12-08",
+      "title": "v0.0.111",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Reanuda la subida de justificantes grandes (#180)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "261793537e6df59efdd12942d7278518b68e73fc",
+          "type": "feat",
+          "scope": "storage",
+          "breaking": false,
+          "description": "Reanuda la subida de justificantes grandes (#180)"
+        }
+      ]
+    },
+    {
       "version": "0.0.110",
       "date": "2026-12-08",
       "title": "v0.0.110",

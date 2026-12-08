@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-08 — v0.0.111
+
+### Nuevas funciones
+
+- Reanuda la subida de justificantes grandes (#180)
+
 ## 2026-12-08 — v0.0.110
 
 ### Correcciones
