@@ -28,8 +28,8 @@ describe('uploadImmutableFile', () => {
 
     await expect(uploadImmutableFile(storage, input)).resolves.toBeUndefined()
     expect(fetch).toHaveBeenCalledOnce()
-    const [url, options] = fetch.mock.calls[0]!
-    expect(String(url)).toBe('https://storage.example.test/storage/v1/object/visit-photos/' + path)
+    const [url, options] = fetch.mock.calls[0] ?? []
+    expect(url).toBe('https://storage.example.test/storage/v1/object/visit-photos/' + path)
     expect(new Headers(options?.headers).get('x-upsert')).toBe('false')
   })
 
