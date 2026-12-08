@@ -63,6 +63,9 @@ por objeto existente permite continuar un reintento de subida inmutable. La vers
 de Storage ni se modifica la gestión de sesiones.
 
 Los justificantes mantienen el SDK directo para listar de forma ordenada, comprobar
-existencia en un reintento de subida y verificar cuántos objetos se borraron. El
-informe público sigue firmando con su propia función Edge tras comprobar el enlace
+existencia en un reintento de subida y verificar cuántos objetos se borraron. Los
+justificantes de más de 6 MiB usan [el transporte TUS de Supabase Storage](https://supabase.com/docs/guides/storage/uploads/resumable-uploads)
+con el mismo alcance y políticas de acceso, sin sobrescribir. Tras recargar la
+misma pestaña hay que volver a elegir el mismo archivo; solo se conserva el
+progreso durante un máximo de 24 horas, no el archivo ni credenciales. El informe público sigue firmando con su propia función Edge tras comprobar el enlace
 de acceso; no pasa por el adaptador de navegador.

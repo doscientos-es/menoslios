@@ -217,6 +217,9 @@ function LedgerContent({
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false)
   const editedReceiptFields = useRef(new Set<keyof ReceiptFields>())
   const [adding, setAdding] = useState(false)
+  const [receiptProgress, setReceiptProgress] = useState<number | null>(null)
+  const receiptUploadController = useRef<AbortController | null>(null)
+  useEffect(() => () => receiptUploadController.current?.abort(), [])
   const [attachments, setAttachments] = useState<{
     entry: LedgerEntry
     pending: PendingLedgerAttachment | null
@@ -382,6 +385,8 @@ function LedgerContent({
     let stockComplete = false
     let unitSkipped = 0
     if (pending || receive.length) {
+      const upload = new AbortController()
+      receiptUploadController.current = upload
       setAdding(true)
       try {
         await save
@@ -465,7 +470,14 @@ function LedgerContent({
             stockComplete = true
             await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
           }
-          if (pending) await uploadLedgerAttachment(entry, pending)
+          if (pending && session?.userId && !upload.signal.aborted) {
+            await uploadLedgerAttachment(entry, pending, {
+              userId: session.userId,
+              signal: upload.signal,
+              onProgress: (sent, total) =>
+                setReceiptProgress(Math.min(99, Math.floor((100 * sent) / total))),
+            })
+          }
           if (unitSkipped) {
             toast.success('Gasto guardado y stock compatible actualizado', {
               description: `${unitSkipped} línea${unitSkipped === 1 ? '' : 's'} sin sumar: la unidad no se reconoció o no coincide con el catálogo.`,
@@ -498,6 +510,8 @@ function LedgerContent({
             toast.error('El gasto se guardó, pero no se adjuntó el justificante')
         }
       } finally {
+        receiptUploadController.current = null
+        setReceiptProgress(null)
         setAdding(false)
       }
     }
@@ -810,7 +824,13 @@ function LedgerContent({
         title={form.kind === 'expense' ? 'Añadir gasto' : 'Añadir ingreso'}
         description="Registra la operación y revisa los datos del justificante."
         submitLabel={
-          adding ? 'Guardando…' : form.kind === 'expense' ? 'Añadir gasto' : 'Añadir ingreso'
+          receiptProgress !== null
+            ? `Subiendo justificante… ${receiptProgress} %`
+            : adding
+              ? 'Guardando…'
+              : form.kind === 'expense'
+                ? 'Añadir gasto'
+                : 'Añadir ingreso'
         }
         isSubmitting={adding}
         isDirty={!!receipt}
@@ -1252,10 +1272,11 @@ function LedgerContent({
       ) : null}
 
       <ExpenseAllocationDialog entry={toAllocate} onClose={() => setToAllocate(null)} />
-      {isAdmin && attachments?.entry.tenantId === tenant.id ? (
+      {isAdmin && session?.userId && attachments?.entry.tenantId === tenant.id ? (
         <LedgerAttachmentsDialog
           key={attachments.entry.id}
           entry={attachments.entry}
+          userId={session.userId}
           initialFile={attachments.pending}
           onClose={() => setAttachments(null)}
         />
