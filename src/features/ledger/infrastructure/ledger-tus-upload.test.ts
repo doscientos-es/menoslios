@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 
+import type { Upload as TusUpload } from 'tus-js-client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { uploadLedgerFileInChunks } from './ledger-tus-upload'
@@ -10,7 +11,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
   createBrowserSupabaseClient: () => ({ auth: { getSession: mocks.getSession } }),
 }))
 vi.mock('tus-js-client', async (load) => {
-  const { Upload } = await load<typeof import('tus-js-client')>()
+  const { Upload } = await load<{ Upload: typeof TusUpload }>()
   return {
     // The test uses the real TUS protocol and Node HTTP stack, reading a native File by chunks.
     Upload: class extends Upload {
