@@ -1,4 +1,4 @@
-import type { FileStorage, UploadInput } from '@doscientos/files-core'
+import { FileStorageError, type FileStorage, type UploadInput } from '@doscientos/files-core'
 
 import { uploadStorageFile } from './browser-file-storage'
 
@@ -10,11 +10,19 @@ export async function uploadImmutableFile(
   try {
     await uploadStorageFile(storage, input)
   } catch (error) {
-    const conflict =
-      typeof error === 'object' &&
-      error !== null &&
-      'statusCode' in error &&
-      String(error.statusCode) === '409'
-    if (!conflict) throw error
+    if (!isExistingStorageObject(error)) throw error
   }
+}
+
+function isExistingStorageObject(error: unknown): boolean {
+  const cause: unknown =
+    error instanceof FileStorageError && error.code === 'provider_error' ? error.cause : error
+  if (typeof cause !== 'object' || cause === null) return false
+  const status = 'status' in cause ? cause.status : undefined
+  const code = 'statusCode' in cause ? cause.statusCode : undefined
+  if (status === 409) {
+    return code === 'KeyAlreadyExists' || code === 'ResourceAlreadyExists' || code === 'Duplicate'
+  }
+  // Older Storage responses used HTTP 400 with a numeric conflict code in the body.
+  return (status === undefined || status === 400) && (code === '409' || code === 409)
 }
