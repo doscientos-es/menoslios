@@ -22,6 +22,7 @@ function storageReturning(status: number, code: string) {
 describe('uploadImmutableFile', () => {
   it.each([
     [409, 'KeyAlreadyExists'],
+    [409, '409'],
     [400, '409'],
   ])('reuses the exact object when Storage reports a conflict (%i, %s)', async (status, code) => {
     const { fetch, storage } = storageReturning(status, code)

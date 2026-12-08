@@ -20,9 +20,14 @@ function isExistingStorageObject(error: unknown): boolean {
   if (typeof cause !== 'object' || cause === null) return false
   const status = 'status' in cause ? cause.status : undefined
   const code = 'statusCode' in cause ? cause.statusCode : undefined
-  if (status === 409) {
-    return code === 'KeyAlreadyExists' || code === 'ResourceAlreadyExists' || code === 'Duplicate'
+  if (
+    status === 409 &&
+    (code === 'KeyAlreadyExists' || code === 'ResourceAlreadyExists' || code === 'Duplicate')
+  ) {
+    return true
   }
-  // Older Storage responses used HTTP 400 with a numeric conflict code in the body.
-  return (status === undefined || status === 400) && (code === '409' || code === 409)
+  // Older Storage responses include a numeric conflict code in the body.
+  return (
+    (status === undefined || status === 400 || status === 409) && (code === '409' || code === 409)
+  )
 }
