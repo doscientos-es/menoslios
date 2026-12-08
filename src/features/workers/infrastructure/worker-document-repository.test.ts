@@ -57,7 +57,10 @@ describe('private worker documents', () => {
       }),
     ).rejects.toThrow('PDF')
     mocks.upload.mockResolvedValue({ error: { statusCode: '403', message: 'Denegado' } })
-    await expect(uploadWorkerDocument(input)).rejects.toThrow('Denegado')
+    await expect(uploadWorkerDocument(input)).rejects.toMatchObject({
+      message: 'No se pudo subir el archivo. Vuelve a intentarlo.',
+      cause: { statusCode: '403' },
+    })
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
 
@@ -67,6 +70,9 @@ describe('private worker documents', () => {
     expect(await downloadWorkerDocument('tenant/worker/document')).toBe(blob)
     expect(mocks.download).toHaveBeenCalledWith('tenant/worker/document')
     mocks.download.mockResolvedValue({ data: null, error: { message: 'Denegado' } })
-    await expect(downloadWorkerDocument('other/document')).rejects.toThrow('Denegado')
+    await expect(downloadWorkerDocument('other/document')).rejects.toMatchObject({
+      message: 'No se pudo descargar el archivo.',
+      cause: { message: 'Denegado' },
+    })
   })
 })

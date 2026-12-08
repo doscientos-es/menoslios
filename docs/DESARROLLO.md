@@ -56,7 +56,11 @@ La app reutiliza [Doscientos Files](https://github.com/doscientos-es/files):
 para subir, descargar y firmar objetos con el cliente autenticado actual. No se
 necesitan variables nuevas ni se cambian buckets, claves, RLS o registros de dominio.
 Las fotos pendientes siguen en la cola local hasta que la persona pulsa **Enviar**;
-los reintentos conservan identificadores y no sobrescriben objetos.
+los reintentos conservan identificadores y no sobrescriben objetos. Files valida las
+rutas de objetos y conserva la causa de los errores del proveedor: solo un conflicto
+por objeto existente permite continuar un reintento de subida inmutable. La versión
+0.2.0 del adaptador requiere Supabase JS 2.116 o posterior; no se activa el versionado
+de Storage ni se modifica la gestión de sesiones.
 
 Los justificantes mantienen el SDK directo para listar de forma ordenada, comprobar
 existencia en un reintento de subida y verificar cuántos objetos se borraron. El

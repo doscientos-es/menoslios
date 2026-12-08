@@ -26,8 +26,11 @@ export function photoExtension(file: File) {
   const valid = validateFile(file, {
     maxSize: 10 * 1024 * 1024,
     allowedTypes: Object.keys(mimeExtensions),
+    requireType: true,
+    requireSize: true,
+    allowEmpty: false,
   }).valid
-  if (!extension || file.size === 0 || !valid) {
+  if (!extension || !valid) {
     throw new Error('Elige una imagen JPEG, PNG o WebP de hasta 10 MB.')
   }
   return extension

@@ -116,7 +116,10 @@ describe('contract signature persistence', () => {
 
   it('does not record a signature when the upload fails', async () => {
     mocks.upload.mockResolvedValue({ error: { message: 'Sin conexión', statusCode: '500' } })
-    await expect(recordContractSignature({ ...input, file: pdf() })).rejects.toThrow('Sin conexión')
+    await expect(recordContractSignature({ ...input, file: pdf() })).rejects.toMatchObject({
+      message: 'No se pudo subir el archivo. Vuelve a intentarlo.',
+      cause: { statusCode: '500' },
+    })
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
 
@@ -143,6 +146,9 @@ describe('contract signature persistence', () => {
       undefined,
     )
     mocks.createSignedUrl.mockResolvedValue({ data: null, error: { message: 'Acceso denegado' } })
-    await expect(signedContractDocumentUrl('other/path.pdf')).rejects.toThrow('Acceso denegado')
+    await expect(signedContractDocumentUrl('other/path.pdf')).rejects.toMatchObject({
+      message: 'No se pudo obtener el enlace al archivo.',
+      cause: { message: 'Acceso denegado' },
+    })
   })
 })
