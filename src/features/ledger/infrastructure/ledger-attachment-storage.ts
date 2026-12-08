@@ -7,6 +7,18 @@ import {
 } from '@/shared/lib/supabase/browser-file-storage'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
+import { uploadLedgerFileInChunks } from './ledger-tus-upload'
+import {
+  clearLedgerUploadCheckpoint,
+  ledgerUploadExpiration,
+  makeLedgerUploadFingerprint,
+  readLedgerUploadCheckpoint,
+  resumableLedgerChunkSize,
+  saveLedgerUploadCheckpoint,
+} from './ledger-upload-checkpoint'
+
+export { clearLedgerUploadCheckpoint, readLedgerUploadCheckpoint, resumableLedgerChunkSize }
+
 type AttachmentOwner = Pick<LedgerEntry, 'tenantId' | 'id'>
 export type PendingLedgerAttachment = { id: string; file: File }
 export type LedgerAttachment = { key: string; name: string }
@@ -46,8 +58,67 @@ export async function listLedgerAttachments(entry: AttachmentOwner) {
 export async function uploadLedgerAttachment(
   entry: AttachmentOwner,
   pending: PendingLedgerAttachment,
+  options?: {
+    userId: string
+    signal?: AbortSignal
+    onProgress?: (bytesSent: number, total: number) => void
+    onCheckpoint?: (persisted: boolean) => void
+  },
 ) {
   const key = ledgerAttachmentKey(pending)
+  const scope = options ? { ...entry, userId: options.userId } : null
+  const previous = scope ? readLedgerUploadCheckpoint(scope) : null
+  if (previous && pending.file.size <= resumableLedgerChunkSize) {
+    throw new Error('Selecciona el mismo archivo o descarta la subida anterior.')
+  }
+  if (options && scope && pending.file.size > resumableLedgerChunkSize) {
+    const fingerprint = await makeLedgerUploadFingerprint(pending.file)
+    options.signal?.throwIfAborted()
+    if (previous && previous.fingerprint !== fingerprint) {
+      throw new Error('Selecciona el mismo archivo o descarta la subida anterior.')
+    }
+    const checkpoint = previous ?? {
+      attachmentId: pending.id,
+      fingerprint,
+      expiresAt: ledgerUploadExpiration(),
+      uploadUrl: null,
+    }
+    const path = `${folder(entry)}/${ledgerAttachmentKey({ ...pending, id: checkpoint.attachmentId })}`
+    const save = () => {
+      const persisted = saveLedgerUploadCheckpoint(scope, checkpoint)
+      options.onCheckpoint?.(persisted)
+    }
+    const alreadyUploaded = async () => {
+      const { data, error } = await storage().exists(path)
+      options.signal?.throwIfAborted()
+      return data === true && !error
+    }
+    save()
+    try {
+      // Recover a lost final response without uploading the same bytes again.
+      if (!previous?.uploadUrl || !(await alreadyUploaded())) {
+        await uploadLedgerFileInChunks({
+          ...options,
+          path,
+          file: pending.file,
+          uploadUrl: checkpoint.uploadUrl,
+          onUrl: (uploadUrl) => {
+            checkpoint.uploadUrl = uploadUrl
+            save()
+          },
+        })
+      }
+    } catch {
+      options.signal?.throwIfAborted()
+      // The final response may have been lost. Only this operation's immutable key can count.
+      if (!checkpoint.uploadUrl || !(await alreadyUploaded())) {
+        throw new Error('No se confirmó la subida. Reintenta con el mismo archivo.')
+      }
+    }
+    clearLedgerUploadCheckpoint(scope)
+    options.onCheckpoint?.(false)
+    return
+  }
   const path = `${folder(entry)}/${key}`
   try {
     await uploadStorageFile(browserFileStorage('ledger-attachments'), {

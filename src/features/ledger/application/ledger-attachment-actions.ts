@@ -1,4 +1,7 @@
 export {
+  clearLedgerUploadCheckpoint,
+  readLedgerUploadCheckpoint,
+  resumableLedgerChunkSize,
   downloadLedgerAttachment,
   listLedgerAttachments,
   removeLedgerAttachment,

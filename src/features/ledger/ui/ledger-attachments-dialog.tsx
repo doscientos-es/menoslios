@@ -1,17 +1,21 @@
 import { Button, ConfirmDialog } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { LedgerEntry } from '@/shared/domain/types'
 import { receiptUpload } from '@/shared/domain/upload-file'
 import { useActionLock } from '@/shared/lib/use-action-lock'
+import { useBrowserOnline } from '@/shared/lib/use-browser-online'
 import { newId, synchronizeStoreSaves } from '@/shared/store/store'
 import { FormDialog } from '@/shared/ui/form-dialog'
 import { UploadFileField } from '@/shared/ui/upload-file-field'
 
 import {
+  clearLedgerUploadCheckpoint,
   downloadLedgerAttachment,
   listLedgerAttachments,
+  readLedgerUploadCheckpoint,
+  resumableLedgerChunkSize,
   removeLedgerAttachment,
   uploadLedgerAttachment,
   type LedgerAttachment,
@@ -20,17 +24,25 @@ import {
 
 export function LedgerAttachmentsDialog({
   entry,
+  userId,
   initialFile,
   onClose,
 }: {
   entry: LedgerEntry
+  userId: string
   initialFile: PendingLedgerAttachment | null
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
   const queryKey = ['ledger-attachments', entry.tenantId, entry.id]
   const files = useQuery({ queryKey, queryFn: () => listLedgerAttachments(entry), retry: false })
+  const scope = { userId, tenantId: entry.tenantId, id: entry.id }
   const [pending, setPending] = useState(initialFile)
+  const [hasCheckpoint, setHasCheckpoint] = useState(() => !!readLedgerUploadCheckpoint(scope))
+  const [progress, setProgress] = useState<number | null>(null)
+  const controller = useRef<AbortController | null>(null)
+  const online = useBrowserOnline()
+  useEffect(() => () => controller.current?.abort(), [])
   const [toRemove, setToRemove] = useState<LedgerAttachment | null>(null)
   const [busy, setBusy] = useState(false)
   const actionLock = useActionLock()
@@ -61,17 +73,40 @@ export function LedgerAttachmentsDialog({
         }}
         title="Justificantes"
         description={`«${entry.concept}» · Solo los administradores de la empresa tienen acceso.`}
-        submitLabel={busy ? 'Procesando…' : 'Subir justificante'}
-        submitDisabled={!pending}
+        submitLabel={
+          progress !== null
+            ? `Subiendo… ${progress} %`
+            : busy
+              ? 'Procesando…'
+              : hasCheckpoint
+                ? 'Reanudar subida'
+                : 'Subir justificante'
+        }
+        submitDisabled={!pending || !online}
+        submitHelp={!online ? 'Sin conexión. Podrás continuar cuando vuelva.' : undefined}
         isSubmitting={busy}
-        isDirty={!!pending}
+        isDirty={!!pending && !hasCheckpoint}
         onSubmit={() => {
           if (!pending) return
           void run(async () => {
-            await synchronizeStoreSaves()
-            await uploadLedgerAttachment(entry, pending)
-            setPending(null)
-            await queryClient.invalidateQueries({ queryKey })
+            const upload = new AbortController()
+            controller.current = upload
+            setProgress(pending.file.size > resumableLedgerChunkSize ? 0 : null)
+            try {
+              await synchronizeStoreSaves()
+              await uploadLedgerAttachment(entry, pending, {
+                userId,
+                signal: upload.signal,
+                onProgress: (sent, total) =>
+                  setProgress(Math.min(99, Math.floor((100 * sent) / total))),
+                onCheckpoint: setHasCheckpoint,
+              })
+              setPending(null)
+              await queryClient.invalidateQueries({ queryKey })
+            } finally {
+              controller.current = null
+              setProgress(null)
+            }
           })
         }}
       >
@@ -116,12 +151,44 @@ export function LedgerAttachmentsDialog({
               ))}
             </ul>
           ) : null}
+          {hasCheckpoint ? (
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-sm">
+                Hay una subida pendiente. Si recargas esta pestaña, vuelve a elegir el mismo archivo
+                para continuar. Puedes reanudarla durante 24 horas desde que empezó.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                isDisabled={busy}
+                onPress={() => {
+                  clearLedgerUploadCheckpoint(scope)
+                  setHasCheckpoint(false)
+                  setPending(null)
+                  setError('')
+                }}
+              >
+                Descartar subida
+              </Button>
+            </div>
+          ) : null}
+          {progress !== null ? (
+            <progress
+              className="w-full"
+              aria-label="Progreso de subida del justificante"
+              max={100}
+              value={progress}
+            />
+          ) : null}
           <UploadFileField
             label="Foto, factura o ticket"
             rules={receiptUpload}
             file={pending?.file ?? null}
             disabled={busy}
-            onChange={(file) => setPending(file ? { id: newId(), file } : null)}
+            onChange={(file) => {
+              setPending(file ? { id: newId(), file } : null)
+              setError('')
+            }}
           />
           {error ? (
             <p role="alert" className="text-destructive text-sm">
