@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.110",
+      "date": "2026-12-08",
+      "title": "v0.0.110",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Actualiza Files a 0.2.0 sin romper reintentos (#179)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "f1db47753f992bf255a3495fdf1c0df52ae787d0",
+          "type": "fix",
+          "scope": "storage",
+          "breaking": false,
+          "description": "Actualiza Files a 0.2.0 sin romper reintentos (#179)"
+        }
+      ]
+    },
+    {
       "version": "0.0.109",
       "date": "2026-12-07",
       "title": "v0.0.109",
