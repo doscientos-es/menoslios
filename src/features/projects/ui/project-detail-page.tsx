@@ -16,6 +16,7 @@ import { projectQuery } from '../application/project-actions'
 import { projectProgressPercent, projectStatusLabel } from '../domain/project-progress'
 import { ProjectBillingPanel } from './project-billing-panel'
 import { ProjectExpensesPanel } from './project-expenses-panel'
+import { ProjectHistoryPanel } from './project-history-panel'
 import { ProjectProgressReportForm } from './project-progress-report-form'
 
 function dateLabel(value: string | null | undefined) {
@@ -404,6 +405,13 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
         />
         <ProjectExpensesPanel estimateId={estimate.id} />
       </section>
+
+      <ProjectHistoryPanel
+        key={`${tenant.id}:${estimate.id}`}
+        tenantId={tenant.id}
+        estimateId={estimate.id}
+        people={teamLabelById}
+      />
     </div>
   )
 }

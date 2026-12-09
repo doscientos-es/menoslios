@@ -13,6 +13,7 @@ import {
   type ProjectVisitOption,
   type ProjectWorkReport,
 } from '../application/project-actions'
+import { projectHistoryKey } from '../application/project-history-actions'
 
 type LineDraft = {
   progressPercent: string
@@ -129,6 +130,7 @@ export function ProjectProgressReportForm({
       toast.success(result.status === 'confirmed' ? 'Parte confirmado' : 'Borrador guardado')
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['project', tenantId, estimateId] }),
+        queryClient.invalidateQueries({ queryKey: projectHistoryKey(tenantId, estimateId) }),
         queryClient.invalidateQueries({ queryKey: ['projects', tenantId] }),
       ])
     },

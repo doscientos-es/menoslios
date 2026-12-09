@@ -33,6 +33,8 @@ import { currentTenantData, refreshStore, useTenantData } from '@/shared/store/s
 import { invoiceFromRow } from '@/shared/store/supabase-mappers'
 import { SelectField, TextField } from '@/shared/ui/form'
 
+import { projectHistoryKey } from '../application/project-history-actions'
+
 type DraftRow = {
   id: string
   source: 'milestone' | 'work_extra' | 'contract_period'
@@ -242,6 +244,7 @@ export function ProjectBillingPanel({
   async function refresh() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: projectHistoryKey(tenantId, estimate.id) }),
       queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
       queryClient.invalidateQueries({ queryKey: ['invoice-list', tenantId] }),
       queryClient.invalidateQueries({
