@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
 
-const migration = readFileSync('supabase/migrations/20261209162439_project_history.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261209164912_project_history.sql', 'utf8')
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
 const [tenant, otherTenant, estimate, otherEstimate, draft] = [id(1), id(2), id(3), id(4), id(5)]
 const [work, contract, visit, invoice, ledger] = [id(6), id(7), id(8), id(9), id(10)]
