@@ -459,10 +459,10 @@ export function ProjectBillingPanel({
                   })}
                 </div>
               ) : null}
-              {data.extras.length ? (
+              {data.extras?.length ? (
                 <div className="space-y-2 pt-2">
                   <h4 className="text-sm font-medium">Extras aprobados</h4>
-                  {data.extras.map((extra) => {
+                  {(data.extras ?? []).map((extra) => {
                     const draft = data.drafts.find(
                       (item) => item.source === 'work_extra' && item.origin_id === extra.id,
                     )
@@ -492,10 +492,10 @@ export function ProjectBillingPanel({
                   })}
                 </div>
               ) : null}
-              {data.periods.length ? (
+              {data.periods?.length ? (
                 <div className="space-y-2 pt-2">
                   <h4 className="text-sm font-medium">Periodos del contrato</h4>
-                  {data.periods.map((period) => {
+                  {(data.periods ?? []).map((period) => {
                     const draft = data.drafts.find(
                       (item) => item.source === 'contract_period' && item.origin_id === period.id,
                     )
