@@ -16,6 +16,8 @@ import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { projectQuery } from '../application/project-actions'
 import { projectProgressPercent, projectStatusLabel } from '../domain/project-progress'
+import { ProjectBillingPanel } from './project-billing-panel'
+import { ProjectExpensesPanel } from './project-expenses-panel'
 import { ProjectProgressReportForm } from './project-progress-report-form'
 
 function dateLabel(value: string | null | undefined) {
@@ -396,6 +398,13 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
 
       <section className="space-y-3" aria-label="Economía del proyecto">
         <h2 className="text-lg font-semibold">Economía</h2>
+        <ProjectBillingPanel
+          tenantId={tenant.id}
+          estimate={estimate}
+          workOrderId={overview.workOrderId}
+          contractId={overview.contractId}
+        />
+        <ProjectExpensesPanel estimateId={estimate.id} />
         {overview.workOrderId ? (
           <WorkProfitabilityPanel
             tenantId={tenant.id}
