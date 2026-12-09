@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.115",
+      "date": "2026-12-09",
+      "title": "v0.0.115",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 1: tokens y mapa semántico único de estados (#184)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "eadaac1f48987ce24da53bbe6dd8746023cb411c",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 1: tokens y mapa semántico único de estados (#184)"
+        }
+      ]
+    },
+    {
       "version": "0.0.114",
       "date": "2026-12-09",
       "title": "v0.0.114",

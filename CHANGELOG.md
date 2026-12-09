@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-09 — v0.0.115
+
+### Nuevas funciones
+
+- Fase 1: tokens y mapa semántico único de estados (#184)
+
 ## 2026-12-09 — v0.0.114
 
 ### Nuevas funciones
