@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listServiceContracts, transitionServiceContract } from './contract-repository'
+import {
+  listServiceContracts,
+  loadFilteredContractTotal,
+  transitionServiceContract,
+} from './contract-repository'
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -175,5 +179,74 @@ describe('contract activity persistence', () => {
     })
     mocks.rpc.mockResolvedValue({ error: { message: 'Recarga la ficha' } })
     await expect(transitionServiceContract(input)).rejects.toThrow('Recarga la ficha')
+  })
+})
+
+describe('filtered contract total', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    const query = {
+      select: mocks.select,
+      eq: mocks.eq,
+      neq: mocks.neq,
+      gte: mocks.gte,
+      lte: mocks.lte,
+      lt: mocks.lt,
+      is: mocks.is,
+      order: mocks.order,
+      range: mocks.range,
+    }
+    for (const method of [
+      mocks.from,
+      mocks.select,
+      mocks.eq,
+      mocks.neq,
+      mocks.gte,
+      mocks.lte,
+      mocks.lt,
+      mocks.is,
+      mocks.order,
+    ]) {
+      method.mockReturnValue(query)
+    }
+    mocks.range.mockResolvedValue({ data: [], error: null })
+  })
+
+  it('sums price_cents across every page with the same filters as the list', async () => {
+    mocks.range
+      .mockResolvedValueOnce({
+        data: [{ price_cents: 10000 }, { price_cents: 2500 }],
+        error: null,
+      })
+      .mockResolvedValue({ data: [], error: null })
+    expect(
+      await loadFilteredContractTotal('tenant-1', 'active', {
+        kind: 'upcoming',
+        from: '2026-12-01',
+        until: '2026-12-31',
+      }),
+    ).toBe(12500)
+    expect(mocks.from).toHaveBeenCalledWith('service_contracts')
+    expect(mocks.select).toHaveBeenCalledWith('price_cents', undefined)
+    // The totals query rebuilds the filter once per fetched page.
+    expect(mocks.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant-1'],
+      ['status', 'active'],
+      ['tenant_id', 'tenant-1'],
+      ['status', 'active'],
+    ])
+    // The totals query rebuilds the filter once per fetched page.
+    expect(mocks.gte).toHaveBeenCalledTimes(2)
+    expect(mocks.gte).toHaveBeenCalledWith('ends_on', '2026-12-01')
+    expect(mocks.lte).toHaveBeenCalledTimes(2)
+    expect(mocks.lte).toHaveBeenCalledWith('ends_on', '2026-12-31')
+    expect(mocks.order).toHaveBeenCalledWith('id', { ascending: true })
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+
+  it('returns zero when no contract matches the filters', async () => {
+    expect(await loadFilteredContractTotal('tenant-1')).toBe(0)
+    expect(mocks.eq).toHaveBeenCalledExactlyOnceWith('tenant_id', 'tenant-1')
+    expect(mocks.neq).not.toHaveBeenCalled()
   })
 })

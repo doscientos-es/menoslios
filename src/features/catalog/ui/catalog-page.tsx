@@ -97,8 +97,8 @@ function CompanyCatalog() {
   )
   const procurement = useModuleEnabled(tenant.id, 'procurement')
   const columns = useTableColumns(`catalogo:${tenant.id}:${session?.userId ?? ''}`, [
-    { id: 'sku', label: 'Ref.' },
     { id: 'name', label: 'Artículo', required: true },
+    { id: 'sku', label: 'Ref.' },
     { id: 'kind', label: 'Tipo' },
     { id: 'stock', label: 'Stock', available: procurement },
     { id: 'price', label: 'Precio', headClassName: 'text-right' },

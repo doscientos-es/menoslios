@@ -1,4 +1,8 @@
-export { countEstimates, listEstimates } from '../infrastructure/estimate-list-repository'
+export {
+  countEstimates,
+  listEstimates,
+  loadFilteredEstimateTotal,
+} from '../infrastructure/estimate-list-repository'
 export type {
   EstimateCountFilters,
   EstimateListFilters,

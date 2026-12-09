@@ -35,6 +35,7 @@ import { SelectField } from '@/shared/ui/form'
 import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
+import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-footer'
 import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorklistFilters } from '@/shared/ui/worklist-filters'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
@@ -137,6 +138,12 @@ export function InvoicesPage() {
     enabled: tab === 'emitidas' && !reversedIssuePeriod && (invoiceQuery.data?.count ?? 0) > 0,
     queryFn: () => loadFilteredInvoiceTotal(tenantId, filters),
   })
+  const totalLabel = collection === 'todas' ? 'Total filtrado' : 'Saldo pendiente filtrado'
+  const totalValue = filteredTotalQuery.isError
+    ? 'No se pudo calcular el total'
+    : filteredTotalQuery.data === undefined
+      ? 'Calculando total…'
+      : formatEuros(filteredTotalQuery.data)
   const allCountQuery = useQuery({
     queryKey: ['invoice-list-count', tenantId],
     enabled: tab === 'emitidas',
@@ -410,21 +417,6 @@ export function InvoicesPage() {
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:ml-auto sm:flex-none">
               <output className="text-muted-foreground text-sm tabular-nums">
                 {filteredCount} {filteredCount === 1 ? 'factura' : 'facturas'}
-                {filteredCount > 0 && !reversedIssuePeriod ? (
-                  filteredTotalQuery.isError ? (
-                    <> · No se pudo calcular el total</>
-                  ) : filteredTotalQuery.data !== undefined ? (
-                    <>
-                      {' '}
-                      · {collection === 'todas'
-                        ? 'Total filtrado'
-                        : 'Saldo pendiente filtrado'}:{' '}
-                      {formatEuros(filteredTotalQuery.data)}
-                    </>
-                  ) : (
-                    <> · Calculando total…</>
-                  )
-                ) : null}
               </output>
               {can(session?.role, 'invoices:read') ? (
                 <Button
@@ -571,6 +563,11 @@ export function InvoicesPage() {
                   )
                 })}
               </ul>
+              <TableTotalsLine
+                label={totalLabel}
+                totals={[{ columnId: 'total', value: totalValue }]}
+                className="xl:hidden"
+              />
               <Table containerClassName="max-xl:hidden">
                 <TableHeader>
                   <TableRow>
@@ -669,6 +666,11 @@ export function InvoicesPage() {
                     )
                   })}
                 </TableBody>
+                <TableTotalsFooter
+                  columnIds={columns.visible.map((column) => column.id)}
+                  label={totalLabel}
+                  totals={[{ columnId: 'total', value: totalValue }]}
+                />
               </Table>
             </>
           ) : null}

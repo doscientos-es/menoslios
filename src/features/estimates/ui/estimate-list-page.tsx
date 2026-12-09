@@ -37,12 +37,17 @@ import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { StatusBadge, statusLabels } from '@/shared/ui/status-badge'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
+import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-footer'
 import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorklistFilters } from '@/shared/ui/worklist-filters'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { deleteEstimate } from '../application/estimate-actions'
-import { countEstimates, listEstimates } from '../application/estimate-list-actions'
+import {
+  countEstimates,
+  listEstimates,
+  loadFilteredEstimateTotal,
+} from '../application/estimate-list-actions'
 import {
   type EstimateFollowUp,
   hasEstimateValidity,
@@ -159,6 +164,23 @@ export function EstimateListPage() {
     queryKey: ['estimates', tenant.id, 'count-all'],
     queryFn: () => countEstimates(tenant.id, {}),
   })
+  const totalQuery = useQuery({
+    queryKey: ['estimates', tenant.id, 'filtered-total', filterKey],
+    enabled: (estimateQuery.data?.count ?? 0) > 0,
+    queryFn: () =>
+      loadFilteredEstimateTotal(tenant.id, {
+        status,
+        purpose,
+        followUp,
+        today,
+        query,
+      }),
+  })
+  const totalValue = totalQuery.isError
+    ? 'No se pudo calcular el total'
+    : totalQuery.data === undefined
+      ? 'Calculando total…'
+      : formatEuros(totalQuery.data)
   const pendingCountQuery = useQuery({
     queryKey: ['estimates', tenant.id, 'count-follow-up', 'sin-respuesta'],
     queryFn: () =>
@@ -451,6 +473,11 @@ export function EstimateListPage() {
               </li>
             ))}
           </ul>
+          <TableTotalsLine
+            label="Total"
+            totals={[{ columnId: 'total', value: totalValue }]}
+            className="md:hidden"
+          />
           <Table containerClassName="max-md:hidden">
             <TableHeader>
               <TableRow>
@@ -526,6 +553,11 @@ export function EstimateListPage() {
                 </NavigableTableRow>
               ))}
             </TableBody>
+            <TableTotalsFooter
+              columnIds={columns.visible.map((column) => column.id)}
+              label="Total"
+              totals={[{ columnId: 'total', value: totalValue }]}
+            />
           </Table>
         </>
       ) : null}

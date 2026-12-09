@@ -29,9 +29,10 @@ import { SelectField } from '@/shared/ui/form'
 import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
+import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-footer'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
-import { listServiceContracts } from '../application/contract-actions'
+import { listServiceContracts, loadFilteredContractTotal } from '../application/contract-actions'
 import {
   contractExpiryOptions,
   contractExpiryWindow,
@@ -145,6 +146,22 @@ function ContractsList() {
   })
   const columns = useTableColumns('contratos', contractColumns)
   const upcoming = expiry === '30' || expiry === '60'
+  const totalQuery = useQuery({
+    queryKey: [
+      'service-contracts',
+      tenant.id,
+      'filtered-total',
+      status,
+      ...(expiryWindow ? [expiryWindow] : []),
+    ],
+    enabled: (query.data?.count ?? 0) > 0,
+    queryFn: () => loadFilteredContractTotal(tenant.id, status, expiryWindow),
+  })
+  const totalValue = totalQuery.isError
+    ? 'No se pudo calcular el total'
+    : totalQuery.data === undefined
+      ? 'Calculando total…'
+      : formatEuros(totalQuery.data)
   const exportRows = query.isSuccess && !query.isPlaceholderData ? query.data.items : []
 
   function exportRenewals() {
@@ -299,6 +316,11 @@ function ContractsList() {
               </li>
             ))}
           </ul>
+          <TableTotalsLine
+            label="Total"
+            totals={[{ columnId: 'amount', value: totalValue }]}
+            className="md:hidden"
+          />
           <Table aria-label="Contratos de servicio" containerClassName="max-md:hidden">
             <TableHeader>
               <TableRow>
@@ -386,6 +408,11 @@ function ContractsList() {
                 </NavigableTableRow>
               ))}
             </TableBody>
+            <TableTotalsFooter
+              columnIds={columns.visible.map((column) => column.id)}
+              label="Total"
+              totals={[{ columnId: 'amount', value: totalValue }]}
+            />
           </Table>
         </>
       ) : null}

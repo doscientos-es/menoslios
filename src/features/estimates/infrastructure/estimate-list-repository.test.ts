@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { countEstimates, listEstimates } from './estimate-list-repository'
+import {
+  countEstimates,
+  listEstimates,
+  loadFilteredEstimateTotal,
+} from './estimate-list-repository'
 
 const { query, from } = vi.hoisted(() => {
   const query = {
@@ -81,5 +85,53 @@ describe('estimate list repository', () => {
     expect(query.or).toHaveBeenCalledWith(
       'number.ilike."%acept%",title.ilike."%acept%",client_match.not.is.null,status.eq.accepted',
     )
+  })
+
+  it('sums the computed totals of every filtered estimate', async () => {
+    const row = (id: string, vatRate: number, lines: unknown[]) => ({
+      id,
+      tenant_id: 'tenant',
+      status: 'sent',
+      document_sections: [],
+      vat_rate: vatRate,
+      estimate_lines: lines,
+      estimate_milestones: [],
+    })
+    query.range
+      .mockResolvedValueOnce({
+        data: [
+          row('estimate-1', 21, [
+            {
+              id: 'line-1',
+              kind: 'material',
+              quantity: 2,
+              unit_price_cents: 5000,
+              discount_percent: 0,
+              position: 0,
+            },
+          ]),
+          row('estimate-2', 0, [
+            {
+              id: 'line-2',
+              kind: 'labor',
+              quantity: 1,
+              unit_price_cents: 1000,
+              discount_percent: 0,
+              position: 0,
+            },
+          ]),
+        ],
+        error: null,
+      })
+      .mockResolvedValue({ data: [], error: null })
+    // 2 × 5.000 € + 21% IVA = 12.100 €, plus 1.000 € without VAT.
+    expect(await loadFilteredEstimateTotal('tenant', { status: 'sent' })).toBe(13100)
+    expect(query.select).toHaveBeenCalledWith(
+      '*,estimate_lines(*),estimate_milestones(*),clients(name)',
+      { count: 'exact' },
+    )
+    expect(query.eq).toHaveBeenCalledWith('tenant_id', 'tenant')
+    expect(query.eq).toHaveBeenCalledWith('status', 'sent')
+    expect(query.order).toHaveBeenCalledWith('id', { ascending: true })
   })
 })
