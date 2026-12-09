@@ -60,7 +60,6 @@ describe('project summary reads', () => {
       billedCents: 10000,
       costCents: 4000,
       marginCents: 6000,
-      collectedCents: 6050,
     })
     expect(rpc).toHaveBeenCalledWith('work_profitability_summary', {
       p_tenant_id: 'tenant',
@@ -72,7 +71,6 @@ describe('project summary reads', () => {
     const { db, rpc, filters } = fixtureDb()
     expect(await loadProjectSummary('tenant', { ...project, targets: [] }, db)).toMatchObject({
       billedCents: 10000,
-      collectedCents: 6050,
       costCents: null,
       marginCents: 10000,
       marginPercent: 100,
@@ -139,7 +137,6 @@ describe('project summary reads', () => {
     )
     expect(result).toMatchObject({
       billedCents: 40000,
-      collectedCents: 24200,
       costCents: 9000,
       marginCents: 31000,
       marginIsProvisional: true,

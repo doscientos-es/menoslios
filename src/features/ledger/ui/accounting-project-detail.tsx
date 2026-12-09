@@ -54,8 +54,7 @@ export function AccountingProjectDetail({
             <>
               <ProjectFinancialSummary amounts={summary.data} />
               <p className="text-muted-foreground text-sm">
-                Los gastos generales sin imputar quedan fuera. Los cobros incluyen IVA y no se suman
-                de nuevo a los ingresos facturados.
+                Los gastos generales sin imputar quedan fuera.
               </p>
             </>
           ) : null}

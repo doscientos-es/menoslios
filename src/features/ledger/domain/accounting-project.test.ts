@@ -31,10 +31,9 @@ const financials: ProjectFinancials = {
 }
 
 describe('project profitability', () => {
-  it('compares net invoicing to net costs and keeps gross cash separate', () => {
+  it('compares net invoicing to net costs', () => {
     expect(projectProfitability(financials)).toEqual({
       billedCents: 10000,
-      collectedCents: 6050,
       costCents: 4000,
       marginCents: 6000,
       marginPercent: 60,

@@ -11,14 +11,12 @@ const summarySchema = z.object({
   actualCostCents: cents,
   activeCostCount: z.number().int().nonnegative(),
   billedNetCents: cents,
-  collectedGrossCents: cents,
   invoiceCount: z.number().int().nonnegative(),
   costsReviewed: z.boolean().optional(),
 })
 const invoiceSchema = z.object({
   total_cents: cents,
   vat_rate: z.number().nonnegative(),
-  paid_cents: cents,
 })
 
 /** The list uses existing aggregate RPCs; full histories are loaded only on opening a project. */
@@ -46,14 +44,12 @@ export async function loadProjectSummary(
   const totals = summaries.reduce(
     (sum, item) => ({
       billedCents: sum.billedCents + item.billedNetCents,
-      collectedCents: sum.collectedCents + item.collectedGrossCents,
       costCents: sum.costCents + item.actualCostCents,
       costCount: sum.costCount + item.activeCostCount,
       invoiceCount: sum.invoiceCount + item.invoiceCount,
     }),
     {
       billedCents: 0,
-      collectedCents: 0,
       costCents: directExpenses.reduce((sum, item) => sum + item.netCents, 0),
       costCount: directExpenses.length,
       invoiceCount: 0,
@@ -64,7 +60,7 @@ export async function loadProjectSummary(
       (from, to) =>
         db
           .from('invoices')
-          .select('id,total_cents,vat_rate,paid_cents')
+          .select('id,total_cents,vat_rate')
           .eq('tenant_id', tenantId)
           .eq('estimate_id', project.id)
           .order('id')
@@ -77,7 +73,6 @@ export async function loadProjectSummary(
     for (const invoice of z.array(invoiceSchema).parse(rows)) {
       totals.billedCents +=
         adjustment * Math.round((invoice.total_cents * 100) / (100 + invoice.vat_rate))
-      totals.collectedCents += adjustment * invoice.paid_cents
       totals.invoiceCount += adjustment
     }
   }

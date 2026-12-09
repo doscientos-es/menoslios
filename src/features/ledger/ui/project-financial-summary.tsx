@@ -2,11 +2,21 @@ import { formatEuros } from '@/shared/domain/money'
 
 import { type projectProfitability } from '../domain/accounting-project'
 
+function profitabilityColor(percent: number | null) {
+  if (percent === null) return 'text-muted-foreground'
+  if (percent < 0) return 'text-[color:color-mix(in_srgb,var(--destructive)_52%,var(--foreground))]'
+  if (percent <= 15)
+    return 'text-[color:color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]'
+  if (percent <= 50) return 'text-orange-700'
+  return 'text-[color:color-mix(in_srgb,var(--success)_75%,var(--foreground))]'
+}
+
 export function ProjectFinancialSummary({
   amounts,
 }: {
   amounts: ReturnType<typeof projectProfitability>
 }) {
+  const { marginPercent } = amounts
   return (
     <div className="space-y-2">
       <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
@@ -26,16 +36,20 @@ export function ProjectFinancialSummary({
             className={`mt-1 font-semibold tabular-nums ${amounts.marginCents < 0 ? 'text-destructive' : ''}`}
           >
             {formatEuros(amounts.marginCents)}
-            {amounts.marginPercent !== null ? (
-              <span className="ml-2 text-xs">
-                ({amounts.marginPercent.toLocaleString('es-ES', { maximumFractionDigits: 1 })} %)
-              </span>
-            ) : null}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Cobrado con IVA</dt>
-          <dd className="mt-1 font-semibold tabular-nums">{formatEuros(amounts.collectedCents)}</dd>
+          <dt className="text-muted-foreground">Rentabilidad del proyecto</dt>
+          <dd className={`mt-1 font-semibold tabular-nums ${profitabilityColor(marginPercent)}`}>
+            {marginPercent === null ? (
+              <>
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">Sin facturación positiva</span>
+              </>
+            ) : (
+              `${marginPercent.toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`
+            )}
+          </dd>
         </div>
       </dl>
       {amounts.marginIsProvisional ? (

@@ -182,7 +182,6 @@ describe('accounting project reads', () => {
     ])
     expect(projectProfitability(result)).toMatchObject({
       billedCents: 20000,
-      collectedCents: 12100,
       costCents: 4800,
       marginCents: 15200,
     })

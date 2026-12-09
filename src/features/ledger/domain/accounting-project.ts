@@ -53,11 +53,9 @@ export function projectIsActive(project: AccountingProject) {
 
 export function projectProfitability(data: ProjectFinancials) {
   const billedCents = data.incomes.reduce((sum, item) => sum + item.netCents, 0)
-  const collectedCents = data.incomes.reduce((sum, item) => sum + item.collectedCents, 0)
   const costCents = data.expenses.reduce((sum, item) => sum + item.netCents, 0)
   return calculateProjectProfitability({
     billedCents,
-    collectedCents,
     costCents,
     hasInvoices: data.incomes.length > 0,
     hasCosts: data.expenses.length > 0,
@@ -68,7 +66,6 @@ export function projectProfitability(data: ProjectFinancials) {
 
 export function calculateProjectProfitability(data: {
   billedCents: number
-  collectedCents: number
   costCents: number
   hasInvoices: boolean
   hasCosts: boolean
@@ -78,7 +75,6 @@ export function calculateProjectProfitability(data: {
   const marginCents = data.billedCents - data.costCents
   return {
     billedCents: data.billedCents,
-    collectedCents: data.collectedCents,
     costCents: data.hasCosts || (data.costsReviewed && !data.hasContracts) ? data.costCents : null,
     marginCents,
     marginPercent: data.billedCents > 0 ? (marginCents * 100) / data.billedCents : null,
