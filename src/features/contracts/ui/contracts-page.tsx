@@ -219,6 +219,11 @@ function ContractsList() {
           renovación indicada en el contrato.
         </p>
       ) : null}
+      {query.data ? (
+        <p className="text-muted-foreground text-sm">
+          {query.data.count === 1 ? '1 contrato' : `${query.data.count} contratos`}
+        </p>
+      ) : null}
       {query.isPending ? <output>Cargando contratos…</output> : null}
       {query.isError ? (
         <p role="alert" className="text-destructive text-sm">

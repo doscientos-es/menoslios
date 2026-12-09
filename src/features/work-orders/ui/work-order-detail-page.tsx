@@ -10,15 +10,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderHeading,
-  PageHeaderTitle,
   toast,
 } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useSearch } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
@@ -28,6 +23,7 @@ import type { WorkPlanningHints } from '@/shared/domain/mcp-work-review'
 import { formatEuros } from '@/shared/domain/money'
 import { useTenantData } from '@/shared/store/store'
 import { PageNotFound } from '@/shared/ui/page-states'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import {
   loadWorkMemberOptions,
@@ -35,9 +31,11 @@ import {
   transitionWorkOrder,
   type WorkOrderStatus,
 } from '../application/work-order-actions'
+import type { WorkOrderTab } from '../domain/work-order-navigation'
 import { WorkCostsPanel } from './work-costs-panel'
 import { WorkDaysPlanner } from './work-days-planner'
 import { WorkExtrasPanel } from './work-extras-panel'
+import { WorkOrderNavigation } from './work-order-navigation'
 import { WorkPlanForm } from './work-plan-form'
 import { WorkProfitabilityPanel } from './work-profitability-panel'
 import { WorkStatusBadge, workStatusLabels } from './work-status-badge'
@@ -81,6 +79,11 @@ export function WorkOrderDetailPage({
   const { tenant } = useTenantData()
   const session = useSession()
   const queryClient = useQueryClient()
+  const search = useSearch({ from: '/trabajos/$workOrderId' })
+  const showCosts = can(session?.role, 'work:costs')
+  const requestedTab: WorkOrderTab =
+    focusPlanning || mcpPlanning ? 'planificacion' : (search.seccion ?? 'resumen')
+  const tab: WorkOrderTab = requestedTab === 'costes' && !showCosts ? 'resumen' : requestedTab
   const teams = useQuery(workTeamsQuery(tenant.id))
   const queryKey = ['work-order', tenant.id, workOrderId]
   const work = useQuery({ queryKey, queryFn: () => loadWorkOrder(tenant.id, workOrderId) })
@@ -157,33 +160,48 @@ export function WorkOrderDetailPage({
   const totals = order.scope ? estimateTotals(order.scope) : null
   return (
     <div className="space-y-6">
-      <PageHeader>
-        <PageHeaderHeading>
-          <PageHeaderTitle>{order.title}</PageHeaderTitle>
-          <PageHeaderDescription>{order.customerName}</PageHeaderDescription>
-        </PageHeaderHeading>
-        <PageHeaderActions>
-          <WorkStatusBadge status={order.status} />
-          {order.status === 'completed' &&
-          session?.tenantId === tenant.id &&
-          session.role === 'admin' ? (
+      <nav
+        aria-label="Ruta de trabajos"
+        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
+      >
+        <Link to="/trabajos" className="hover:text-foreground">
+          Trabajos
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-foreground">
+          {order.title}
+        </span>
+      </nav>
+      <WorkspacePageHeading
+        title={order.title}
+        actions={
+          <>
+            <WorkStatusBadge status={order.status} />
+            {order.status === 'completed' &&
+            session?.tenantId === tenant.id &&
+            session.role === 'admin' ? (
+              <Link
+                to="/facturas"
+                search={{ tab: 'trabajos', trabajo: order.id }}
+                className="text-primary text-sm font-medium underline"
+              >
+                Revisar facturación
+              </Link>
+            ) : null}
             <Link
-              to="/facturas"
-              search={{ tab: 'trabajos', trabajo: order.id }}
+              to="/trabajos"
+              search={{ tab: 'anteriores' }}
               className="text-primary text-sm font-medium underline"
             >
-              Revisar facturación
+              Volver a trabajos anteriores
             </Link>
-          ) : null}
-          <Link
-            to="/trabajos"
-            search={{ tab: 'anteriores' }}
-            className="text-primary text-sm font-medium underline"
-          >
-            Volver a trabajos anteriores
-          </Link>
-        </PageHeaderActions>
-      </PageHeader>
+          </>
+        }
+      />
+      <WorkspacePageTabs>
+        <WorkOrderNavigation workOrderId={order.id} tab={tab} showCosts={showCosts} />
+      </WorkspacePageTabs>
+      <p className="text-muted-foreground max-w-2xl text-sm">{order.customerName}</p>
 
       <AlertDialog
         open={cancelOpen}
@@ -213,300 +231,319 @@ export function WorkOrderDetailPage({
         </AlertDialogContent>
       </AlertDialog>
 
-      {order.publicationSource === 'migration' || order.acceptance?.mode === 'legacy_unverified' ? (
-        <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
-          Este trabajo procede de datos anteriores a la conservación de versiones o evidencia de
-          aceptación. Revisa el documento original antes de ejecutar.
-        </p>
-      ) : null}
-
-      {order.origin_estimate_id &&
-      order.kind === 'installation' &&
-      can(session?.role, 'visits:write') ? (
-        <WorkDaysPlanner
-          tenantId={tenant.id}
-          order={order}
-          clientAddress={order.customerAddress ?? ''}
-          focusOnOpen={focusPlanning}
-          onOrderChanged={async () => {
-            await queryClient.invalidateQueries({ queryKey })
-            await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-          }}
-        />
-      ) : null}
-
-      {order.origin_estimate_id && order.status === 'ready' && !order.planned_start_at ? (
-        <output className="border-border bg-muted/30 block rounded-lg border p-4 text-sm">
-          <p className="font-medium">Pendiente de programar</p>
-          <p className="text-muted-foreground mt-1">
-            El cliente y el alcance aceptado ya están cargados; falta indicar cuándo se realizará.
-          </p>
-          {order.kind === 'installation' && can(session?.role, 'visits:write') ? (
-            <a
-              href="#planificacion"
-              className="text-primary mt-2 inline-block font-medium underline"
-            >
-              Elegir días de trabajo
-            </a>
-          ) : null}
-        </output>
-      ) : null}
-
-      {order.scope && order.acceptance && totals ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Origen y alcance aceptado</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <div className="flex flex-wrap justify-between gap-3">
-              <p>
-                Presupuesto{' '}
-                {order.origin_estimate_id ? (
-                  <Link
-                    to="/presupuestos/$estimateId"
-                    params={{ estimateId: order.origin_estimate_id }}
-                    className="text-primary underline"
-                  >
-                    {order.scope.number}
-                  </Link>
-                ) : (
-                  order.scope.number
-                )}
-              </p>
-              <p className="font-semibold">Total acordado: {formatEuros(totals.totalCents)}</p>
-            </div>
-            {order.customerAddress ? (
-              <p className="text-muted-foreground">
-                Dirección indicada en el presupuesto: {order.customerAddress}
-              </p>
-            ) : null}
-            <p className="text-muted-foreground">
-              {order.acceptance.mode === 'office_manual'
-                ? `Aceptación registrada por oficina a nombre de ${order.acceptance.responded_by ?? 'cliente no identificado'}`
-                : order.acceptance.responded_by
-                  ? `Aceptado por ${order.acceptance.responded_by}`
-                  : 'Aceptación histórica sin identidad verificable'}
-              {order.acceptance.responded_at
-                ? ` · ${new Date(order.acceptance.responded_at).toLocaleString('es-ES')}`
-                : ''}
+      {tab === 'resumen' ? (
+        <section aria-label="Resumen" className="space-y-4">
+          {order.publicationSource === 'migration' ||
+          order.acceptance?.mode === 'legacy_unverified' ? (
+            <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
+              Este trabajo procede de datos anteriores a la conservación de versiones o evidencia de
+              aceptación. Revisa el documento original antes de ejecutar.
             </p>
-            {order.acceptance.mode === 'office_manual' ? (
-              <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
-                La aceptación se registró manualmente; Menos Líos no capturó una firma del cliente.
-                {order.acceptance.evidence_description
-                  ? ` Evidencia indicada: ${order.acceptance.evidence_description}`
+          ) : null}
+
+          {order.origin_estimate_id && order.status === 'ready' && !order.planned_start_at ? (
+            <output className="border-border bg-muted/30 block rounded-lg border p-4 text-sm">
+              <p className="font-medium">Pendiente de programar</p>
+              <p className="text-muted-foreground mt-1">
+                El cliente y el alcance aceptado ya están cargados; falta indicar cuándo se
+                realizará.
+              </p>
+              {order.kind === 'installation' && can(session?.role, 'visits:write') ? (
+                <a
+                  href="#planificacion"
+                  className="text-primary mt-2 inline-block font-medium underline"
+                >
+                  Elegir días de trabajo
+                </a>
+              ) : null}
+            </output>
+          ) : null}
+
+          {order.scope && order.acceptance && totals ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Origen y alcance aceptado</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <div className="flex flex-wrap justify-between gap-3">
+                  <p>
+                    Presupuesto{' '}
+                    {order.origin_estimate_id ? (
+                      <Link
+                        to="/presupuestos/$estimateId"
+                        params={{ estimateId: order.origin_estimate_id }}
+                        className="text-primary underline"
+                      >
+                        {order.scope.number}
+                      </Link>
+                    ) : (
+                      order.scope.number
+                    )}
+                  </p>
+                  <p className="font-semibold">Total acordado: {formatEuros(totals.totalCents)}</p>
+                </div>
+                {order.customerAddress ? (
+                  <p className="text-muted-foreground">
+                    Dirección indicada en el presupuesto: {order.customerAddress}
+                  </p>
+                ) : null}
+                <p className="text-muted-foreground">
+                  {order.acceptance.mode === 'office_manual'
+                    ? `Aceptación registrada por oficina a nombre de ${order.acceptance.responded_by ?? 'cliente no identificado'}`
+                    : order.acceptance.responded_by
+                      ? `Aceptado por ${order.acceptance.responded_by}`
+                      : 'Aceptación histórica sin identidad verificable'}
+                  {order.acceptance.responded_at
+                    ? ` · ${new Date(order.acceptance.responded_at).toLocaleString('es-ES')}`
+                    : ''}
+                </p>
+                {order.acceptance.mode === 'office_manual' ? (
+                  <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
+                    La aceptación se registró manualmente; Menos Líos no capturó una firma del
+                    cliente.
+                    {order.acceptance.evidence_description
+                      ? ` Evidencia indicada: ${order.acceptance.evidence_description}`
+                      : ''}
+                  </p>
+                ) : null}
+                <ul className="border-border divide-y border-y">
+                  {order.scope.lines.map((line) => (
+                    <li key={line.id} className="flex justify-between gap-3 py-2">
+                      <span>{line.description}</span>
+                      <span className="tabular-nums">
+                        {line.quantity} {line.unit}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {order.originKind === 'incident'
+                    ? 'Trabajo creado desde una incidencia'
+                    : 'Trabajo creado manualmente'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p>Cliente: {order.customerName}</p>
+                {order.locationName ? <p>Ubicación: {order.locationName}</p> : null}
+                {order.description ? (
+                  <p className="whitespace-pre-line">{order.description}</p>
+                ) : null}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Equipo, responsable y fechas</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <p>
+                Equipo:{' '}
+                {order.work_team_id
+                  ? teams.isPending
+                    ? 'Cargando…'
+                    : teams.isError
+                      ? 'No se pudo cargar el equipo'
+                      : assignedTeam
+                        ? workTeamLabel(assignedTeam)
+                        : 'Equipo no disponible'
+                  : 'Sin equipo asignado'}
+              </p>
+              <p>
+                Responsable:{' '}
+                {order.responsible_user_id
+                  ? (members.data?.find((member) => member.id === order.responsible_user_id)
+                      ?.label ?? 'Miembro del equipo')
+                  : 'Sin asignar'}
+              </p>
+              <p>
+                {order.origin_estimate_id && order.kind === 'installation'
+                  ? 'Periodo orientativo: '
+                  : 'Previsto: '}
+                {order.planned_start_at
+                  ? new Date(order.planned_start_at).toLocaleString('es-ES')
+                  : 'Sin fecha'}
+                {order.planned_end_at
+                  ? ` → ${new Date(order.planned_end_at).toLocaleString('es-ES')}`
                   : ''}
               </p>
-            ) : null}
-            <ul className="border-border divide-y border-y">
-              {order.scope.lines.map((line) => (
-                <li key={line.id} className="flex justify-between gap-3 py-2">
-                  <span>{line.description}</span>
-                  <span className="tabular-nums">
-                    {line.quantity} {line.unit}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {order.originKind === 'incident'
-                ? 'Trabajo creado desde una incidencia'
-                : 'Trabajo creado manualmente'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p>Cliente: {order.customerName}</p>
-            {order.locationName ? <p>Ubicación: {order.locationName}</p> : null}
-            {order.description ? <p className="whitespace-pre-line">{order.description}</p> : null}
-          </CardContent>
-        </Card>
-      )}
+              {order.actual_start_at ? (
+                <p>
+                  Iniciado: {new Date(order.actual_start_at).toLocaleString('es-ES')}
+                  {order.actual_end_at
+                    ? ` · Finalizado: ${new Date(order.actual_end_at).toLocaleString('es-ES')}`
+                    : ''}
+                </p>
+              ) : null}
+              {order.description ? (
+                <p className="whitespace-pre-line">{order.description}</p>
+              ) : null}
+              {order.origin_estimate_id && order.kind === 'installation' ? (
+                <p className="text-muted-foreground">
+                  Los días de agenda se gestionan en «Planear trabajo» y no modifican este periodo
+                  ni el estado de la obra.
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Equipo, responsable y fechas</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1 text-sm">
-          <p>
-            Equipo:{' '}
-            {order.work_team_id
-              ? teams.isPending
-                ? 'Cargando…'
-                : teams.isError
-                  ? 'No se pudo cargar el equipo'
-                  : assignedTeam
-                    ? workTeamLabel(assignedTeam)
-                    : 'Equipo no disponible'
-              : 'Sin equipo asignado'}
-          </p>
-          <p>
-            Responsable:{' '}
-            {order.responsible_user_id
-              ? (members.data?.find((member) => member.id === order.responsible_user_id)?.label ??
-                'Miembro del equipo')
-              : 'Sin asignar'}
-          </p>
-          <p>
-            {order.origin_estimate_id && order.kind === 'installation'
-              ? 'Periodo orientativo: '
-              : 'Previsto: '}
-            {order.planned_start_at
-              ? new Date(order.planned_start_at).toLocaleString('es-ES')
-              : 'Sin fecha'}
-            {order.planned_end_at
-              ? ` → ${new Date(order.planned_end_at).toLocaleString('es-ES')}`
-              : ''}
-          </p>
-          {order.actual_start_at ? (
-            <p>
-              Iniciado: {new Date(order.actual_start_at).toLocaleString('es-ES')}
-              {order.actual_end_at
-                ? ` · Finalizado: ${new Date(order.actual_end_at).toLocaleString('es-ES')}`
-                : ''}
-            </p>
+          {can(session?.role, 'work:write') && nextActions[order.status]?.length ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Estado</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {nextActions[order.status]
+                  ?.filter((action) => action.status !== 'scheduled' || order.planned_start_at)
+                  .map((action) => (
+                    <Button
+                      key={action.status}
+                      variant={action.status === 'canceled' ? 'outline' : 'default'}
+                      isDisabled={changing}
+                      onPress={() =>
+                        action.status === 'canceled'
+                          ? setCancelOpen(true)
+                          : void changeStatus(action.status)
+                      }
+                    >
+                      {action.label}
+                    </Button>
+                  ))}
+              </CardContent>
+            </Card>
           ) : null}
-          {order.description ? <p className="whitespace-pre-line">{order.description}</p> : null}
-          {order.origin_estimate_id && order.kind === 'installation' ? (
-            <p className="text-muted-foreground">
-              Los días de agenda se gestionan en «Planear trabajo» y no modifican este periodo ni el
-              estado de la obra.
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      {can(session?.role, 'work:write') && nextActions[order.status]?.length ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Estado</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {nextActions[order.status]
-              ?.filter((action) => action.status !== 'scheduled' || order.planned_start_at)
-              .map((action) => (
-                <Button
-                  key={action.status}
-                  variant={action.status === 'canceled' ? 'outline' : 'default'}
-                  isDisabled={changing}
-                  onPress={() =>
-                    action.status === 'canceled'
-                      ? setCancelOpen(true)
-                      : void changeStatus(action.status)
-                  }
-                >
-                  {action.label}
-                </Button>
-              ))}
-          </CardContent>
-        </Card>
+        </section>
       ) : null}
 
-      {can(session?.role, 'work:write') &&
-      order.status !== 'completed' &&
-      order.status !== 'canceled' ? (
-        <div className="space-y-4">
-          <Button
-            variant="outline"
-            onPress={() => {
-              setPlanOpened(true)
-              setPlanVisible((visible) => !visible)
+      <section aria-label="Planificación" hidden={tab !== 'planificacion'} className="space-y-4">
+        {order.origin_estimate_id &&
+        order.kind === 'installation' &&
+        can(session?.role, 'visits:write') ? (
+          <WorkDaysPlanner
+            tenantId={tenant.id}
+            order={order}
+            clientAddress={order.customerAddress ?? ''}
+            focusOnOpen={focusPlanning}
+            onOrderChanged={async () => {
+              await queryClient.invalidateQueries({ queryKey })
+              await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
             }}
-          >
-            {planVisible ? 'Ocultar planificación' : 'Editar planificación'}
-          </Button>
-          {planOpened ? (
-            <div hidden={!planVisible} id={mcpHints ? 'planificacion' : undefined}>
-              <WorkPlanForm
-                key={order.updated_at}
-                tenantId={tenant.id}
-                order={order}
-                {...(mcpHints && { mcpHints })}
-                onSaved={async () => {
-                  await queryClient.invalidateQueries({ queryKey })
-                  await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-                  setPlanVisible(false)
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
+          />
+        ) : null}
+
+        {can(session?.role, 'work:write') &&
+        order.status !== 'completed' &&
+        order.status !== 'canceled' ? (
+          <div className="space-y-4">
+            <Button
+              variant="outline"
+              onPress={() => {
+                setPlanOpened(true)
+                setPlanVisible((visible) => !visible)
+              }}
+            >
+              {planVisible ? 'Ocultar planificación' : 'Editar planificación'}
+            </Button>
+            {planOpened ? (
+              <div hidden={!planVisible} id={mcpHints ? 'planificacion' : undefined}>
+                <WorkPlanForm
+                  key={order.updated_at}
+                  tenantId={tenant.id}
+                  order={order}
+                  {...(mcpHints && { mcpHints })}
+                  onSaved={async () => {
+                    await queryClient.invalidateQueries({ queryKey })
+                    await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
+                    setPlanVisible(false)
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      {tab === 'estructura' ? (
+        <section aria-label="Estructura">
+          <WorkStructurePanel
+            tenantId={tenant.id}
+            workOrderId={order.id}
+            canWrite={
+              can(session?.role, 'work:write') &&
+              order.status !== 'completed' &&
+              order.status !== 'canceled'
+            }
+            onChanged={async () => {
+              await queryClient.invalidateQueries({ queryKey })
+              await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
+            }}
+          />
+        </section>
       ) : null}
 
-      <WorkStructurePanel
-        tenantId={tenant.id}
-        workOrderId={order.id}
-        canWrite={
-          can(session?.role, 'work:write') &&
-          order.status !== 'completed' &&
-          order.status !== 'canceled'
-        }
-        onChanged={async () => {
-          await queryClient.invalidateQueries({ queryKey })
-          await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-        }}
-      />
+      {showCosts && tab === 'costes' ? (
+        <section aria-label="Costes" className="space-y-4">
+          <WorkProfitabilityPanel
+            tenantId={tenant.id}
+            workOrderId={order.id}
+            acceptedNetCents={totals?.subtotalCents ?? null}
+          />
 
-      {can(session?.role, 'work:costs') ? (
-        <WorkProfitabilityPanel
-          tenantId={tenant.id}
-          workOrderId={order.id}
-          acceptedNetCents={totals?.subtotalCents ?? null}
-        />
+          <WorkCostsPanel tenantId={tenant.id} workOrderId={order.id} />
+
+          <WorkExtrasPanel
+            tenantId={tenant.id}
+            workOrderId={order.id}
+            canPropose={order.status !== 'completed' && order.status !== 'canceled'}
+            acceptedBase={
+              totals &&
+              order.acceptance &&
+              order.acceptance.mode !== 'legacy_unverified' &&
+              order.origin_estimate_id
+                ? { estimateId: order.origin_estimate_id, totalCents: totals.totalCents }
+                : null
+            }
+          />
+        </section>
       ) : null}
 
-      {can(session?.role, 'work:costs') ? (
-        <WorkCostsPanel tenantId={tenant.id} workOrderId={order.id} />
+      {tab === 'historial' ? (
+        <section aria-label="Historial">
+          <Card>
+            <CardHeader>
+              <CardTitle>Historial</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ol className="space-y-2 text-sm">
+                {order.events.map((event) => (
+                  <li key={event.id}>
+                    <time dateTime={event.occurred_at} className="text-muted-foreground">
+                      {new Date(event.occurred_at).toLocaleString('es-ES')}
+                    </time>{' '}
+                    ·{' '}
+                    {event.kind === 'created'
+                      ? order.origin_estimate_id
+                        ? 'Trabajo creado desde presupuesto aceptado'
+                        : order.originKind === 'incident'
+                          ? 'Trabajo creado desde incidencia'
+                          : 'Trabajo creado manualmente'
+                      : event.kind === 'plan_changed'
+                        ? 'Planificación actualizada'
+                        : event.kind === 'status_changed'
+                          ? `${workStatusLabels[event.payload.from ?? 'ready']} → ${workStatusLabels[event.payload.to ?? 'ready']}`
+                          : structureEventLabels[event.kind]}
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        </section>
       ) : null}
-
-      {can(session?.role, 'work:costs') ? (
-        <WorkExtrasPanel
-          tenantId={tenant.id}
-          workOrderId={order.id}
-          canPropose={order.status !== 'completed' && order.status !== 'canceled'}
-          acceptedBase={
-            totals &&
-            order.acceptance &&
-            order.acceptance.mode !== 'legacy_unverified' &&
-            order.origin_estimate_id
-              ? { estimateId: order.origin_estimate_id, totalCents: totals.totalCents }
-              : null
-          }
-        />
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Historial</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="space-y-2 text-sm">
-            {order.events.map((event) => (
-              <li key={event.id}>
-                <time dateTime={event.occurred_at} className="text-muted-foreground">
-                  {new Date(event.occurred_at).toLocaleString('es-ES')}
-                </time>{' '}
-                ·{' '}
-                {event.kind === 'created'
-                  ? order.origin_estimate_id
-                    ? 'Trabajo creado desde presupuesto aceptado'
-                    : order.originKind === 'incident'
-                      ? 'Trabajo creado desde incidencia'
-                      : 'Trabajo creado manualmente'
-                  : event.kind === 'plan_changed'
-                    ? 'Planificación actualizada'
-                    : event.kind === 'status_changed'
-                      ? `${workStatusLabels[event.payload.from ?? 'ready']} → ${workStatusLabels[event.payload.to ?? 'ready']}`
-                      : structureEventLabels[event.kind]}
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
     </div>
   )
 }
