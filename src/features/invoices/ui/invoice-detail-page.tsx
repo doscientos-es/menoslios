@@ -283,6 +283,9 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
                 }),
                 queryClient.invalidateQueries({ queryKey: ['invoice-list', invoice.tenantId] }),
                 queryClient.invalidateQueries({
+                  queryKey: ['accounting-projects', invoice.tenantId],
+                }),
+                queryClient.invalidateQueries({
                   queryKey: ['invoice-collection-totals', invoice.tenantId],
                 }),
               ])

@@ -164,7 +164,7 @@ export function PageNotFound({
 }: {
   title?: string
   description?: string
-  backTo?: '/' | '/presupuestos' | '/clientes' | '/facturas' | '/trabajos'
+  backTo?: '/' | '/presupuestos' | '/clientes' | '/facturas' | '/trabajos' | '/proyectos'
   backLabel?: string
 }) {
   return (

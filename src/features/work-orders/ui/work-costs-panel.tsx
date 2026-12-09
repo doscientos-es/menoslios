@@ -81,7 +81,10 @@ export function WorkCostsPanel({
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ['work-costs', tenantId, workOrderId] })
     await queryClient.invalidateQueries({ queryKey: summaryKey })
-    await queryClient.invalidateQueries({ queryKey: ['work-profitability', tenantId, workOrderId] })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['work-profitability', tenantId, workOrderId] }),
+      queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
+    ])
   }
 
   async function addCost() {

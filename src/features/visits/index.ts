@@ -4,4 +4,6 @@ export { ReportReviewInbox, ReportReviewTabLabel } from './ui/report-review-inbo
 export { parseCalendarVisitLink } from './domain/calendar-visit-link'
 export { VisitReportTemplateLibrary } from './ui/visit-report-template-library'
 export { PublicAppointmentPage } from './ui/public-appointment-page'
+export { listVisitPhotoReferences, listVisitPhotos } from './application/visit-photo-actions'
+export type { VisitPhoto, VisitPhotoReference } from './application/visit-photo-actions'
 export { pendingReportReviewsQuery } from './application/report-review-queries'

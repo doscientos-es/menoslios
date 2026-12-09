@@ -1,5 +1,6 @@
 export {
   listAccountingProjects,
+  loadAccountingProjectTargets,
   loadProjectFinancials,
 } from '../infrastructure/accounting-project-repository'
 

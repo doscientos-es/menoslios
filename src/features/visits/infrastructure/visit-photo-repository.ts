@@ -20,6 +20,7 @@ export type VisitPhoto = {
   created_at: string
   url: string
 }
+export type VisitPhotoReference = Pick<VisitPhoto, 'id' | 'phase' | 'caption'>
 
 export function photoExtension(file: File) {
   const extension = mimeExtensions[file.type]
@@ -52,6 +53,20 @@ export async function listVisitPhotos(tenantId: string, visitId: string): Promis
       return { ...photo, url } as VisitPhoto
     }),
   )
+}
+
+export async function listVisitPhotoReferences(
+  tenantId: string,
+  visitId: string,
+): Promise<VisitPhotoReference[]> {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('service_visit_photos')
+    .select('id,phase,caption')
+    .eq('tenant_id', tenantId)
+    .eq('visit_id', visitId)
+    .order('created_at')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as VisitPhotoReference[]
 }
 
 export async function uploadVisitPhoto(input: {

@@ -51,6 +51,8 @@ import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PresupuestosIndexRouteImport } from './routes/presupuestos.index'
 import { Route as PresupuestosEstimateIdRouteImport } from './routes/presupuestos.$estimateId'
 import { Route as PresupuestosNuevoRouteImport } from './routes/presupuestos.nuevo'
+import { Route as ProyectosIndexRouteImport } from './routes/proyectos.index'
+import { Route as ProyectosEstimateIdRouteImport } from './routes/proyectos.$estimateId'
 import { Route as TrabajosIndexRouteImport } from './routes/trabajos.index'
 import { Route as TrabajosWorkOrderIdRouteImport } from './routes/trabajos.$workOrderId'
 import { Route as ClientesClientIdEditarRouteImport } from './routes/clientes.$clientId_.editar'
@@ -265,6 +267,16 @@ const PresupuestosNuevoRoute = PresupuestosNuevoRouteImport.update({
   path: '/presupuestos/nuevo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProyectosIndexRoute = ProyectosIndexRouteImport.update({
+  id: '/proyectos/',
+  path: '/proyectos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProyectosEstimateIdRoute = ProyectosEstimateIdRouteImport.update({
+  id: '/proyectos/$estimateId',
+  path: '/proyectos/$estimateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TrabajosIndexRoute = TrabajosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -320,11 +332,13 @@ export interface FileRoutesByFullPath {
   '/p/$token': typeof PTokenRoute
   '/presupuestos/$estimateId': typeof PresupuestosEstimateIdRoute
   '/presupuestos/nuevo': typeof PresupuestosNuevoRoute
+  '/proyectos/$estimateId': typeof ProyectosEstimateIdRoute
   '/trabajos/$workOrderId': typeof TrabajosWorkOrderIdRoute
   '/clientes/': typeof ClientesIndexRoute
   '/contratos/': typeof ContratosIndexRoute
   '/facturas/': typeof FacturasIndexRoute
   '/presupuestos/': typeof PresupuestosIndexRoute
+  '/proyectos/': typeof ProyectosIndexRoute
   '/trabajos/': typeof TrabajosIndexRoute
   '/clientes/$clientId/editar': typeof ClientesClientIdEditarRoute
 }
@@ -363,11 +377,13 @@ export interface FileRoutesByTo {
   '/p/$token': typeof PTokenRoute
   '/presupuestos/$estimateId': typeof PresupuestosEstimateIdRoute
   '/presupuestos/nuevo': typeof PresupuestosNuevoRoute
+  '/proyectos/$estimateId': typeof ProyectosEstimateIdRoute
   '/trabajos/$workOrderId': typeof TrabajosWorkOrderIdRoute
   '/clientes': typeof ClientesIndexRoute
   '/contratos': typeof ContratosIndexRoute
   '/facturas': typeof FacturasIndexRoute
   '/presupuestos': typeof PresupuestosIndexRoute
+  '/proyectos': typeof ProyectosIndexRoute
   '/trabajos': typeof TrabajosIndexRoute
   '/clientes/$clientId/editar': typeof ClientesClientIdEditarRoute
 }
@@ -411,11 +427,13 @@ export interface FileRoutesById {
   '/p/$token': typeof PTokenRoute
   '/presupuestos/$estimateId': typeof PresupuestosEstimateIdRoute
   '/presupuestos/nuevo': typeof PresupuestosNuevoRoute
+  '/proyectos/$estimateId': typeof ProyectosEstimateIdRoute
   '/trabajos/$workOrderId': typeof TrabajosWorkOrderIdRoute
   '/clientes/': typeof ClientesIndexRoute
   '/contratos/': typeof ContratosIndexRoute
   '/facturas/': typeof FacturasIndexRoute
   '/presupuestos/': typeof PresupuestosIndexRoute
+  '/proyectos/': typeof ProyectosIndexRoute
   '/trabajos/': typeof TrabajosIndexRoute
   '/clientes/$clientId_/editar': typeof ClientesClientIdEditarRoute
 }
@@ -460,11 +478,13 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/presupuestos/$estimateId'
     | '/presupuestos/nuevo'
+    | '/proyectos/$estimateId'
     | '/trabajos/$workOrderId'
     | '/clientes/'
     | '/contratos/'
     | '/facturas/'
     | '/presupuestos/'
+    | '/proyectos/'
     | '/trabajos/'
     | '/clientes/$clientId/editar'
   fileRoutesByTo: FileRoutesByTo
@@ -503,11 +523,13 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/presupuestos/$estimateId'
     | '/presupuestos/nuevo'
+    | '/proyectos/$estimateId'
     | '/trabajos/$workOrderId'
     | '/clientes'
     | '/contratos'
     | '/facturas'
     | '/presupuestos'
+    | '/proyectos'
     | '/trabajos'
     | '/clientes/$clientId/editar'
   id:
@@ -550,11 +572,13 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/presupuestos/$estimateId'
     | '/presupuestos/nuevo'
+    | '/proyectos/$estimateId'
     | '/trabajos/$workOrderId'
     | '/clientes/'
     | '/contratos/'
     | '/facturas/'
     | '/presupuestos/'
+    | '/proyectos/'
     | '/trabajos/'
     | '/clientes/$clientId_/editar'
   fileRoutesById: FileRoutesById
@@ -594,7 +618,9 @@ export interface RootRouteChildren {
   PTokenRoute: typeof PTokenRoute
   PresupuestosEstimateIdRoute: typeof PresupuestosEstimateIdRoute
   PresupuestosNuevoRoute: typeof PresupuestosNuevoRoute
+  ProyectosEstimateIdRoute: typeof ProyectosEstimateIdRoute
   PresupuestosIndexRoute: typeof PresupuestosIndexRoute
+  ProyectosIndexRoute: typeof ProyectosIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -893,6 +919,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PresupuestosNuevoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/proyectos/': {
+      id: '/proyectos/'
+      path: '/proyectos'
+      fullPath: '/proyectos/'
+      preLoaderRoute: typeof ProyectosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proyectos/$estimateId': {
+      id: '/proyectos/$estimateId'
+      path: '/proyectos/$estimateId'
+      fullPath: '/proyectos/$estimateId'
+      preLoaderRoute: typeof ProyectosEstimateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/trabajos/': {
       id: '/trabajos/'
       path: '/'
@@ -1012,7 +1052,9 @@ const rootRouteChildren: RootRouteChildren = {
   PTokenRoute: PTokenRoute,
   PresupuestosEstimateIdRoute: PresupuestosEstimateIdRoute,
   PresupuestosNuevoRoute: PresupuestosNuevoRoute,
+  ProyectosEstimateIdRoute: ProyectosEstimateIdRoute,
   PresupuestosIndexRoute: PresupuestosIndexRoute,
+  ProyectosIndexRoute: ProyectosIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

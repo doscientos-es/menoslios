@@ -30,6 +30,7 @@ import {
   recentSectionScope,
   type SearchItem,
   type SearchMode,
+  type SearchTarget,
 } from '@/features/global-search'
 import { NavigationLayoutContext, useNavigationLayout } from '@/features/interface-preferences'
 import { ContractInvoiceNotifications } from '@/features/invoices'
@@ -116,7 +117,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       title: item.label,
       category: 'Navegación',
       keywords: group.label,
-      target: { to: item.to },
+      target: { to: item.to } as SearchTarget,
       ...(shortcuts[item.to] ? { shortcut: shortcuts[item.to] } : {}),
     })),
   )

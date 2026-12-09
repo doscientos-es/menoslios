@@ -74,6 +74,7 @@ export function ContractCostsPanel({
       queryClient.invalidateQueries({ queryKey: listKey }),
       queryClient.invalidateQueries({ queryKey: summaryKey }),
       queryClient.invalidateQueries({ queryKey: ['contract-profitability', tenantId, contractId] }),
+      queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
     ])
   }
 

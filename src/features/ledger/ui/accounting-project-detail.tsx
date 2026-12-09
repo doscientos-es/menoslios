@@ -5,8 +5,12 @@ import { Link } from '@tanstack/react-router'
 import { formatEuros } from '@/shared/domain/money'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 
-import { projectFinancialsQuery } from '../application/accounting-project-queries'
-import { projectProfitability, type AccountingProject } from '../domain/accounting-project'
+import {
+  projectFinancialsQuery,
+  projectSummaryQuery,
+} from '../application/accounting-project-queries'
+import type { AccountingProject } from '../domain/accounting-project'
+import { ProjectExpenseList } from './project-expense-list'
 import { ProjectFinancialSummary } from './project-financial-summary'
 import { ProjectLoadError } from './project-load-error'
 
@@ -17,9 +21,9 @@ export function AccountingProjectDetail({
   tenantId: string
   project: AccountingProject
 }) {
-  const query = useQuery(projectFinancialsQuery(tenantId, project))
+  const query = useQuery(projectFinancialsQuery(tenantId, project.id))
+  const summary = useQuery(projectSummaryQuery(tenantId, project.id))
   const incomePager = usePagination(query.data?.incomes ?? [], project.id)
-  const expensePager = usePagination(query.data?.expenses ?? [], project.id)
   return (
     <section className="space-y-5" aria-label={`Proyecto ${project.title}`}>
       <Link
@@ -48,7 +52,9 @@ export function AccountingProjectDetail({
         <>
           <Card>
             <CardContent className="space-y-4 p-4 sm:p-5">
-              <ProjectFinancialSummary amounts={projectProfitability(query.data)} />
+              {summary.isPending ? <output>Cargando rentabilidad…</output> : null}
+              {summary.isError ? <ProjectLoadError retry={() => void summary.refetch()} /> : null}
+              {summary.data ? <ProjectFinancialSummary amounts={summary.data} /> : null}
               <p className="text-muted-foreground text-sm">
                 {!query.data.costsReviewed
                   ? 'Revisión de costes pendiente. El margen queda oculto hasta confirmar los costes.'
@@ -96,29 +102,7 @@ export function AccountingProjectDetail({
             </section>
             <section className="min-w-0 space-y-3" aria-label="Gastos del proyecto">
               <h3 className="font-semibold">Gastos · Costes e imputaciones</h3>
-              {query.data.expenses.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  Aún no hay costes ni gastos imputados. Comprueba los costes antes de valorar el
-                  margen.
-                </p>
-              ) : (
-                <>
-                  <ul className="divide-border bg-card divide-y rounded-xl border">
-                    {expensePager.pageItems.map((expense) => (
-                      <li key={expense.id} className="space-y-2 p-4 text-sm">
-                        <p className="font-medium break-words">{expense.concept}</p>
-                        <p className="text-muted-foreground">
-                          {expense.date} · {expense.source}
-                        </p>
-                        <p className="font-medium tabular-nums">
-                          {formatEuros(expense.netCents)} sin IVA
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                  <TablePagination controller={expensePager} noun="gastos" />
-                </>
-              )}
+              <ProjectExpenseList expenses={query.data.expenses} projectId={project.id} />
             </section>
           </div>
         </>
