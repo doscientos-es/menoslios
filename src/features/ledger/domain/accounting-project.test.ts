@@ -38,19 +38,39 @@ describe('project profitability', () => {
       costCents: 4000,
       marginCents: 6000,
       marginPercent: 60,
+      marginIsProvisional: false,
+      hasInvoices: true,
+      costsReviewed: true,
     })
   })
-  it('withholds margin until work costs have been reviewed', () => {
-    expect(projectProfitability({ ...financials, costsReviewed: false }).marginCents).toBeNull()
+  it('shows a provisional margin while work costs are pending review', () => {
+    expect(projectProfitability({ ...financials, costsReviewed: false })).toMatchObject({
+      marginCents: 6000,
+      marginPercent: 60,
+      marginIsProvisional: true,
+    })
   })
   it('distinguishes unknown costs from an explicitly reviewed zero-cost job', () => {
     expect(
-      projectProfitability({ ...financials, expenses: [], costsReviewed: false }).costCents,
-    ).toBeNull()
-    expect(projectProfitability({ ...financials, expenses: [] }).marginCents).toBe(10000)
-    const contract = projectProfitability({ ...financials, expenses: [], hasContracts: true })
-    expect(contract.costCents).toBeNull()
-    expect(contract.marginCents).toBeNull()
+      projectProfitability({ ...financials, expenses: [], costsReviewed: false }),
+    ).toMatchObject({
+      costCents: null,
+      marginCents: 10000,
+      marginPercent: 100,
+      marginIsProvisional: true,
+    })
+    expect(projectProfitability({ ...financials, expenses: [] })).toMatchObject({
+      costCents: 0,
+      marginCents: 10000,
+      marginIsProvisional: false,
+    })
+    expect(projectProfitability({ ...financials, expenses: [], hasContracts: true })).toMatchObject(
+      {
+        costCents: null,
+        marginCents: 10000,
+        marginIsProvisional: true,
+      },
+    )
   })
   it('shows losses and avoids a percentage when invoiced revenue is zero', () => {
     expect(
@@ -64,7 +84,20 @@ describe('project profitability', () => {
         ],
       }).marginCents,
     ).toBe(-2000)
-    expect(projectProfitability({ ...financials, incomes: [] }).marginCents).toBeNull()
+    expect(projectProfitability({ ...financials, incomes: [] })).toMatchObject({
+      marginCents: -4000,
+      marginPercent: null,
+      marginIsProvisional: true,
+      hasInvoices: false,
+    })
+    expect(
+      projectProfitability({ ...financials, incomes: [], expenses: [], costsReviewed: false }),
+    ).toMatchObject({
+      costCents: null,
+      marginCents: 0,
+      marginPercent: null,
+      marginIsProvisional: true,
+    })
     expect(
       projectProfitability({
         ...financials,

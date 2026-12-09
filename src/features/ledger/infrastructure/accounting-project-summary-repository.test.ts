@@ -68,13 +68,15 @@ describe('project summary reads', () => {
     })
     expect(from.mock.calls).toEqual([['ledger_entries']])
   })
-  it('reads accepted estimates awaiting conversion without inventing costs or margin', async () => {
+  it('shows the provisional margin of an invoiced estimate awaiting conversion', async () => {
     const { db, rpc, filters } = fixtureDb()
     expect(await loadProjectSummary('tenant', { ...project, targets: [] }, db)).toMatchObject({
       billedCents: 10000,
       collectedCents: 6050,
       costCents: null,
-      marginCents: null,
+      marginCents: 10000,
+      marginPercent: 100,
+      marginIsProvisional: true,
       costsReviewed: false,
     })
     expect(rpc).not.toHaveBeenCalled()
@@ -90,7 +92,11 @@ describe('project summary reads', () => {
       },
     ])
     const result = await loadProjectSummary('tenant', { ...project, targets: [] }, db)
-    expect(result).toMatchObject({ costCents: 200000, marginCents: null })
+    expect(result).toMatchObject({
+      costCents: 200000,
+      marginCents: -190000,
+      marginIsProvisional: true,
+    })
   })
   it('does not count the allocated portion twice and ignores reversed allocations', async () => {
     const { db, rpc } = fixtureDb(
@@ -136,18 +142,21 @@ describe('project summary reads', () => {
       collectedCents: 24200,
       costCents: 9000,
       marginCents: 31000,
-      hasContracts: true,
+      marginIsProvisional: true,
     })
     expect(rpc).toHaveBeenCalledWith('contract_profitability_summary', {
       p_tenant_id: 'tenant',
       p_contract_id: 'contract',
     })
   })
-  it('propagates permission errors and withholds margin if the work review is pending', async () => {
+  it('propagates permission errors and shows a provisional margin during work review', async () => {
     const { db, rpc } = fixtureDb()
     rpc.mockResolvedValueOnce({ data: summary, error: { message: 'permission denied' } })
     await expect(loadProjectSummary('tenant', project, db)).rejects.toThrow('permission denied')
     rpc.mockResolvedValueOnce({ data: { ...summary, costsReviewed: false }, error: null })
-    expect((await loadProjectSummary('tenant', project, db)).marginCents).toBeNull()
+    expect(await loadProjectSummary('tenant', project, db)).toMatchObject({
+      marginCents: summary.billedNetCents - summary.actualCostCents,
+      marginIsProvisional: true,
+    })
   })
 })

@@ -83,15 +83,11 @@ export async function loadProjectSummary(
   }
   const costsReviewed = summaries.length > 0 && summaries.every((item) => item.reviewed)
   const hasContracts = project.targets.some((target) => target.kind === 'contract')
-  return {
-    ...calculateProjectProfitability({
-      ...totals,
-      hasInvoices: totals.invoiceCount > 0,
-      hasCosts: totals.costCount > 0,
-      costsReviewed,
-      hasContracts,
-    }),
+  return calculateProjectProfitability({
+    ...totals,
+    hasInvoices: totals.invoiceCount > 0,
+    hasCosts: totals.costCount > 0,
     costsReviewed,
     hasContracts,
-  }
+  })
 }

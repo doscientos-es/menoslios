@@ -75,16 +75,16 @@ export function calculateProjectProfitability(data: {
   costsReviewed: boolean
   hasContracts: boolean
 }) {
-  // Match the existing work review rule; contracts remain explicitly provisional.
-  const calculable = data.hasInvoices && data.costsReviewed && (!data.hasContracts || data.hasCosts)
-  const marginCents = calculable ? data.billedCents - data.costCents : null
+  const marginCents = data.billedCents - data.costCents
   return {
     billedCents: data.billedCents,
     collectedCents: data.collectedCents,
     costCents: data.hasCosts || (data.costsReviewed && !data.hasContracts) ? data.costCents : null,
     marginCents,
-    marginPercent:
-      marginCents !== null && data.billedCents > 0 ? (marginCents * 100) / data.billedCents : null,
+    marginPercent: data.billedCents > 0 ? (marginCents * 100) / data.billedCents : null,
+    marginIsProvisional: !data.hasInvoices || !data.costsReviewed || data.hasContracts,
+    hasInvoices: data.hasInvoices,
+    costsReviewed: data.costsReviewed,
   }
 }
 

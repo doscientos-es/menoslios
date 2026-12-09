@@ -134,6 +134,17 @@ const tables = {
       vat_rate: 21,
       category: 'Transporte',
     },
+    {
+      id: uuid(53),
+      tenant_id: tenant,
+      kind: 'expense',
+      estimate_id: contractEstimate,
+      concept: 'Desplazamiento antes de facturar',
+      entry_date: '2026-12-02',
+      amount_cents: 9680,
+      vat_rate: 21,
+      category: 'Transporte',
+    },
   ],
 }
 
@@ -194,7 +205,7 @@ async function main() {
       if (name === 'user') return json(user)
       if (name === 'work_profitability_summary')
         return json({
-          costsReviewed: true,
+          costsReviewed: false,
           actualCostCents: 50000,
           activeCostCount: 2,
           billedNetCents: 100000,
@@ -261,7 +272,10 @@ async function main() {
     await page.waitForURL((url) => url.searchParams.get('tab') === 'proyectos')
     const principal = page.getByRole('link', { name: /Proyecto principal/ })
     await principal.waitFor()
-    await visible('500,00 €').waitFor()
+    await principal.getByText(/^500,00\s*€\s*\(50 %\)$/).waitFor()
+    await principal
+      .getByText('Margen provisional. Revisión de costes pendiente.', { exact: true })
+      .waitFor()
     assert.equal(
       await page.getByRole('heading', { name: 'Proyecto finalizado', exact: true }).count(),
       0,
@@ -291,7 +305,17 @@ async function main() {
     await page.getByRole('link', { name: '← Volver a proyectos', exact: true }).click()
     await page.getByRole('textbox', { name: 'Buscar proyectos' }).fill('Sin iniciar 10')
     await page.getByRole('heading', { name: 'Sin iniciar 10', exact: true }).waitFor()
-    await visible('Revisión de costes pendiente. El margen aún no es calculable.').waitFor()
+    const notStarted = page.getByRole('link', { name: /Sin iniciar 10/ })
+    await notStarted
+      .locator('dd')
+      .nth(2)
+      .filter({ hasText: /^0,00\s*€$/ })
+      .waitFor()
+    await notStarted
+      .getByText('Margen provisional. Sin facturas emitidas. Revisión de costes pendiente.', {
+        exact: true,
+      })
+      .waitFor()
     await page.getByRole('textbox', { name: 'Buscar proyectos' }).fill('sin coincidencias')
     await visible('No hay proyectos con estos filtros').waitFor()
     await page.getByRole('textbox', { name: 'Buscar proyectos' }).fill('')
@@ -330,7 +354,11 @@ async function main() {
     await page.goto(`${origin}/proyectos/`)
     await page.getByText(updatedCosts).first().waitFor()
     await page.getByText(updatedMargin).first().waitFor()
-    await page.getByRole('link', { name: /Contrato de prueba/ }).waitFor()
+    const contractCard = page.getByRole('link', { name: /Contrato de prueba/ }).locator('../..')
+    await contractCard.getByText(/^-80,00\s*€$/).waitFor()
+    await contractCard
+      .getByText('Margen provisional. Sin facturas emitidas.', { exact: true })
+      .waitFor()
     await visible('300,00 €').waitFor()
     await page.goto(`${origin}/contabilidad?tab=proyectos&project=${project}`)
     await visible('Gasto nuevo desde proyecto').waitFor()
