@@ -204,6 +204,7 @@ export function ProjectBillingPanel({
   const queryClient = useQueryClient()
   const [busyMilestone, setBusyMilestone] = useState<string | null>(null)
   const [busyInvoice, setBusyInvoice] = useState<string | null>(null)
+  const [paymentInvoiceId, setPaymentInvoiceId] = useState<string | null>(null)
   const [busyOrigin, setBusyOrigin] = useState<string | null>(null)
   const [busyDraft, setBusyDraft] = useState<string | null>(null)
   const [draftDueDates, setDraftDueDates] = useState<Record<string, string>>({})
@@ -376,18 +377,26 @@ export function ProjectBillingPanel({
 
   async function registerFullPayment(invoice: Invoice) {
     const due = invoiceOutstandingCents(invoice)
-    if (!canWrite || due <= 0 || busyInvoice) return
+    if (!canWrite || due <= 0 || busyInvoice || paymentInvoiceId !== invoice.id) return
     setBusyInvoice(invoice.id)
-    const result = await registerInvoicePayment(invoice.id, due, paymentMethod, paymentDate)
-    setBusyInvoice(null)
-    if (!result.ok) {
+    try {
+      const result = await registerInvoicePayment(invoice.id, due, paymentMethod, paymentDate)
+      if (!result.ok) {
+        toast.error('No se pudo registrar el cobro', {
+          description: result.error,
+        })
+        return
+      }
+      toast.success('Cobro completo registrado')
+      setPaymentInvoiceId(null)
+      await refresh()
+    } catch (error) {
       toast.error('No se pudo registrar el cobro', {
-        description: result.error,
+        description: error instanceof Error ? error.message : 'Recarga e inténtalo de nuevo.',
       })
-      return
+    } finally {
+      setBusyInvoice(null)
     }
-    toast.success('Cobro completo registrado')
-    await refresh()
   }
 
   return (
@@ -413,37 +422,13 @@ export function ProjectBillingPanel({
           <>
             <section className="space-y-2" aria-label="Facturas emitidas del proyecto">
               <h3 className="font-medium">Emitidas y cobradas</h3>
-              {canWrite && data.invoices.some((invoice) => invoiceOutstandingCents(invoice) > 0) ? (
-                <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                  <TextField
-                    label="Fecha del cobro"
-                    type="date"
-                    placeholder="dd/mm/aaaa"
-                    value={paymentDate}
-                    onChange={setPaymentDate}
-                  />
-                  <SelectField
-                    label="Método de cobro"
-                    value={paymentMethod}
-                    options={[
-                      { value: 'transfer', label: 'Transferencia' },
-                      { value: 'cash', label: 'Efectivo' },
-                      { value: 'card', label: 'Tarjeta' },
-                      { value: 'other', label: 'Otro' },
-                    ]}
-                    onChange={(value) => setPaymentMethod(value as PaymentMethod)}
-                  />
-                  <p className="text-muted-foreground text-xs sm:col-span-3">
-                    Se registrará el saldo pendiente completo de la factura seleccionada.
-                  </p>
-                </div>
-              ) : null}
               {data.invoices.length === 0 ? (
                 <p className="text-muted-foreground text-sm">Todavía no hay facturas emitidas.</p>
               ) : (
                 <ul className="divide-border divide-y rounded-lg border">
                   {data.invoices.map((invoice) => {
                     const paid = invoice.status === 'paid'
+                    const isPaymentFormOpen = paymentInvoiceId === invoice.id
                     return (
                       <li
                         key={invoice.id}
@@ -477,14 +462,54 @@ export function ProjectBillingPanel({
                             <Button
                               size="sm"
                               isDisabled={busyInvoice !== null}
-                              onPress={() => void registerFullPayment(invoice)}
+                              variant={isPaymentFormOpen ? 'outline' : 'default'}
+                              onPress={() =>
+                                setPaymentInvoiceId(isPaymentFormOpen ? null : invoice.id)
+                              }
                             >
-                              {busyInvoice === invoice.id
-                                ? 'Registrando…'
-                                : 'Registrar cobro completo'}
+                              {isPaymentFormOpen ? 'Cancelar' : 'Registrar cobro completo'}
                             </Button>
                           ) : null}
                         </div>
+                        {isPaymentFormOpen ? (
+                          <div className="bg-muted/20 grid w-full basis-full gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+                            <TextField
+                              label="Fecha del cobro"
+                              type="date"
+                              placeholder="dd/mm/aaaa"
+                              value={paymentDate}
+                              onChange={setPaymentDate}
+                            />
+                            <SelectField
+                              label="Método de cobro"
+                              value={paymentMethod}
+                              options={[
+                                { value: 'transfer', label: 'Transferencia' },
+                                { value: 'cash', label: 'Efectivo' },
+                                { value: 'card', label: 'Tarjeta' },
+                                { value: 'other', label: 'Otro' },
+                              ]}
+                              onChange={(value) => setPaymentMethod(value as PaymentMethod)}
+                            />
+                            <Button
+                              variant="outline"
+                              isDisabled={busyInvoice !== null}
+                              onPress={() => setPaymentInvoiceId(null)}
+                            >
+                              Cancelar
+                            </Button>
+                            <Button
+                              isDisabled={busyInvoice !== null}
+                              onPress={() => void registerFullPayment(invoice)}
+                            >
+                              {busyInvoice === invoice.id ? 'Registrando…' : 'Confirmar cobro'}
+                            </Button>
+                            <p className="text-muted-foreground text-xs sm:col-span-4">
+                              Se registrarán {formatEuros(invoiceOutstandingCents(invoice))} como
+                              pago completo de esta factura.
+                            </p>
+                          </div>
+                        ) : null}
                       </li>
                     )
                   })}
