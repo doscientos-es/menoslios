@@ -276,6 +276,11 @@ async function main() {
     await principal
       .getByText('Margen provisional. Revisión de costes pendiente.', { exact: true })
       .waitFor()
+    const contractCard = page.getByRole('link', { name: /Contrato de prueba/ })
+    await contractCard.getByText(/^-80,00\s*€$/).waitFor()
+    await contractCard
+      .getByText('Margen provisional. Sin facturas emitidas.', { exact: true })
+      .waitFor()
     assert.equal(
       await page.getByRole('heading', { name: 'Proyecto finalizado', exact: true }).count(),
       0,
@@ -354,11 +359,7 @@ async function main() {
     await page.goto(`${origin}/proyectos/`)
     await page.getByText(updatedCosts).first().waitFor()
     await page.getByText(updatedMargin).first().waitFor()
-    const contractCard = page.getByRole('link', { name: /Contrato de prueba/ }).locator('../..')
-    await contractCard.getByText(/^-80,00\s*€$/).waitFor()
-    await contractCard
-      .getByText('Margen provisional. Sin facturas emitidas.', { exact: true })
-      .waitFor()
+    await page.getByRole('link', { name: /Contrato de prueba/ }).waitFor()
     await visible('300,00 €').waitFor()
     await page.goto(`${origin}/contabilidad?tab=proyectos&project=${project}`)
     await visible('Gasto nuevo desde proyecto').waitFor()
