@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.114",
+      "date": "2026-12-09",
+      "title": "v0.0.114",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Pestañas en navbar para detalles largos y rediseño de contratos (#183)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "723c53bd8c98bc4d410c9393f270b1fb51f77ccc",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Pestañas en navbar para detalles largos y rediseño de contratos (#183)"
+        }
+      ]
+    },
+    {
       "version": "0.0.112",
       "date": "2026-12-09",
       "title": "v0.0.112",

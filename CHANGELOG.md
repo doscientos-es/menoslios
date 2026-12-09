@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-09 — v0.0.114
+
+### Nuevas funciones
+
+- Pestañas en navbar para detalles largos y rediseño de contratos (#183)
+
 ## 2026-12-09 — v0.0.112
 
 ### Nuevas funciones
