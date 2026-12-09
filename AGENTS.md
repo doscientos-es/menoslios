@@ -1,4 +1,5 @@
 Usa el mcp de supabase-05 para la conexión con la base de datos, cada vez que crees o modifiques una migration o function subela directamente a supabase.
+El proyecto Supabase de producción de Menos Líos es `abaco-doscientos` (`vqyicgarlksirpzrngut`). Verifica este project ref antes de aplicar cambios.
 Siempre usa el atlassian de Doscientos, nunca de Mesalvo.
 
 ## Flujo para tareas de Jira
