@@ -236,6 +236,11 @@ export function estimateFromRow(row: EstimateRow): Estimate {
       id: str(m.id),
       label: str(m.label),
       percent: num(m.percent),
+      ...(typeof m.invoice_on_acceptance === 'boolean'
+        ? { invoiceOnAcceptance: m.invoice_on_acceptance }
+        : m.label === 'Señal a la aceptación'
+          ? { invoiceOnAcceptance: true }
+          : {}),
       ...present('description', m.description),
     })),
   }
@@ -284,6 +289,7 @@ export const milestoneToRow = (e: Estimate, m: Milestone, position: number): Row
   label: m.label,
   description: m.description ?? null,
   percent: m.percent,
+  invoice_on_acceptance: m.invoiceOnAcceptance ?? null,
 })
 
 export function ledgerFromRow(row: Row): LedgerEntry {

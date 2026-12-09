@@ -8,6 +8,7 @@ type ButtonProps = { children: ReactNode; isDisabled?: boolean; onPress?: () => 
 const mocks = vi.hoisted(() => ({
   invoices: [] as Array<{ estimateId: string; milestoneId: string; number: string }>,
   buttons: [] as ButtonProps[],
+  checkboxes: [] as Array<{ isSelected: boolean; onChange: (value: boolean) => void }>,
   patch: vi.fn(),
   error: vi.fn(),
   creation: false,
@@ -18,6 +19,10 @@ vi.mock('@doscientos/ui', () => ({
     return <button disabled={props.isDisabled}>{props.children}</button>
   },
   Input: () => null,
+  Checkbox: (props: { isSelected: boolean; onChange: (value: boolean) => void }) => {
+    mocks.checkboxes.push(props)
+    return null
+  },
   buttonVariants: () => '',
   toast: { error: mocks.error },
 }))
@@ -77,6 +82,7 @@ function render() {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.buttons = []
+  mocks.checkboxes = []
   mocks.invoices = []
   mocks.creation = false
 })
@@ -148,5 +154,14 @@ describe('milestone removal', () => {
     expect(mocks.error).toHaveBeenCalledWith('No se pudo modificar el hito', {
       description: 'El hito tiene facturas emitidas',
     })
+  })
+})
+
+it('persists whether the payment should be issued automatically at acceptance', () => {
+  render()
+  expect(mocks.checkboxes[0]?.isSelected).toBe(false)
+  mocks.checkboxes[0]?.onChange(true)
+  expect(mocks.patch).toHaveBeenCalledWith('estimate', {
+    milestones: [{ id: 'milestone', label: 'Señal', percent: 100, invoiceOnAcceptance: true }],
   })
 })

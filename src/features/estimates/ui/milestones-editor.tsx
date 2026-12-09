@@ -1,4 +1,4 @@
-import { Button, buttonVariants, Input, toast } from '@doscientos/ui'
+import { Button, buttonVariants, Checkbox, Input, toast } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -9,7 +9,7 @@ import {
   invoiceDraftsQueryKey,
   listOpenMilestoneDraftsForEstimate,
 } from '@/features/invoices/application/invoice-draft-actions'
-import type { MilestoneAmount } from '@/shared/domain/estimate'
+import { invoicesOnAcceptance, type MilestoneAmount } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
 import type { Estimate, LedgerEntry, Milestone } from '@/shared/domain/types'
@@ -173,6 +173,10 @@ export function MilestonesEditor({
           </Button>
         </div>
       ) : null}
+      <p className="text-muted-foreground text-sm">
+        Al aceptar el presupuesto se emiten automáticamente los pagos marcados para la aceptación.
+        Los demás quedan preparados en Facturas → Borradores.
+      </p>
       {!readOnly ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">Cómo se paga</p>
@@ -283,7 +287,22 @@ export function MilestonesEditor({
                           ? 'Borrador de factura'
                           : 'Sin facturar'}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {readOnly ? (
+                      <span className="text-muted-foreground text-xs">
+                        {invoicesOnAcceptance(m)
+                          ? 'Se factura al aceptar'
+                          : 'Se prepara como borrador'}
+                      </span>
+                    ) : (
+                      <Checkbox
+                        isSelected={invoicesOnAcceptance(m)}
+                        isDisabled={hasActivity}
+                        onChange={(invoiceOnAcceptance) => update(m.id, { invoiceOnAcceptance })}
+                      >
+                        Facturar al aceptar · {m.label}
+                      </Checkbox>
+                    )}
                     {invoice ? (
                       <Link
                         to="/facturas/$invoiceId"

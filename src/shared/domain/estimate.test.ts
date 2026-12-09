@@ -5,6 +5,7 @@ import {
   calculateTotals,
   defaultMilestones,
   formatEstimateNumber,
+  invoicesOnAcceptance,
   milestoneAmounts,
   normalizeQuantity,
   paymentMilestonesError,
@@ -161,4 +162,24 @@ describe('buildLedgerCsv', () => {
     expect(csv).toContain('"Señal ""baño""; Pérez"')
     expect(csv).toContain('100.00;21.00;121.00')
   })
+})
+
+it('marks the factory deposit for acceptance and never promotes later payments', () => {
+  const milestones = defaultMilestones(0)
+  expect(milestones.map(invoicesOnAcceptance)).toEqual([true, false, false])
+  expect(milestoneAmounts(milestones, 10000).map((m) => m.amountCents)).toEqual([0, 5000, 5000])
+})
+
+it('respects explicit issuance choices without interpreting custom payment labels', () => {
+  const milestone = { id: 'm', label: 'Al finalizar', percent: 100 }
+  expect(invoicesOnAcceptance(milestone)).toBe(false)
+  expect(invoicesOnAcceptance({ ...milestone, invoiceOnAcceptance: true })).toBe(true)
+  expect(invoicesOnAcceptance({ ...milestone, label: 'Señal a la aceptación' })).toBe(true)
+  expect(
+    invoicesOnAcceptance({
+      ...milestone,
+      label: 'Señal a la aceptación',
+      invoiceOnAcceptance: false,
+    }),
+  ).toBe(false)
 })

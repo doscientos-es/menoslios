@@ -69,3 +69,28 @@ con el mismo alcance y políticas de acceso, sin sobrescribir. Tras recargar la
 misma pestaña hay que volver a elegir el mismo archivo; solo se conserva el
 progreso durante un máximo de 24 horas, no el archivo ni credenciales. El informe público sigue firmando con su propia función Edge tras comprobar el enlace
 de acceso; no pasa por el adaptador de navegador.
+
+## Facturación automática al aceptar presupuestos de trabajo
+
+La aceptación pública y la registrada por oficina comparten la transición atómica
+`sent → accepted`. El trigger `prepare_first_invoice_draft_on_acceptance` prepara
+todos los plazos con importe positivo. Emite los marcados con
+`estimate_milestones.invoice_on_acceptance = true` mediante los triggers habituales
+de numeración y captura inmutable; los demás permanecen en **Facturas → Borradores**,
+sin vencimiento hasta que se revisen y emitan. La factura de aceptación conserva
+el vencimiento existente de 15 días. Emitir no registra un cobro ni envía correo.
+Si falla la emisión, se revierte también la aceptación y los borradores.
+
+La opción **Facturar al aceptar** se configura al editar el presupuesto y se conserva
+en su publicación. Para presupuestos históricos cuyo indicador sea `NULL`, solo
+la etiqueta exacta de fábrica «Señal a la aceptación» conserva la emisión automática.
+Un `false` explícito la desactiva; no se interpretan descripciones personalizadas ni
+se presupone que el primer plazo se cobre a la aceptación. Una señal de importe cero
+no adelanta la factura del siguiente plazo. No se modifican presupuestos ya aceptados
+ni se generan facturas retroactivas. Los contratos mantienen su facturación por periodo.
+
+Regresión local con PostgreSQL en memoria y datos ficticios:
+
+```sh
+pnpm exec vitest run server/stripe-connect/installment-drafts-database.test.ts
+```
