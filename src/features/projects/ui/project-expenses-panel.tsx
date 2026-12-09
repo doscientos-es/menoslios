@@ -2,6 +2,8 @@ import { Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscie
 import { useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
+import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
+import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { LedgerEntry } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
@@ -17,21 +19,34 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
   const [date, setDate] = useState(todayInMadrid())
   const [concept, setConcept] = useState('')
   const [category, setCategory] = useState('Materiales')
-  const [amount, setAmount] = useState('')
+  const [baseAmount, setBaseAmount] = useState('')
   const [vatRate, setVatRate] = useState(String(tenant.defaultVatRate))
+  const enteredBaseCents = parseEuros(baseAmount)
+  const enteredVatRate = Number(vatRate.replace(',', '.'))
+  const normalizedVatRate = Number.isFinite(enteredVatRate)
+    ? Math.round(enteredVatRate * 100) / 100
+    : 0
+  const previewVatCents = Math.round((enteredBaseCents * normalizedVatRate) / 100)
+  const previewTotalCents = enteredBaseCents + previewVatCents
   const projectExpenses = ledger
     .filter((entry) => entry.kind === 'expense' && entry.estimateId === estimateId)
     .sort((a, b) => b.date.localeCompare(a.date))
 
   async function addExpense() {
-    const cents = parseEuros(amount)
+    const netCents = parseEuros(baseAmount)
     const vat = Number(vatRate.replace(',', '.'))
+    const rate = Math.round(vat * 100) / 100
+    const vatCents = Math.round((netCents * rate) / 100)
+    const totalCents = netCents + vatCents
     if (
       saving ||
       !concept.trim() ||
       !category.trim() ||
-      !Number.isSafeInteger(cents) ||
-      cents <= 0 ||
+      !Number.isSafeInteger(netCents) ||
+      netCents <= 0 ||
+      netCents > formLimits.monetaryAmount * 100 ||
+      !Number.isSafeInteger(totalCents) ||
+      totalCents > formLimits.monetaryAmount * 100 ||
       !Number.isFinite(vat) ||
       vat < 0 ||
       vat > 100 ||
@@ -46,8 +61,9 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
       date,
       concept: concept.trim(),
       category: category.trim(),
-      amountCents: cents,
-      vatRate: Math.round(vat * 100) / 100,
+      amountCents: totalCents,
+      vatRate: rate,
+      vatBreakdown: [{ rate, baseCents: netCents, vatCents }],
       estimateId,
       milestoneId: null,
     }
@@ -58,7 +74,7 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
       toast.success('Gasto asociado al proyecto')
       setConcept('')
       setCategory('Materiales')
-      setAmount('')
+      setBaseAmount('')
       setDate(todayInMadrid())
       setOpen(false)
     } catch (error) {
@@ -103,10 +119,10 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
                 onChange={setDate}
               />
               <TextField
-                label="Importe con IVA (€)"
+                label="Base imponible sin IVA (€)"
                 placeholder="0,00"
-                value={amount}
-                onChange={setAmount}
+                value={baseAmount}
+                onChange={setBaseAmount}
               />
               <TextField
                 label="Concepto"
@@ -131,6 +147,20 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
                 onChange={setVatRate}
               />
             </div>
+            <dl className="bg-muted/50 grid gap-2 rounded-lg p-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-muted-foreground">Base</dt>
+                <dd className="font-medium tabular-nums">{formatEuros(enteredBaseCents)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">IVA ({normalizedVatRate} %)</dt>
+                <dd className="font-medium tabular-nums">{formatEuros(previewVatCents)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Total</dt>
+                <dd className="font-semibold tabular-nums">{formatEuros(previewTotalCents)}</dd>
+              </div>
+            </dl>
             <div className="flex justify-end">
               <Button isDisabled={saving} onPress={() => void addExpense()}>
                 {saving ? 'Guardando…' : 'Guardar gasto'}
@@ -152,8 +182,14 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
                   <p className="text-muted-foreground">
                     {expense.date} · {expense.category}
                   </p>
+                  <p className="text-muted-foreground text-xs tabular-nums">
+                    Base {formatEuros(ledgerNetCents(expense))} · IVA{' '}
+                    {formatEuros(ledgerVatCents(expense))}
+                  </p>
                 </div>
-                <span className="font-medium tabular-nums">{formatEuros(expense.amountCents)}</span>
+                <span className="font-medium tabular-nums">
+                  Total {formatEuros(expense.amountCents)}
+                </span>
               </li>
             ))}
           </ul>
