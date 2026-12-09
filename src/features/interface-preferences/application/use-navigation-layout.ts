@@ -20,12 +20,14 @@ export type NavigationLayout = {
   mobile: readonly MobileDestination[]
   desktop: readonly NavigationGroup[]
   desktopHidden: readonly Destination[]
+  desktopFavorites: readonly Destination[]
   choices: readonly Destination[]
   setShortcut: (index: number, to: string) => void
   moveShortcut: (to: string, index: number) => void
   setDesktopGroups: (ids: string[]) => void
   setDesktopItems: (ids: string[]) => void
   setDesktopVisibility: (to: string, visible: boolean) => void
+  setDesktopFavorite: (to: string, favorite: boolean) => void
   resetMobile: () => void
   resetDesktop: () => void
 }
@@ -91,9 +93,20 @@ export function useNavigationLayout<T extends MobileDestination>({
       const hidden = new Set(prefs.desktopHidden)
       if (visible) hidden.delete(to)
       else hidden.add(to)
-      update({ desktopHidden: [...hidden] })
+      update({
+        desktopHidden: [...hidden],
+        desktopFavorites: visible
+          ? prefs.desktopFavorites
+          : prefs.desktopFavorites.filter((id) => id !== to),
+      })
+    },
+    setDesktopFavorite(to: string, favorite: boolean) {
+      if (!groups.some((group) => group.items.some((item) => item.to === to))) return
+      const others = prefs.desktopFavorites.filter((id) => id !== to)
+      update({ desktopFavorites: favorite ? [...others, to] : others })
     },
     resetMobile: () => update({ mobile: [] }),
-    resetDesktop: () => update({ desktopGroups: [], desktopItems: [], desktopHidden: [] }),
+    resetDesktop: () =>
+      update({ desktopGroups: [], desktopItems: [], desktopHidden: [], desktopFavorites: [] }),
   }
 }

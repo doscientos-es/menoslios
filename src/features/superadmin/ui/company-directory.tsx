@@ -322,7 +322,7 @@ export function CompanyDirectory({
             </span>
           }
           confirmLabel={actionLabels[target.action]}
-          pending={mutation.isPending}
+          isPending={mutation.isPending}
           destructive={target.action === 'archive'}
           onOpenChange={(open) => {
             if (!open && !mutation.isPending) setTarget(null)

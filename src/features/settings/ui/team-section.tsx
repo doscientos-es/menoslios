@@ -493,7 +493,7 @@ export function TeamSection({
         }
         confirmLabel="Quitar acceso"
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => {
           if (removing)
             void run(

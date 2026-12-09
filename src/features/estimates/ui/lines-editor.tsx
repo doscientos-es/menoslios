@@ -373,8 +373,8 @@ export function LinesEditor({
             allowsEmptyCollection
             inputValue={query}
             onInputChange={setQuery}
-            selectedKey={null}
-            onSelectionChange={(key) => addFromPicker(key)}
+            value={null}
+            onChange={(key) => addFromPicker(key)}
             emptyState={
               <p className="text-muted-foreground px-3 py-4 text-center text-sm">
                 Tu catálogo está vacío. Escribe y pulsa «Añadir».

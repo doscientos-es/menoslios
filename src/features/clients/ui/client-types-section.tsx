@@ -192,7 +192,7 @@ export function ClientTypesSection({ tenantId }: { tenantId: string }) {
         description={removing ? `Se eliminará «${removing.label}» de esta empresa.` : ''}
         confirmLabel="Eliminar"
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => {
           if (removing)
             void run(() => deleteClientType(tenantId, removing.id)).then((ok) => {

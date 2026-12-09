@@ -51,12 +51,21 @@ it('migrates legacy preferences for the same user and company', () => {
     localStorage: { getItem: (key: string) => values.get(key), setItem: values.set.bind(values) },
   })
   const key = navigationStorageKey('company', 'user')
-  expect(readNavigationPreferences(key)).toEqual({ ...saved, desktopHidden: [] })
+  expect(readNavigationPreferences(key)).toEqual({
+    ...saved,
+    desktopHidden: [],
+    desktopFavorites: [],
+  })
   expect(values.get(key)).toBe(JSON.stringify(saved))
   expect(readNavigationPreferences(navigationStorageKey('company', 'other'))).toEqual(
     defaultNavigationPreferences,
   )
-  const updated = { ...saved, mobile: ['/clientes'], desktopHidden: ['/facturas'] }
+  const updated = {
+    ...saved,
+    mobile: ['/clientes'],
+    desktopHidden: ['/facturas'],
+    desktopFavorites: ['/clientes'],
+  }
   writeNavigationPreferences(key, updated)
   expect(readNavigationPreferences(key)).toEqual(updated)
 })

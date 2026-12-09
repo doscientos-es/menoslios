@@ -1,5 +1,5 @@
 import { Button, Card, CardContent, CardHeader, CardTitle, IconButton } from '@doscientos/ui'
-import { ArrowDown, ArrowUp, Desktop, Eye, EyeSlash } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp, Desktop, Eye, EyeSlash, Star } from '@phosphor-icons/react'
 import { useContext } from 'react'
 
 import { NavigationLayoutContext } from '../application/use-navigation-layout'
@@ -9,11 +9,21 @@ import { MobileBarSettings } from './mobile-bar-settings'
 export function InterfaceSettings() {
   const layout = useContext(NavigationLayoutContext)
   if (!layout) return null
-  const { desktop, desktopHidden, setDesktopGroups, setDesktopItems, setDesktopVisibility } = layout
+  const {
+    desktop,
+    desktopHidden,
+    desktopFavorites,
+    setDesktopGroups,
+    setDesktopItems,
+    setDesktopVisibility,
+    setDesktopFavorite,
+  } = layout
   const linkSettings = {
     hidden: new Set(desktopHidden.map((item) => item.to)),
+    favorites: new Set(desktopFavorites.map((item) => item.to)),
     onChange: setDesktopItems,
     onVisibilityChange: setDesktopVisibility,
+    onFavoriteChange: setDesktopFavorite,
   }
 
   return (
@@ -30,7 +40,8 @@ export function InterfaceSettings() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground text-sm">
-            Ordena los accesos y usa el ojo para mover a «Otros» los que menos utilizas.
+            Ordena los accesos, usa el ojo para mover a «Otros» los que menos utilizas y la estrella
+            para fijar tus favoritos arriba, solo con icono.
           </p>
           {desktop.length === 1 && desktop[0] ? (
             <OrderedLinks items={desktop[0].items} {...linkSettings} />
@@ -79,18 +90,23 @@ export function InterfaceSettings() {
 function OrderedLinks({
   items,
   hidden,
+  favorites,
   onChange,
   onVisibilityChange,
+  onFavoriteChange,
 }: {
   items: readonly Destination[]
   hidden: ReadonlySet<string>
+  favorites: ReadonlySet<string>
   onChange: (ids: string[]) => void
   onVisibilityChange: (to: string, visible: boolean) => void
+  onFavoriteChange: (to: string, favorite: boolean) => void
 }) {
   return (
     <ol className="divide-border divide-y">
       {items.map((item, index) => {
         const isHidden = hidden.has(item.to)
+        const isFavorite = favorites.has(item.to)
         return (
           <li key={item.to} className="flex items-center justify-between gap-2 py-1 text-sm">
             <div className="min-w-0">
@@ -98,8 +114,24 @@ function OrderedLinks({
               {isHidden ? (
                 <span className="text-muted-foreground block text-xs">En Otros</span>
               ) : null}
+              {isFavorite ? (
+                <span className="text-muted-foreground block text-xs">Favorito</span>
+              ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              {isHidden ? null : (
+                <IconButton
+                  variant="ghost"
+                  label={
+                    isFavorite
+                      ? `Quitar ${item.label} de favoritos`
+                      : `Marcar ${item.label} como favorito`
+                  }
+                  onPress={() => onFavoriteChange(item.to, !isFavorite)}
+                >
+                  <Star aria-hidden="true" weight={isFavorite ? 'fill' : 'regular'} />
+                </IconButton>
+              )}
               <IconButton
                 variant="ghost"
                 label={isHidden ? `Mostrar ${item.label}` : `Ocultar ${item.label}`}

@@ -37,7 +37,7 @@
     "@dnd-kit/react": "^0.5.3",
     "@doscientos/files-core": "0.2.0",
     "@doscientos/files-supabase": "0.2.0",
-    "@doscientos/ui": "^0.1.43",
+    "@doscientos/ui": "^0.3.12",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@phosphor-icons/react": "^2.1.10",
     "@react-pdf/pdfkit": "5.1.1",

@@ -180,7 +180,7 @@ export function StaffFunctionsSection({
         description={removing ? `Se eliminará «${removing.name}» si no está asignada.` : ''}
         confirmLabel="Eliminar"
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => {
           if (removing)
             void run(() => deleteStaffFunction(tenantId, removing.id)).then((ok) => {
