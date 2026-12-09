@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   cursor: 0,
   writable: true,
   changeReason: undefined as ((value: string) => void) | undefined,
+  dialog: undefined as
+    | { open: boolean; title: string; onSubmit: () => void; submitDisabled: boolean }
+    | undefined,
   action: undefined as (() => void) | undefined,
   retry: undefined as (() => void) | undefined,
   disabled: false,
@@ -103,6 +106,22 @@ vi.mock('@/shared/ui/form', () => ({
     return <input aria-label={label} value={value} readOnly />
   },
 }))
+vi.mock('@/shared/ui/form-dialog', () => ({
+  FormDialog: (props: {
+    open: boolean
+    title: string
+    onSubmit: () => void
+    submitDisabled: boolean
+    children: ReactNode
+  }) => {
+    mocks.dialog = props
+    return props.open ? (
+      <dialog open aria-label={props.title}>
+        {props.children}
+      </dialog>
+    ) : null
+  },
+}))
 vi.mock('../application/contract-actions', () => ({ transitionServiceContract: mocks.transition }))
 
 const contract = {
@@ -118,6 +137,7 @@ const contract = {
 function render(overrides: Partial<ServiceContract> = {}) {
   mocks.cursor = 0
   mocks.action = undefined
+  mocks.dialog = undefined
   mocks.retry = undefined
   mocks.changeReason = undefined
   return renderToStaticMarkup(<ContractStatusPanel contract={{ ...contract, ...overrides }} />)
@@ -143,13 +163,17 @@ describe('contract active/inactive control', () => {
     const html = render()
     expect(html).toContain('Activo')
     expect(html).toContain('se cancelarán las visitas futuras pendientes')
-    expect(mocks.disabled).toBe(true)
+    expect(mocks.disabled).toBe(false)
+    expect(mocks.changeReason).toBeUndefined()
     mocks.action?.()
     expect(mocks.transition).not.toHaveBeenCalled()
+    render()
+    expect(mocks.dialog?.title).toBe('¿Desactivar este contrato?')
+    expect(mocks.dialog?.submitDisabled).toBe(true)
     mocks.changeReason?.('  Fin de temporada  ')
     render()
-    expect(mocks.disabled).toBe(false)
-    mocks.action?.()
+    expect(mocks.dialog?.submitDisabled).toBe(false)
+    mocks.dialog?.onSubmit()
     await vi.waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Contrato pausado'))
     expect(mocks.transition).toHaveBeenCalledWith({
       tenantId: 'tenant-1',
@@ -188,15 +212,16 @@ describe('contract active/inactive control', () => {
   it('keeps failed changes retryable with the same operation identity', async () => {
     mocks.transition.mockRejectedValueOnce(new Error('Sin conexión'))
     render()
+    mocks.action?.()
+    render()
     mocks.changeReason?.('Fin de temporada')
     render()
-    mocks.action?.()
+    expect(mocks.dialog?.submitDisabled).toBe(false)
+    mocks.dialog?.onSubmit()
     await vi.waitFor(() => expect(mocks.error).toHaveBeenCalled())
-    await vi.waitFor(() => {
-      render()
-      expect(mocks.disabled).toBe(false)
-    })
-    mocks.action?.()
+    render()
+    expect(mocks.dialog?.submitDisabled).toBe(false)
+    mocks.dialog?.onSubmit()
     await vi.waitFor(() => expect(mocks.success).toHaveBeenCalled())
     expect(mocks.transition.mock.calls[0]?.[0]).toEqual(mocks.transition.mock.calls[1]?.[0])
   })

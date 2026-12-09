@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { invoiceDraftsQueryKey } from '@/features/invoices/application/invoice-draft-actions'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import { fieldIcons } from '@/shared/ui/field-icons'
+import { TextareaField, TextField } from '@/shared/ui/form'
+import { FormDialog } from '@/shared/ui/form-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
 
 import {
@@ -35,6 +37,7 @@ export function ContractBillingPanel({
   const [valuingId, setValuingId] = useState<string | null>(null)
   const [valuationAmount, setValuationAmount] = useState('')
   const [valuationReason, setValuationReason] = useState('')
+  const [valuationTouched, setValuationTouched] = useState(false)
   const queryKey = ['contract-billing-periods', tenantId, contractId]
   const query = useQuery({
     queryKey: [...queryKey, page],
@@ -44,6 +47,13 @@ export function ContractBillingPanel({
     queryKey: ['contract-billing-errors', tenantId, contractId],
     queryFn: () => listOpenContractBillingJobErrors(tenantId, contractId),
   })
+  const valuingPeriod = query.data?.periods.find((period) => period.id === valuingId)
+  const valuationValid =
+    valuationReason.trim() !== '' &&
+    /^\d+(?:[.,]\d{1,2})?$/.test(valuationAmount.trim()) &&
+    Number.isSafeInteger(parseEuros(valuationAmount)) &&
+    parseEuros(valuationAmount) >= 0 &&
+    parseEuros(valuationAmount) <= priceCents
 
   async function generate() {
     if (busy || !canGenerate) return
@@ -194,65 +204,18 @@ export function ContractBillingPanel({
                         </Button>
                       ) : null}
                       {period.pricing_status === 'requires_review' && !period.valuation ? (
-                        valuingId === period.id ? (
-                          <div className="space-y-2 rounded-lg border p-3">
-                            <p>
-                              Valora este periodo entre 0 € y {formatEuros(priceCents)} sin IVA.{' '}
-                              {period.review_reason}
-                            </p>
-                            <label className="block">
-                              Importe sin IVA, €
-                              <input
-                                value={valuationAmount}
-                                onChange={(event) => setValuationAmount(event.target.value)}
-                                className="border-input bg-background mt-1 block w-full rounded-lg border px-3 py-2"
-                                placeholder="0,00"
-                              />
-                            </label>
-                            <label className="block">
-                              Motivo de la valoración
-                              <textarea
-                                value={valuationReason}
-                                onChange={(event) => setValuationReason(event.target.value)}
-                                maxLength={2000}
-                                className="border-input bg-background mt-1 block w-full rounded-lg border px-3 py-2"
-                              />
-                            </label>
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                isDisabled={
-                                  busy ||
-                                  !valuationReason.trim() ||
-                                  !/^\d+(?:[.,]\d{1,2})?$/.test(valuationAmount.trim()) ||
-                                  parseEuros(valuationAmount) > priceCents
-                                }
-                                onPress={() => void valuePeriod(period.id)}
-                              >
-                                Guardar valoración
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onPress={() => setValuingId(null)}
-                              >
-                                Cancelar
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onPress={() => {
-                              setValuingId(period.id)
-                              setValuationAmount('')
-                              setValuationReason('')
-                            }}
-                          >
-                            Valorar periodo
-                          </Button>
-                        )
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onPress={() => {
+                            setValuingId(period.id)
+                            setValuationAmount('')
+                            setValuationReason('')
+                            setValuationTouched(false)
+                          }}
+                        >
+                          Valorar periodo
+                        </Button>
                       ) : null}
                     </li>
                   )
@@ -300,6 +263,59 @@ export function ContractBillingPanel({
             ) : null}
           </>
         ) : null}
+        <FormDialog
+          open={valuingId !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setValuingId(null)
+              setValuationAmount('')
+              setValuationReason('')
+              setValuationTouched(false)
+            }
+          }}
+          title="Valorar periodo"
+          {...(valuingPeriod
+            ? {
+                description: `Valora este periodo entre 0 € y ${formatEuros(priceCents)} sin IVA.${valuingPeriod.review_reason ? ` ${valuingPeriod.review_reason}` : ''}`,
+              }
+            : {})}
+          submitLabel={busy ? 'Guardando…' : 'Guardar valoración'}
+          submitDisabled={busy || !valuationValid}
+          isSubmitting={busy}
+          isDirty={valuationAmount !== '' || valuationReason !== ''}
+          onSubmit={() => {
+            if (valuingId) void valuePeriod(valuingId)
+          }}
+        >
+          <TextField
+            label="Importe sin IVA, €"
+            value={valuationAmount}
+            onChange={setValuationAmount}
+            onBlur={() => setValuationTouched(true)}
+            placeholder="0,00"
+            inputMode="numeric"
+            error={
+              valuationTouched && !/^\d+(?:[.,]\d{1,2})?$/.test(valuationAmount.trim())
+                ? 'Indica un importe válido, por ejemplo 120,00.'
+                : valuationTouched && parseEuros(valuationAmount) > priceCents
+                  ? `El importe no puede superar ${formatEuros(priceCents)} sin IVA.`
+                  : undefined
+            }
+          />
+          <TextareaField
+            label="Motivo de la valoración"
+            value={valuationReason}
+            onChange={setValuationReason}
+            placeholder="Explica por qué este periodo necesita valoración"
+            maxLength={2000}
+            className="sm:col-span-2"
+            error={
+              valuationTouched && !valuationReason.trim()
+                ? 'Indica el motivo de la valoración.'
+                : undefined
+            }
+          />
+        </FormDialog>
       </CardContent>
     </Card>
   )

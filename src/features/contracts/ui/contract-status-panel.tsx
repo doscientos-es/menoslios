@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { can, useSession } from '@/features/auth'
 import { workTeamsQuery } from '@/features/work-teams'
 import { TextField } from '@/shared/ui/form'
+import { FormDialog } from '@/shared/ui/form-dialog'
 
 import { listCleaningServices } from '../application/cleaning-service-actions'
 import { transitionServiceContract, type ServiceContract } from '../application/contract-actions'
@@ -17,6 +18,8 @@ export function ContractStatusPanel({ contract }: { contract: ServiceContract })
   const session = useSession()
   const cache = useQueryClient()
   const [reason, setReason] = useState('')
+  const [reasonTouched, setReasonTouched] = useState(false)
+  const [deactivateOpen, setDeactivateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [transitionError, setTransitionError] = useState('')
   const operations = useRef(new Map<string, string>())
@@ -94,6 +97,8 @@ export function ContractStatusPanel({ contract }: { contract: ServiceContract })
       await transitionServiceContract({ ...payload, operationId })
       operations.current.delete(key)
       setReason('')
+      setReasonTouched(false)
+      if (active) setDeactivateOpen(false)
       await refresh()
       toast.success(`Contrato ${contractStatusLabels[nextStatus].toLowerCase()}`)
     } catch (error) {
@@ -169,15 +174,6 @@ export function ContractStatusPanel({ contract }: { contract: ServiceContract })
             </Button>
           ) : null}
           {active && writable ? (
-            <TextField
-              label="Motivo de la desactivación"
-              value={reason}
-              onChange={setReason}
-              placeholder="Describe el motivo"
-              maxLength={500}
-            />
-          ) : null}
-          {active && writable ? (
             <p className="text-muted-foreground text-xs">
               Al desactivar se cancelarán las visitas futuras pendientes.
             </p>
@@ -190,15 +186,53 @@ export function ContractStatusPanel({ contract }: { contract: ServiceContract })
           {writable ? (
             <Button
               size="sm"
-              onPress={() => void changeStatus()}
+              onPress={() => {
+                if (active) {
+                  setReason('')
+                  setReasonTouched(false)
+                  setDeactivateOpen(true)
+                } else {
+                  void changeStatus()
+                }
+              }}
               variant={active ? 'outline' : 'default'}
-              isDisabled={busy || (active ? !reason.trim() : !canActivate)}
+              isDisabled={busy || (!active && !canActivate)}
             >
               {busy ? 'Guardando…' : active ? 'Desactivar contrato' : 'Activar contrato'}
             </Button>
           ) : null}
         </div>
       )}
+      <FormDialog
+        open={deactivateOpen}
+        onOpenChange={(open) => {
+          setDeactivateOpen(open)
+          if (!open) {
+            setReason('')
+            setReasonTouched(false)
+          }
+        }}
+        title="¿Desactivar este contrato?"
+        description="Al desactivar se cancelarán las visitas futuras pendientes. Puedes volver a activarlo después."
+        submitLabel={busy ? 'Guardando…' : 'Desactivar contrato'}
+        submitDisabled={busy || !reason.trim()}
+        isSubmitting={busy}
+        isDirty={reason.trim() !== ''}
+        onSubmit={() => void changeStatus()}
+      >
+        <TextField
+          label="Motivo de la desactivación"
+          value={reason}
+          onChange={setReason}
+          onBlur={() => setReasonTouched(true)}
+          placeholder="Describe el motivo"
+          maxLength={500}
+          className="sm:col-span-2"
+          error={
+            reasonTouched && !reason.trim() ? 'Indica el motivo de la desactivación.' : undefined
+          }
+        />
+      </FormDialog>
     </div>
   )
 }

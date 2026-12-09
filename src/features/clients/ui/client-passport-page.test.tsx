@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   clipboardWrite: vi.fn(),
   setCopy: vi.fn(),
   start: vi.fn(),
+  navigate: vi.fn(),
+  search: {} as Record<string, unknown>,
   actions: new Map<string, () => void>(),
 }))
 vi.mock('react', async (importOriginal) => ({
@@ -92,6 +94,8 @@ vi.mock('@tanstack/react-query', () => ({
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/clientes">{children}</a>,
+  useSearch: () => mocks.search,
+  useNavigate: () => mocks.navigate,
 }))
 vi.mock('@/features/auth', () => ({
   useSession: () => ({ role: mocks.sessionRole, userId: 'user', tenantId: mocks.sessionTenant }),
@@ -137,6 +141,7 @@ beforeEach(() => {
   mocks.latitude = null
   mocks.longitude = null
   mocks.copyStatus = 'idle'
+  mocks.search = {}
 })
 
 describe('client service centres', () => {
@@ -151,20 +156,26 @@ describe('client service centres', () => {
   })
 
   it('shows centre details and history without reviving legacy assets', () => {
+    mocks.search = { seccion: 'centros' }
     const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('Centros de trabajo')
     expect(html).toContain('Office centre')
     expect(html).toContain('Horario: Lunes a viernes, 8:00–18:00')
     expect(html).toContain('Reception')
     expect(html).toContain('Call ahead')
-    expect(html).toContain('Historial de visitas')
     expect(html).not.toMatch(/piscina|activos|instalaciones|Legacy pool/i)
     mocks.actions.get('Añadir centro')?.()
     expect(mocks.start).toHaveBeenCalledWith({ kind: 'location' })
     expect(html).toContain('aria-label="Editar centro Office centre"')
     mocks.actions.get('Editar centro Office centre')?.()
     expect(mocks.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'editLocation' }))
-    expect(html).toContain('aria-label="Editar contacto Ana"')
+    mocks.search = { seccion: 'visitas' }
+    expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).toContain(
+      'Historial de visitas',
+    )
+    mocks.search = {}
+    const ficha = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
+    expect(ficha).toContain('aria-label="Editar contacto Ana"')
     mocks.actions.get('Editar contacto Ana')?.()
     expect(mocks.start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'editContact' }))
   })
@@ -182,10 +193,13 @@ describe('client service centres', () => {
     expect(html).toContain('https://wa.me/34612345678?text=')
     expect(html).toContain('https://wa.me/442079460958?text=')
     expect(html).toContain('Podrás revisar y editar el mensaje en WhatsApp antes de enviarlo.')
-    expect(html).toContain('Calle Ávila 4 · Ávila')
-    expect(html).toContain('destination=Calle+%C3%81vila+4%2C+05001%2C+%C3%81vila')
-    expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(3)
-    expect(html).not.toMatch(/href="[^"]*(?:Reception|Cleaning|Call\+ahead)/)
+    expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(2)
+    mocks.search = { seccion: 'centros' }
+    const centres = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
+    expect(centres).toContain('Calle Ávila 4 · Ávila')
+    expect(centres).toContain('destination=Calle+%C3%81vila+4%2C+05001%2C+%C3%81vila')
+    expect(centres.match(/rel="noopener noreferrer"/g)).toHaveLength(1)
+    expect(centres).not.toMatch(/href="[^"]*(?:Reception|Cleaning|Call\+ahead)/)
   })
 
   it('copies contact details as a fallback and never claims to send or place a call', async () => {
@@ -213,6 +227,7 @@ describe('client service centres', () => {
   it('prioritizes centre coordinates without hiding the original address', () => {
     mocks.latitude = 40.656
     mocks.longitude = -4.7
+    mocks.search = { seccion: 'centros' }
     const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('Calle Ávila 4 · Ávila')
     expect(html).toContain('destination=40.656%2C-4.7')
@@ -223,6 +238,7 @@ describe('client service centres', () => {
   it('copies only the full postal address and announces success or a manual fallback', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: mocks.clipboardWrite } })
     try {
+      mocks.search = { seccion: 'centros' }
       const render = () => renderToStaticMarkup(<ClientPassportPage clientId="client" />)
       expect(render()).toContain('aria-label="Copiar dirección de Office centre"')
       mocks.clipboardWrite.mockResolvedValueOnce(undefined)
@@ -248,6 +264,7 @@ describe('client service centres', () => {
     mocks.address = ''
     mocks.latitude = 0
     mocks.longitude = 0
+    mocks.search = { seccion: 'centros' }
     let html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('destination=0%2C0')
     expect(html).toContain('Sin dirección postal')
@@ -269,13 +286,15 @@ describe('client service centres', () => {
     const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('WhatsApp no disponible: sin teléfono.')
     expect(html).toContain('WhatsApp no disponible: revisa el teléfono')
-    expect(html).toContain('Sin dirección de visita.')
-    expect(html).not.toContain('Copiar dirección')
-    expect(html).toContain(' · Ávila')
+    expect(html).toContain('Copiar teléfono de Ana')
     expect(html).not.toContain('https://wa.me/')
     expect(html).not.toContain('href="tel:')
-    expect(html).toContain('Copiar teléfono de Ana')
-    expect(html).not.toContain('https://www.google.com/maps/')
+    mocks.search = { seccion: 'centros' }
+    const centres = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
+    expect(centres).toContain('Sin dirección de visita.')
+    expect(centres).not.toContain('Copiar dirección')
+    expect(centres).toContain(' · Ávila')
+    expect(centres).not.toContain('https://www.google.com/maps/')
   })
 
   it('shows a real empty state when existing contacts are inactive', () => {
@@ -289,28 +308,38 @@ describe('client service centres', () => {
     mocks.allowed = false
     renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(mocks.actions.has('Añadir centro')).toBe(false)
+    mocks.search = { seccion: 'centros' }
+    renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(mocks.actions.has('Editar centro Office centre')).toBe(false)
+    mocks.search = {}
+    renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(mocks.actions.has('Editar contacto Ana')).toBe(false)
   })
 })
 
 describe('ficha de relevo de oficina', () => {
   it('ofrece el relevo general y el acceso directo al centro sin abrir una consulta al inicio', () => {
+    mocks.search = { seccion: 'relevo' }
     const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
     expect(html).toContain('Abrir ficha de relevo')
-    expect(html).toContain('Relevo de este centro')
     expect(html).not.toContain('Último servicio cerrado')
+    mocks.search = { seccion: 'centros' }
+    expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).toContain(
+      'Relevo de este centro',
+    )
     mocks.actions.get('Relevo de este centro')?.()
     expect(mocks.start).toHaveBeenCalledWith({ key: 'tenant:client:user', location: 'centre' })
   })
 
   it('no ofrece el relevo sin permisos ya existentes o si la empresa no está activa', () => {
     mocks.allowed = false
+    mocks.search = { seccion: 'relevo' }
     expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).not.toContain(
       'Abrir ficha de relevo',
     )
     mocks.allowed = true
     mocks.sessionTenant = 'otra-empresa'
+    mocks.search = { seccion: 'centros' }
     expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).not.toContain(
       'Relevo de este centro',
     )

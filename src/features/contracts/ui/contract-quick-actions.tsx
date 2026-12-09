@@ -38,7 +38,7 @@ export function ContractQuickActions({
             <FilePdf className="size-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">Guardar contrato en PDF</span>
+            <span className="block text-sm font-medium">Imprimir o guardar contrato en PDF</span>
             <span className="text-muted-foreground block text-xs">
               Imprimir o guardar desde el navegador
             </span>

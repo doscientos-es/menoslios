@@ -1,25 +1,14 @@
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  toast,
-} from '@doscientos/ui'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import {
   addContractVisitRule,
@@ -27,12 +16,14 @@ import {
   loadServiceContract,
   type ContractVisitRule,
 } from '../application/contract-actions'
+import type { ContractSection } from '../domain/contract-navigation'
 import { CleaningServicesPanel } from './cleaning-services-panel'
 import { ContractActions } from './contract-actions'
 import { ContractAssignmentsPanel } from './contract-assignments-panel'
 import { ContractBillingPanel } from './contract-billing-panel'
 import { ContractCostsPanel } from './contract-costs-panel'
 import { ContractDocument, type ContractDocumentHandle } from './contract-document'
+import { ContractNavigation } from './contract-navigation'
 import { ContractProfitabilityPanel } from './contract-profitability-panel'
 import { ContractStatusBadge } from './contract-status-badge'
 import { ContractSummary } from './contract-summary'
@@ -60,12 +51,15 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
   const { tenant, clients } = useTenantData()
   const session = useSession()
   const queryClient = useQueryClient()
+  const search = useSearch({ from: '/contratos/$contractId' })
+  const navigate = useNavigate({ from: '/contratos/$contractId' })
   const hash = useRouterState({ select: (state) => state.location.hash })
-  const [tab, setTab] = useState(() => (hash ? 'trabajos' : 'resumen'))
-  useEffect(() => {
-    if (hash) setTab('trabajos')
-  }, [hash])
+  const showFinances = can(session?.role, 'work:costs')
+  const requestedSection: ContractSection = hash ? 'trabajos' : (search.seccion ?? 'resumen')
+  const section: ContractSection =
+    requestedSection === 'finanzas' && !showFinances ? 'resumen' : requestedSection
   const [ruleOpen, setRuleOpen] = useState(false)
+  const [signatureOpen, setSignatureOpen] = useState(false)
   const [season, setSeason] = useState<ContractVisitRule['season']>('high')
   const [months, setMonths] = useState<number[]>([6, 7, 8, 9])
   const [weekday, setWeekday] = useState('1')
@@ -178,7 +172,32 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
     }
   }
 
-  if (query.isPending) return <output>Cargando contrato…</output>
+  if (query.isPending)
+    return (
+      <div className="space-y-6">
+        <nav
+          aria-label="Ruta de contratos"
+          className="text-muted-foreground flex flex-wrap gap-2 text-sm"
+        >
+          <Link to="/contratos" className="hover:text-foreground">
+            Contratos
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="text-foreground">
+            Cargando contrato…
+          </span>
+        </nav>
+        <WorkspacePageHeading title="Cargando contrato…" />
+        <WorkspacePageTabs>
+          <ContractNavigation
+            contractId={contractId}
+            section="resumen"
+            showFinances={showFinances}
+          />
+        </WorkspacePageTabs>
+        <output>Cargando contrato…</output>
+      </div>
+    )
   if (query.isError || !contract) {
     return (
       <p role="alert" className="text-destructive">
@@ -191,7 +210,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
     <CleaningServicesPanel
       tenantId={tenant.id}
       contractId={contract.id}
-      targetJobId={tab === 'trabajos' ? hash : ''}
+      targetJobId={section === 'trabajos' ? hash : ''}
       clientId={contract.client_id}
       clientName={clients.find((client) => client.id === contract.client_id)?.name ?? 'Cliente'}
       contractLocationId={contract.location_id}
@@ -203,7 +222,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
       endsOn={contract.ends_on}
       updatedAt={contract.updated_at}
       draft={contract.status === 'draft'}
-      compact={tab === 'resumen'}
+      compact={section === 'resumen'}
       editable={
         can(session?.role, 'contracts:write') &&
         (contract.status === 'draft' || contract.status === 'active')
@@ -211,114 +230,140 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
     />
   )
 
+  const canSign =
+    session?.tenantId === contract.tenant_id &&
+    can(session?.role, 'contracts:write') &&
+    !contract.signed_document_path
+
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{contract.title}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {clients.find((client) => client.id === contract.client_id)?.name ?? 'Cliente'}
-            {contract.signed_at
-              ? ` · Firma registrada el ${new Date(contract.signed_at).toLocaleDateString('es-ES')}`
-              : ''}
-          </p>
-        </div>
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <ContractStatusBadge status={contract.status} />
-          <Badge
-            variant={contract.signed_at ? statusVariant('accepted') : statusVariant('pending')}
-          >
-            {contract.signed_at ? 'Firmado' : 'Pendiente de firma'}
-          </Badge>
-          <ContractActions contract={contract} />
-        </div>
-      </header>
-      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
-        <div className="overflow-x-auto">
-          <TabsList aria-label="Secciones del contrato" className="min-w-max">
-            <TabsTrigger id="resumen">Resumen</TabsTrigger>
-            <TabsTrigger id="trabajos">Trabajos</TabsTrigger>
-            <TabsTrigger id="documento">Documento</TabsTrigger>
-            {can(session?.role, 'work:costs') ? (
-              <TabsTrigger id="finanzas">Facturación</TabsTrigger>
+      <nav
+        aria-label="Ruta de contratos"
+        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
+      >
+        <Link to="/contratos" className="hover:text-foreground">
+          Contratos
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-foreground">
+          {contract.title}
+        </span>
+      </nav>
+      <WorkspacePageHeading
+        title={contract.title}
+        actions={
+          <>
+            <ContractStatusBadge status={contract.status} />
+            <Badge
+              variant={contract.signed_at ? statusVariant('accepted') : statusVariant('pending')}
+            >
+              {contract.signed_at ? 'Firmado' : 'Pendiente de firma'}
+            </Badge>
+            {canSign ? (
+              <Button onPress={() => setSignatureOpen(true)}>
+                {contract.signed_at ? 'Adjuntar PDF firmado' : 'Marcar como firmado'}
+              </Button>
             ) : null}
-            <TabsTrigger id="actividad">Planificación e historial</TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent
-          shouldForceMount
-          hidden={tab !== 'resumen'}
-          id="resumen"
-          className="mt-5 space-y-4"
-        >
+            <ContractActions
+              contract={contract}
+              signatureOpen={signatureOpen}
+              onSignatureOpenChange={setSignatureOpen}
+            />
+          </>
+        }
+      />
+      <WorkspacePageTabs>
+        <ContractNavigation
+          contractId={contract.id}
+          section={section}
+          showFinances={showFinances}
+        />
+      </WorkspacePageTabs>
+      <p className="max-w-2xl text-sm">
+        <span className="font-medium">
+          {clients.find((client) => client.id === contract.client_id)?.name ?? 'Cliente'}
+        </span>
+        {contract.signed_at ? (
+          <span className="text-muted-foreground">
+            {` · Firma registrada el ${new Date(contract.signed_at).toLocaleDateString('es-ES')}`}
+          </span>
+        ) : null}
+      </p>
+      {section === 'resumen' ? (
+        <section aria-label="Resumen" className="space-y-4">
           <ContractSummary
             contract={contract}
             canEdit={can(session?.role, 'contracts:write')}
             client={clients.find((client) => client.id === contract.client_id)}
-            active={tab === 'resumen'}
+            active={section === 'resumen'}
             onPrint={() => {
               if (documentRef.current) documentRef.current.print()
               else toast.error('El documento todavía se está preparando')
             }}
-            onViewDocument={() => setTab('documento')}
+            onViewDocument={() =>
+              void navigate({
+                to: '/contratos/$contractId',
+                params: { contractId: contract.id },
+                search: { seccion: 'documento' },
+              })
+            }
           >
-            {tab === 'resumen' ? jobsPanel : null}
+            {jobsPanel}
           </ContractSummary>
-        </TabsContent>
-        <TabsContent
-          shouldForceMount
-          hidden={tab !== 'trabajos'}
-          id="trabajos"
-          className="mt-5 space-y-4"
-        >
-          {tab === 'trabajos' ? jobsPanel : null}
+        </section>
+      ) : null}
+      {section === 'trabajos' ? (
+        <section aria-label="Trabajos" className="space-y-4">
+          {jobsPanel}
 
           {contract.signed_at &&
           session?.tenantId === contract.tenant_id &&
           can(session?.role, 'contracts:write') ? (
             <ContractAssignmentsPanel tenantId={contract.tenant_id} contractId={contract.id} />
           ) : null}
-        </TabsContent>
-        <TabsContent shouldForceMount hidden={tab !== 'documento'} id="documento" className="mt-5">
-          <ContractDocument
-            ref={documentRef}
-            contract={contract}
-            tenant={tenant}
-            client={clients.find((client) => client.id === contract.client_id)}
-            canEdit={
-              session?.tenantId === contract.tenant_id && can(session?.role, 'contracts:write')
-            }
-          />
-        </TabsContent>
+        </section>
+      ) : null}
+      <section aria-label="Documento" hidden={section !== 'documento'}>
+        <ContractDocument
+          ref={documentRef}
+          contract={contract}
+          tenant={tenant}
+          client={clients.find((client) => client.id === contract.client_id)}
+          canEdit={
+            session?.tenantId === contract.tenant_id && can(session?.role, 'contracts:write')
+          }
+        />
+      </section>
 
-        {can(session?.role, 'work:costs') ? (
-          <TabsContent id="finanzas" className="mt-5 space-y-4">
-            {can(session?.role, 'work:costs') ? (
-              <ContractBillingPanel
-                tenantId={tenant.id}
-                contractId={contract.id}
-                canGenerate={contract.status !== 'draft'}
-                timezone={contract.timezone}
-                priceCents={contract.price_cents}
-              />
-            ) : null}
+      {showFinances && section === 'finanzas' ? (
+        <section aria-label="Facturación" className="space-y-4">
+          {showFinances ? (
+            <ContractBillingPanel
+              tenantId={tenant.id}
+              contractId={contract.id}
+              canGenerate={contract.status !== 'draft'}
+              timezone={contract.timezone}
+              priceCents={contract.price_cents}
+            />
+          ) : null}
 
-            {can(session?.role, 'work:costs') ? (
-              <ContractProfitabilityPanel tenantId={tenant.id} contractId={contract.id} />
-            ) : null}
+          {can(session?.role, 'work:costs') ? (
+            <ContractProfitabilityPanel tenantId={tenant.id} contractId={contract.id} />
+          ) : null}
 
-            {can(session?.role, 'work:costs') ? (
-              <ContractCostsPanel
-                tenantId={tenant.id}
-                contractId={contract.id}
-                visits={query.data.visits}
-              />
-            ) : null}
-          </TabsContent>
-        ) : null}
+          {can(session?.role, 'work:costs') ? (
+            <ContractCostsPanel
+              tenantId={tenant.id}
+              contractId={contract.id}
+              visits={query.data.visits}
+            />
+          ) : null}
+        </section>
+      ) : null}
 
-        <TabsContent id="actividad" className="mt-5 space-y-4">
-          {query.data.rules.length > 0 ? (
+      {section === 'actividad' ? (
+        <section aria-label="Planificación e historial" className="space-y-4">
+          {query.data.rules.length > 0 || contract.status === 'draft' ? (
             <Card>
               <CardHeader>
                 <CardTitle>Pautas por temporada anteriores</CardTitle>
@@ -553,8 +598,8 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
               </ol>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        </section>
+      ) : null}
     </div>
   )
 }
