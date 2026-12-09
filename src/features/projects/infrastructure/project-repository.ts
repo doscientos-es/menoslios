@@ -191,13 +191,10 @@ export async function listProjects(tenantId: string, filters: ProjectListFilters
     ).map((row) => [row.estimate_id, row.lines ?? []]),
   )
   for (const project of items) {
-    if (project.conversionDestination === 'contract') {
-      project.progressBasis = 'recurring'
-      continue
-    }
     const estimate = estimatesById.get(project.estimateId)
     if (!estimate) continue
     project.acceptedNetCents = estimateTotals(estimate).subtotalCents
+    if (project.conversionDestination === 'contract') continue
     project.progressPercent = projectProgressPercent(
       estimate.lines,
       (progressByEstimate.get(project.estimateId) ?? []).map((line) => ({

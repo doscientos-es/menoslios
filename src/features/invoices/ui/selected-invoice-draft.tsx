@@ -36,6 +36,7 @@ export function SelectedInvoiceDraft({
       client.invalidateQueries({ queryKey: invoiceDraftsQueryKey(source, tenantId) }),
       client.invalidateQueries({ queryKey: workBillingQueueKey(tenantId, userId) }),
       client.invalidateQueries({ queryKey: ['invoice-list', tenantId] }),
+      client.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
       client.invalidateQueries({ queryKey: ['invoice-list-count', tenantId] }),
       client.invalidateQueries({ queryKey: ['invoice-collection-totals', tenantId] }),
     ])

@@ -4,9 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
 
-import { projectSummaryQuery } from '@/features/ledger/application/accounting-project-queries'
-import type { AccountingProject } from '@/features/ledger/domain/accounting-project'
-import { ProjectFinancialSummary } from '@/features/ledger/ui/project-financial-summary'
+import { ProjectFinancialSummary, projectSummaryQuery } from '@/features/ledger/project-accounting'
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
 import { formatEuros } from '@/shared/domain/money'
 import { useTenantData } from '@/shared/store/store'
@@ -51,22 +49,8 @@ function ProgressBar({ value }: { value: number }) {
   )
 }
 
-function projectForAccounting(project: ProjectOverview): AccountingProject {
-  return {
-    id: project.estimateId,
-    title: project.title,
-    number: project.estimateNumber,
-    clientName: project.clientName,
-    targets: project.workOrderId
-      ? [{ id: project.workOrderId, kind: 'work', status: project.workStatus ?? 'ready' }]
-      : project.contractId
-        ? [{ id: project.contractId, kind: 'contract', status: project.contractStatus ?? 'draft' }]
-        : [],
-  }
-}
-
 function ProjectCard({ tenantId, project }: { tenantId: string; project: ProjectOverview }) {
-  const financials = useQuery(projectSummaryQuery(tenantId, projectForAccounting(project)))
+  const financials = useQuery(projectSummaryQuery(tenantId, project.estimateId))
   const start =
     project.destination === 'contract' ? project.contractStartsOn : project.plannedStartAt
   const end = project.destination === 'contract' ? project.contractEndsOn : project.plannedEndAt

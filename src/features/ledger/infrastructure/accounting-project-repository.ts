@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
+import { ledgerFromRow } from '@/shared/store/supabase-mappers'
 
 import {
   activeProjectEvents,
@@ -10,6 +11,10 @@ import {
   type ProjectFinancials,
   type ProjectIncome,
 } from '../domain/accounting-project'
+import {
+  loadUnallocatedProjectExpenses,
+  projectExpenseLedgerColumns,
+} from './project-expenses-repository'
 
 const id = z.string().uuid()
 const cents = z.number().int().safe()
@@ -40,7 +45,7 @@ const allocationSchema = z.object({
   work_cost_entry_id: id.nullable(),
   contract_cost_entry_id: id.nullable(),
 })
-const ledgerSchema = z.object({ id, concept: z.string(), entry_date: z.string() })
+const ledgerSchema = z.object({ id, concept: z.string(), entry_date: z.string() }).passthrough()
 
 async function readRows<T>(
   schema: z.ZodType<T>,
@@ -61,11 +66,44 @@ async function readRows<T>(
   return z.array(schema).parse(rows)
 }
 
+async function readTargetRows(
+  tenantId: string,
+  db: ReturnType<typeof createBrowserSupabaseClient>,
+  estimateId?: string,
+) {
+  const sources = [
+    { kind: 'work', table: 'work_orders' },
+    { kind: 'contract', table: 'service_contracts' },
+  ] as const
+  return Promise.all(
+    sources.map(async ({ kind, table }) => {
+      const query = db.from(table).select('id,origin_estimate_id,status').eq('tenant_id', tenantId)
+      const rows = await readRows(
+        targetSchema,
+        estimateId
+          ? query.eq('origin_estimate_id', estimateId)
+          : query.not('origin_estimate_id', 'is', null),
+      )
+      return { kind, rows }
+    }),
+  )
+}
+
+export async function loadAccountingProjectTargets(
+  tenantId: string,
+  estimateId: string,
+  db = createBrowserSupabaseClient(),
+): Promise<AccountingProject['targets']> {
+  id.parse(estimateId)
+  const groups = await readTargetRows(tenantId, db, estimateId)
+  return groups.flatMap(({ kind, rows }) => rows.map(({ id, status }) => ({ id, kind, status })))
+}
+
 export async function listAccountingProjects(
   tenantId: string,
   db = createBrowserSupabaseClient(),
 ): Promise<AccountingProject[]> {
-  const [estimates, works, contracts, clients] = await Promise.all([
+  const [estimates, targetGroups, clients] = await Promise.all([
     readRows(
       estimateSchema,
       db
@@ -74,30 +112,12 @@ export async function listAccountingProjects(
         .eq('tenant_id', tenantId)
         .eq('status', 'accepted'),
     ),
-    readRows(
-      targetSchema,
-      db
-        .from('work_orders')
-        .select('id,origin_estimate_id,status')
-        .eq('tenant_id', tenantId)
-        .not('origin_estimate_id', 'is', null),
-    ),
-    readRows(
-      targetSchema,
-      db
-        .from('service_contracts')
-        .select('id,origin_estimate_id,status')
-        .eq('tenant_id', tenantId)
-        .not('origin_estimate_id', 'is', null),
-    ),
+    readTargetRows(tenantId, db),
     readRows(clientSchema, db.from('clients').select('id,name').eq('tenant_id', tenantId)),
   ])
   const names = new Map(clients.map((client) => [client.id, client.name]))
   const targets = new Map<string, AccountingProject['targets']>()
-  for (const [kind, rows] of [
-    ['work', works],
-    ['contract', contracts],
-  ] as const) {
+  for (const { kind, rows } of targetGroups) {
     for (const row of rows) {
       if (!row.origin_estimate_id) continue
       const items = targets.get(row.origin_estimate_id) ?? []
@@ -119,12 +139,20 @@ export async function listAccountingProjects(
 /** Read only the selected project's records, under existing tenant RLS. */
 export async function loadProjectFinancials(
   tenantId: string,
-  project: AccountingProject,
+  project: Pick<AccountingProject, 'id' | 'targets'>,
   db = createBrowserSupabaseClient(),
 ): Promise<ProjectFinancials> {
   id.parse(project.id)
   const invoices = new Map<string, ProjectIncome>()
   const expenses: ProjectExpense[] = []
+  const ledgerExpenses = new Map<string, ProjectExpense>()
+  function addLedgerExpense(expense: ProjectExpense) {
+    const previous = ledgerExpenses.get(expense.id)
+    ledgerExpenses.set(expense.id, {
+      ...(previous?.source === 'Gasto del proyecto' ? previous : expense),
+      netCents: (previous?.netCents ?? 0) + expense.netCents,
+    })
+  }
   async function addInvoices(
     column: 'estimate_id' | 'work_extra_id' | 'contract_period_id',
     values: string[],
@@ -151,7 +179,20 @@ export async function loadProjectFinancials(
     }
   }
   const reviews = await Promise.all([
-    addInvoices('estimate_id', [project.id]),
+    Promise.all([
+      addInvoices('estimate_id', [project.id]),
+      loadUnallocatedProjectExpenses(tenantId, project.id, db).then((entries) => {
+        for (const { entry, netCents } of entries)
+          addLedgerExpense({
+            id: entry.id,
+            ledgerEntry: entry,
+            concept: entry.concept,
+            date: entry.date,
+            netCents,
+            source: 'Gasto del proyecto',
+          })
+      }),
+    ]),
     ...project.targets.map(async (target) => {
       const work = target.kind === 'work'
       const key = work ? 'work_order_id' : 'contract_id'
@@ -217,7 +258,7 @@ export async function loadProjectFinancials(
               ledgerSchema,
               db
                 .from('ledger_entries')
-                .select('id,concept,entry_date')
+                .select(projectExpenseLedgerColumns)
                 .eq('tenant_id', tenantId)
                 .in('id', [...new Set(batch.map((allocation) => allocation.ledger_entry_id))]),
             )
@@ -225,8 +266,9 @@ export async function loadProjectFinancials(
             for (const allocation of batch) {
               const entry = entries.get(allocation.ledger_entry_id)
               if (!entry) throw new Error('No se pudo consultar un gasto imputado del proyecto.')
-              expenses.push({
-                id: allocation.id,
+              addLedgerExpense({
+                id: allocation.ledger_entry_id,
+                ledgerEntry: ledgerFromRow(entry),
                 concept: entry.concept,
                 date: entry.entry_date,
                 netCents: allocation.net_cents,
@@ -245,7 +287,9 @@ export async function loadProjectFinancials(
     incomes: [...invoices.values()].sort(
       (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id),
     ),
-    expenses: expenses.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)),
+    expenses: [...expenses, ...ledgerExpenses.values()].sort(
+      (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id),
+    ),
     costsReviewed:
       project.targets.length > 0 && reviews.slice(1).every((reviewed) => reviewed === true),
     hasContracts: project.targets.some((target) => target.kind === 'contract'),

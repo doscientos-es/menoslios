@@ -242,6 +242,7 @@ export function ProjectBillingPanel({
   async function refresh() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
       queryClient.invalidateQueries({ queryKey: ['invoice-list', tenantId] }),
       queryClient.invalidateQueries({
         queryKey: ['invoice-collection-totals', tenantId],

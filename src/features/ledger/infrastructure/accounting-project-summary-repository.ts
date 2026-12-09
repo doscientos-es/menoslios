@@ -4,6 +4,7 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
 
 import { calculateProjectProfitability, type AccountingProject } from '../domain/accounting-project'
+import { loadUnallocatedProjectExpenses } from './project-expenses-repository'
 
 const cents = z.number().int().safe()
 const summarySchema = z.object({
@@ -23,7 +24,7 @@ const invoiceSchema = z.object({
 /** The list uses existing aggregate RPCs; full histories are loaded only on opening a project. */
 export async function loadProjectSummary(
   tenantId: string,
-  project: AccountingProject,
+  project: Pick<AccountingProject, 'id' | 'targets'>,
   db = createBrowserSupabaseClient(),
 ) {
   const summaries = await Promise.all(
@@ -41,6 +42,7 @@ export async function loadProjectSummary(
       return { ...summary, reviewed: !work || summary.costsReviewed === true }
     }),
   )
+  const directExpenses = await loadUnallocatedProjectExpenses(tenantId, project.id, db)
   const totals = summaries.reduce(
     (sum, item) => ({
       billedCents: sum.billedCents + item.billedNetCents,
@@ -49,7 +51,13 @@ export async function loadProjectSummary(
       costCount: sum.costCount + item.activeCostCount,
       invoiceCount: sum.invoiceCount + item.invoiceCount,
     }),
-    { billedCents: 0, collectedCents: 0, costCents: 0, costCount: 0, invoiceCount: 0 },
+    {
+      billedCents: 0,
+      collectedCents: 0,
+      costCents: directExpenses.reduce((sum, item) => sum + item.netCents, 0),
+      costCount: directExpenses.length,
+      invoiceCount: 0,
+    },
   )
   if (summaries.length !== 1) {
     const rows = await fetchAllPages<unknown>(

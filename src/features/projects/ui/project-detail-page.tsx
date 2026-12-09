@@ -3,11 +3,9 @@ import { ClipboardTextIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
-import { ContractProfitabilityPanel } from '@/features/contracts/ui/contract-profitability-panel'
 import { IncidentQuotePhotoPreview } from '@/features/incidents'
 import { listVisitPhotoReferences } from '@/features/visits/application/visit-photo-actions'
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
-import { WorkProfitabilityPanel } from '@/features/work-orders/ui/work-profitability-panel'
 import { estimateTotals } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import { useTenantData } from '@/shared/store/store'
@@ -83,7 +81,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
       />
     )
 
-  const { overview, estimate, client, reports, acceptedNetCents, visits } = query.data
+  const { overview, estimate, client, reports, visits } = query.data
   const confirmed = reports
     .filter((report) => report.status === 'confirmed')
     .sort((a, b) => (b.confirmedSequence ?? 0) - (a.confirmedSequence ?? 0))[0]
@@ -405,22 +403,6 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
           contractId={overview.contractId}
         />
         <ProjectExpensesPanel estimateId={estimate.id} />
-        {overview.workOrderId ? (
-          <WorkProfitabilityPanel
-            tenantId={tenant.id}
-            workOrderId={overview.workOrderId}
-            acceptedNetCents={acceptedNetCents}
-          />
-        ) : overview.contractId ? (
-          <ContractProfitabilityPanel tenantId={tenant.id} contractId={overview.contractId} />
-        ) : (
-          <Card>
-            <CardContent className="text-muted-foreground p-4 text-sm">
-              Importe aceptado sin IVA: {formatEuros(acceptedNetCents)}. La rentabilidad estará
-              disponible cuando se configure el trabajo o contrato.
-            </CardContent>
-          </Card>
-        )}
       </section>
     </div>
   )

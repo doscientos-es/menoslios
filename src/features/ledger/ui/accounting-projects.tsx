@@ -18,7 +18,7 @@ import { ProjectFinancialSummary } from './project-financial-summary'
 import { ProjectLoadError } from './project-load-error'
 
 function ProjectCard({ tenantId, project }: { tenantId: string; project: AccountingProject }) {
-  const query = useQuery(projectSummaryQuery(tenantId, project))
+  const query = useQuery(projectSummaryQuery(tenantId, project.id))
   return (
     <Card>
       <CardContent className="space-y-4 p-4 sm:p-5">

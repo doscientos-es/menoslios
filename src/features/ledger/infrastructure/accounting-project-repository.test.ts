@@ -193,6 +193,44 @@ describe('accounting project reads', () => {
     ).toBe(true)
   })
 
+  it('shows one ledger line for a direct expense with several partial allocations', async () => {
+    const entryId = uuid(50)
+    const allocation = {
+      tenant_id: tenant,
+      ledger_entry_id: entryId,
+      reversal_of: null,
+      work_cost_entry_id: null,
+      contract_cost_entry_id: null,
+      net_cents: 2_500,
+    }
+    const { db } = fixtureDb({
+      ledger_entries: [
+        {
+          id: entryId,
+          tenant_id: tenant,
+          estimate_id: project.id,
+          kind: 'expense',
+          concept: 'Pintura',
+          entry_date: '2026-12-01',
+          amount_cents: 12_100,
+          vat_rate: 21,
+        },
+      ],
+      ledger_expense_allocations: [
+        { ...allocation, id: uuid(31), work_order_id: uuid(3) },
+        { ...allocation, id: uuid(32), contract_id: uuid(4) },
+        { ...allocation, id: uuid(33), work_order_id: uuid(99) },
+      ],
+    })
+    const result = await loadProjectFinancials(tenant, project, db)
+    expect(result.expenses).toHaveLength(1)
+    expect(result.expenses[0]).toMatchObject({
+      id: entryId,
+      netCents: 7_500,
+      ledgerEntry: { amountCents: 12_100 },
+    })
+  })
+
   it('propagates denied reads instead of presenting zero income or costs', async () => {
     const { db } = fixtureDb({}, { denied: true })
     await expect(listAccountingProjects(tenant, db)).rejects.toThrow('permission denied')

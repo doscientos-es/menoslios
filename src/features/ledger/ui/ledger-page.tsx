@@ -64,6 +64,7 @@ import {
   uploadLedgerAttachment,
   type PendingLedgerAttachment,
 } from '../application/ledger-attachment-actions'
+import { saveLedgerEntry } from '../application/ledger-entry-actions'
 import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
 import { listLedgerEntries } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
@@ -363,12 +364,7 @@ function LedgerContent({
       estimateId: null,
       milestoneId: null,
     }
-    updateTenantData((data) => ({ ...data, ledger: [entry, ...data.ledger] }))
-    const save = synchronizeStoreSaves()
-    void save.then(
-      () => queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
-      () => undefined,
-    )
+    const save = saveLedgerEntry(entry, queryClient)
     const pending = receipt && isAdmin ? { id: newId(), file: receipt } : null
     const receive =
       form.kind === 'expense' && procurement && isAdmin && addMaterialsToStock
@@ -497,6 +493,18 @@ function LedgerContent({
           if (stockComplete || !stockStarted)
             toast.error('El gasto se guardó, pero no se adjuntó el justificante')
         }
+      } finally {
+        setAdding(false)
+      }
+    } else {
+      setAdding(true)
+      try {
+        await save
+      } catch (error) {
+        toast.error('No se pudo guardar el apunte', {
+          description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
+        })
+        return
       } finally {
         setAdding(false)
       }
@@ -791,7 +799,11 @@ function LedgerContent({
             ],
           }))
           void synchronizeStoreSaves().then(
-            () => queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+            () =>
+              Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+                queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenant.id] }),
+              ]),
             () => undefined,
           )
         }}
@@ -1275,7 +1287,11 @@ function LedgerContent({
           const id = toDelete.id
           updateTenantData((d) => ({ ...d, ledger: d.ledger.filter((l) => l.id !== id) }))
           void synchronizeStoreSaves().then(
-            () => queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+            () =>
+              Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+                queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenant.id] }),
+              ]),
             () => undefined,
           )
           setToDelete(null)

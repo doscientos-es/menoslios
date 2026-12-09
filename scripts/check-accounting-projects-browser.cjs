@@ -10,6 +10,8 @@ const tenant = uuid(1)
 const client = uuid(2)
 const project = uuid(3)
 const work = uuid(4)
+const contractEstimate = uuid(50)
+const contract = uuid(51)
 const user = {
   id: uuid(5),
   email: 'admin@example.test',
@@ -35,8 +37,48 @@ const tables = {
   estimates: [
     estimate(project, 'Proyecto principal con un nombre largo para comprobar el diseño en móvil'),
     estimate(uuid(30), 'Proyecto finalizado'),
+    {
+      ...estimate(contractEstimate, 'Contrato de prueba'),
+      conversion_destination: 'contract',
+      estimate_lines: [{ id: uuid(52), kind: 'labor', quantity: 1, unit_price_cents: 30_000 }],
+    },
     ...Array.from({ length: 11 }, (_, i) => estimate(uuid(100 + i), `Sin iniciar ${i}`)),
     { ...estimate(uuid(200), 'Presupuesto enviado'), status: 'sent' },
+  ],
+  accepted_project_overview: [
+    {
+      estimate_id: project,
+      tenant_id: tenant,
+      client_id: client,
+      client_name: 'Cliente ficticio',
+      estimate_number: 'P-003',
+      title: 'Proyecto principal',
+      accepted_at: '2026-12-01',
+      conversion_destination: 'work',
+      destination: 'work',
+      work_order_id: work,
+      project_status: 'in_progress',
+      work_status: 'in_progress',
+      target_id: work,
+    },
+    {
+      estimate_id: contractEstimate,
+      tenant_id: tenant,
+      client_id: client,
+      client_name: 'Cliente ficticio',
+      estimate_number: 'P-050',
+      title: 'Contrato de prueba',
+      accepted_at: '2026-12-01',
+      conversion_destination: 'contract',
+      destination: 'contract',
+      project_status: 'in_progress',
+      contract_id: contract,
+      contract_status: 'active',
+      target_id: contract,
+    },
+  ],
+  service_contracts: [
+    { id: contract, tenant_id: tenant, origin_estimate_id: contractEstimate, status: 'active' },
   ],
   work_orders: [
     { id: work, tenant_id: tenant, origin_estimate_id: project, status: 'in_progress' },
@@ -85,6 +127,7 @@ const tables = {
       id: uuid(13),
       tenant_id: tenant,
       kind: 'expense',
+      estimate_id: project,
       concept: 'Desplazamiento imputado',
       entry_date: '2026-12-02',
       amount_cents: 12100,
@@ -130,9 +173,19 @@ async function main() {
             'access-control-allow-origin': '*',
             'access-control-allow-methods': 'GET, POST, OPTIONS',
             'access-control-allow-headers': '*',
+            'content-range': '0-0/1',
           },
         })
       if (request.method() === 'OPTIONS') return json(null)
+      if (name === 'ledger_entries' && request.method() === 'POST') {
+        const payload = request.postDataJSON()
+        for (const row of Array.isArray(payload) ? payload : [payload]) {
+          const index = tables.ledger_entries.findIndex((entry) => entry.id === row.id)
+          if (index < 0) tables.ledger_entries.push(row)
+          else tables.ledger_entries[index] = row
+        }
+        return json(null, 201)
+      }
       if (name === 'my_company_memberships')
         return json([{ tenant_id: tenant, company_name: 'Empresa ficticia', role }])
       if (name === 'company_onboarding_status') return json(null)
@@ -147,6 +200,14 @@ async function main() {
           billedNetCents: 100000,
           collectedGrossCents: 60500,
           invoiceCount: 1,
+        })
+      if (name === 'contract_profitability_summary')
+        return json({
+          actualCostCents: 0,
+          activeCostCount: 0,
+          billedNetCents: 0,
+          collectedGrossCents: 0,
+          invoiceCount: 0,
         })
       if (url.pathname.includes('/rest/v1/') && !url.pathname.includes('/rpc/'))
         requests.push({ name, tenant: url.searchParams.get('tenant_id') })
@@ -217,6 +278,7 @@ async function main() {
     await page.waitForURL((url) => url.searchParams.get('project') === project)
     await visible('Material instalado').waitFor()
     await visible('Desplazamiento imputado').waitFor()
+    assert.equal(await page.getByText('Desplazamiento imputado', { exact: true }).count(), 1)
     await page.getByRole('link', { name: 'F-TEST · Factura del proyecto' }).waitFor()
     for (const width of [320, 375, 1440]) {
       await page.setViewportSize({ width, height: 900 })
@@ -247,6 +309,33 @@ async function main() {
     failProjects = false
     await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
     await visible('Proyecto no disponible').waitFor()
+    await page.goto(`${origin}/proyectos/${project}`)
+    await page.getByRole('button', { name: 'Añadir gasto' }).click()
+    await page.getByRole('textbox', { name: 'Base imponible sin IVA (€)' }).fill('2000')
+    await page.getByRole('textbox', { name: 'Concepto' }).fill('Gasto nuevo desde proyecto')
+    await page.getByRole('spinbutton', { name: 'IVA %' }).fill('21')
+    await page.getByRole('button', { name: 'Guardar gasto' }).click()
+    await visible('Gasto nuevo desde proyecto').waitFor()
+    const updatedCosts = /^2[.\s]?500,00\s*€$/
+    const updatedMargin = /^-1[.\s]?500,00\s*€/
+    await page.getByText(updatedCosts).first().waitFor()
+    await page.getByText(updatedMargin).first().waitFor()
+    const saved = tables.ledger_entries.filter(
+      (row) => row.concept === 'Gasto nuevo desde proyecto',
+    )
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].estimate_id, project)
+    assert.equal(saved[0].amount_cents, 242000)
+    assert.equal(saved[0].vat_breakdown[0].baseCents, 200000)
+    await page.goto(`${origin}/proyectos/`)
+    await page.getByText(updatedCosts).first().waitFor()
+    await page.getByText(updatedMargin).first().waitFor()
+    await page.getByRole('link', { name: /Contrato de prueba/ }).waitFor()
+    await visible('300,00 €').waitFor()
+    await page.goto(`${origin}/contabilidad?tab=proyectos&project=${project}`)
+    await visible('Gasto nuevo desde proyecto').waitFor()
+    await page.getByText(updatedCosts).first().waitFor()
+    await page.getByText(updatedMargin).first().waitFor()
     role = 'user'
     const before = requests.length
     await page.reload()

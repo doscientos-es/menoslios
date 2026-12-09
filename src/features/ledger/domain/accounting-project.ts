@@ -1,3 +1,5 @@
+import type { LedgerEntry } from '@/shared/domain/types'
+
 export type ProjectTarget = {
   id: string
   kind: 'work' | 'contract'
@@ -27,7 +29,8 @@ export type ProjectExpense = {
   concept: string
   date: string
   netCents: number
-  source: 'Coste registrado' | 'Gasto imputado'
+  source: 'Coste registrado' | 'Gasto imputado' | 'Gasto del proyecto'
+  ledgerEntry?: LedgerEntry
 }
 
 export type ProjectFinancials = {
