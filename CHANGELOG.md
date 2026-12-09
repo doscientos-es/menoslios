@@ -2,6 +2,18 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-09 — v0.0.112
+
+### Nuevas funciones
+
+- Corrige la confirmación de partes y el avance de proyectos
+- Unifica gastos y rentabilidad de proyectos con Contabilidad
+- Permite elegir método al registrar cobro de proyecto
+- Añade envío rápido de facturas desde proyecto
+- Calcula el IVA sobre la base del gasto
+- Evita errores al cargar detalles de facturas
+- Añade facturas y gastos a la ficha de proyectos
+
 ## 2026-12-08 — v0.0.111
 
 ### Nuevas funciones
@@ -12,6 +24,7 @@
 
 ### Nuevas funciones
 
+- Add projects to operations
 - Emitir facturas de aceptación automáticamente
 
 ### Correcciones

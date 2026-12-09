@@ -1,6 +1,76 @@
 {
   "releases": [
     {
+      "version": "0.0.112",
+      "date": "2026-12-09",
+      "title": "v0.0.112",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Corrige la confirmación de partes y el avance de proyectos",
+            "Unifica gastos y rentabilidad de proyectos con Contabilidad",
+            "Permite elegir método al registrar cobro de proyecto",
+            "Añade envío rápido de facturas desde proyecto",
+            "Calcula el IVA sobre la base del gasto",
+            "Evita errores al cargar detalles de facturas",
+            "Añade facturas y gastos a la ficha de proyectos"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "03b8e6695d1d8a833fc189798107e80ff6c8be05",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Corrige la confirmación de partes y el avance de proyectos"
+        },
+        {
+          "sha": "17eef204c5ee888d3e687b5cdfc5b27e3baf0160",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Unifica gastos y rentabilidad de proyectos con Contabilidad"
+        },
+        {
+          "sha": "53b28afa1320803a250c8f51c97c209ad13d8056",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite elegir método al registrar cobro de proyecto"
+        },
+        {
+          "sha": "434159c519a26391429391aad37d7a04046d2213",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Añade envío rápido de facturas desde proyecto"
+        },
+        {
+          "sha": "451d49853ee9bc4c77421b4b90fc0f1c16b55451",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Calcula el IVA sobre la base del gasto"
+        },
+        {
+          "sha": "c48643573dd4450363c6e1ab5395b9b7ee0a719c",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Evita errores al cargar detalles de facturas"
+        },
+        {
+          "sha": "3deacd36f8dea141520c9f903cbb31018da4082f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Añade facturas y gastos a la ficha de proyectos"
+        }
+      ]
+    },
+    {
       "version": "0.0.111",
       "date": "2026-12-08",
       "title": "v0.0.111",
@@ -30,6 +100,7 @@
         {
           "title": "Nuevas funciones",
           "items": [
+            "Add projects to operations",
             "Emitir facturas de aceptación automáticamente"
           ]
         },
@@ -47,6 +118,13 @@
           "scope": "storage",
           "breaking": false,
           "description": "Actualiza Files a 0.2.0 sin romper reintentos (#179)"
+        },
+        {
+          "sha": "08f5d288bf9d27b129ca523cbdfb31493a553588",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Add projects to operations"
         },
         {
           "sha": "e3858a9308383d5ae874aa655613102ade3dbc9a",
