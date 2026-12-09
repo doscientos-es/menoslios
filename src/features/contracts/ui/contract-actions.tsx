@@ -15,10 +15,22 @@ import type { ServiceContract } from '../application/contract-actions'
 import { signedContractDocumentUrl } from '../application/contract-signature-actions'
 import { ContractSignatureDialog } from './contract-signature-dialog'
 
-export function ContractActions({ contract }: { contract: ServiceContract }) {
+export function ContractActions({
+  contract,
+  signatureOpen: signatureOpenProp,
+  onSignatureOpenChange,
+}: {
+  contract: ServiceContract
+  signatureOpen?: boolean
+  onSignatureOpenChange?: (open: boolean) => void
+}) {
   const session = useSession()
   const navigate = useNavigate()
-  const [signatureOpen, setSignatureOpen] = useState(false)
+  const [signatureOpenInternal, setSignatureOpenInternal] = useState(false)
+  // Controlled when the detail page owns the dialog (so its header button can open it),
+  // uncontrolled when rendered standalone (e.g. from the contracts list).
+  const signatureOpen = signatureOpenProp ?? signatureOpenInternal
+  const setSignatureOpen = onSignatureOpenChange ?? setSignatureOpenInternal
   const [opening, setOpening] = useState(false)
   const admin = session?.tenantId === contract.tenant_id && can(session?.role, 'contracts:write')
 

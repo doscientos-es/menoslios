@@ -89,7 +89,7 @@ export function ContractDocument({
           <Button variant="outline" onPress={() => print()}>
             Imprimir o guardar contrato en PDF
           </Button>
-          <details>
+          <details open>
             <summary className="cursor-pointer text-sm font-medium">
               Vista previa del contrato
             </summary>
