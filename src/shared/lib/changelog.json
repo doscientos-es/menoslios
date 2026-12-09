@@ -28,6 +28,12 @@
       "title": "v0.0.110",
       "sections": [
         {
+          "title": "Nuevas funciones",
+          "items": [
+            "Emitir facturas de aceptación automáticamente"
+          ]
+        },
+        {
           "title": "Correcciones",
           "items": [
             "Actualiza Files a 0.2.0 sin romper reintentos (#179)"
@@ -41,6 +47,13 @@
           "scope": "storage",
           "breaking": false,
           "description": "Actualiza Files a 0.2.0 sin romper reintentos (#179)"
+        },
+        {
+          "sha": "e3858a9308383d5ae874aa655613102ade3dbc9a",
+          "type": "feat",
+          "scope": "invoices",
+          "breaking": false,
+          "description": "Emitir facturas de aceptación automáticamente"
         }
       ]
     },

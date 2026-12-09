@@ -10,6 +10,10 @@
 
 ## 2026-12-08 — v0.0.110
 
+### Nuevas funciones
+
+- Emitir facturas de aceptación automáticamente
+
 ### Correcciones
 
 - Actualiza Files a 0.2.0 sin romper reintentos (#179)
