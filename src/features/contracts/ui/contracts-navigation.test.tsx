@@ -241,7 +241,7 @@ describe('contracts navigation', () => {
     expect(state.navigate).toHaveBeenCalledWith({ to: '/contratos', search: {} })
   })
 
-  it('shows only active/inactive labels for every persisted lifecycle state', () => {
+  it('shows the real lifecycle label for every persisted state', () => {
     state.statuses = ['draft', 'active', 'paused', 'expired', 'canceled']
     const html = renderToStaticMarkup(<ContractsPage />)
     const mobile =
@@ -249,12 +249,11 @@ describe('contracts navigation', () => {
     const desktop =
       html.match(/<table aria-label="Contratos de servicio">[\s\S]*?<\/table>/)?.[0] ?? ''
     for (const projection of [mobile, desktop]) {
-      expect(projection.match(/>Activo</g)).toHaveLength(1)
-      expect(projection.match(/>Inactivo</g)).toHaveLength(4)
+      for (const label of ['Borrador', 'Activo', 'Pausado', 'Caducado', 'Cancelado']) {
+        expect(projection.match(new RegExp(`>${label}<`, 'g'))).toHaveLength(1)
+      }
     }
-    for (const label of ['Borrador', 'Pausado', 'Vencido', 'Cancelado']) {
-      expect(html).not.toContain(label)
-    }
+    expect(html).not.toContain('>Inactivo<')
   })
 
   it('lists contracts in a table with signature status and an action menu per row', () => {

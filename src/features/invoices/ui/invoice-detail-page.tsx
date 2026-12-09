@@ -14,6 +14,7 @@ import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { printDocument } from '@/shared/lib/print-document'
@@ -39,11 +40,11 @@ import { InvoiceReminderDialog } from './invoice-reminder-dialog'
 
 const statusConfig: Record<
   InvoiceStatus,
-  { label: string; variant: 'neutral' | 'info' | 'success' }
+  { label: string; variant: ReturnType<typeof statusVariant> }
 > = {
-  issued: { label: 'Emitida', variant: 'neutral' },
-  sent: { label: 'Enviada', variant: 'info' },
-  paid: { label: 'Cobrada', variant: 'success' },
+  issued: { label: 'Emitida', variant: statusVariant('issued') },
+  sent: { label: 'Enviada', variant: statusVariant('sent') },
+  paid: { label: 'Cobrada', variant: statusVariant('paid') },
 }
 
 export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {

@@ -13,6 +13,7 @@ import { Link } from '@tanstack/react-router'
 import { billingCatalogQuery, billingPreviewQuery, planLabel } from '@/features/billing'
 import { ModuleSubscriptions } from '@/features/product-modules'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 
 import { manualCompanyQuery } from '../application/manual-company'
 import type { PlatformCompany } from '../application/superadmin-queries'
@@ -96,9 +97,9 @@ export function CompanyDetail({
               <WarningCircle aria-hidden="true" /> Ver incidencias
             </Link>
             {manual.data?.mode === 'external' ? (
-              <Badge variant="outline">Facturación externa</Badge>
+              <Badge variant={statusVariant('empty')}>Facturación externa</Badge>
             ) : company.is_complimentary ? (
-              <Badge variant="outline">
+              <Badge variant={statusVariant('empty')}>
                 {manual.data?.mode === 'test' ? 'Prueba' : 'Cortesía'}
               </Badge>
             ) : (

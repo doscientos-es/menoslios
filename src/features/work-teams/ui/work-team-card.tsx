@@ -2,6 +2,8 @@ import { Badge, IconButton } from '@doscientos/ui'
 import { ArrowRightIcon, PencilSimpleIcon, UsersThreeIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 
+import { statusVariant } from '@/shared/domain/status'
+
 import type { WorkTeam } from '../domain/work-team'
 import type { TeamPerson } from './work-team-form'
 
@@ -34,7 +36,15 @@ export function WorkTeamCard({
               <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
             </Link>
           </h3>
-          <Badge variant={team.archived ? 'neutral' : members.length ? 'success' : 'outline'}>
+          <Badge
+            variant={
+              team.archived
+                ? statusVariant('archived')
+                : members.length
+                  ? statusVariant('active')
+                  : statusVariant('empty')
+            }
+          >
             {team.archived ? 'Archivado' : members.length ? 'Activo' : 'Sin integrantes'}
           </Badge>
         </div>

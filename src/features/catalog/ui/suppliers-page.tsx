@@ -25,6 +25,7 @@ import { useState } from 'react'
 
 import { isValidContactPhone } from '@/shared/domain/contact-validation'
 import { formLimits } from '@/shared/domain/form-limits'
+import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
@@ -77,11 +78,11 @@ function SupplierPhone({ phone }: { phone: string }) {
 
 function SupplierStatus({ email }: { email: string }) {
   const status = isSupplierEmail(email.trim())
-    ? 'Correo válido'
+    ? { label: 'Correo válido', variant: statusVariant('empty') }
     : email.trim()
-      ? 'Correo por revisar'
-      : 'Sin correo'
-  return <Badge variant="neutral">{status}</Badge>
+      ? { label: 'Correo por revisar', variant: statusVariant('needsReview') }
+      : { label: 'Sin correo', variant: statusVariant('empty') }
+  return <Badge variant={status.variant}>{status.label}</Badge>
 }
 
 export function SuppliersPage() {

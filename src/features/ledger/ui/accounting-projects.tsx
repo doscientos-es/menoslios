@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
+import { statusVariant } from '@/shared/domain/status'
 import { SelectField } from '@/shared/ui/form'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
@@ -36,7 +37,15 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Account
                 {project.number} · {project.clientName}
               </p>
             </div>
-            <Badge variant="secondary">
+            <Badge
+              variant={
+                project.targets.length === 0
+                  ? statusVariant('pending')
+                  : projectIsActive(project)
+                    ? statusVariant('inProgress')
+                    : statusVariant('archived')
+              }
+            >
               {project.targets.length === 0
                 ? 'Pendiente de iniciar'
                 : projectIsActive(project)

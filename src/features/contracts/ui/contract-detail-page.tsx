@@ -4,6 +4,7 @@ import { Link, useNavigate, useRouterState, useSearch } from '@tanstack/react-ro
 import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
+import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
@@ -253,7 +254,9 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
         actions={
           <>
             <ContractStatusBadge status={contract.status} />
-            <Badge variant={contract.signed_at ? 'success' : 'neutral'}>
+            <Badge
+              variant={contract.signed_at ? statusVariant('accepted') : statusVariant('pending')}
+            >
               {contract.signed_at ? 'Firmado' : 'Pendiente de firma'}
             </Badge>
             {canSign ? (
