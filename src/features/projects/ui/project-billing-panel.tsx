@@ -1,7 +1,7 @@
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { createContractPeriodInvoiceDraft } from '@/features/contracts/application/contract-billing-actions'
@@ -13,13 +13,23 @@ import {
 import {
   createMilestoneInvoiceDraft,
   createWorkExtraInvoiceDraft,
+  issueInvoiceDraft,
   invoiceDraftsQueryKey,
+  updateInvoiceDraft,
 } from '@/features/invoices/application/invoice-draft-actions'
+import { createInvoicePublicLink } from '@/features/invoices/application/invoice-public-link-actions'
+import {
+  createInvoicePublicLinkAttempt,
+  invoicePublicLinkUrl,
+} from '@/features/invoices/domain/invoice-public-link'
 import { estimateTotals, milestoneAmounts } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import type { Estimate, Invoice } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
+import { sendDocument } from '@/shared/lib/send-document'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import { openWhatsapp, whatsappLink } from '@/shared/lib/whatsapp'
+import { currentTenantData, refreshStore, useTenantData } from '@/shared/store/store'
 import { invoiceFromRow } from '@/shared/store/supabase-mappers'
 import { SelectField, TextField } from '@/shared/ui/form'
 
@@ -190,12 +200,19 @@ export function ProjectBillingPanel({
   contractId: string | null
 }) {
   const session = useSession()
+  const { tenant, clients } = useTenantData()
   const queryClient = useQueryClient()
   const [busyMilestone, setBusyMilestone] = useState<string | null>(null)
   const [busyInvoice, setBusyInvoice] = useState<string | null>(null)
   const [busyOrigin, setBusyOrigin] = useState<string | null>(null)
+  const [busyDraft, setBusyDraft] = useState<string | null>(null)
+  const [draftDueDates, setDraftDueDates] = useState<Record<string, string>>({})
   const [paymentDate, setPaymentDate] = useState(todayInMadrid())
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer')
+  const issueOperationIds = useRef(new Map<string, string>())
+  const client = clients.find((candidate) => candidate.id === estimate.clientId)
+  const clientEmail = client?.email ?? ''
+  const clientPhone = client?.phone ?? ''
   const queryKey = ['project-billing', tenantId, estimate.id] as const
   const query = useQuery({
     queryKey,
@@ -279,6 +296,81 @@ export function ProjectBillingPanel({
       })
     } finally {
       setBusyOrigin(null)
+    }
+  }
+
+  async function issueAndDeliver(draft: DraftRow, channel: 'email' | 'whatsapp') {
+    const dueDate = draftDueDates[draft.id] ?? draft.due_date ?? ''
+    if (!canWrite || busyDraft || !dueDate) return
+    if (channel === 'email' && !clientEmail) {
+      toast.error('El cliente no tiene email', {
+        description: 'Añade una dirección en su ficha y vuelve a intentarlo.',
+      })
+      return
+    }
+    if (channel === 'whatsapp' && !clientPhone) {
+      toast.error('El cliente no tiene teléfono', {
+        description: 'Añade un teléfono en su ficha y vuelve a intentarlo.',
+      })
+      return
+    }
+
+    const whatsappWindow = channel === 'whatsapp' ? window.open('about:blank', '_blank') : null
+    if (whatsappWindow) whatsappWindow.opener = null
+    const operationId = issueOperationIds.current.get(draft.id) ?? crypto.randomUUID()
+    issueOperationIds.current.set(draft.id, operationId)
+    setBusyDraft(draft.id)
+    let issued = false
+    try {
+      const revision =
+        dueDate === draft.due_date
+          ? draft.revision
+          : await updateInvoiceDraft({
+              source: draft.source,
+              tenantId,
+              draftId: draft.id,
+              revision: draft.revision,
+              concept: draft.concept,
+              dueDate,
+            })
+      const invoiceId = await issueInvoiceDraft({
+        source: draft.source,
+        tenantId,
+        draftId: draft.id,
+        revision,
+        operationId,
+        templateId: tenant.documentLibrary?.defaultInvoiceId ?? null,
+      })
+      issued = true
+      await Promise.all([refreshStore(), refresh()])
+
+      if (channel === 'email') {
+        await sendDocument('invoice', invoiceId)
+        await refreshStore()
+      } else {
+        const attempt = createInvoicePublicLinkAttempt()
+        await createInvoicePublicLink(tenantId, invoiceId, attempt)
+        const invoice = currentTenantData()?.invoices.find((item) => item.id === invoiceId)
+        const url = invoicePublicLinkUrl(window.location.origin, attempt.token)
+        const message = `Hola ${client?.name ?? ''}, te comparto la factura${
+          invoice ? ` ${invoice.number}` : ''
+        } por ${formatEuros(draft.total_cents)}: ${url}`
+        const whatsappUrl = whatsappLink(clientPhone, message)
+        if (whatsappWindow) whatsappWindow.location.replace(whatsappUrl)
+        else openWhatsapp(clientPhone, message)
+      }
+      issueOperationIds.current.delete(draft.id)
+    } catch (error) {
+      whatsappWindow?.close()
+      await Promise.all([refreshStore(), refresh()]).catch(() => undefined)
+      toast.error(
+        issued ? 'La factura se emitió, pero no se pudo enviar' : 'No se pudo emitir la factura',
+        {
+          description: error instanceof Error ? error.message : 'Recarga e inténtalo de nuevo.',
+        },
+      )
+    } finally {
+      setBusyDraft(null)
     }
   }
 
@@ -408,20 +500,74 @@ export function ProjectBillingPanel({
               </div>
               {data.drafts.length ? (
                 <ul className="divide-border divide-y rounded-lg border">
-                  {data.drafts.map((draft) => (
-                    <li
-                      key={draft.id}
-                      className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-medium">{draft.concept}</p>
-                        <p className="text-muted-foreground">Vence {dateLabel(draft.due_date)}</p>
-                      </div>
-                      <span className="font-medium tabular-nums">
-                        {formatEuros(Number(draft.total_cents))}
-                      </span>
-                    </li>
-                  ))}
+                  {data.drafts.map((draft) => {
+                    const dueDate = draftDueDates[draft.id] ?? draft.due_date ?? ''
+                    const disabled = busyDraft !== null || !canWrite || !dueDate
+                    return (
+                      <li key={draft.id} className="space-y-3 p-3 text-sm">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-medium">{draft.concept}</p>
+                            <p className="text-muted-foreground">
+                              Borrador · sin número de factura
+                            </p>
+                          </div>
+                          <span className="font-medium tabular-nums">
+                            {formatEuros(Number(draft.total_cents))}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-end gap-2">
+                          <label className="grid gap-1 text-xs">
+                            Vencimiento
+                            <input
+                              type="date"
+                              min={todayInMadrid()}
+                              value={dueDate}
+                              disabled={busyDraft !== null}
+                              onChange={(event) =>
+                                setDraftDueDates((previous) => ({
+                                  ...previous,
+                                  [draft.id]: event.target.value,
+                                }))
+                              }
+                              className="border-input bg-background min-h-9 rounded-md border px-2 text-sm"
+                            />
+                          </label>
+                          <Button
+                            size="sm"
+                            isDisabled={disabled || !clientEmail}
+                            onPress={() => void issueAndDeliver(draft, 'email')}
+                          >
+                            {busyDraft === draft.id ? 'Emitiendo…' : 'Emitir y enviar por email'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            isDisabled={disabled || !clientPhone}
+                            onPress={() => void issueAndDeliver(draft, 'whatsapp')}
+                          >
+                            {busyDraft === draft.id ? 'Emitiendo…' : 'Emitir y abrir WhatsApp'}
+                          </Button>
+                        </div>
+                        {!dueDate ? (
+                          <p className="text-muted-foreground text-xs">
+                            Elige un vencimiento para poder emitir y enviar el borrador.
+                          </p>
+                        ) : null}
+                        {!clientEmail || !clientPhone ? (
+                          <p className="text-muted-foreground text-xs">
+                            {[
+                              !clientEmail ? 'Falta el email del cliente' : '',
+                              !clientPhone ? 'falta su teléfono para WhatsApp' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' y ')}
+                            .
+                          </p>
+                        ) : null}
+                      </li>
+                    )
+                  })}
                 </ul>
               ) : (
                 <p className="text-muted-foreground text-sm">No hay borradores de factura.</p>
