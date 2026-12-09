@@ -1,5 +1,7 @@
 import { Badge } from '@doscientos/ui'
 
+import { statusVariant } from '@/shared/domain/status'
+
 import type { WorkOrderStatus } from '../application/work-order-actions'
 
 export const workStatusLabels: Record<WorkOrderStatus, string> = {
@@ -11,11 +13,11 @@ export const workStatusLabels: Record<WorkOrderStatus, string> = {
 }
 
 const variants = {
-  ready: 'neutral',
-  scheduled: 'info',
-  in_progress: 'info',
-  completed: 'success',
-  canceled: 'danger',
+  ready: statusVariant('pending'),
+  scheduled: statusVariant('scheduled'),
+  in_progress: statusVariant('inProgress'),
+  completed: statusVariant('completed'),
+  canceled: statusVariant('canceled'),
 } as const
 
 export function WorkStatusBadge({ status }: { status: WorkOrderStatus }) {

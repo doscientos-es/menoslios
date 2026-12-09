@@ -8,6 +8,7 @@ import { listVisitPhotoReferences } from '@/features/visits/application/visit-ph
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
 import { estimateTotals } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant as statusVariantOf } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { EmptyPanel, PageLoading, PageNotFound } from '@/shared/ui/page-states'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
@@ -26,10 +27,10 @@ function dateLabel(value: string | null | undefined) {
 }
 
 function statusVariant(status: string) {
-  if (status === 'completed') return 'success'
-  if (status === 'canceled') return 'danger'
-  if (status === 'in_progress' || status === 'planned') return 'info'
-  return 'neutral'
+  if (status === 'completed') return statusVariantOf('completed')
+  if (status === 'canceled') return statusVariantOf('canceled')
+  if (status === 'in_progress' || status === 'planned') return statusVariantOf('inProgress')
+  return statusVariantOf('pending')
 }
 
 function ReportVisitPhotos({ tenantId, visitId }: { tenantId: string; visitId: string }) {
@@ -336,7 +337,13 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                         <h3 className="font-medium">Parte del {dateLabel(report.reportDate)}</h3>
                         <p className="text-muted-foreground text-sm">Registrado por {person}</p>
                       </div>
-                      <Badge variant={report.status === 'confirmed' ? 'success' : 'neutral'}>
+                      <Badge
+                        variant={
+                          report.status === 'confirmed'
+                            ? statusVariantOf('completed')
+                            : statusVariantOf('draft')
+                        }
+                      >
                         {report.status === 'confirmed' ? 'Confirmado' : 'Borrador'}
                       </Badge>
                     </div>

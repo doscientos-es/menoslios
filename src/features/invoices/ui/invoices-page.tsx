@@ -24,6 +24,7 @@ import { can, useSession } from '@/features/auth'
 import { downloadTextFile } from '@/shared/domain/csv'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { sendDocument } from '@/shared/lib/send-document'
@@ -70,11 +71,11 @@ const invoiceTabLabels: Record<InvoiceTab, string> = {
 
 const statusConfig: Record<
   InvoiceStatus,
-  { label: string; variant: 'neutral' | 'info' | 'success' }
+  { label: string; variant: ReturnType<typeof statusVariant> }
 > = {
-  issued: { label: 'Emitida', variant: 'neutral' },
-  sent: { label: 'Enviada', variant: 'info' },
-  paid: { label: 'Cobrada', variant: 'success' },
+  issued: { label: 'Emitida', variant: statusVariant('issued') },
+  sent: { label: 'Enviada', variant: statusVariant('sent') },
+  paid: { label: 'Cobrada', variant: statusVariant('paid') },
 }
 
 const invoiceColumns = [

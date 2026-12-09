@@ -16,6 +16,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
+import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
@@ -224,7 +225,9 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
         </div>
         <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
           <ContractStatusBadge status={contract.status} />
-          <Badge variant={contract.signed_at ? 'success' : 'neutral'}>
+          <Badge
+            variant={contract.signed_at ? statusVariant('accepted') : statusVariant('pending')}
+          >
             {contract.signed_at ? 'Firmado' : 'Pendiente de firma'}
           </Badge>
           <ContractActions contract={contract} />

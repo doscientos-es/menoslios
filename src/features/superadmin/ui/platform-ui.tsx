@@ -20,6 +20,8 @@ import {
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, type ReactNode } from 'react'
 
+import { statusVariant } from '@/shared/domain/status'
+
 import {
   platformMaxPage,
   platformPageSize,
@@ -132,10 +134,10 @@ export const invoiceStatusLabel = (status: string | null | undefined, number?: s
   invoiceStatuses.get(status ?? '') ?? (number ? 'Factura numerada' : 'Sin solicitud de factura')
 
 const companyStatuses = {
-  trialing: { label: 'Sin plan activo', variant: 'info' },
-  active: { label: 'Activa', variant: 'success' },
-  past_due: { label: 'Pago pendiente', variant: 'warning' },
-  canceled: { label: 'Cancelada', variant: 'neutral' },
+  trialing: { label: 'Sin plan activo', variant: statusVariant('sent') },
+  active: { label: 'Activa', variant: statusVariant('active') },
+  past_due: { label: 'Pago pendiente', variant: statusVariant('awaitingAction') },
+  canceled: { label: 'Cancelada', variant: statusVariant('canceled') },
 } as const
 
 export function CompanyStatus({ status }: { status: string }) {

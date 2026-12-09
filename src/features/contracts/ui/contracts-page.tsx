@@ -21,6 +21,7 @@ import { can, useSession } from '@/features/auth'
 import { contractBillingLabels } from '@/shared/domain/contract-billing'
 import { downloadTextFile } from '@/shared/domain/csv'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
@@ -337,7 +338,13 @@ function ContractsList() {
                       ),
                       signature: (
                         <TableCell>
-                          <Badge variant={contract.signed_at ? 'success' : 'neutral'}>
+                          <Badge
+                            variant={
+                              contract.signed_at
+                                ? statusVariant('accepted')
+                                : statusVariant('pending')
+                            }
+                          >
                             {contract.signed_at ? 'Firmado' : 'Pendiente de firma'}
                           </Badge>
                         </TableCell>

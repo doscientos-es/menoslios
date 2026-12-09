@@ -150,7 +150,7 @@ describe('contract active/inactive control', () => {
     render()
     expect(mocks.disabled).toBe(false)
     mocks.action?.()
-    await vi.waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Contrato inactivo'))
+    await vi.waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Contrato pausado'))
     expect(mocks.transition).toHaveBeenCalledWith({
       tenantId: 'tenant-1',
       contractId: 'contract-1',
@@ -170,9 +170,12 @@ describe('contract active/inactive control', () => {
     }
   })
 
-  it.each(['draft', 'paused'] as const)('activates an inactive %s contract', async (status) => {
+  it.each([
+    ['draft', 'Borrador'],
+    ['paused', 'Pausado'],
+  ] as const)('activates an inactive %s contract', async (status, label) => {
     const html = render({ status })
-    expect(html).toContain('Inactivo')
+    expect(html).toContain(label)
     expect(html).toContain('Activar contrato')
     expect(mocks.changeReason).toBeUndefined()
     mocks.action?.()
@@ -289,11 +292,11 @@ describe('contract active/inactive control', () => {
     expect(mocks.changeReason).toBeUndefined()
   })
 
-  it.each(['expired', 'canceled'] as const)(
-    'preserves a historical %s contract as inactive',
-    (status) => {
-      expect(render({ status })).toContain('Inactivo')
-      expect(mocks.action).toBeUndefined()
-    },
-  )
+  it.each([
+    ['expired', 'Caducado'],
+    ['canceled', 'Cancelado'],
+  ] as const)('preserves a historical %s contract as inactive', (status, label) => {
+    expect(render({ status })).toContain(label)
+    expect(mocks.action).toBeUndefined()
+  })
 })

@@ -16,6 +16,7 @@ import { useState } from 'react'
 
 import { planLabel, type CatalogRate } from '@/features/billing'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 
 import {
   platformPaymentsQuery,
@@ -41,9 +42,9 @@ import {
 } from './platform-ui'
 
 const paymentStatus = {
-  succeeded: { label: 'Cobrado', variant: 'success' },
-  failed: { label: 'Fallido', variant: 'danger' },
-  pending: { label: 'Pendiente', variant: 'warning' },
+  succeeded: { label: 'Cobrado', variant: statusVariant('paid') },
+  failed: { label: 'Fallido', variant: statusVariant('rejected') },
+  pending: { label: 'Pendiente', variant: statusVariant('awaitingAction') },
 } as const
 
 const paymentOptions = [

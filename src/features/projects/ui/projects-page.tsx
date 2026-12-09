@@ -7,6 +7,7 @@ import { useMemo } from 'react'
 import { ProjectFinancialSummary, projectSummaryQuery } from '@/features/ledger/project-accounting'
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant as statusVariantOf } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField } from '@/shared/ui/form'
 import { EmptyPanel } from '@/shared/ui/page-states'
@@ -25,11 +26,11 @@ function dateLabel(value: string | null) {
 }
 
 function statusVariant(status: ProjectOverview['status']) {
-  if (status === 'completed') return 'success'
-  if (status === 'canceled') return 'danger'
-  if (status === 'in_progress') return 'info'
-  if (status === 'planned') return 'info'
-  return 'neutral'
+  if (status === 'completed') return statusVariantOf('completed')
+  if (status === 'canceled') return statusVariantOf('canceled')
+  if (status === 'in_progress') return statusVariantOf('inProgress')
+  if (status === 'planned') return statusVariantOf('scheduled')
+  return statusVariantOf('pending')
 }
 
 function ProgressBar({ value }: { value: number }) {
