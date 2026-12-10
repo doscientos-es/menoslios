@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.125",
+      "date": "2026-12-10",
+      "title": "v0.0.125",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Amplía el MCP con proyectos, rentabilidad y gestión comercial"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "b49427ad9ae2da09be117c4cdbc406962e99192b",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Amplía el MCP con proyectos, rentabilidad y gestión comercial"
+        }
+      ]
+    },
+    {
       "version": "0.0.124",
       "date": "2026-12-10",
       "title": "v0.0.124",

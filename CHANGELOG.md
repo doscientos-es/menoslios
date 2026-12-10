@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.125
+
+### Nuevas funciones
+
+- Amplía el MCP con proyectos, rentabilidad y gestión comercial
+
 ## 2026-12-10 — v0.0.124
 
 ### Correcciones
