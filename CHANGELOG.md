@@ -2,6 +2,17 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.123
+
+### Nuevas funciones
+
+- Fase 7: foco, accesibilidad y protección de acciones (#192)
+- Fase 6: acciones en la búsqueda y navegación por teclado (#191)
+
+### Correcciones
+
+- Persist nested tabs in the URL (#193)
+
 ## 2026-12-10 — v0.0.122
 
 ### Nuevas funciones

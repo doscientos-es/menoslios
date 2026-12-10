@@ -1,6 +1,49 @@
 {
   "releases": [
     {
+      "version": "0.0.123",
+      "date": "2026-12-10",
+      "title": "v0.0.123",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 7: foco, accesibilidad y protección de acciones (#192)",
+            "Fase 6: acciones en la búsqueda y navegación por teclado (#191)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Persist nested tabs in the URL (#193)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ec41c5a3c38cd0bf167427ae0efdbb299bdc4f37",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 7: foco, accesibilidad y protección de acciones (#192)"
+        },
+        {
+          "sha": "70f75506b41dde576d5d3f5eb7278face1ba68f0",
+          "type": "fix",
+          "scope": "navigation",
+          "breaking": false,
+          "description": "Persist nested tabs in the URL (#193)"
+        },
+        {
+          "sha": "8bfeded4b3e4a1326f29fc44d17bf7105ee3556d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 6: acciones en la búsqueda y navegación por teclado (#191)"
+        }
+      ]
+    },
+    {
       "version": "0.0.122",
       "date": "2026-12-10",
       "title": "v0.0.122",
