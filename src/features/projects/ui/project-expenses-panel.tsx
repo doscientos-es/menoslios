@@ -111,18 +111,7 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
         <CardContent className="space-y-2">
           {summary.isPending ? <output>Cargando rentabilidad…</output> : null}
           {summary.isError ? <ProjectLoadError retry={() => void summary.refetch()} /> : null}
-          {summary.data ? (
-            <>
-              <ProjectFinancialSummary amounts={summary.data} />
-              {!summary.data.costsReviewed ? (
-                <p className="text-muted-foreground text-sm">Revisión de costes pendiente.</p>
-              ) : summary.data.hasContracts ? (
-                <p className="text-muted-foreground text-sm">
-                  Margen provisional según facturación y costes registrados.
-                </p>
-              ) : null}
-            </>
-          ) : null}
+          {summary.data ? <ProjectFinancialSummary amounts={summary.data} /> : null}
         </CardContent>
       </Card>
       <Card>

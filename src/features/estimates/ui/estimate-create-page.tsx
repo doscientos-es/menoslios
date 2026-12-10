@@ -8,7 +8,17 @@ import { newId, synchronizeStoreSaves, useSaveStatus, useTenantData } from '@/sh
 
 import { submitEstimateDraft } from '../application/estimate-actions'
 import { seedEstimateProposal } from '../domain/estimate-from-proposal'
-import { buildEstimateDraft, newEstimateIssues, type EstimatePurpose } from '../domain/new-estimate'
+import {
+  estimateSectionForField,
+  resolveEstimateSection,
+  type EstimateSectionId,
+} from '../domain/estimate-navigation'
+import {
+  buildEstimateDraft,
+  newEstimateIssues,
+  type EstimatePurpose,
+  type NewEstimateField,
+} from '../domain/new-estimate'
 import { EstimateDraftProvider } from './estimate-draft-context'
 import { EstimateEditorPage } from './estimate-editor-page'
 import { EstimateProposalReview } from './estimate-proposal-review'
@@ -35,6 +45,7 @@ export function EstimateCreatePage({
   proposal,
   proposalDraftId,
   onProposalSaved,
+  section,
 }: {
   clientId?: string
   title?: string
@@ -43,9 +54,10 @@ export function EstimateCreatePage({
   proposal?: EstimateDraftProposal
   proposalDraftId?: string
   onProposalSaved?: (draftId: string) => void
+  section?: EstimateSectionId
 }) {
   const { tenant, clients } = useTenantData()
-  const navigate = useNavigate()
+  const navigate = useNavigate({ from: '/presupuestos/nuevo' })
   const [initial] = useState(() => {
     const base = buildEstimateDraft(tenant, clientId, title, format, newId, new Date(), purpose)
     return proposal
@@ -71,8 +83,11 @@ export function EstimateCreatePage({
   const busy = synchronizing || (pending && status.state !== 'error')
 
   useBlocker({
-    shouldBlockFn: () =>
+    // Switching tabs keeps the draft on screen; only leaving the page discards it.
+    // No details means the caller did not say where it goes: treat it as leaving.
+    shouldBlockFn: (details?: { current: { pathname: string }; next: { pathname: string } }) =>
       !saved.current &&
+      (!details || details.current.pathname !== details.next.pathname) &&
       !window.confirm('Este presupuesto todavía no está guardado. ¿Quieres descartarlo?'),
     enableBeforeUnload: () => !saved.current,
   })
@@ -94,9 +109,21 @@ export function EstimateCreatePage({
       setError('Completa o quita las partidas pendientes antes de guardar.')
       return
     }
-    const firstIssue = Object.keys(newEstimateIssues(draftRef.current))[0]
+    const firstIssue = Object.keys(newEstimateIssues(draftRef.current))[0] as
+      | NewEstimateField
+      | undefined
     if (firstIssue) {
       setAttempted(true)
+      // The field lives in another tab: go there first, or the focus would miss.
+      const targetSection = estimateSectionForField(firstIssue)
+      const currentSection = resolveEstimateSection(
+        section,
+        'draft',
+        draftRef.current.documentFormat !== 'sections',
+      )
+      if (targetSection !== currentSection) {
+        await navigate({ search: (previous) => ({ ...previous, seccion: targetSection }) })
+      }
       focusEstimateField(event.currentTarget, firstIssue)
       return
     }
@@ -159,6 +186,7 @@ export function EstimateCreatePage({
         <fieldset disabled={busy} className="min-w-0">
           <EstimateEditorPage
             estimateId={draft.id}
+            {...(section ? { section } : {})}
             proposalReview={
               <EstimateProposalReview
                 lines={pendingLines}

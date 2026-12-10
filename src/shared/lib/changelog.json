@@ -1,6 +1,129 @@
 {
   "releases": [
     {
+      "version": "0.0.119",
+      "date": "2026-12-10",
+      "title": "v0.0.119",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mostrar el margen acumulado de cada proyecto con datos parciales (#182)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "78b9ffb1b4c7dcd2076b69f4744e51bc8f7ce1de",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mostrar el margen acumulado de cada proyecto con datos parciales (#182)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.118",
+      "date": "2026-12-10",
+      "title": "v0.0.118",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 3: detalle con pestañas en factura, presupuesto y empresa (#187)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ecb680542ab9b48180530eb61bd1fbdd3885a3a7",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 3: detalle con pestañas en factura, presupuesto y empresa (#187)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.117",
+      "date": "2026-12-10",
+      "title": "v0.0.117",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 2: totales al pie en tablas y Artículo primero en catálogo (#185)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "95a7c0cd12df224bf9e8584da845545f2af82474",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 2: totales al pie en tablas y Artículo primero en catálogo (#185)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.116",
+      "date": "2026-12-10",
+      "title": "v0.0.116",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add desktop favorites management in navigation layout"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Tolerate wrapped Select value in billing controls tests (#186)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9b5fb7a3bbb574a39bfe55f37ea59d7cba72fc66",
+          "type": "fix",
+          "scope": "superadmin",
+          "breaking": false,
+          "description": "Tolerate wrapped Select value in billing controls tests (#186)"
+        },
+        {
+          "sha": "cf1835be519b4eda33f69c4bb43ad7195a3c3d48",
+          "type": "feat",
+          "scope": "navigation",
+          "breaking": false,
+          "description": "Add desktop favorites management in navigation layout"
+        }
+      ]
+    },
+    {
+      "version": "0.0.115",
+      "date": "2026-12-09",
+      "title": "v0.0.115",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 1: tokens y mapa semántico único de estados (#184)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "eadaac1f48987ce24da53bbe6dd8746023cb411c",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 1: tokens y mapa semántico único de estados (#184)"
+        }
+      ]
+    },
+    {
       "version": "0.0.114",
       "date": "2026-12-09",
       "title": "v0.0.114",

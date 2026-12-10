@@ -20,6 +20,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
 import { billingCatalogQuery, planLabel } from '@/features/billing'
+import { statusVariant } from '@/shared/domain/status'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 
 import {
@@ -321,7 +322,7 @@ export function CompanyDirectory({
             </span>
           }
           confirmLabel={actionLabels[target.action]}
-          pending={mutation.isPending}
+          isPending={mutation.isPending}
           destructive={target.action === 'archive'}
           onOpenChange={(open) => {
             if (!open && !mutation.isPending) setTarget(null)
@@ -360,9 +361,9 @@ function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {company.platform_access_mode === 'external' ? (
-        <Badge variant="outline">Facturación externa</Badge>
+        <Badge variant={statusVariant('empty')}>Facturación externa</Badge>
       ) : company.is_complimentary ? (
-        <Badge variant="outline">
+        <Badge variant={statusVariant('empty')}>
           {company.platform_access_mode === 'test' ? 'Prueba' : 'Cortesía'}
         </Badge>
       ) : company.billing_bucket === 'attention' &&
@@ -385,7 +386,7 @@ function CompanyDirectoryStatus({ company }: { company: PlatformCompany }) {
       (company.billing_bucket === 'canceled' || company.billing_bucket === 'attention') ? (
         <Badge variant="warning">Acceso vencido</Badge>
       ) : null}
-      {company.archived_at ? <Badge variant="outline">Archivada</Badge> : null}
+      {company.archived_at ? <Badge variant={statusVariant('archived')}>Archivada</Badge> : null}
       {company.archived_at && company.billing_bucket === 'attention' ? (
         <Badge variant="warning">Renovación reactivada</Badge>
       ) : null}

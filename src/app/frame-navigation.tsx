@@ -1,3 +1,4 @@
+import { Focusable, Tooltip } from '@doscientos/ui'
 import { CaretRight } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
@@ -32,6 +33,30 @@ export function SidebarLink({ to, label, icon }: NavItem) {
       {icon}
       {label}
     </Link>
+  )
+}
+
+/** Favorites as an icon-only grid of real links; the label lives in each tooltip. */
+export function FavoriteSidebarLinks({ items }: { items: readonly NavItem[] }) {
+  if (!items.length) return null
+  return (
+    <div className="grid grid-cols-4 gap-1.5 px-0.5 pb-1">
+      {items.map(({ to, label, icon }) => (
+        <Tooltip key={to} label={label}>
+          <Focusable>
+            <Link
+              to={to}
+              aria-label={label}
+              activeOptions={{ exact: to === '/' }}
+              activeProps={{ className: 'sidebar-link--active' }}
+              className="sidebar-link bg-muted/60 text-muted-foreground flex h-11 items-center justify-center rounded-xl"
+            >
+              {icon}
+            </Link>
+          </Focusable>
+        </Tooltip>
+      ))}
+    </div>
   )
 }
 

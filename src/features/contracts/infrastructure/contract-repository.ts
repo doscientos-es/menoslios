@@ -1,5 +1,6 @@
 import type { ContractBillingFrequency } from '@/shared/domain/contract-billing'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
 
 import type { ContractNextCollection } from '../domain/contract-collection'
 import type { ContractDocumentSections } from '../domain/contract-document-template'
@@ -188,6 +189,28 @@ export async function convertAcceptedEstimateToContract(input: {
   return data
 }
 
+/** Filters shared by the paginated list and the filtered total. */
+function filteredContractsQuery(
+  tenantId: string,
+  status: ContractStatusFilter,
+  expiry: ContractExpiryWindow | undefined,
+  projection: string,
+  withCount = false,
+) {
+  let query = createBrowserSupabaseClient()
+    .from('service_contracts')
+    .select(projection, withCount ? { count: 'exact' } : undefined)
+    .eq('tenant_id', tenantId)
+  if (status === 'active') query = query.eq('status', 'active')
+  if (status === 'inactive') query = query.neq('status', 'active')
+  if (expiry?.kind === 'upcoming') {
+    query = query.gte('ends_on', expiry.from).lte('ends_on', expiry.until)
+  }
+  if (expiry?.kind === 'expired') query = query.lt('ends_on', expiry.before)
+  if (expiry?.kind === 'indefinite') query = query.is('ends_on', null)
+  return query
+}
+
 export async function listServiceContracts(
   tenantId: string,
   page: number,
@@ -196,28 +219,15 @@ export async function listServiceContracts(
 ) {
   const pageSize = 20
   const db = createBrowserSupabaseClient()
-  let query = db
-    .from('service_contracts')
-    .select(columns, { count: 'exact' })
-    .eq('tenant_id', tenantId)
-  if (status === 'active') query = query.eq('status', 'active')
-  if (status === 'inactive') query = query.neq('status', 'active')
-  if (expiry?.kind === 'upcoming') {
-    query = query
-      .gte('ends_on', expiry.from)
-      .lte('ends_on', expiry.until)
-      .order('ends_on', { ascending: true })
-  }
-  if (expiry?.kind === 'expired') {
-    query = query.lt('ends_on', expiry.before).order('ends_on', { ascending: false })
-  }
-  if (expiry?.kind === 'indefinite') query = query.is('ends_on', null)
+  let query = filteredContractsQuery(tenantId, status, expiry, columns, true)
+  if (expiry?.kind === 'upcoming') query = query.order('ends_on', { ascending: true })
+  if (expiry?.kind === 'expired') query = query.order('ends_on', { ascending: false })
   const { data, count, error } = await query
     .order('created_at', { ascending: false })
     .order('id', { ascending: true })
     .range(page * pageSize, (page + 1) * pageSize - 1)
   if (error) throw new Error(error.message)
-  const contracts = (data ?? []) as ServiceContract[]
+  const contracts = (data ?? []) as unknown as ServiceContract[]
   if (!contracts.length)
     return { items: [] as ServiceContractListItem[], count: count ?? 0, pageSize }
   const collections = await db.rpc('list_contract_next_collections', {
@@ -235,6 +245,23 @@ export async function listServiceContracts(
     next_collection: byContract.get(contract.id) ?? null,
   }))
   return { items, count: count ?? 0, pageSize }
+}
+
+/** Sum of `price_cents` over the filtered set (all pages, not just the visible one). */
+export async function loadFilteredContractTotal(
+  tenantId: string,
+  status: ContractStatusFilter = 'all',
+  expiry?: ContractExpiryWindow,
+) {
+  const rows = await fetchAllPages<{ price_cents: number }>(
+    (from, to) =>
+      filteredContractsQuery(tenantId, status, expiry, 'price_cents')
+        .order('id', { ascending: true })
+        .range(from, to),
+    'No se pudo calcular el total de los contratos filtrados.',
+    { continueUntilEmpty: true },
+  )
+  return rows.reduce((sum, row) => sum + Number(row.price_cents), 0)
 }
 
 export async function loadServiceContract(tenantId: string, contractId: string) {

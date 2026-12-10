@@ -28,7 +28,13 @@ import { platformAccessQuery } from '@/features/superadmin'
 import { brand } from '@/shared/lib/brand'
 import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
-import { MobileBrandLink, OtherSidebarLinks, SidebarLink, type NavItem } from './frame-navigation'
+import {
+  FavoriteSidebarLinks,
+  MobileBrandLink,
+  OtherSidebarLinks,
+  SidebarLink,
+  type NavItem,
+} from './frame-navigation'
 import { MobileNavigation } from './mobile-navigation'
 import { navIcons } from './nav-icons'
 import { PlatformMenuSection } from './platform-menu-section'
@@ -113,6 +119,7 @@ export function UserFrame({ children }: { children: ReactNode }) {
           aria-label="Navegación de usuario"
           className="min-h-0 flex-1 overflow-y-auto px-3 py-1"
         >
+          <FavoriteSidebarLinks items={navigationLayout.desktopFavorites} />
           {navigationLayout.desktopVisible.flatMap((group) =>
             group.items.map((item) => <SidebarLink key={item.to} {...item} />),
           )}

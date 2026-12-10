@@ -21,6 +21,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 import { OrdinarySubscriptionInvoiceButton } from '@/shared/ui/ordinary-subscription-invoice-button'
 
 import {
@@ -283,14 +284,17 @@ function InvoiceTable({
 }
 
 function InvoiceStatus({ status, label }: { status: string | null; label: string }) {
+  // Emitida y Enviada no son éxito: todavía queda cobrar o enviar.
   const variant =
-    status === 'sent' || status === 'issued'
-      ? 'success'
-      : status?.endsWith('_review') || status === 'retrying'
-        ? 'danger'
-        : status
-          ? 'warning'
-          : 'neutral'
+    status === 'issued'
+      ? statusVariant('issued')
+      : status === 'sent'
+        ? statusVariant('sent')
+        : status?.endsWith('_review') || status === 'retrying'
+          ? 'danger'
+          : status
+            ? 'warning'
+            : 'neutral'
   return (
     <Badge variant={variant} icon={false} className="h-auto whitespace-normal">
       {label}

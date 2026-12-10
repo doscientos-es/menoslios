@@ -1,6 +1,8 @@
+import { estimateTotalCents } from '@/shared/domain/estimate'
 import { normalizeSearchText } from '@/shared/domain/fuzzy-search'
 import type { Estimate, EstimateStatus } from '@/shared/domain/types'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
 import { containsSearchPattern } from '@/shared/lib/supabase/search-pattern'
 import { estimateFromRow, type EstimateRow } from '@/shared/store/supabase-mappers'
 import { statusLabels } from '@/shared/ui/status-badge'
@@ -81,4 +83,20 @@ export async function listEstimates(tenantId: string, filters: EstimateListFilte
     count: count ?? 0,
     pageSize: filters.pageSize,
   }
+}
+
+/** Sum of the estimate totals over the filtered set (all pages, not just the visible one). */
+export async function loadFilteredEstimateTotal(tenantId: string, filters: EstimateCountFilters) {
+  const rows = await fetchAllPages<unknown>(
+    (from, to) =>
+      filteredQuery(tenantId, filters, '*,estimate_lines(*),estimate_milestones(*),clients(name)')
+        .order('id', { ascending: true })
+        .range(from, to),
+    'No se pudo calcular el total de los presupuestos filtrados.',
+    { continueUntilEmpty: true },
+  )
+  return ((rows as unknown as EstimateRow[]).map(estimateFromRow) as Estimate[]).reduce(
+    (sum, estimate) => sum + estimateTotalCents(estimate),
+    0,
+  )
 }

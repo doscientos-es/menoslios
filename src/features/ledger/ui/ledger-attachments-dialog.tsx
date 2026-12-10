@@ -206,7 +206,7 @@ export function LedgerAttachmentsDialog({
         description={toRemove ? `«${toRemove.name}» se eliminará definitivamente.` : null}
         confirmLabel="Eliminar"
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => {
           if (!toRemove) return
           const file = toRemove

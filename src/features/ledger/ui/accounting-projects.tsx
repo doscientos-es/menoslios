@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
+import { statusVariant } from '@/shared/domain/status'
 import { SelectField } from '@/shared/ui/form'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
@@ -36,7 +37,15 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Account
                 {project.number} · {project.clientName}
               </p>
             </div>
-            <Badge variant="secondary">
+            <Badge
+              variant={
+                project.targets.length === 0
+                  ? statusVariant('pending')
+                  : projectIsActive(project)
+                    ? statusVariant('inProgress')
+                    : statusVariant('archived')
+              }
+            >
               {project.targets.length === 0
                 ? 'Pendiente de iniciar'
                 : projectIsActive(project)
@@ -51,16 +60,6 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Account
           <p className="text-primary mt-4 text-sm font-medium">Ver ingresos y gastos →</p>
         </Link>
         {query.isError ? <ProjectLoadError retry={() => void query.refetch()} /> : null}
-        {query.data && !query.data.costsReviewed ? (
-          <p className="text-muted-foreground text-xs">
-            Revisión de costes pendiente. El margen aún no es calculable.
-          </p>
-        ) : null}
-        {query.data?.hasContracts ? (
-          <p className="text-muted-foreground text-xs">
-            Margen provisional del contrato según facturación y costes registrados.
-          </p>
-        ) : null}
       </CardContent>
     </Card>
   )

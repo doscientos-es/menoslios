@@ -24,6 +24,7 @@ import {
 } from '@/features/invoices/domain/invoice-public-link'
 import { estimateTotals, milestoneAmounts } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
+import { statusVariant } from '@/shared/domain/status'
 import type { Estimate, Invoice } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { sendDocument } from '@/shared/lib/send-document'
@@ -459,7 +460,7 @@ export function ProjectBillingPanel({
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Badge variant={paid ? 'success' : 'info'}>
+                          <Badge variant={paid ? statusVariant('paid') : statusVariant('pending')}>
                             {paid ? 'Pagada' : 'Pendiente'}
                           </Badge>
                           {!paid && canWrite ? (
@@ -618,7 +619,7 @@ export function ProjectBillingPanel({
                         {draft ? (
                           <Badge variant="neutral">Borrador preparado</Badge>
                         ) : alreadyIssued ? (
-                          <Badge variant="success">Ya emitida</Badge>
+                          <Badge variant={statusVariant('issued')}>Ya emitida</Badge>
                         ) : canWrite ? (
                           <Button
                             size="sm"
@@ -651,7 +652,7 @@ export function ProjectBillingPanel({
                         {draft ? (
                           <Badge variant="neutral">Borrador preparado</Badge>
                         ) : alreadyIssued ? (
-                          <Badge variant="success">Ya emitida</Badge>
+                          <Badge variant={statusVariant('issued')}>Ya emitida</Badge>
                         ) : canWrite ? (
                           <Button
                             size="sm"
@@ -693,7 +694,7 @@ export function ProjectBillingPanel({
                         {draft ? (
                           <Badge variant="neutral">Borrador preparado</Badge>
                         ) : alreadyIssued ? (
-                          <Badge variant="success">Ya emitida</Badge>
+                          <Badge variant={statusVariant('issued')}>Ya emitida</Badge>
                         ) : canWrite && period.pricing_status === 'priced' ? (
                           <Button
                             size="sm"

@@ -43,7 +43,13 @@ import { brandThemeStyle } from '@/shared/ui/brand-theme'
 import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
 import { AccountMenu } from './account-menu'
-import { MobileBrandLink, OtherSidebarLinks, SidebarLink, type NavItem } from './frame-navigation'
+import {
+  FavoriteSidebarLinks,
+  MobileBrandLink,
+  OtherSidebarLinks,
+  SidebarLink,
+  type NavItem,
+} from './frame-navigation'
 import { MobileNavigation } from './mobile-navigation'
 import { navIcons } from './nav-icons'
 import { mobileDefaults, resolveNavigation, type NavigationItem } from './navigation-model'
@@ -220,6 +226,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               aria-label="Principal"
               className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-1"
             >
+              <FavoriteSidebarLinks items={navigationLayout.desktopFavorites} />
               {navigationLayout.desktopVisible.map((group) => (
                 <div key={group.id} className="space-y-1">
                   <p className="text-muted-foreground px-3 pt-1 pb-1 text-xs font-medium">

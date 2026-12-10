@@ -20,7 +20,7 @@ describe('CSV de vencimientos', () => {
     expect(csv).toBe(
       '\uFEFFContrato;Cliente;Fecha de fin;Estado;Renovación\r\n' +
         '"Mantenimiento; anual";Alborán;2026-12-19;Activo;Renovación manual\r\n' +
-        'Segundo;Empresa Norte;2026-12-19;Inactivo;Renovación manual\r\n',
+        'Segundo;Empresa Norte;2026-12-19;Pausado;Renovación manual\r\n',
     )
     expect(csv).not.toContain('No exportar')
     expect(csv).not.toContain('documento-privado')

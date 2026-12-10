@@ -2,6 +2,40 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.119
+
+### Nuevas funciones
+
+- Mostrar el margen acumulado de cada proyecto con datos parciales (#182)
+
+## 2026-12-10 — v0.0.118
+
+### Nuevas funciones
+
+- Fase 3: detalle con pestañas en factura, presupuesto y empresa (#187)
+
+## 2026-12-10 — v0.0.117
+
+### Nuevas funciones
+
+- Fase 2: totales al pie en tablas y Artículo primero en catálogo (#185)
+
+## 2026-12-10 — v0.0.116
+
+### Nuevas funciones
+
+- Add desktop favorites management in navigation layout
+
+### Correcciones
+
+- Tolerate wrapped Select value in billing controls tests (#186)
+
+## 2026-12-09 — v0.0.115
+
+### Nuevas funciones
+
+- Fase 1: tokens y mapa semántico único de estados (#184)
+
 ## 2026-12-09 — v0.0.114
 
 ### Nuevas funciones

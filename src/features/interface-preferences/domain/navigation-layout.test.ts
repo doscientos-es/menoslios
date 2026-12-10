@@ -32,13 +32,29 @@ describe('navigation layout', () => {
         desktopItems: [null, work.to, work.to],
         desktopGroups: 'invalid',
         desktopHidden: [invoices.to, invoices.to, 123],
+        desktopFavorites: [home.to, home.to, null],
       }),
     ).toEqual({
       mobile: [invoices.to, home.to, clients.to, estimates.to],
       desktopGroups: [],
       desktopItems: [work.to],
       desktopHidden: [invoices.to],
+      desktopFavorites: [home.to],
     })
+  })
+
+  it('pins favorites in their own order, out of the groups, and lets Otros win', () => {
+    const layout = resolveNavigationLayout(groups, choices, defaults, {
+      ...defaultNavigationPreferences,
+      desktopFavorites: [clients.to, home.to, invoices.to, '/missing'],
+      desktopHidden: [invoices.to],
+    })
+    expect(layout.desktopFavorites).toEqual([clients, home])
+    expect(layout.desktopHidden).toEqual([invoices])
+    expect(layout.desktopVisible.map(({ id, items }) => [id, items])).toEqual([
+      ['sales', [estimates]],
+      ['finance', [ledger]],
+    ])
   })
 
   it('uses defaults to fill slots and ignores unavailable links even when saved explicitly', () => {
