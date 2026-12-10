@@ -23,7 +23,7 @@ import type { WorkPlanningHints } from '@/shared/domain/mcp-work-review'
 import { formatEuros } from '@/shared/domain/money'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { useTenantData } from '@/shared/store/store'
-import { PageNotFound } from '@/shared/ui/page-states'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import {
@@ -132,30 +132,40 @@ export function WorkOrderDetailPage({
     }
   }
 
-  if (work.isPending) return <output>Cargando trabajo…</output>
-  if (work.isError) {
-    if (focusPlanning) {
-      return (
-        <div role="alert" className="space-y-2 text-sm">
-          <p className="font-medium">No se pudo cargar la planificación.</p>
-          <p className="text-muted-foreground">El trabajo ya está vinculado al presupuesto.</p>
-          <Button
-            variant="outline"
-            isDisabled={work.isFetching}
-            onPress={() => void work.refetch()}
-          >
-            {work.isFetching ? 'Cargando planificación…' : 'Reintentar'}
-          </Button>
-        </div>
-      )
-    }
-    return (
-      <PageNotFound
-        title="No se pudo cargar el trabajo"
-        description={work.error.message}
-        backTo="/trabajos"
-        backLabel="Volver a trabajos"
+  if (work.isPending || work.isError) {
+    const feedback = work.isPending ? (
+      <ContentLoading
+        label={focusPlanning ? 'Cargando planificación…' : 'Cargando trabajo…'}
+        layout="detail"
       />
+    ) : (
+      <ContentError
+        title={
+          focusPlanning ? 'No se pudo cargar la planificación.' : 'No se pudo cargar el trabajo'
+        }
+        {...(focusPlanning ? { description: 'El trabajo ya está vinculado al presupuesto.' } : {})}
+        onRetry={() => work.refetch()}
+      />
+    )
+    if (focusPlanning) return feedback
+    return (
+      <div className="space-y-6">
+        <nav
+          aria-label="Ruta de trabajos"
+          className="text-muted-foreground flex flex-wrap gap-2 text-sm"
+        >
+          <Link to="/trabajos" className="hover:text-foreground">
+            Trabajos
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Trabajo</span>
+        </nav>
+        <WorkspacePageHeading title="Trabajo" />
+        <WorkspacePageTabs>
+          <WorkOrderNavigation workOrderId={workOrderId} tab={tab} showCosts={showCosts} />
+        </WorkspacePageTabs>
+        {feedback}
+      </div>
     )
   }
 

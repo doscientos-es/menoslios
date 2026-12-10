@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 
 import { useActionLock } from '@/shared/lib/use-action-lock'
+import { ContentLoading } from '@/shared/ui/content-states'
 
 import {
   listVisitFieldEntries,
@@ -259,9 +260,7 @@ export function VisitFieldEntriesPanel({
           />
         </div>
       ) : null}
-      {entries.isPending ? (
-        <output className="text-muted-foreground text-sm">Cargando actividad…</output>
-      ) : null}
+      {entries.isPending ? <ContentLoading label="Cargando actividad…" layout="rows" /> : null}
       {entries.isError ? (
         <div className="space-y-2">
           <p role="alert" className="text-destructive text-sm">

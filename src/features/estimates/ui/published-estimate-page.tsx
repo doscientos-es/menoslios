@@ -10,6 +10,7 @@ import { convertAcceptedEstimate, findWorkOrderForEstimate } from '@/features/wo
 import type { Client, Estimate, TenantData } from '@/shared/domain/types'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { browserOnline } from '@/shared/lib/use-browser-online'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
@@ -125,19 +126,13 @@ export function PublishedEstimatePage({
 
   const snapshot = publication.data
   if (!snapshot) {
-    return (
-      <div className="space-y-3" aria-live="polite">
-        <p>
-          {publication.isError
-            ? `No se pudo cargar la versión publicada: ${publication.error.message}`
-            : 'Cargando versión publicada…'}
-        </p>
-        {publication.isError ? (
-          <Button variant="outline" onPress={() => void publication.refetch()}>
-            Reintentar
-          </Button>
-        ) : null}
-      </div>
+    return publication.isError ? (
+      <ContentError
+        title="No se pudo cargar la versión publicada"
+        onRetry={() => publication.refetch()}
+      />
+    ) : (
+      <ContentLoading label="Cargando versión publicada…" layout="detail" />
     )
   }
 

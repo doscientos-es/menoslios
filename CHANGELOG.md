@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.121
+
+### Nuevas funciones
+
+- Fase 4: formularios en drawer, descarte en línea y sin window.confirm (#189)
+
 ## 2026-12-10 — v0.0.120
 
 ### Nuevas funciones

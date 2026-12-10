@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useSession } from '@/features/auth'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import { useActionLock } from '@/shared/lib/use-action-lock'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
 
@@ -83,9 +84,16 @@ export function InvoicePaymentHistory({
       <h3 id="payment-history-title" className="text-sm font-semibold">
         Cobros y reembolsos
       </h3>
-      {query.isPending ? <output>Cargando movimientos…</output> : null}
-      {query.isError ? <p role="alert">{query.error.message}</p> : null}
-      {query.data?.payments.length === 0 ? (
+      {query.isPending ? (
+        <ContentLoading label="Cargando cobros y reembolsos…" layout="rows" />
+      ) : null}
+      {query.isError ? (
+        <ContentError
+          title="No se pudieron cargar los cobros y reembolsos"
+          onRetry={() => query.refetch()}
+        />
+      ) : null}
+      {query.isSuccess && query.data.payments.length === 0 ? (
         <p className="text-muted-foreground text-sm">Aún no hay cobros registrados.</p>
       ) : null}
       <ul className="space-y-3">

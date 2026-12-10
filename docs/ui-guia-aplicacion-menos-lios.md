@@ -2,8 +2,8 @@
 
 > Estado: plan aprobado por Pol el 2026-12-09. El piloto (contratos) y las fases 1
 > (mapa de estados, #184), 2 (tablas, #185) y 3 (detalle con pestañas, #187) están
-> hechas y mergeadas; la fase 4 (formularios y overlays) está implementada y
-> pendiente de PR/merge; las fases 5–7 se ejecutan en PRs separadas, una por fase.
+> hechas y mergeadas; la fase 4 (formularios y overlays) está
+> fusionada en #189. Las fases restantes se entregan por separado: estados de lectura (#190), acciones por teclado (#191) y foco y protección de acciones (#192).
 > Fecha del inventario: 2026-12-09. Rama del piloto: `feat/contrato-tabs-navbar`.
 
 Fuentes:

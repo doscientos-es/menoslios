@@ -24,6 +24,7 @@ import { formatEuros } from '@/shared/domain/money'
 import { statusVariant } from '@/shared/domain/status'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { useTenantData } from '@/shared/store/store'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField } from '@/shared/ui/form'
 import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
@@ -242,11 +243,9 @@ function ContractsList() {
           {query.data.count === 1 ? '1 contrato' : `${query.data.count} contratos`}
         </p>
       ) : null}
-      {query.isPending ? <output>Cargando contratos…</output> : null}
+      {query.isPending ? <ContentLoading label="Cargando contratos…" layout="rows" /> : null}
       {query.isError ? (
-        <p role="alert" className="text-destructive text-sm">
-          No se pudieron cargar los contratos: {query.error.message}
-        </p>
+        <ContentError title="No se pudieron cargar los contratos" onRetry={() => query.refetch()} />
       ) : null}
       {query.isSuccess && query.data.items.length === 0 ? (
         <EmptyPanel

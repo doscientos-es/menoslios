@@ -11,6 +11,7 @@ import { ClientVisitHistory } from '@/features/visits/ui/client-visit-history'
 import { contactMailtoLink, contactTelLink } from '@/shared/lib/contact-links'
 import { useTenantData } from '@/shared/store/store'
 import { ClientContactAction, ClientWhatsappAction } from '@/shared/ui/contact-actions'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { PageNotFound } from '@/shared/ui/page-states'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
@@ -92,14 +93,9 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
   const phoneHref = contactTelLink(client.phone)
   const emailHref = contactMailtoLink(client.email)
   const passportState = passport.isPending ? (
-    <output>Cargando ficha del cliente…</output>
+    <ContentLoading label="Cargando ficha del cliente…" layout="detail" />
   ) : passport.isError ? (
-    <div role="alert" className="border-destructive rounded-lg border p-4 text-sm">
-      No se pudo cargar la ficha: {passport.error.message}
-      <Button variant="outline" className="ml-3" onPress={() => void passport.refetch()}>
-        Reintentar
-      </Button>
-    </div>
+    <ContentError title="No se pudo cargar la ficha" onRetry={() => passport.refetch()} />
   ) : null
   return (
     <div className="space-y-8">

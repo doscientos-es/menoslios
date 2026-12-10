@@ -29,6 +29,7 @@ import { formatEuros } from '@/shared/domain/money'
 import type { Estimate, EstimateStatus } from '@/shared/domain/types'
 import { calendarDate, todayInMadrid } from '@/shared/lib/date-range'
 import { useTenantData } from '@/shared/store/store'
+import { ContentError } from '@/shared/ui/content-states'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { SelectField, TextField } from '@/shared/ui/form'
@@ -383,17 +384,22 @@ export function EstimateListPage() {
 
       {estimateQuery.isPending ? <EstimateRowsLoading /> : null}
       {estimateQuery.isError ? (
-        <p role="alert" className="text-destructive text-sm">
-          No se pudieron cargar los presupuestos. Vuelve a intentarlo.
-        </p>
+        <ContentError
+          title="No se pudieron cargar los presupuestos"
+          onRetry={() => estimateQuery.refetch()}
+        />
       ) : null}
       {visible.length === 0 && !estimateQuery.isPending && !estimateQuery.isError ? (
         totalEstimates === 0 ? (
           <EmptyPanel
             icon={fieldIcons.file}
-            title="Sin presupuestos"
+            title="Aún no hay presupuestos"
             description="Elige un cliente y añade las partidas de la propuesta."
-          />
+          >
+            <Button variant="outline" onPress={startNew}>
+              Nuevo presupuesto
+            </Button>
+          </EmptyPanel>
         ) : followUp !== 'todos' && !query && status === 'all' && purpose === 'all' ? (
           <EmptyPanel
             icon={fieldIcons.file}
