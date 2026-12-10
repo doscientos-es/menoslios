@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.124",
+      "date": "2026-12-10",
+      "title": "v0.0.124",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Diagnose and retry Lía audio dictation (#188)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "fb23b8954c5a3cb83bfa5aeb2673ae48f99b35ee",
+          "type": "fix",
+          "scope": "ai",
+          "breaking": false,
+          "description": "Diagnose and retry Lía audio dictation (#188)"
+        }
+      ]
+    },
+    {
       "version": "0.0.123",
       "date": "2026-12-10",
       "title": "v0.0.123",

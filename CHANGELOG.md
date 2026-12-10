@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.124
+
+### Correcciones
+
+- Diagnose and retry Lía audio dictation (#188)
+
 ## 2026-12-10 — v0.0.123
 
 ### Nuevas funciones
