@@ -59,6 +59,18 @@ export function SubscriptionAccessPage() {
             tenantId={tenantId}
             companyName={companyName}
             referralView={search.tab === 'plan' && search.seccion === 'referidos'}
+            periodControl={{
+              period: search.periodo === 'month' ? 'month' : 'year',
+              onChange: (periodo) =>
+                void router.navigate({
+                  to: '/ajustes',
+                  search: {
+                    tab: 'plan',
+                    ...(search.seccion === 'referidos' ? { seccion: 'referidos' as const } : {}),
+                    periodo,
+                  },
+                }),
+            }}
           />
         </>
       ) : !subscription.data?.externalBilling ? (

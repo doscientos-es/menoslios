@@ -86,6 +86,7 @@ describe('personalization sections', () => {
   let scope: string
   let cursors: Map<string, number>
   let tab: 'interfaz' | 'marca' | 'documentos' | 'correos' | 'listas'
+  let tipo: 'factura' | 'presupuesto' | undefined
   function ScopeEnter({ id }: { id: string }) {
     scope = id
     return null
@@ -115,7 +116,12 @@ describe('personalization sections', () => {
     scope = 'root'
     cursors = new Map()
     tab = 'marca'
-    mocks.search.mockImplementation(() => ({ tab }))
+    tipo = undefined
+    mocks.search.mockImplementation(() => ({ tab, ...(tipo ? { tipo } : {}) }))
+    mocks.navigate.mockImplementation(({ search }: { search: { tipo?: typeof tipo } }) => {
+      tipo = search.tipo
+      return Promise.resolve()
+    })
     mocks.session.mockReturnValue({ role: 'admin' })
     mocks.state.mockImplementation((initial: unknown) => {
       const index = cursors.get(scope) ?? 0
@@ -251,6 +257,10 @@ describe('personalization sections', () => {
 
     const typeTabs = mocks.tabs.mock.calls.find(([props]) => props.selectedKey === 'estimate')?.[0]
     typeTabs.onSelectionChange('invoice')
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/personalizar',
+      search: { tab: 'correos', tipo: 'factura' },
+    })
     expect(render()).toContain('Factura DEMO-001 · Empresa')
     changeField('Mensaje en correos de factura', 'Tu factura personalizada')
     const invoice = render()
@@ -381,6 +391,10 @@ describe('personalization sections', () => {
     const documentTabs = mocks.tabs.mock.calls.find(([props]) => props.selectedKey === 'estimate')
     expect(documentTabs).toBeDefined()
     documentTabs?.[0].onSelectionChange('invoice')
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/personalizar',
+      search: { tab: 'documentos', tipo: 'factura' },
+    })
     const initial = render()
     expect(initial).toContain('Diseño de facturas')
     expect(initial).toContain('invoice-document invoice-sheet')

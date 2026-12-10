@@ -19,24 +19,31 @@ import {
 import { CustomPlanCard } from './custom-plan-card'
 import { PlanOptionCard } from './plan-option-card'
 
+export type BillingPeriodControl = {
+  period: Interval
+  onChange: (period: Interval) => void
+}
+
 export function PricingCatalog({
   actualMembers = 1,
   showModuleCatalog = true,
   vatPercent,
   fixedPrice,
+  periodControl,
   renderAction,
 }: {
   actualMembers?: number
   showModuleCatalog?: boolean
   vatPercent?: number
   fixedPrice?: FixedBillingPrice | undefined
+  periodControl?: BillingPeriodControl | undefined
   renderAction?: (terms: BillingTerms, plan: PlanInfo) => ReactNode
 }) {
   const catalog = useQuery({ ...billingCatalogQuery, refetchOnMount: 'always' })
   const addons = useQuery({ ...moduleCatalogQuery, enabled: showModuleCatalog })
   const headcountId = useId()
   const [selectedPeriod, setPeriod] = useState<Interval>('year')
-  const period = fixedPrice?.period ?? selectedPeriod
+  const period = fixedPrice?.period ?? periodControl?.period ?? selectedPeriod
   const [headcount, setHeadcount] = useState<string>()
   const requested = Number(headcount ?? actualMembers)
   const members = Math.max(actualMembers, Number.isInteger(requested) ? requested : actualMembers)
@@ -93,7 +100,11 @@ export function PricingCatalog({
         ) : (
           <Tabs
             selectedKey={period}
-            onSelectionChange={(key) => setPeriod(key === 'year' ? 'year' : 'month')}
+            onSelectionChange={(key) => {
+              if (key === period || (key !== 'year' && key !== 'month')) return
+              if (periodControl) periodControl.onChange(key)
+              else setPeriod(key)
+            }}
           >
             <TabsList aria-label="Periodo de pago">
               <TabsTrigger id="month">Mensual</TabsTrigger>

@@ -7,17 +7,19 @@ import {
   StaffPeopleFilterPopover,
   type StaffSelection,
 } from '@/features/staff-schedules'
-import { VacationManagementPage } from '@/features/vacations'
+import { VacationManagementPage, type VacationTabControl } from '@/features/vacations'
 import type { WorkTeam } from '@/features/work-teams'
 
 export function WorkerVacations({
   people,
   teams,
   memberIds,
+  tabControl,
 }: {
   people: TeamMember[]
   teams: WorkTeam[]
   memberIds?: string[] | undefined
+  tabControl?: VacationTabControl | undefined
 }) {
   const [selection, setSelection] = useState<StaffSelection | undefined>(undefined)
   const available = people
@@ -46,7 +48,12 @@ export function WorkerVacations({
   return (
     <div className="space-y-5">
       {visible.length ? (
-        <VacationManagementPage memberIds={visible} embedded headerFilter={filter} />
+        <VacationManagementPage
+          memberIds={visible}
+          embedded
+          headerFilter={filter}
+          {...(tabControl ? { tabControl } : {})}
+        />
       ) : (
         <>
           {filter}

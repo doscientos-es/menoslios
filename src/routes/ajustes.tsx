@@ -45,6 +45,7 @@ export const Route = createFileRoute('/ajustes')({
     stripe?: 'connected' | 'error'
     contacts?: 'importar' | 'error'
     seccion?: 'referidos'
+    periodo?: 'month' | 'year'
   } => {
     const pago = typeof search.pago === 'string' ? search.pago : undefined
     const tab = tabs.find((t) => t === search.tab) ?? (pago ? 'plan' : undefined)
@@ -57,8 +58,13 @@ export const Route = createFileRoute('/ajustes')({
         ? search.contacts
         : undefined
     const seccion = tab === 'plan' && search.seccion === 'referidos' ? 'referidos' : undefined
+    const periodo =
+      tab === 'plan' && (search.periodo === 'month' || search.periodo === 'year')
+        ? search.periodo
+        : undefined
     return {
       ...(tab ? { tab } : {}),
+      ...(periodo ? { periodo } : {}),
       ...(pago ? { pago } : {}),
       ...(calendar ? { calendar } : {}),
       ...(stripe ? { stripe } : {}),

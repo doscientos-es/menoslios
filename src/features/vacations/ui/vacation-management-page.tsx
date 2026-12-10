@@ -39,6 +39,11 @@ import { VacationRequestCard } from './vacation-request-card'
 
 type StatusFilter = 'all' | VacationRequestStatus
 
+export type VacationTabControl = {
+  tab: 'calendar' | 'pending'
+  onChange: (tab: 'calendar' | 'pending') => void
+}
+
 const requestQueryKey = (tenantId: string | null | undefined) => ['vacation-requests', tenantId]
 const filterDateFormat = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
@@ -50,10 +55,12 @@ export function VacationManagementPage({
   memberIds,
   embedded = false,
   headerFilter,
+  tabControl,
 }: {
   memberIds?: string[] | undefined
   embedded?: boolean | undefined
   headerFilter?: ReactNode
+  tabControl?: VacationTabControl
 }) {
   const session = useSession()
   const tenantId = session?.tenantId
@@ -68,7 +75,11 @@ export function VacationManagementPage({
   const [calendarProposal, setCalendarProposal] = useState<AbsenceCalendarProposal | undefined>(
     undefined,
   )
-  const [tab, setTab] = useState<'calendar' | 'pending'>(embedded ? 'pending' : 'calendar')
+  const [localTab, setLocalTab] = useState<'calendar' | 'pending'>(
+    embedded ? 'pending' : 'calendar',
+  )
+  const tab = tabControl?.tab ?? localTab
+  const setTab = tabControl?.onChange ?? setLocalTab
   const requests = useQuery({
     queryKey: requestQueryKey(tenantId),
     enabled: Boolean(tenantId),
@@ -171,7 +182,12 @@ export function VacationManagementPage({
           {requests.error.message}
         </p>
       ) : null}
-      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(key as 'calendar' | 'pending')}>
+      <Tabs
+        selectedKey={tab}
+        onSelectionChange={(key) => {
+          if (key !== tab && (key === 'calendar' || key === 'pending')) setTab(key)
+        }}
+      >
         <TabsList aria-label="Secciones de ausencias" className="w-full sm:w-fit">
           <TabsTrigger id="pending">Solicitudes</TabsTrigger>
           <TabsTrigger id="calendar">Vista mensual</TabsTrigger>

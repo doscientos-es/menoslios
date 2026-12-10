@@ -201,6 +201,14 @@ function WorkersContent({ tenantId }: { tenantId: string }) {
           memberIds={memberIds}
           people={data.people}
           teams={data.teams}
+          tabControl={{
+            tab: search.ausencias === 'calendario' ? 'calendar' : 'pending',
+            onChange: (next) => {
+              const ausencias = next === 'calendar' ? 'calendario' : 'solicitudes'
+              if (ausencias === (search.ausencias ?? 'solicitudes')) return
+              void navigate({ search: { ...search, vista: 'vacaciones', ausencias } })
+            },
+          }}
         />
       ) : null}
       {view === 'funciones' ? <StaffFunctionsSection tenantId={tenantId} embedded /> : null}

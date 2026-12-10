@@ -15,15 +15,27 @@ export const Route = createFileRoute('/personalizar')({
   },
   validateSearch: (
     search: Record<string, unknown>,
-  ): { tab?: 'interfaz' | 'marca' | 'documentos' | 'correos' | 'listas' } => {
+  ): {
+    tab?: 'interfaz' | 'marca' | 'documentos' | 'correos' | 'listas'
+    tipo?: 'presupuesto' | 'factura'
+  } => {
     const tab = search.tab
-    return tab === 'interfaz' ||
-      tab === 'marca' ||
-      tab === 'documentos' ||
-      tab === 'correos' ||
-      tab === 'listas'
-      ? { tab }
-      : {}
+    if (
+      tab !== 'interfaz' &&
+      tab !== 'marca' &&
+      tab !== 'documentos' &&
+      tab !== 'correos' &&
+      tab !== 'listas'
+    )
+      return {}
+    const tipo = search.tipo
+    return {
+      tab,
+      ...((tab === 'documentos' || tab === 'correos') &&
+      (tipo === 'presupuesto' || tipo === 'factura')
+        ? { tipo }
+        : {}),
+    }
   },
   component: PersonalizationPage,
 })

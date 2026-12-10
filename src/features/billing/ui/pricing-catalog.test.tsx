@@ -121,12 +121,29 @@ it('fails closed when the new catalogue price is unavailable', () => {
   expect(html).toContain('La tarifa por persona todavía no está disponible.')
 })
 
+it('quotes monthly billing when the URL selects it', () => {
+  const action = vi.fn(() => null)
+  renderToStaticMarkup(
+    <QueryClientProvider client={catalogClient()}>
+      <PricingCatalog
+        periodControl={{ period: 'month', onChange: vi.fn() }}
+        renderAction={action}
+      />
+    </QueryClientProvider>,
+  )
+  expect(action).toHaveBeenCalledWith(
+    expect.objectContaining({ period: 'month', net_cents: 3480 }),
+    expect.objectContaining({ id: 'standard' }),
+  )
+})
+
 it('quotes the negotiated price and keeps its period when choosing capacity', () => {
   const action = vi.fn(() => null)
   const html = renderToStaticMarkup(
     <QueryClientProvider client={catalogClient()}>
       <PricingCatalog
         fixedPrice={{ period: 'year', netCents: 29000 }}
+        periodControl={{ period: 'month', onChange: vi.fn() }}
         renderAction={action}
         showModuleCatalog={false}
       />
