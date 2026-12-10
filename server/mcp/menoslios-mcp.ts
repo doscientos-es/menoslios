@@ -62,6 +62,7 @@ const officeEstimateInput = z
     query: officeQuery.optional(),
     status: z.enum(officeEstimateStatuses).optional(),
     clientId: z.string().uuid().optional(),
+    page: z.number().int().min(0).max(10000).optional(),
   })
   .strict()
 const officeWorkInput = z
@@ -104,6 +105,7 @@ export type MenosLiosOfficeReads = {
     input: z.infer<typeof officeEstimateInput>,
   ): Promise<
     Bounded & {
+      nextPage: number | null
       estimates: readonly {
         id: string
         number: string | null
@@ -242,7 +244,7 @@ export function createMenosLiosMcp(
   server.registerTool(
     'buscar_clientes',
     {
-      title: 'Buscar clientes',
+      title: 'Listar o buscar clientes',
       description:
         'Busca clientes por nombre o lista todos si no se indica nombre. Devuelve hasta 50 por página; si nextPage no es null, continúa solicitando esa página hasta completar la lista. No devuelve datos de contacto.',
       inputSchema: {
@@ -434,9 +436,9 @@ export function createMenosLiosMcp(
     server.registerTool(
       'buscar_presupuestos',
       {
-        title: 'Buscar presupuestos',
+        title: 'Listar o buscar presupuestos',
         description:
-          'Busca presupuestos de la empresa por título, número, estado o identificador de cliente. Incluye importe total en céntimos de euro solo si se puede calcular de forma fiable. No envía ni cambia presupuestos.',
+          'Lista presupuestos de la empresa sin necesidad de buscar, o filtra por título, número, estado o cliente. Devuelve hasta 50 por página; si nextPage no es null, continúa con esa página. El total en céntimos es null si no se puede calcular de forma fiable.',
         inputSchema: officeEstimateInput,
         annotations: readOnly,
         ...metadata,

@@ -69,7 +69,7 @@ it('lists the office tools as read-only and requires their explicit scope before
     searchClients: vi.fn(async () => []),
     listAgenda: vi.fn(async () => []),
     officeReads: {
-      searchEstimates: vi.fn(async () => ({ estimates: [], truncated: false })),
+      searchEstimates: vi.fn(async () => ({ estimates: [], truncated: false, nextPage: null })),
       searchCatalog: vi.fn(async () => ({ items: [], truncated: false })),
       searchInventory: vi.fn(async () => ({ items: [], truncated: false })),
       listWork,
