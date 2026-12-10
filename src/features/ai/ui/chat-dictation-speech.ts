@@ -31,6 +31,11 @@ export const localSpeechOptions: LocalSpeechOptions = {
   quality: 'dictation',
 }
 
+/** Use server dictation when the browser lacks on-device recognition, unless the server disables it. */
+export function cloudDictationAvailable(canRecord: boolean, capability: boolean | null) {
+  return canRecord && capability !== false
+}
+
 export function browserDictation() {
   if (typeof window === 'undefined' || !window.isSecureContext) return null
   const Recognition = (window as unknown as { SpeechRecognition?: DictationRecognitionClass })

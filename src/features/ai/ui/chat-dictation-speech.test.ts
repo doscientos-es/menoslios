@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import {
   browserDictation,
+  cloudDictationAvailable,
   localRecognizer,
   localSpeechOptions,
   mergeDictation,
@@ -10,6 +11,13 @@ import {
 } from './chat-dictation-speech'
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('offers server dictation when local capability is missing, but respects an explicit denial', () => {
+  expect(cloudDictationAvailable(true, null)).toBe(true)
+  expect(cloudDictationAvailable(true, true)).toBe(true)
+  expect(cloudDictationAvailable(true, false)).toBe(false)
+  expect(cloudDictationAvailable(false, null)).toBe(false)
+})
 
 function result(transcript: string, isFinal: boolean) {
   return Object.assign([{ transcript }], { isFinal })

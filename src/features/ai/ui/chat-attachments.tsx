@@ -15,6 +15,7 @@ import { prepareChatAudio, prepareChatImage } from '../application/prepare-chat-
 import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-limits'
 import { ChatCamera } from './chat-camera'
 import { ChatDictation } from './chat-dictation'
+import { cloudDictationAvailable } from './chat-dictation-speech'
 import { useChatDictation } from './use-chat-dictation'
 import { useCloudChatDictation } from './use-cloud-chat-dictation'
 
@@ -117,7 +118,7 @@ export function ChatAttachments({
   })
   const count = useAuiState((state) => state.composer.attachments.length)
   const [audioAllowed, setAudioAllowed] = useState(false)
-  const [dictationAllowed, setDictationAllowed] = useState(false)
+  const [dictationAllowed, setDictationAllowed] = useState<boolean | null>(null)
   const [processing, setProcessing] = useState(false)
   const [recording, setRecording] = useState<'idle' | 'starting' | 'active'>('idle')
   const [seconds, setSeconds] = useState(0)
@@ -129,7 +130,7 @@ export function ChatAttachments({
   const capture = useRef<Recording | null>(null)
   const mounted = useRef(true)
   const canRecord = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
-  const canDictateInCloud = canRecord && dictationAllowed
+  const canDictateInCloud = cloudDictationAvailable(canRecord, dictationAllowed)
 
   useEffect(() => {
     mounted.current = true
@@ -140,19 +141,27 @@ export function ChatAttachments({
         if (abort.signal.aborted) return
         if (!data.session) {
           setAudioAllowed(false)
+          setDictationAllowed(false)
           return
         }
         const response = await fetch('/api/ai_chat', {
           headers: { Authorization: `Bearer ${data.session.access_token}` },
           signal: abort.signal,
         })
-        const result = response.ok
-          ? ((await response.json()) as { audioAllowed?: boolean; dictationAllowed?: boolean })
-          : null
-        if (!abort.signal.aborted) {
-          setAudioAllowed(result?.audioAllowed === true)
-          setDictationAllowed(result?.dictationAllowed === true)
+        if (!response.ok) {
+          if (!abort.signal.aborted) {
+            setAudioAllowed(false)
+            if (response.status === 401 || response.status === 403) setDictationAllowed(false)
+          }
+          return
         }
+        const result = (await response.json()) as {
+          audioAllowed?: boolean
+          dictationAllowed?: boolean
+        }
+        if (abort.signal.aborted) return
+        setAudioAllowed(result.audioAllowed === true)
+        setDictationAllowed(result.dictationAllowed === true)
       } catch {
         if (!abort.signal.aborted) setAudioAllowed(false)
       }

@@ -19,6 +19,7 @@ const errors: Record<number, string> = {
   400: 'No se pudo leer el audio. Prueba con otra grabación.',
   401: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   403: 'No tienes acceso a Lía en esta empresa.',
+  404: 'El dictado con IA no está disponible en este servidor.',
   422: 'No se entendió el audio. Prueba en un lugar más silencioso o habla más cerca del micrófono.',
   429: 'Has agotado las solicitudes de IA disponibles.',
   503: 'El dictado no está disponible ahora. Conservamos la grabación para que puedas reintentar.',
