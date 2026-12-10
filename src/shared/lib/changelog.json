@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.117",
+      "date": "2026-12-10",
+      "title": "v0.0.117",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 2: totales al pie en tablas y Artículo primero en catálogo (#185)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "95a7c0cd12df224bf9e8584da845545f2af82474",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 2: totales al pie en tablas y Artículo primero en catálogo (#185)"
+        }
+      ]
+    },
+    {
       "version": "0.0.116",
       "date": "2026-12-10",
       "title": "v0.0.116",

@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.117
+
+### Nuevas funciones
+
+- Fase 2: totales al pie en tablas y Artículo primero en catálogo (#185)
+
 ## 2026-12-10 — v0.0.116
 
 ### Nuevas funciones
