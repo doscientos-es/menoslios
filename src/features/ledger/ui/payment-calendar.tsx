@@ -18,6 +18,7 @@ import { CalendarToolbar } from '@/shared/ui/calendar-toolbar'
 import { EventCalendar } from '@/shared/ui/event-calendar'
 import { TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import {
   cancelScheduledPayment,
@@ -314,7 +315,7 @@ export function PaymentCalendar({
           </div>
         </>
       )}
-      <FormDialog
+      <FormDrawer
         open={!!form}
         onOpenChange={(open) => {
           if (!open) setForm(null)
@@ -374,7 +375,7 @@ export function PaymentCalendar({
             />
           </>
         ) : null}
-      </FormDialog>
+      </FormDrawer>
       <FormDialog
         open={!!paying}
         onOpenChange={(open) => {

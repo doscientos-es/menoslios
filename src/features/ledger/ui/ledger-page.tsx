@@ -51,7 +51,7 @@ import {
 import { DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { ImportDialog } from '@/shared/ui/import-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
@@ -866,7 +866,7 @@ function LedgerContent({
         }}
       />
 
-      <FormDialog
+      <FormDrawer
         open={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open)
@@ -925,7 +925,6 @@ function LedgerContent({
           label="Concepto"
           minLength={2}
           maxLength={formLimits.ledgerConcept}
-          className="sm:col-span-2"
           placeholder="Ej. Compra de material en Leroy Merlin"
           value={form.concept}
           onChange={(concept) => {
@@ -991,7 +990,7 @@ function LedgerContent({
             }}
           />
         ) : null}
-        <p className="text-muted-foreground text-xs sm:col-span-2">
+        <p className="text-muted-foreground text-xs">
           Este formulario no desglosa retenciones ni otros cargos. Si el justificante los incluye,
           el cálculo del IVA puede ser incorrecto.
         </p>
@@ -1005,7 +1004,7 @@ function LedgerContent({
               }}
             />
             {!validVat ? (
-              <p role="alert" className="text-destructive text-sm sm:col-span-2">
+              <p role="alert" className="text-destructive text-sm">
                 Completa el desglose: la suma de bases y cuotas debe coincidir con el importe total.
               </p>
             ) : null}
@@ -1028,7 +1027,7 @@ function LedgerContent({
         )}
         {receiptMaterials.length > 0 && procurement && form.kind === 'expense' ? (
           <section
-            className="border-border bg-muted/30 space-y-3 rounded-xl border p-3 sm:col-span-2"
+            className="border-border bg-muted/30 space-y-3 rounded-xl border p-3"
             aria-label="Materiales de la compra"
           >
             <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
@@ -1058,9 +1057,9 @@ function LedgerContent({
                   return (
                     <div
                       key={`${material.reference ?? material.name}-${index}`}
-                      className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2"
+                      className="grid gap-2 rounded-lg border p-3"
                     >
-                      <p className="text-sm font-medium sm:col-span-2">
+                      <p className="text-sm font-medium">
                         {material.name}
                         {material.reference ? ` · Ref. ${material.reference}` : ''}
                       </p>
@@ -1108,7 +1107,7 @@ function LedgerContent({
                           )
                         }
                       />
-                      <p className="text-muted-foreground text-xs sm:col-span-2">
+                      <p className="text-muted-foreground text-xs">
                         {material.netUnitCostCents === null
                           ? 'Coste de compra no identificado.'
                           : `Coste detectado: ${formatEuros(material.netUnitCostCents)} por unidad sin IVA.`}{' '}
@@ -1129,7 +1128,7 @@ function LedgerContent({
           </section>
         ) : null}
         {isAdmin && dialogOpen ? (
-          <div className="sm:col-span-2">
+          <div>
             <ReceiptAiReview
               tenantId={tenant.id}
               file={receipt}
@@ -1151,7 +1150,7 @@ function LedgerContent({
             />
           </div>
         ) : null}
-      </FormDialog>
+      </FormDrawer>
 
       {tab === 'apuntes' ? (
         visible.length === 0 ? (

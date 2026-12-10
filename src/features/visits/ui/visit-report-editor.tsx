@@ -1,4 +1,17 @@
-import { Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  toast,
+} from '@doscientos/ui'
 import { CheckCircleIcon, ClipboardTextIcon } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
@@ -143,14 +156,10 @@ export function VisitReportEditor({
       guard.current = null
     }
   }, [guard, guarded])
-  useBlocker({
-    shouldBlockFn: () =>
-      guard.current === 'saving' ||
-      (guard.current === 'unpersisted' &&
-        !window.confirm(
-          'El dispositivo no pudo conservar los cambios del parte. ¿Salir sin guardarlos?',
-        )),
+  const blocker = useBlocker({
+    shouldBlockFn: () => guard.current === 'saving' || guard.current === 'unpersisted',
     enableBeforeUnload: () => guard.current !== null,
+    withResolver: true,
   })
   useEffect(() => {
     if (!matchesServer || !draft || busy) return
@@ -332,6 +341,31 @@ export function VisitReportEditor({
 
   return (
     <Card className="border-border bg-card overflow-visible shadow-none">
+      {blocker.status === 'blocked' && guard.current === 'unpersisted' ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) blocker.reset()
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Salir sin guardar el parte?</AlertDialogTitle>
+              <AlertDialogDescription>
+                El dispositivo no pudo conservar los cambios del parte. ¿Salir sin guardarlos?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => blocker.reset()}>
+                Seguir en el parte
+              </Button>
+              <Button variant="destructive" onPress={() => blocker.proceed()}>
+                Salir sin guardar
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <CardHeader className="space-y-1">
         <CardTitle className="flex flex-wrap items-center gap-2">
           <ClipboardTextIcon size={18} aria-hidden="true" /> <h4>Parte de visita</h4>

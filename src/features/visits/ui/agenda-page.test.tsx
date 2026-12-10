@@ -209,8 +209,8 @@ vi.mock('@/shared/ui/form', () => {
   }
   return { SelectField: Field, TextField: Field }
 })
-vi.mock('@/shared/ui/form-dialog', () => ({
-  FormDialog: (props: {
+vi.mock('@/shared/ui/form-drawer', () => ({
+  FormDrawer: (props: {
     open: boolean
     isDirty: boolean
     onSubmit: () => void

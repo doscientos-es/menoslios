@@ -1,4 +1,13 @@
-import { Button, toast } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  toast,
+} from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 
@@ -14,6 +23,7 @@ import {
 export function ApplyContractTemplateButton({ contract }: { contract: ServiceContract }) {
   const cache = useQueryClient()
   const [busy, setBusy] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const actionLock = useActionLock()
   const [selectedId, setSelectedId] = useState(contract.document_template_id ?? '')
   const library = useQuery({
@@ -24,12 +34,6 @@ export function ApplyContractTemplateButton({ contract }: { contract: ServiceCon
   const operations = useRef(new Map<string, string>())
   async function apply() {
     if (!template || !actionLock.acquire()) return
-    if (
-      !window.confirm('Se sustituirán las secciones actuales de este borrador. ¿Quieres continuar?')
-    ) {
-      actionLock.release()
-      return
-    }
     const version = contract.updated_at
     const operationKey = `${version}:${template.id}:${template.revision}`
     const operationId = operations.current.get(operationKey) ?? crypto.randomUUID()
@@ -89,9 +93,40 @@ export function ApplyContractTemplateButton({ contract }: { contract: ServiceCon
           options={library.data.templates.map((item) => ({ value: item.id, label: item.name }))}
         />
       ) : null}
-      <Button variant="outline" isDisabled={busy || !template} onPress={() => void apply()}>
+      <Button variant="outline" isDisabled={busy || !template} onPress={() => setConfirmOpen(true)}>
         {busy ? 'Aplicando…' : 'Aplicar plantilla'}
       </Button>
+      {confirmOpen && template ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setConfirmOpen(false)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Aplicar esta plantilla?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Se sustituirán las secciones actuales de este borrador por las de «{template.name}».
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setConfirmOpen(false)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={() => {
+                  setConfirmOpen(false)
+                  void apply()
+                }}
+              >
+                Aplicar plantilla
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <p className="text-muted-foreground text-xs">
         El contrato guarda una copia; los cambios posteriores en la biblioteca no lo modifican.
       </p>

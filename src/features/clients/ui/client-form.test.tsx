@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   focusQuery: vi.fn(),
   submit: null as null | (() => void),
   blocker: null as null | { shouldBlockFn: () => boolean; enableBeforeUnload: () => boolean },
+  resolver: {
+    status: 'idle' as 'idle' | 'blocked',
+    proceed: vi.fn(),
+    reset: vi.fn(),
+  },
   create: vi.fn(),
   update: vi.fn(),
   close: vi.fn(),
@@ -70,24 +75,41 @@ vi.mock('react', async (importOriginal) => ({
     ]
   },
 }))
-vi.mock('@doscientos/ui', () => ({
-  Button: ({
-    children,
-    onPress,
-    isDisabled,
-  }: {
-    children: ReactNode
-    onPress?: () => void
-    isDisabled?: boolean
-  }) => {
-    if (typeof children === 'string' && onPress) mocks.buttons.set(children, onPress)
-    return <button disabled={isDisabled}>{children}</button>
-  },
-}))
+vi.mock('@doscientos/ui', () => {
+  const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>
+  return {
+    Button: ({
+      children,
+      onPress,
+      isDisabled,
+    }: {
+      children: ReactNode
+      onPress?: () => void
+      isDisabled?: boolean
+    }) => {
+      if (typeof children === 'string' && onPress) mocks.buttons.set(children, onPress)
+      return <button disabled={isDisabled}>{children}</button>
+    },
+    AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
+      open ? children : null,
+    AlertDialogContent: Container,
+    AlertDialogHeader: Container,
+    AlertDialogTitle: Container,
+    AlertDialogDescription: Container,
+    AlertDialogFooter: Container,
+    DetailDrawer: Container,
+    DetailDrawerBody: Container,
+    DetailDrawerFooter: Container,
+    DetailDrawerHeader: Container,
+    DrawerTitle: Container,
+    DrawerDescription: Container,
+  }
+})
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/clientes">{children}</a>,
   useBlocker: (options: typeof mocks.blocker) => {
     mocks.blocker = options
+    return mocks.resolver
   },
 }))
 vi.mock('@tanstack/react-query', () => ({
@@ -142,8 +164,8 @@ vi.mock('@/shared/ui/form', () => {
   }
   return { SelectField: Field, TextField: Field, TextareaField: Field }
 })
-vi.mock('@/shared/ui/form-dialog', () => ({
-  FormDialog: ({ children, onSubmit }: { children: ReactNode; onSubmit: () => void }) => {
+vi.mock('@/shared/ui/form-drawer', () => ({
+  FormDrawer: ({ children, onSubmit }: { children: ReactNode; onSubmit: () => void }) => {
     mocks.submit = onSubmit
     return <div>{children}</div>
   },
@@ -211,6 +233,7 @@ beforeEach(() => {
   mocks.options.clear()
   mocks.submit = null
   mocks.blocker = null
+  mocks.resolver.status = 'idle'
   mocks.buttons.clear()
   mocks.locations = []
   mocks.clients = []
@@ -328,8 +351,6 @@ describe('client form', () => {
   })
 
   it('warns before leaving a changed page and lets the user keep editing', () => {
-    const confirm = vi.fn().mockReturnValue(false)
-    vi.stubGlobal('window', { confirm })
     const html = render('page')
     expect(html).toContain('Datos del cliente')
     expect(html).toContain('Contacto')
@@ -339,9 +360,14 @@ describe('client form', () => {
     render('page')
     expect(mocks.blocker?.enableBeforeUnload()).toBe(true)
     expect(mocks.blocker?.shouldBlockFn()).toBe(true)
-    confirm.mockReturnValue(true)
-    expect(mocks.blocker?.shouldBlockFn()).toBe(false)
-    vi.unstubAllGlobals()
+    mocks.resolver.status = 'blocked'
+    const blocked = render('page')
+    expect(blocked).toContain('¿Descartar los cambios?')
+    expect(blocked).toContain('Este cliente todavía no está guardado.')
+    mocks.buttons.get('Seguir editando')?.()
+    expect(mocks.resolver.reset).toHaveBeenCalledOnce()
+    mocks.buttons.get('Descartar cliente')?.()
+    expect(mocks.resolver.proceed).toHaveBeenCalledOnce()
   })
 
   it('updates the selected client instead of creating another one', async () => {
@@ -450,7 +476,6 @@ describe('client form', () => {
 
   it('does not write centres until submit and guards centre-only edits on the page', () => {
     mocks.locations = [centre]
-    vi.stubGlobal('window', { confirm: () => false })
     render('page', client)
     expect(mocks.blocker?.enableBeforeUnload()).toBe(false)
     mocks.fields.get('Horario del centro')?.('Nuevo horario')
@@ -458,7 +483,6 @@ describe('client form', () => {
     expect(mocks.blocker?.shouldBlockFn()).toBe(true)
     expect(mocks.updateLocation).not.toHaveBeenCalled()
     expect(mocks.insertLocation).not.toHaveBeenCalled()
-    vi.unstubAllGlobals()
   })
 
   it('rejects incomplete centres and allows removing a new unsaved centre', async () => {

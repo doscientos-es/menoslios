@@ -1,4 +1,12 @@
-import { Button } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from '@doscientos/ui'
 import { FileText, Plus, SquaresFour } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -18,12 +26,22 @@ export function ContractTemplateLibrary({ tenantId }: { tenantId: string }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [newSection, setNewSection] = useState<SectionDraft | null>(null)
-  function choose(next: Selection, freshSection?: SectionDraft) {
-    if (saving || (selection?.kind === next.kind && selection.id === next.id)) return
-    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?')) return
+  const [pendingSelection, setPendingSelection] = useState<{
+    next: Selection
+    freshSection?: SectionDraft
+  } | null>(null)
+  function applySelection(next: Selection, freshSection?: SectionDraft) {
     setDirty(false)
     if (freshSection) setNewSection(freshSection)
     setSelection(next)
+  }
+  function choose(next: Selection, freshSection?: SectionDraft) {
+    if (saving || (selection?.kind === next.kind && selection.id === next.id)) return
+    if (dirty) {
+      setPendingSelection({ next, ...(freshSection ? { freshSection } : {}) })
+      return
+    }
+    applySelection(next, freshSection)
   }
   if (query.isPending) return <output>Cargando biblioteca…</output>
   if (query.isError)
@@ -177,6 +195,42 @@ export function ContractTemplateLibrary({ tenantId }: { tenantId: string }) {
           ) : null}
         </div>
       </div>
+      {pendingSelection ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingSelection(null)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Descartar los cambios?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Los cambios sin guardar de «
+                {selection?.kind === 'section'
+                  ? section?.title.trim() || 'esta sección'
+                  : (template?.name ?? 'esta plantilla')}
+                » se perderán.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setPendingSelection(null)}>
+                Seguir editando
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={() => {
+                  const target = pendingSelection
+                  setPendingSelection(null)
+                  applySelection(target.next, target.freshSection)
+                }}
+              >
+                Descartar cambios
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </div>
   )
 }

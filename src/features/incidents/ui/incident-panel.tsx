@@ -1,4 +1,13 @@
-import { Button, toast } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  toast,
+} from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 
@@ -141,8 +150,9 @@ export function IncidentPanel({ tenantId, userId, clientId, visitId, passport }:
     }
   }
 
+  const [discarding, setDiscarding] = useState<PendingVisitIncident | null>(null)
+
   function discard(item: PendingVisitIncident) {
-    if (!window.confirm('¿Descartar esta incidencia pendiente? No se enviará a la empresa.')) return
     const next = queue.filter((pending) => pending.operationId !== item.operationId)
     if (!writeVisitIncidentQueue(queueKey, next)) {
       setStorageFailed(true)
@@ -306,7 +316,12 @@ export function IncidentPanel({ tenantId, userId, clientId, visitId, passport }:
                 >
                   Reintentar
                 </Button>
-                <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => discard(item)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={busy}
+                  onPress={() => setDiscarding(item)}
+                >
                   Descartar
                 </Button>
               </li>
@@ -356,6 +371,38 @@ export function IncidentPanel({ tenantId, userId, clientId, visitId, passport }:
             Siguiente
           </Button>
         </div>
+      ) : null}
+      {discarding ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDiscarding(null)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Descartar esta incidencia pendiente?</AlertDialogTitle>
+              <AlertDialogDescription>
+                «{discarding.title}» no se enviará a la empresa.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setDiscarding(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={() => {
+                  const target = discarding
+                  setDiscarding(null)
+                  discard(target)
+                }}
+              >
+                Descartar incidencia
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </section>
   )

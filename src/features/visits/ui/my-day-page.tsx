@@ -1,4 +1,17 @@
-import { Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  toast,
+} from '@doscientos/ui'
 import {
   CaretDownIcon,
   CaretLeftIcon,
@@ -329,14 +342,17 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     }
   }
 
-  function allowLeaveReport() {
-    if (reportGuard.current === 'saving') return false
-    return (
-      reportGuard.current !== 'unpersisted' ||
-      window.confirm(
-        'El dispositivo no pudo conservar los cambios del parte. ¿Salir sin guardarlos?',
-      )
-    )
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null)
+
+  // Leaving the report discards an unpersisted draft. While a save is in flight
+  // the action is held silently; otherwise the user is asked in a named dialog.
+  function requestLeave(action: () => void) {
+    if (reportGuard.current === 'saving') return
+    if (reportGuard.current !== 'unpersisted') {
+      action()
+      return
+    }
+    setPendingLeave(() => action)
   }
 
   function selectDay(nextDate: string | ((current: string) => string)) {
@@ -347,34 +363,40 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   }
 
   function goToDate(nextDate: string | ((current: string) => string)) {
-    if (allowLeaveReport()) selectDay(nextDate)
+    requestLeave(() => selectDay(nextDate))
   }
 
   function changeView(nextView: DayView) {
-    if (view === nextView || !allowLeaveReport()) return
-    setOpenReportId(null)
-    setFocusTarget(null)
-    setView(nextView)
+    if (view === nextView) return
+    requestLeave(() => {
+      setOpenReportId(null)
+      setFocusTarget(null)
+      setView(nextView)
+    })
   }
 
   function openVisit(nextDate: string, contractId: string | null, visitId: string) {
-    if (!allowLeaveReport()) return
-    setDate(nextDate)
-    setSelectedContractId(contractId)
-    setOpenReportId(null)
-    setFocusTarget(visitAnchor(visitId))
-    setView('day')
-    if (nextDate === date && dayOpen && selectedContractId === contractId) {
-      focusSection(visitAnchor(visitId))
-    }
+    requestLeave(() => {
+      setDate(nextDate)
+      setSelectedContractId(contractId)
+      setOpenReportId(null)
+      setFocusTarget(visitAnchor(visitId))
+      setView('day')
+      if (nextDate === date && dayOpen && selectedContractId === contractId) {
+        focusSection(visitAnchor(visitId))
+      }
+    })
   }
 
   function openReport(id: string, section?: ReportSection) {
-    if (openReportId !== id && !allowLeaveReport()) return
-    const anchor = sectionAnchor(id, section)
-    setOpenReportId(id)
-    setFocusTarget(anchor)
-    if (openReportId === id) focusSection(anchor)
+    const run = () => {
+      const anchor = sectionAnchor(id, section)
+      setOpenReportId(id)
+      setFocusTarget(anchor)
+      if (openReportId === id) focusSection(anchor)
+    }
+    if (openReportId === id) run()
+    else requestLeave(run)
   }
 
   function resumeReport(
@@ -383,21 +405,24 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     visitId: string,
     section?: ReportSection,
   ) {
-    if (openReportId !== visitId && !allowLeaveReport()) return
-    setDate(nextDate)
-    setSelectedContractId(contractId)
-    setOpenReportId(visitId)
-    const anchor = sectionAnchor(visitId, section)
-    setFocusTarget(anchor)
-    setView('day')
-    if (
-      nextDate === date &&
-      dayOpen &&
-      selectedContractId === contractId &&
-      openReportId === visitId
-    ) {
-      focusSection(anchor)
+    const run = () => {
+      setDate(nextDate)
+      setSelectedContractId(contractId)
+      setOpenReportId(visitId)
+      const anchor = sectionAnchor(visitId, section)
+      setFocusTarget(anchor)
+      setView('day')
+      if (
+        nextDate === date &&
+        dayOpen &&
+        selectedContractId === contractId &&
+        openReportId === visitId
+      ) {
+        focusSection(anchor)
+      }
     }
+    if (openReportId === visitId) run()
+    else requestLeave(run)
   }
 
   function statusProblem(id: string, message: string) {
@@ -618,23 +643,56 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
   }
 
   function discardPendingCompletion(item: PendingWorkerVisitCompletion) {
-    if (!allowLeaveReport()) return
-    if (!removePendingWorkerVisitCompletion(item)) {
-      toast.error('La finalización pendiente cambió. Actualiza la jornada e inténtalo de nuevo.')
-      return
-    }
-    setDate(item.visitDay)
-    setSelectedContractId(null)
-    setOpenReportId(null)
-    setFocusTarget(visitAnchor(item.visitId))
-    setView('day')
-    setLinkedGroupDismissed(false)
-    void queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
-    toast.success('Cierre pendiente retirado. Comprueba el estado actualizado antes de cerrarla.')
+    requestLeave(() => {
+      if (!removePendingWorkerVisitCompletion(item)) {
+        toast.error('La finalización pendiente cambió. Actualiza la jornada e inténtalo de nuevo.')
+        return
+      }
+      setDate(item.visitDay)
+      setSelectedContractId(null)
+      setOpenReportId(null)
+      setFocusTarget(visitAnchor(item.visitId))
+      setView('day')
+      setLinkedGroupDismissed(false)
+      void queryClient.invalidateQueries({ queryKey: ['my-visits', tenantId] })
+      toast.success('Cierre pendiente retirado. Comprueba el estado actualizado antes de cerrarla.')
+    })
   }
 
   return (
     <div className="worker-page space-y-6">
+      {pendingLeave ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingLeave(null)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Salir sin guardar el parte?</AlertDialogTitle>
+              <AlertDialogDescription>
+                El dispositivo no pudo conservar los cambios del parte. ¿Salir sin guardarlos?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setPendingLeave(null)}>
+                Seguir en el parte
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={() => {
+                  const action = pendingLeave
+                  setPendingLeave(null)
+                  action()
+                }}
+              >
+                Salir sin guardar
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
       <WorkspacePageHeading title="Mi jornada" />
       <WorkspacePageTabs>
         <fieldset className="workspace-view-switcher">
@@ -783,9 +841,10 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           date={date}
           onDateChange={goToDate}
           onSelectDay={(nextDate) => {
-            if (!allowLeaveReport()) return
-            selectDay(nextDate)
-            setView('day')
+            requestLeave(() => {
+              selectDay(nextDate)
+              setView('day')
+            })
           }}
           onOpenVisit={openVisit}
         />
@@ -1091,9 +1150,10 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
                         : {})}
                       onPress={() => {
                         if (openReportId === visit.id) {
-                          if (!allowLeaveReport()) return
-                          setOpenReportId(null)
-                          setFocusTarget(null)
+                          requestLeave(() => {
+                            setOpenReportId(null)
+                            setFocusTarget(null)
+                          })
                         } else openReport(visit.id)
                       }}
                     >

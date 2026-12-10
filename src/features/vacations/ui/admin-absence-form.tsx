@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 
 import { teamQuery } from '@/features/settings/application/team-actions'
 import { SelectField, TextareaField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import {
   listAbsenceHistory,
@@ -102,7 +102,7 @@ export function AdminAbsenceForm({
     }
   }
   return (
-    <FormDialog
+    <FormDrawer
       open
       onOpenChange={(open) => {
         if (!open) onDone()
@@ -120,7 +120,7 @@ export function AdminAbsenceForm({
       onSubmit={() => void save()}
     >
       {proposal ? (
-        <p className="text-muted-foreground sm:col-span-2">
+        <p className="text-muted-foreground">
           Cambio propuesto desde el calendario, pendiente de guardar. Revisa las fechas y explica el
           motivo en la anotación de administración.
         </p>
@@ -190,7 +190,7 @@ export function AdminAbsenceForm({
         placeholder="Decisión o motivo de cambio"
       />
       {overlaps.length ? (
-        <output className="text-warning sm:col-span-2">
+        <output className="text-warning">
           Atención: ya hay {overlaps.length} periodos activos de este empleado que se solapan.
           Revisa las fechas; no se duplica el recuento de personas.
         </output>
@@ -203,7 +203,7 @@ export function AdminAbsenceForm({
           </Button>
         </p>
       ) : null}
-    </FormDialog>
+    </FormDrawer>
   )
 }
 

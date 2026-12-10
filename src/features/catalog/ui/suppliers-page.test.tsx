@@ -107,7 +107,7 @@ vi.mock('@/shared/ui/form', () => ({
     </select>
   ),
 }))
-vi.mock('@/shared/ui/form-dialog', () => ({ FormDialog: () => null }))
+vi.mock('@/shared/ui/form-drawer', () => ({ FormDrawer: () => null }))
 vi.mock('@/shared/ui/page-states', () => ({
   EmptyPanel: ({
     icon,

@@ -54,21 +54,14 @@ vi.mock('@doscientos/ui', () => {
         {children}
       </button>
     ),
-    AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
-      open ? children : null,
-    AlertDialogContent: Container,
-    AlertDialogHeader: Container,
-    AlertDialogTitle: Container,
-    AlertDialogDescription: Container,
-    AlertDialogFooter: Container,
-    AlertDialogCancel: Container,
   }
 })
 
 describe('FormDialog interaction guards', () => {
   const onOpenChange = vi.fn()
   const onSubmit = vi.fn()
-  const event = { preventDefault: vi.fn() } as unknown as FormEvent<HTMLFormElement>
+  const preventDefault = vi.fn()
+  const event = { preventDefault } as unknown as FormEvent<HTMLFormElement>
   const render = (
     props: {
       isSubmitting?: boolean
@@ -97,13 +90,13 @@ describe('FormDialog interaction guards', () => {
   it('submits through the native form, so Enter works', () => {
     render()
     handlers.submit(event)
-    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(preventDefault).toHaveBeenCalledOnce()
     expect(onSubmit).toHaveBeenCalledOnce()
   })
 
   it('connects submit guidance to the action that is blocked', () => {
     const html = render({ submitHelp: 'Completa las tareas del contrato.' })
-    expect(html).toContain('role="status"')
+    expect(html).toContain('<output')
     expect(html).toContain('Completa las tareas del contrato.')
     expect(html).toContain('aria-describedby=')
   })
@@ -127,6 +120,17 @@ describe('FormDialog interaction guards', () => {
     render({ isDirty: true })
     handlers.close(false)
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('lays fields out in a single column', () => {
+    const html = render()
+    expect(html).toContain('<fieldset class="grid min-w-0 gap-4">')
+    expect(html).not.toContain('sm:grid-cols-2')
+  })
+
+  it('does not stack a second overlay to ask about discarding', () => {
+    const html = render({ isDirty: true })
+    expect(html).not.toContain('¿Descartar los cambios?')
   })
 
   it('blocks dismissal and disables editing while saving', () => {
