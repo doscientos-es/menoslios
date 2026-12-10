@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { useSession } from '@/features/auth'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
+import { useActionLock } from '@/shared/lib/use-action-lock'
 import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { TextField } from '@/shared/ui/form'
 import { FormDialog } from '@/shared/ui/form-dialog'
@@ -36,6 +37,7 @@ export function InvoicePaymentHistory({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const refundLock = useActionLock()
   const canManage = session?.tenantId === tenantId && session.role === 'admin'
   const query = useQuery({
     queryKey: ['invoice-payment-history', tenantId, invoiceId],
@@ -54,7 +56,8 @@ export function InvoicePaymentHistory({
   const refundCents = parseEuros(amount)
 
   async function submitRefund() {
-    if (!selected || busy || refundCents <= 0 || refundCents > available) return
+    if (!selected || busy || refundCents <= 0 || refundCents > available || !refundLock.acquire())
+      return
     setBusy(true)
     try {
       const result = await refundInvoicePayment(selected.id, refundCents, date, reason)
@@ -71,6 +74,7 @@ export function InvoicePaymentHistory({
         description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
       })
     } finally {
+      refundLock.release()
       setBusy(false)
     }
   }

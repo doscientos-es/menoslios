@@ -1,3 +1,17 @@
+.global-search-field:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-search-dialog,
+  [data-slot='global-search-overlay'],
+  .global-search-dialog .search-result {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}
+
 .global-search-dialog,
 [data-slot='global-search-overlay'] > :has(> .global-search-dialog) {
   max-width: min(100%, 42rem);

@@ -21,6 +21,7 @@ import { workTeamLabel, workTeamsQuery } from '@/features/work-teams'
 import { estimateTotals } from '@/shared/domain/estimate'
 import type { WorkPlanningHints } from '@/shared/domain/mcp-work-review'
 import { formatEuros } from '@/shared/domain/money'
+import { useActionLock } from '@/shared/lib/use-action-lock'
 import { useTenantData } from '@/shared/store/store'
 import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
@@ -92,6 +93,7 @@ export function WorkOrderDetailPage({
     queryFn: () => loadWorkMemberOptions(tenant.id),
   })
   const [changing, setChanging] = useState(false)
+  const statusLock = useActionLock()
   const [cancelOpen, setCancelOpen] = useState(false)
   const mcpHints =
     mcpPlanning?.workOrderId === workOrderId &&
@@ -109,6 +111,7 @@ export function WorkOrderDetailPage({
       pendingOperation.current?.status === status
         ? pendingOperation.current
         : { status, id: crypto.randomUUID() }
+    if (!statusLock.acquire()) return
     pendingOperation.current = operation
     setChanging(true)
     try {
@@ -124,6 +127,7 @@ export function WorkOrderDetailPage({
       })
       await queryClient.invalidateQueries({ queryKey })
     } finally {
+      statusLock.release()
       setChanging(false)
     }
   }

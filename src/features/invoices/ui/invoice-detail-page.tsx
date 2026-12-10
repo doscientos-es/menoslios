@@ -10,6 +10,7 @@ import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { printDocument } from '@/shared/lib/print-document'
 import { sendDocument } from '@/shared/lib/send-document'
+import { useActionLock } from '@/shared/lib/use-action-lock'
 import { openWhatsapp } from '@/shared/lib/whatsapp'
 import { refreshStore, useTenantData } from '@/shared/store/store'
 import { DocumentPreview } from '@/shared/ui/document-preview'
@@ -52,6 +53,8 @@ export function InvoiceDetailPage({
   const session = useSession()
   const documentRef = useRef<HTMLElement>(null)
   const [printing, setPrinting] = useState(false)
+  const [sending, setSending] = useState(false)
+  const sendLock = useActionLock()
   const invoice = invoices.find((i) => i.id === invoiceId)
 
   if (!invoice) {
@@ -83,8 +86,19 @@ export function InvoiceDetailPage({
       })
       return
     }
-    const sent = await sendDocument('invoice', inv.id)
-    if (sent) await refreshStore()
+    if (!sendLock.acquire()) return
+    setSending(true)
+    try {
+      const sent = await sendDocument('invoice', inv.id)
+      if (sent) await refreshStore()
+    } catch {
+      toast.error('No se pudo confirmar el envío de la factura', {
+        description: 'Comprueba el estado antes de volver a enviarla.',
+      })
+    } finally {
+      sendLock.release()
+      setSending(false)
+    }
   }
 
   async function download() {
@@ -124,9 +138,9 @@ export function InvoiceDetailPage({
               {fieldIcons.file}
               {printing ? 'Preparando PDF…' : 'Descargar PDF'}
             </Button>
-            <Button variant="outline" onPress={() => void send(invoice)}>
+            <Button variant="outline" isPending={sending} onPress={() => void send(invoice)}>
               {fieldIcons.mail}
-              Enviar por email
+              {sending ? 'Enviando…' : 'Enviar por email'}
             </Button>
             <Button
               variant="outline"
@@ -251,9 +265,41 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
   const [date, setDate] = useState(todayInMadrid)
   const [method, setMethod] = useState<PaymentMethod>('transfer')
   const [busy, setBusy] = useState(false)
+  const paymentLock = useActionLock()
   if (invoice.status === 'paid') return null
   const cents = Math.round(Number(amount.replace(',', '.')) * 100)
   const valid = Number.isSafeInteger(cents) && cents > 0 && cents <= owed
+
+  async function submitPayment() {
+    if (!valid || busy || !paymentLock.acquire()) return
+    setBusy(true)
+    try {
+      const result = await registerInvoicePayment(invoice.id, cents, method, date)
+      if (!result.ok) {
+        toast.error('No se registró el cobro', { description: result.error })
+        return
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['invoice-payment-history', invoice.tenantId, invoice.id],
+        }),
+        queryClient.invalidateQueries({ queryKey: ['invoice-list', invoice.tenantId] }),
+        queryClient.invalidateQueries({
+          queryKey: ['accounting-projects', invoice.tenantId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['invoice-collection-totals', invoice.tenantId],
+        }),
+      ])
+    } catch {
+      toast.error('No se pudo confirmar el cobro', {
+        description: 'Comprueba el historial de la factura antes de volver a registrarlo.',
+      })
+    } finally {
+      paymentLock.release()
+      setBusy(false)
+    }
+  }
 
   return (
     <section aria-label="Registrar cobro" className="space-y-2 text-sm">
@@ -289,29 +335,7 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
         ]}
         onChange={(value) => setMethod(value as PaymentMethod)}
       />
-      <Button
-        isDisabled={!valid || busy}
-        onPress={() => {
-          setBusy(true)
-          void registerInvoicePayment(invoice.id, cents, method, date).then((result) => {
-            setBusy(false)
-            if (!result.ok) toast.error('No se registró el cobro', { description: result.error })
-            else
-              void Promise.all([
-                queryClient.invalidateQueries({
-                  queryKey: ['invoice-payment-history', invoice.tenantId, invoice.id],
-                }),
-                queryClient.invalidateQueries({ queryKey: ['invoice-list', invoice.tenantId] }),
-                queryClient.invalidateQueries({
-                  queryKey: ['accounting-projects', invoice.tenantId],
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: ['invoice-collection-totals', invoice.tenantId],
-                }),
-              ])
-          })
-        }}
-      >
+      <Button isDisabled={!valid || busy} onPress={() => void submitPayment()}>
         {busy
           ? 'Registrando…'
           : cents >= owed
