@@ -147,7 +147,11 @@ export type MenosLiosOfficeReads = {
 
 /** Adapters must recheck current membership and operation permissions on every call. */
 export type MenosLiosMcpOperations = {
-  searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
+  searchClients(
+    grant: MenosLiosMcpGrant,
+    query: string,
+    page: number,
+  ): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
   clientWrites?: ClientWrites
   estimateWrites?: EstimateWrites
@@ -240,19 +244,24 @@ export function createMenosLiosMcp(
     {
       title: 'Buscar clientes',
       description:
-        'Busca clientes por nombre en la empresa conectada. No devuelve datos de contacto.',
-      inputSchema: { query: z.string().trim().min(2).max(100) },
+        'Busca clientes por nombre o lista todos si no se indica nombre. Devuelve hasta 50 por página; si nextPage no es null, continúa solicitando esa página hasta completar la lista. No devuelve datos de contacto.',
+      inputSchema: {
+        query: z.string().trim().max(100).default(''),
+        page: z.number().int().min(0).max(10000).default(0),
+      },
       annotations: readOnly,
       ...(authorization && {
         _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['clients:read'] }] },
       }),
     },
-    ({ query }) =>
-      run('clients:read', async () => ({
-        clients: (await operations.searchClients(grant, query))
-          .slice(0, 10)
-          .map(({ id, name }) => ({ id, name })),
-      })),
+    ({ query, page }) =>
+      run('clients:read', async () => {
+        const rows = await operations.searchClients(grant, query, page)
+        return {
+          clients: rows.slice(0, 50).map(({ id, name }) => ({ id, name })),
+          nextPage: rows.length > 50 ? page + 1 : null,
+        }
+      }),
   )
 
   server.registerTool(

@@ -84,7 +84,8 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       }
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
       assert.equal(url.searchParams.get('select'), 'id,name')
-      assert.equal(url.searchParams.get('limit'), '10')
+      assert.equal(url.searchParams.get('limit'), '51')
+      assert.equal(url.searchParams.get('offset'), '0')
       observed += 1
       return Response.json([
         { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
@@ -323,6 +324,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     const read = await mcp('tools/call', lookup, result.access_token)
     assert.deepEqual(read.structuredContent, {
       clients: [{ id: clientRow, name: 'Cliente ficticio' }],
+      nextPage: null,
     })
     const agenda = await mcp(
       'tools/call',

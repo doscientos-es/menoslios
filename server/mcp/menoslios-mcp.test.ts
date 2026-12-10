@@ -37,8 +37,9 @@ it('discovers the three tools and only passes authorized company context to adap
     })
     expect(result.structuredContent).toEqual({
       clients: [{ id: clientId, name: 'Cliente ficticio' }],
+      nextPage: null,
     })
-    expect(operations.searchClients).toHaveBeenCalledWith(grant, 'Cliente')
+    expect(operations.searchClients).toHaveBeenCalledWith(grant, 'Cliente', 0)
     const invalid = await client.callTool({
       name: 'consultar_agenda',
       arguments: { day: '2026-02-31' },
@@ -211,6 +212,31 @@ it('requires explicit write scopes before creating clients or estimates', async 
     })
     expect(budget.isError).toBe(true)
     expect(createEstimate).not.toHaveBeenCalled()
+  } finally {
+    await client.close()
+    await server.close()
+  }
+})
+
+it('lists clients in pages and signals when more results are available', async () => {
+  const searchClients = vi.fn(async (_grant, _query, page: number) =>
+    Array.from({ length: page === 0 ? 51 : 2 }, (_, index) => ({
+      id: `${page}-${index}`,
+      name: `Cliente ${index}`,
+    })),
+  )
+  const server = createMenosLiosMcp(grant, { searchClients, listAgenda: async () => [] })
+  const client = new Client({ name: 'test', version: '1.0.0' })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  await client.connect(clientTransport)
+  try {
+    const first = await client.callTool({ name: 'buscar_clientes', arguments: {} })
+    expect(first.structuredContent).toMatchObject({ nextPage: 1 })
+    expect((first.structuredContent as { clients: unknown[] }).clients).toHaveLength(50)
+    const second = await client.callTool({ name: 'buscar_clientes', arguments: { page: 1 } })
+    expect(second.structuredContent).toMatchObject({ nextPage: null })
+    expect(searchClients).toHaveBeenLastCalledWith(grant, '', 1)
   } finally {
     await client.close()
     await server.close()
