@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.126
+
+### Nuevas funciones
+
+- Permite listar clientes y presupuestos desde el MCP (#195)
+
 ## 2026-12-10 — v0.0.125
 
 ### Nuevas funciones

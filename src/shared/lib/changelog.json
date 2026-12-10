@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.126",
+      "date": "2026-12-10",
+      "title": "v0.0.126",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Permite listar clientes y presupuestos desde el MCP (#195)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ec4c5a417df8876100638598b1213c67e6692c34",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Permite listar clientes y presupuestos desde el MCP (#195)"
+        }
+      ]
+    },
+    {
       "version": "0.0.125",
       "date": "2026-12-10",
       "title": "v0.0.125",
