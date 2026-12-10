@@ -15,7 +15,7 @@ import { prepareChatAudio, prepareChatImage } from '../application/prepare-chat-
 import { maxChatAudioSeconds, maxChatImages } from '../domain/chat-attachment-limits'
 import { ChatCamera } from './chat-camera'
 import { ChatDictation } from './chat-dictation'
-import { cloudDictationAvailable } from './chat-dictation-speech'
+import { browserDictation } from './chat-dictation-speech'
 import { useChatDictation } from './use-chat-dictation'
 import { useCloudChatDictation } from './use-cloud-chat-dictation'
 
@@ -118,7 +118,6 @@ export function ChatAttachments({
   })
   const count = useAuiState((state) => state.composer.attachments.length)
   const [audioAllowed, setAudioAllowed] = useState(false)
-  const [dictationAllowed, setDictationAllowed] = useState<boolean | null>(null)
   const [processing, setProcessing] = useState(false)
   const [recording, setRecording] = useState<'idle' | 'starting' | 'active'>('idle')
   const [seconds, setSeconds] = useState(0)
@@ -130,7 +129,7 @@ export function ChatAttachments({
   const capture = useRef<Recording | null>(null)
   const mounted = useRef(true)
   const canRecord = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
-  const canDictateInCloud = cloudDictationAvailable(canRecord, dictationAllowed)
+  const canDictateInCloud = canRecord
 
   useEffect(() => {
     mounted.current = true
@@ -141,7 +140,6 @@ export function ChatAttachments({
         if (abort.signal.aborted) return
         if (!data.session) {
           setAudioAllowed(false)
-          setDictationAllowed(false)
           return
         }
         const response = await fetch('/api/ai_chat', {
@@ -151,7 +149,6 @@ export function ChatAttachments({
         if (!response.ok) {
           if (!abort.signal.aborted) {
             setAudioAllowed(false)
-            if (response.status === 401 || response.status === 403) setDictationAllowed(false)
           }
           return
         }
@@ -161,7 +158,6 @@ export function ChatAttachments({
         }
         if (abort.signal.aborted) return
         setAudioAllowed(result.audioAllowed === true)
-        setDictationAllowed(result.dictationAllowed === true)
       } catch {
         if (!abort.signal.aborted) setAudioAllowed(false)
       }
@@ -287,7 +283,7 @@ export function ChatAttachments({
   }
 
   function openCloudDictation() {
-    if (busy || processing || !canDictateInCloud || !navigator.onLine) return
+    if (busy || processing || !canDictateInCloud) return
     if (dictation.phase !== 'idle') dictation.cancel()
     dictation.dismissNotice()
     cloud.startDirect()
@@ -411,8 +407,12 @@ export function ChatAttachments({
               isDisabled={busy || processing}
               onPress={() => {
                 cloud.dismissNotice()
+                if (!browserDictation() && canDictateInCloud) {
+                  openCloudDictation()
+                  return
+                }
                 void dictation.start(() => {
-                  if (!canDictateInCloud || !navigator.onLine) return false
+                  if (!canDictateInCloud) return false
                   dictation.cancel()
                   cloud.startDirect()
                   return true
