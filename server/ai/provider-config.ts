@@ -16,7 +16,13 @@ export function aiAppOrigin(env: NodeJS.ProcessEnv): string | null {
   if (!candidate) return null
   try {
     const url = new URL(candidate)
-    return url.protocol === 'https:' && url.origin === candidate ? candidate : null
+    const localDevelopment =
+      env.AI_ALLOW_LOCAL_ORIGIN === 'true' &&
+      url.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname)
+    return (url.protocol === 'https:' || localDevelopment) && url.origin === candidate
+      ? candidate
+      : null
   } catch {
     return null
   }

@@ -65,6 +65,10 @@ it('uses the explicit AI origin or the trusted application URL from Workers', ()
   expect(aiAppOrigin({ APP_URL: app })).toBe(app)
   expect(aiAppOrigin({ APP_ORIGIN: override, APP_URL: app })).toBe(override)
   expect(aiAppOrigin({ APP_ORIGIN: 'http://localhost:8080', APP_URL: app })).toBeNull()
+  expect(aiAppOrigin({ APP_URL: 'http://127.0.0.1:5173', AI_ALLOW_LOCAL_ORIGIN: 'true' })).toBe(
+    'http://127.0.0.1:5173',
+  )
+  expect(aiAppOrigin({ APP_URL: 'http://example.com', AI_ALLOW_LOCAL_ORIGIN: 'true' })).toBeNull()
   expect(aiAppOrigin({ APP_URL: app + '/entrar' })).toBeNull()
   expect(aiAppOrigin({})).toBeNull()
 })
