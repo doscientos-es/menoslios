@@ -201,6 +201,30 @@ describe('creation synchronization', () => {
     expect(mocks.submit).toHaveBeenCalledOnce()
   })
 
+  it('lets tab switches through without asking to discard the draft', () => {
+    form()
+    const guard = mocks.blocker.mock.calls[0]?.[0] as {
+      shouldBlockFn: (details?: {
+        current: { pathname: string }
+        next: { pathname: string }
+      }) => boolean
+    }
+    expect(
+      guard.shouldBlockFn({
+        current: { pathname: '/presupuestos/nuevo' },
+        next: { pathname: '/presupuestos/nuevo' },
+      }),
+    ).toBe(false)
+    expect(window.confirm).not.toHaveBeenCalled()
+    expect(
+      guard.shouldBlockFn({
+        current: { pathname: '/presupuestos/nuevo' },
+        next: { pathname: '/presupuestos' },
+      }),
+    ).toBe(true)
+    expect(window.confirm).toHaveBeenCalledOnce()
+  })
+
   it('marks the fields with problems and does not save an invalid draft', () => {
     mocks.issues.mockReturnValue({ client: 'Selecciona un cliente.' })
     vi.stubGlobal('requestAnimationFrame', vi.fn())

@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { useEstimateReviews } from '@/features/ai'
 import { requirePermission, useSession } from '@/features/auth'
+import { validateEstimateSearch } from '@/features/estimates/domain/estimate-navigation'
 import { mcpEstimateReviewQuery } from '@/features/estimates/infrastructure/mcp-estimate-review'
 import { EstimateCreatePage } from '@/features/estimates/ui/estimate-create-page'
 import { EstimateEditorLoading } from '@/features/estimates/ui/estimate-loading'
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/presupuestos/nuevo')({
     return requirePermission('estimates:write')(args)
   },
   validateSearch: (search: Record<string, unknown>) => ({
+    ...validateEstimateSearch(search),
     ...(typeof search.review === 'string' &&
     /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(search.review)
       ? { review: search.review }
@@ -114,6 +116,7 @@ function EstimateReviewEntry({ search }: { search: ReturnType<typeof Route.useSe
     <EstimateCreatePage
       key={review?.draftId ?? 'new-estimate'}
       {...search}
+      section={search.seccion}
       {...(review && reviews
         ? {
             proposal: review.proposal,

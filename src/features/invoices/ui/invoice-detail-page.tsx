@@ -1,13 +1,4 @@
-import {
-  Badge,
-  Button,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderHeading,
-  PageHeaderTitle,
-  toast,
-} from '@doscientos/ui'
+import { Badge, Button, Card, CardContent, toast } from '@doscientos/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -25,6 +16,7 @@ import { DocumentPreview } from '@/shared/ui/document-preview'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField } from '@/shared/ui/form'
 import { PageNotFound } from '@/shared/ui/page-states'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import {
   invoiceOutstandingCents,
@@ -32,8 +24,10 @@ import {
   type PaymentMethod,
 } from '../application/invoice-actions'
 import { isCollectionOverdue } from '../domain/invoice-collection'
+import type { InvoiceSection } from '../domain/invoice-navigation'
 import { invoiceReminderFacts } from '../domain/invoice-reminder'
 import { InvoiceDocument } from './invoice-document'
+import { InvoiceNavigation } from './invoice-navigation'
 import { InvoicePaymentHistory } from './invoice-payment-history'
 import { InvoicePublicLinkManager } from './invoice-public-link-manager'
 import { InvoiceReminderDialog } from './invoice-reminder-dialog'
@@ -47,7 +41,13 @@ const statusConfig: Record<
   paid: { label: 'Cobrada', variant: statusVariant('paid') },
 }
 
-export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
+export function InvoiceDetailPage({
+  invoiceId,
+  section = 'resumen',
+}: {
+  invoiceId: string
+  section?: InvoiceSection
+}) {
   const { invoices, clients, tenant, estimates } = useTenantData()
   const session = useSession()
   const documentRef = useRef<HTMLElement>(null)
@@ -103,109 +103,127 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader className="print:hidden">
-        <PageHeaderHeading>
-          <PageHeaderTitle>Factura {invoice.number}</PageHeaderTitle>
-          <PageHeaderDescription>
-            <Link to="/facturas" className="underline-offset-4 hover:underline">
-              ← Todas las facturas
-            </Link>
-          </PageHeaderDescription>
-        </PageHeaderHeading>
-        <PageHeaderActions>
-          <Button isDisabled={printing} onPress={() => void download()}>
-            {fieldIcons.file}
-            {printing ? 'Preparando PDF…' : 'Descargar PDF'}
-          </Button>
-          <Button variant="outline" onPress={() => void send(invoice)}>
-            {fieldIcons.mail}
-            Enviar por email
-          </Button>
-          <Button
-            variant="outline"
-            onPress={() => {
-              const owed = formatEuros(invoiceOutstandingCents(invoice))
-              openWhatsapp(
-                client?.phone ?? '',
-                `Hola ${client?.name ?? ''}, te paso la factura ${invoice.number} (${invoice.concept}) por ${owed}, vence el ${invoice.dueDate}. Gracias, ${tenant.name}.`,
-              )
-            }}
-          >
-            WhatsApp
-          </Button>
-        </PageHeaderActions>
-      </PageHeader>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0">
-          <DocumentPreview>
-            <InvoiceDocument
-              invoice={invoice}
-              client={client}
-              tenant={tenant}
-              estimateNumber={estimate?.number}
-              documentRef={documentRef}
-            />
-          </DocumentPreview>
-        </div>
-        <aside
-          aria-label="Gestión de la factura"
-          className="border-border bg-card space-y-5 rounded-xl border p-5 print:hidden"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Gestión del cobro</h2>
+      <nav
+        aria-label="Ruta de facturas"
+        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
+      >
+        <Link to="/facturas" className="hover:text-foreground">
+          Facturas
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-foreground">
+          Factura {invoice.number}
+        </span>
+      </nav>
+      <WorkspacePageHeading
+        title={`Factura ${invoice.number}`}
+        actions={
+          <>
             <Badge variant={variant}>{label}</Badge>
-          </div>
-          <div className="space-y-1 border-b pb-5">
-            <p className="text-muted-foreground text-xs">Importe de la factura</p>
-            <p className="text-3xl font-semibold tracking-tight tabular-nums">
-              {formatEuros(invoice.totalCents)}
-            </p>
-          </div>
-          <dl className="space-y-3 text-sm">
-            <Detail label="Concepto" value={invoice.concept} />
-            <Detail label="Cliente" value={client?.name ?? 'Sin cliente'} />
-            <Detail label="Emitida" value={invoice.issuedAt} />
-            <Detail label="Estado documental" value="Emitida" />
-            <Detail
-              label="Entrega por email"
-              value={
-                invoice.emailAcceptedAt
-                  ? `Aceptada por el proveedor el ${new Date(invoice.emailAcceptedAt).toLocaleString('es-ES')}`
-                  : 'Sin envío confirmado'
-              }
-            />
-            <Detail label="Saldo pendiente" value={formatEuros(invoiceOutstandingCents(invoice))} />
-            <Detail
-              label="Vence"
-              value={`${invoice.dueDate || '—'}${overdue ? ' · vencida' : ''}`}
-              danger={overdue}
-            />
-            <div>
-              <dt className="text-muted-foreground text-xs">
-                {invoice.contractPeriodId
-                  ? 'Contrato de origen'
-                  : invoice.workExtraId
-                    ? 'Trabajo de origen'
-                    : 'Presupuesto'}
-              </dt>
-              <dd>
-                {estimate ? (
-                  <Link
-                    to="/presupuestos/$estimateId"
-                    params={{ estimateId: estimate.id }}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {estimate.number}
-                  </Link>
-                ) : (
-                  ((invoice.contractPeriodId
-                    ? invoice.snapshot?.contractTitle
-                    : invoice.snapshot?.workTitle) ?? '—')
-                )}
-              </dd>
-            </div>
-          </dl>
+            <Button isDisabled={printing} onPress={() => void download()}>
+              {fieldIcons.file}
+              {printing ? 'Preparando PDF…' : 'Descargar PDF'}
+            </Button>
+            <Button variant="outline" onPress={() => void send(invoice)}>
+              {fieldIcons.mail}
+              Enviar por email
+            </Button>
+            <Button
+              variant="outline"
+              onPress={() => {
+                const owed = formatEuros(invoiceOutstandingCents(invoice))
+                openWhatsapp(
+                  client?.phone ?? '',
+                  `Hola ${client?.name ?? ''}, te paso la factura ${invoice.number} (${invoice.concept}) por ${owed}, vence el ${invoice.dueDate}. Gracias, ${tenant.name}.`,
+                )
+              }}
+            >
+              WhatsApp
+            </Button>
+          </>
+        }
+      />
+      <WorkspacePageTabs>
+        <InvoiceNavigation invoiceId={invoice.id} section={section} />
+      </WorkspacePageTabs>
+      <p className="max-w-2xl text-sm">
+        <span className="font-medium">{client?.name ?? 'Sin cliente'}</span>
+        <span className="text-muted-foreground">{` · Emitida el ${invoice.issuedAt}`}</span>
+      </p>
+      {section === 'resumen' ? (
+        <section aria-label="Resumen" className="space-y-4">
+          <Card>
+            <CardContent className="space-y-5">
+              <div className="space-y-1 border-b pb-5">
+                <p className="text-muted-foreground text-xs">Importe de la factura</p>
+                <p className="text-3xl font-semibold tracking-tight tabular-nums">
+                  {formatEuros(invoice.totalCents)}
+                </p>
+              </div>
+              <dl className="space-y-3 text-sm">
+                <Detail label="Concepto" value={invoice.concept} />
+                <Detail label="Cliente" value={client?.name ?? 'Sin cliente'} />
+                <Detail label="Emitida" value={invoice.issuedAt} />
+                <Detail label="Estado documental" value="Emitida" />
+                <Detail
+                  label="Entrega por email"
+                  value={
+                    invoice.emailAcceptedAt
+                      ? `Aceptada por el proveedor el ${new Date(invoice.emailAcceptedAt).toLocaleString('es-ES')}`
+                      : 'Sin envío confirmado'
+                  }
+                />
+                <Detail
+                  label="Saldo pendiente"
+                  value={formatEuros(invoiceOutstandingCents(invoice))}
+                />
+                <Detail
+                  label="Vence"
+                  value={`${invoice.dueDate || '—'}${overdue ? ' · vencida' : ''}`}
+                  danger={overdue}
+                />
+                <div>
+                  <dt className="text-muted-foreground text-xs">
+                    {invoice.contractPeriodId
+                      ? 'Contrato de origen'
+                      : invoice.workExtraId
+                        ? 'Trabajo de origen'
+                        : 'Presupuesto'}
+                  </dt>
+                  <dd>
+                    {estimate ? (
+                      <Link
+                        to="/presupuestos/$estimateId"
+                        params={{ estimateId: estimate.id }}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {estimate.number}
+                      </Link>
+                    ) : (
+                      ((invoice.contractPeriodId
+                        ? invoice.snapshot?.contractTitle
+                        : invoice.snapshot?.workTitle) ?? '—')
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
+      <section aria-label="Documento" hidden={section !== 'documento'}>
+        <DocumentPreview>
+          <InvoiceDocument
+            invoice={invoice}
+            client={client}
+            tenant={tenant}
+            estimateNumber={estimate?.number}
+            documentRef={documentRef}
+          />
+        </DocumentPreview>
+      </section>
+      {section === 'cobros' ? (
+        <section aria-label="Cobros" className="space-y-5">
           {reminderFacts && session ? (
             <InvoiceReminderDialog
               key={JSON.stringify([tenant.id, invoice.id, reminderFacts])}
@@ -219,8 +237,8 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
           {can(session?.role, 'invoices:write') ? (
             <InvoicePublicLinkManager invoice={invoice} client={client} tenant={tenant} />
           ) : null}
-        </aside>
-      </div>
+        </section>
+      ) : null}
     </div>
   )
 }
@@ -238,7 +256,8 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
   const valid = Number.isSafeInteger(cents) && cents > 0 && cents <= owed
 
   return (
-    <div className="space-y-2 border-t pt-4 text-sm">
+    <section aria-label="Registrar cobro" className="space-y-2 text-sm">
+      <h2 className="text-sm font-semibold">Registrar cobro</h2>
       <dl>
         <Detail label="Cobrado hasta ahora" value={formatEuros(invoice.paidCents)} />
         <Detail label="Pendiente" value={formatEuros(owed)} />
@@ -299,7 +318,7 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
             ? 'Registrar cobro completo'
             : 'Registrar cobro parcial'}
       </Button>
-    </div>
+    </section>
   )
 }
 

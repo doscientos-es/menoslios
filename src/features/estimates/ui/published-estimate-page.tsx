@@ -1,11 +1,4 @@
-import {
-  Button,
-  buttonVariants,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderHeading,
-  PageHeaderTitle,
-} from '@doscientos/ui'
+import { Button, buttonVariants } from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -18,16 +11,19 @@ import type { Client, Estimate, TenantData } from '@/shared/domain/types'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { browserOnline } from '@/shared/lib/use-browser-online'
 import { StatusBadge } from '@/shared/ui/status-badge'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import {
   loadEstimateReminder,
   loadManualEstimateAcceptance,
   loadPublishedEstimate,
 } from '../application/estimate-publication-actions'
+import { resolveEstimateSection, type EstimateSectionId } from '../domain/estimate-navigation'
 import { estimateCanBeReminded } from '../domain/estimate-reminder'
 import { EstimateChangeRequestInbox } from './estimate-change-request-inbox'
 import { EstimateContractConversion } from './estimate-contract-conversion'
 import { EstimateDesignWorkspace } from './estimate-design-workspace'
+import { EstimateNavigation } from './estimate-navigation'
 import { EstimateOptionsMenu } from './estimate-options-menu'
 import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimateReminderDialog } from './estimate-reminder-dialog'
@@ -41,6 +37,7 @@ export function PublishedEstimatePage({
   ledger,
   actions,
   approval,
+  section,
 }: {
   estimate: Estimate
   client: Client | undefined
@@ -48,6 +45,7 @@ export function PublishedEstimatePage({
   ledger: TenantData['ledger']
   actions: Pick<EstimateDocumentActions, 'copyPublicLink' | 'sendByEmail' | 'sendByWhatsapp'>
   approval?: { pending: boolean; run: () => Promise<void> } | undefined
+  section?: EstimateSectionId
 }) {
   const estimateId = estimate.id
   const accepted = estimate.status === 'accepted'
@@ -150,63 +148,85 @@ export function PublishedEstimatePage({
   const canRemind = canEdit && estimateCanBeReminded(estimate)
 
   const manualApproval = accepted ? manualAcceptance.data : null
+  const publishedSection = resolveEstimateSection(section, 'published')
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-8">
-      <PageHeader>
-        <PageHeaderHeading>
-          <PageHeaderTitle>
+      <nav
+        aria-label="Ruta de presupuestos"
+        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
+      >
+        <Link to="/presupuestos" className="hover:text-foreground">
+          Presupuestos
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-foreground">
+          {estimate.number}
+        </span>
+      </nav>
+      <WorkspacePageHeading
+        title={
+          <>
             {estimate.number} <StatusBadge status={estimate.status} />
-          </PageHeaderTitle>
-          <p className="text-muted-foreground text-sm">
-            {conversionDestination === 'contract' ? 'Mantenimiento' : 'Instalación'}
-          </p>
-        </PageHeaderHeading>
-        <PageHeaderActions>
-          {canRemind ? (
-            <EstimateReminderDialog
-              key={`${tenantId}:${estimateId}`}
+          </>
+        }
+        actions={
+          <>
+            {canRemind ? (
+              <EstimateReminderDialog
+                key={`${tenantId}:${estimateId}`}
+                estimateId={estimateId}
+                tenantId={tenantId}
+                client={client}
+                load={loadEstimateReminder}
+              />
+            ) : null}
+            {workId ? (
+              <Link
+                to="/trabajos/$workOrderId"
+                params={{ workOrderId: workId }}
+                {...(canPlanWork ? { hash: 'planificacion', hashScrollIntoView: false } : {})}
+                className={buttonVariants()}
+              >
+                {canPlanWork ? 'Programar trabajo' : 'Abrir trabajo'}
+              </Link>
+            ) : canPlanWork ? (
+              <Button isDisabled={converting} onPress={() => void openWorkPlanning()}>
+                {converting ? 'Preparando trabajo…' : 'Programar trabajo'}
+              </Button>
+            ) : null}
+            {contractId ? (
+              <Link
+                to="/contratos/$contractId"
+                params={{ contractId }}
+                className={buttonVariants()}
+              >
+                Abrir contrato
+              </Link>
+            ) : null}
+            <EstimateOptionsMenu
               estimateId={estimateId}
-              tenantId={tenantId}
-              client={client}
-              load={loadEstimateReminder}
+              draft={false}
+              canEdit={canEdit}
+              approval={approval}
+              {...(canEdit
+                ? {
+                    onCopyLink: actions.copyPublicLink,
+                    onSendWhatsapp: actions.sendByWhatsapp,
+                    ...(client?.email?.trim() ? { onSendEmail: actions.sendByEmail } : {}),
+                  }
+                : {})}
+              onPrint={print}
             />
-          ) : null}
-          {workId ? (
-            <Link
-              to="/trabajos/$workOrderId"
-              params={{ workOrderId: workId }}
-              {...(canPlanWork ? { hash: 'planificacion', hashScrollIntoView: false } : {})}
-              className={buttonVariants()}
-            >
-              {canPlanWork ? 'Programar trabajo' : 'Abrir trabajo'}
-            </Link>
-          ) : canPlanWork ? (
-            <Button isDisabled={converting} onPress={() => void openWorkPlanning()}>
-              {converting ? 'Preparando trabajo…' : 'Programar trabajo'}
-            </Button>
-          ) : null}
-          {contractId ? (
-            <Link to="/contratos/$contractId" params={{ contractId }} className={buttonVariants()}>
-              Abrir contrato
-            </Link>
-          ) : null}
-          <EstimateOptionsMenu
-            estimateId={estimateId}
-            draft={false}
-            canEdit={canEdit}
-            approval={approval}
-            {...(canEdit
-              ? {
-                  onCopyLink: actions.copyPublicLink,
-                  onSendWhatsapp: actions.sendByWhatsapp,
-                  ...(client?.email?.trim() ? { onSendEmail: actions.sendByEmail } : {}),
-                }
-              : {})}
-            onPrint={print}
-          />
-        </PageHeaderActions>
-      </PageHeader>
+          </>
+        }
+      />
+      <WorkspacePageTabs>
+        <EstimateNavigation estimateId={estimateId} section={publishedSection} mode="published" />
+      </WorkspacePageTabs>
+      <p className="text-muted-foreground max-w-2xl text-sm">
+        {conversionDestination === 'contract' ? 'Mantenimiento' : 'Instalación'}
+      </p>
       {canPlanWork && planningError?.estimateKey === estimateKey ? (
         <div role="alert" className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
           <p className="font-medium">No se pudo abrir la planificación.</p>
@@ -215,105 +235,104 @@ export function PublishedEstimatePage({
           </p>
         </div>
       ) : null}
-      <div className="@container print:[container-type:normal]">
-        <div className="grid min-w-0 items-start gap-5 @min-[70rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] print:block">
-          <div className="min-w-0">
-            <EstimateDesignWorkspace
-              estimate={snapshot.estimate}
-              client={snapshot.client}
-              tenant={snapshot.tenant}
-              documentRef={documentRef}
-            />
-          </div>
-          <aside aria-label="Gestión del presupuesto" className="min-w-0 space-y-5 print:hidden">
-            {canEdit ? (
-              <EstimateChangeRequestInbox
-                tenantId={tenantId}
-                estimateId={estimateId}
-                client={client}
-              />
-            ) : null}
-            {accepted && can(role, 'catalog:read') ? (
-              <MaterialShortages estimateId={estimateId} />
-            ) : null}
-            {manualApproval || estimate.emailSentAt ? (
-              <details className="text-muted-foreground text-sm">
-                <summary className="cursor-pointer font-medium">
-                  Detalles de aprobación y envío
-                </summary>
-                {manualApproval ? (
-                  <p className="mt-2">
-                    Aprobado en oficina el{' '}
-                    {new Date(manualApproval.accepted_at).toLocaleString('es-ES')}
-                    {' · '}
-                    {manualApproval.accepted_by}. {manualApproval.evidence_description}
-                  </p>
-                ) : null}
-                {estimate.emailSentAt ? (
-                  <p className="mt-2">
-                    Último envío confirmado:{' '}
-                    {new Date(estimate.emailSentAt).toLocaleString('es-ES')}
-                  </p>
-                ) : null}
-              </details>
-            ) : null}
-            {accepted &&
-            !automaticContract &&
-            conversionDestination === 'contract' &&
-            !contractId &&
-            can(role, 'contracts:write') ? (
-              <EstimateContractConversion
-                tenantId={tenantId}
-                estimateId={estimateId}
-                clientId={estimate.clientId}
-                checkingExisting={existingContract.isPending}
-                refreshExisting={existingContract.refetch}
-              />
-            ) : null}
-            {accepted && automaticContract && !contractId ? (
-              <div className="rounded-lg border p-4" aria-live="polite">
-                <p>
-                  {existingContract.isPending
-                    ? 'Cargando el contrato creado al aceptar…'
-                    : 'No se pudo recuperar el contrato. Recarga para consultar el resultado; no vuelvas a aceptar el presupuesto.'}
-                </p>
-                <Button variant="outline" onPress={() => void existingContract.refetch()}>
-                  Recargar contrato
-                </Button>
-              </div>
-            ) : null}
-            {snapshot.source === 'migration' ? (
-              <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
-                Esta copia se reconstruyó durante la migración con los datos disponibles entonces;
-                no acredita el contenido exacto del envío original.
-              </p>
-            ) : null}
-            <section
-              aria-label="Resumen del presupuesto"
-              className="border-border bg-card grid min-w-0 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-3 sm:gap-4 sm:p-4 @min-[70rem]:grid-cols-1"
-            >
-              <div className="min-w-0">
-                <span className="text-muted-foreground block text-xs">Título</span>
-                <p className="font-medium break-words">{snapshot.estimate.title}</p>
-              </div>
-              <div className="min-w-0">
-                <span className="text-muted-foreground block text-xs">Cliente</span>
-                <p className="break-words">{snapshot.client?.name ?? 'Cliente no disponible'}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground block text-xs">Válido hasta</span>
-                <p>{snapshot.estimate.validUntil || 'Sin fecha'}</p>
-              </div>
-            </section>
-            <EstimatePaymentMilestones
-              estimate={snapshot.estimate}
-              ledger={ledger}
-              readOnly
-              accepted={accepted}
-            />
-          </aside>
+      <section aria-label="Documento" hidden={publishedSection !== 'documento'}>
+        <div className="@container print:[container-type:normal]">
+          <EstimateDesignWorkspace
+            estimate={snapshot.estimate}
+            client={snapshot.client}
+            tenant={snapshot.tenant}
+            documentRef={documentRef}
+          />
         </div>
-      </div>
+      </section>
+      {publishedSection === 'gestion' ? (
+        <aside aria-label="Gestión del presupuesto" className="min-w-0 space-y-5 print:hidden">
+          {canEdit ? (
+            <EstimateChangeRequestInbox
+              tenantId={tenantId}
+              estimateId={estimateId}
+              client={client}
+            />
+          ) : null}
+          {accepted && can(role, 'catalog:read') ? (
+            <MaterialShortages estimateId={estimateId} />
+          ) : null}
+          {manualApproval || estimate.emailSentAt ? (
+            <details className="text-muted-foreground text-sm">
+              <summary className="cursor-pointer font-medium">
+                Detalles de aprobación y envío
+              </summary>
+              {manualApproval ? (
+                <p className="mt-2">
+                  Aprobado en oficina el{' '}
+                  {new Date(manualApproval.accepted_at).toLocaleString('es-ES')}
+                  {' · '}
+                  {manualApproval.accepted_by}. {manualApproval.evidence_description}
+                </p>
+              ) : null}
+              {estimate.emailSentAt ? (
+                <p className="mt-2">
+                  Último envío confirmado: {new Date(estimate.emailSentAt).toLocaleString('es-ES')}
+                </p>
+              ) : null}
+            </details>
+          ) : null}
+          {accepted &&
+          !automaticContract &&
+          conversionDestination === 'contract' &&
+          !contractId &&
+          can(role, 'contracts:write') ? (
+            <EstimateContractConversion
+              tenantId={tenantId}
+              estimateId={estimateId}
+              clientId={estimate.clientId}
+              checkingExisting={existingContract.isPending}
+              refreshExisting={existingContract.refetch}
+            />
+          ) : null}
+          {accepted && automaticContract && !contractId ? (
+            <div className="rounded-lg border p-4" aria-live="polite">
+              <p>
+                {existingContract.isPending
+                  ? 'Cargando el contrato creado al aceptar…'
+                  : 'No se pudo recuperar el contrato. Recarga para consultar el resultado; no vuelvas a aceptar el presupuesto.'}
+              </p>
+              <Button variant="outline" onPress={() => void existingContract.refetch()}>
+                Recargar contrato
+              </Button>
+            </div>
+          ) : null}
+          {snapshot.source === 'migration' ? (
+            <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
+              Esta copia se reconstruyó durante la migración con los datos disponibles entonces; no
+              acredita el contenido exacto del envío original.
+            </p>
+          ) : null}
+          <section
+            aria-label="Resumen del presupuesto"
+            className="border-border bg-card grid min-w-0 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-3 sm:gap-4 sm:p-4 @min-[70rem]:grid-cols-1"
+          >
+            <div className="min-w-0">
+              <span className="text-muted-foreground block text-xs">Título</span>
+              <p className="font-medium break-words">{snapshot.estimate.title}</p>
+            </div>
+            <div className="min-w-0">
+              <span className="text-muted-foreground block text-xs">Cliente</span>
+              <p className="break-words">{snapshot.client?.name ?? 'Cliente no disponible'}</p>
+            </div>
+            <div>
+              <span className="text-muted-foreground block text-xs">Válido hasta</span>
+              <p>{snapshot.estimate.validUntil || 'Sin fecha'}</p>
+            </div>
+          </section>
+          <EstimatePaymentMilestones
+            estimate={snapshot.estimate}
+            ledger={ledger}
+            readOnly
+            accepted={accepted}
+          />
+        </aside>
+      ) : null}
     </div>
   )
 }
