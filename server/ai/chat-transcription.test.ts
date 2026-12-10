@@ -123,3 +123,57 @@ it('limits cloud transcription to a provider deadline and does not leak its erro
     timeout.mockRestore()
   }
 })
+
+it('records safe provider failure categories and statuses without logging response content', async () => {
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const responseBody = 'credential-like-private-response'
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    Response.json({ error: responseBody }, { status: 429 }),
+  )
+  try {
+    await expect(
+      transcribeChatAudio(
+        Buffer.alloc(100),
+        'secret-fixture',
+        new AbortController().signal,
+        fetcher,
+      ),
+    ).rejects.toThrow(/^audio_transcription_failed$/)
+    expect(warning).toHaveBeenCalledWith('[ai_chat] transcription_failed', {
+      provider: 'openai',
+      model: 'gpt-transcribe',
+      reason: 'provider_http_error',
+      status: 429,
+    })
+    expect(JSON.stringify(warning.mock.calls)).not.toContain(responseBody)
+    expect(JSON.stringify(warning.mock.calls)).not.toContain('secret-fixture')
+  } finally {
+    warning.mockRestore()
+  }
+})
+
+it('distinguishes an empty transcript from an invalid provider response', async () => {
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const empty = vi.fn<typeof fetch>(async () => Response.json({ text: '   ' }))
+    await expect(
+      transcribeChatAudio(Buffer.alloc(100), 'fixture', new AbortController().signal, empty),
+    ).rejects.toMatchObject({ failure: 'empty_transcription' })
+    expect(warning).toHaveBeenLastCalledWith('[ai_chat] transcription_failed', {
+      provider: 'openai',
+      model: 'gpt-transcribe',
+      reason: 'empty_transcription',
+    })
+    const invalid = vi.fn<typeof fetch>(async () => Response.json({ unexpected: true }))
+    await expect(
+      transcribeChatAudio(Buffer.alloc(100), 'fixture', new AbortController().signal, invalid),
+    ).rejects.toMatchObject({ failure: 'invalid_response' })
+    expect(warning).toHaveBeenLastCalledWith('[ai_chat] transcription_failed', {
+      provider: 'openai',
+      model: 'gpt-transcribe',
+      reason: 'invalid_response',
+    })
+  } finally {
+    warning.mockRestore()
+  }
+})

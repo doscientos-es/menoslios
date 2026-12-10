@@ -262,8 +262,19 @@ export function createChatHandler(dependencies: Dependencies) {
       })
     } catch (cause) {
       if (response.destroyed) return
-      if (cause instanceof ChatTranscriptionError && !response.headersSent)
+      if (cause instanceof ChatTranscriptionError && !response.headersSent) {
+        if (cause.failure === 'provider_http_error' && cause.providerStatus === 429)
+          return reply(response, 429, { error: 'limit_reached' })
+        if (
+          cause.failure === 'provider_timeout' ||
+          cause.failure === 'provider_error' ||
+          cause.failure === 'invalid_response' ||
+          (cause.failure === 'provider_http_error' &&
+            ![400, 413, 415].includes(cause.providerStatus ?? 0))
+        )
+          return reply(response, 503, { error: 'unavailable' })
         return reply(response, 422, { error: 'audio_transcription_failed' })
+      }
       if (!response.headersSent) {
         response.setHeader(
           incidentReferenceHeader,

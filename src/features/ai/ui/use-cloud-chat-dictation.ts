@@ -165,7 +165,8 @@ export function useCloudChatDictation({
       const text = await transcribeChatDictation(
         current.recording,
         tenantId,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+        // Includes WAV preparation, base64 encoding, session lookup, network and server work.
+        AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]),
         onRequest,
         visitId,
       )
@@ -174,16 +175,19 @@ export function useCloudChatDictation({
       onTranscript(text)
     } catch (cause) {
       if (capture.current !== current) return
-      fail(
+      setPhase('ready')
+      setNotice(
         navigator.onLine === false
-          ? 'Estás sin conexión. Conéctate para dictar con IA.'
+          ? 'Estás sin conexión. Conéctate y reintenta; conservamos la grabación.'
           : cause instanceof TypeError ||
               (cause instanceof DOMException && cause.name === 'TimeoutError')
-            ? 'No se pudo conectar con el dictado. Prueba de nuevo o escribe el mensaje.'
+            ? 'La conexión tarda más de lo esperado. Conservamos la grabación para que puedas reintentar.'
             : cause instanceof Error
               ? cause.message
-              : 'No se pudo transcribir el audio.',
+              : 'No se pudo transcribir el audio. Conservamos la grabación para que puedas reintentar.',
       )
+    } finally {
+      if (current.request === controller) delete current.request
     }
   }
 

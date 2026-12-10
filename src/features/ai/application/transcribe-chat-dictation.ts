@@ -19,8 +19,9 @@ const errors: Record<number, string> = {
   400: 'No se pudo leer el audio. Prueba con otra grabación.',
   401: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   403: 'No tienes acceso a Lía en esta empresa.',
-  422: 'No se pudo transcribir el audio. Prueba con otra grabación o escribe el mensaje.',
+  422: 'No se entendió el audio. Prueba en un lugar más silencioso o habla más cerca del micrófono.',
   429: 'Has agotado las solicitudes de IA disponibles.',
+  503: 'El dictado no está disponible ahora. Conservamos la grabación para que puedas reintentar.',
 }
 
 export async function transcribeChatDictation(
@@ -48,9 +49,15 @@ export async function transcribeChatDictation(
     signal,
   }).finally(onRequest)
   if (!response.ok)
-    throw new Error(errors[response.status] || 'El dictado con IA no está disponible ahora.')
+    throw new Error(
+      errors[response.status] ||
+        (response.status >= 500
+          ? 'El dictado no está disponible ahora. Conservamos la grabación para que puedas reintentar.'
+          : 'No se pudo completar el dictado con IA.'),
+    )
   const payload = (await response.json().catch(() => null)) as { text?: unknown } | null
   const result = chatTranscriptTextSchema.safeParse(payload?.text)
-  if (!result.success) throw new Error('No se encontró texto en la grabación.')
+  if (!result.success)
+    throw new Error('La respuesta de transcripción no era válida. Puedes reintentar.')
   return result.data
 }
