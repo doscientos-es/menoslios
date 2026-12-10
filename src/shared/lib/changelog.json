@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.116",
+      "date": "2026-12-10",
+      "title": "v0.0.116",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add desktop favorites management in navigation layout"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Tolerate wrapped Select value in billing controls tests (#186)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9b5fb7a3bbb574a39bfe55f37ea59d7cba72fc66",
+          "type": "fix",
+          "scope": "superadmin",
+          "breaking": false,
+          "description": "Tolerate wrapped Select value in billing controls tests (#186)"
+        },
+        {
+          "sha": "cf1835be519b4eda33f69c4bb43ad7195a3c3d48",
+          "type": "feat",
+          "scope": "navigation",
+          "breaking": false,
+          "description": "Add desktop favorites management in navigation layout"
+        }
+      ]
+    },
+    {
       "version": "0.0.115",
       "date": "2026-12-09",
       "title": "v0.0.115",

@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.116
+
+### Nuevas funciones
+
+- Add desktop favorites management in navigation layout
+
+### Correcciones
+
+- Tolerate wrapped Select value in billing controls tests (#186)
+
 ## 2026-12-09 — v0.0.115
 
 ### Nuevas funciones
