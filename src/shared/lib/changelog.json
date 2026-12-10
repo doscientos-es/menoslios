@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.120",
+      "date": "2026-12-10",
+      "title": "v0.0.120",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Añade el historial de cambios y comunicaciones a los proyectos (#181)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "173ead33a8c0c171db83c12d8b3df94c94080cb3",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Añade el historial de cambios y comunicaciones a los proyectos (#181)"
+        }
+      ]
+    },
+    {
       "version": "0.0.119",
       "date": "2026-12-10",
       "title": "v0.0.119",

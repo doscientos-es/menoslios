@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.120
+
+### Nuevas funciones
+
+- Añade el historial de cambios y comunicaciones a los proyectos (#181)
+
 ## 2026-12-10 — v0.0.119
 
 ### Nuevas funciones
