@@ -81,7 +81,10 @@ vi.mock('@/features/auth/domain/permissions', () => ({
   can: (_role: string, permission: string) => state.canPermission(permission),
 }))
 vi.mock('@/features/billing', () => ({ PlanBanner: () => null }))
-vi.mock('@/features/global-search', () => ({
+vi.mock('@/features/global-search', async () => ({
+  workspaceSearchActions: (
+    await import('../features/global-search/application/workspace-search-actions')
+  ).workspaceSearchActions,
   GlobalSearch: () => <span>Búsqueda global</span>,
   recentSectionScope: () => undefined,
 }))

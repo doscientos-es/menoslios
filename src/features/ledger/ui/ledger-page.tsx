@@ -17,7 +17,7 @@ import {
 import { Paperclip, Plus } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
@@ -350,16 +350,37 @@ function LedgerContent({
         Number(form.vatRate.replace(',', '.')) >= 0 &&
         Number(form.vatRate.replace(',', '.')) <= 100
 
-  function openAdd(kind: LedgerKind) {
-    editedReceiptFields.current.clear()
-    setReceipt(null)
-    setReceiptMaterials([])
-    setReceiptSelections({})
-    setReceiptCreateChoices(new Set())
-    setAddMaterialsToStock(true)
-    setForm(receiptDefaults(kind, tenant.defaultVatRate))
-    setDialogOpen(true)
-  }
+  const openAdd = useCallback(
+    (kind: LedgerKind) => {
+      editedReceiptFields.current.clear()
+      setReceipt(null)
+      setReceiptMaterials([])
+      setReceiptSelections({})
+      setReceiptCreateChoices(new Set())
+      setAddMaterialsToStock(true)
+      setForm(receiptDefaults(kind, tenant.defaultVatRate))
+      setDialogOpen(true)
+    },
+    [tenant.defaultVatRate],
+  )
+
+  const newEntry = search.nuevo
+  const handledNewEntry = useRef<LedgerKind | null>(null)
+  useEffect(() => {
+    if (!newEntry) {
+      handledNewEntry.current = null
+      return
+    }
+    if (handledNewEntry.current === newEntry) return
+    handledNewEntry.current = newEntry
+    // A deep link opens the form, never creates a record or replaces an open form.
+    if (isAdmin && !dialogOpen) openAdd(newEntry)
+    void navigate({
+      to: '/contabilidad',
+      search: { tab: 'apuntes', ...(query ? { q: query } : {}) },
+      replace: true,
+    })
+  }, [dialogOpen, isAdmin, navigate, newEntry, openAdd, query])
 
   function resetAutofill() {
     const edited = new Set(editedReceiptFields.current)

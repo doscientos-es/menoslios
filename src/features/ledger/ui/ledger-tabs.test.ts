@@ -36,3 +36,15 @@ describe('contabilidad tabs', () => {
     expect(validateLedgerSearch({ q: '   ' })).toEqual({})
   })
 })
+
+describe('ledger creation links', () => {
+  it('only opens explicit supported forms on the entries tab', () => {
+    expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'expense' }).nuevo).toBe('expense')
+    expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'income' }).nuevo).toBe('income')
+    expect(validateLedgerSearch({ tab: 'resumen', nuevo: 'expense' }).nuevo).toBeUndefined()
+    expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'delete' }).nuevo).toBeUndefined()
+    expect(
+      validateLedgerSearch({ tab: 'apuntes', purchase: true, nuevo: 'expense' }).nuevo,
+    ).toBeUndefined()
+  })
+})

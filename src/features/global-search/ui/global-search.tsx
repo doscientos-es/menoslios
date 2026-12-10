@@ -55,6 +55,7 @@ export function GlobalSearch({
       const inDialog = Boolean(document.querySelector('[role="dialog"], [role="alertdialog"]'))
       const command = shortcutCommand(event, editing, inDialog)
       if (command === 'search') {
+        if (inDialog && !open) return
         event.preventDefault()
         onModeChange(open ? null : 'search')
         prefixUntil = 0
@@ -218,9 +219,7 @@ function SearchPanel({
           aria-activedescendant={selected ? `${listId}-${selected.id}` : undefined}
           value={query}
           maxLength={120}
-          placeholder={
-            navigationOnly ? 'Buscar una sección…' : 'Clientes, presupuestos, facturas, personas…'
-          }
+          placeholder={navigationOnly ? 'Buscar una sección…' : 'Clientes, facturas, acciones…'}
           className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
           onChange={(event) => {
             setQuery(event.target.value)
@@ -255,7 +254,7 @@ function SearchPanel({
                 ? 'Secciones recientes primero'
                 : navigationOnly
                   ? 'Ir a una sección'
-                  : 'Ir a una sección o buscar un recurso'}
+                  : 'Ir a una sección, buscar un recurso o abrir una acción'}
         </output>
         <div id={listId} role="listbox" aria-label="Resultados de búsqueda">
           {items.map((item) => (
