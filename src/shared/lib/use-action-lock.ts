@@ -1,19 +1,21 @@
-import { useMemo, useRef } from 'react'
+import { useState } from 'react'
+
+export function createActionLock() {
+  let locked = false
+  return {
+    acquire() {
+      if (locked) return false
+      locked = true
+      return true
+    },
+    release() {
+      locked = false
+    },
+  }
+}
 
 /** Synchronous guard against duplicate actions before React commits the pending state. */
 export function useActionLock() {
-  const locked = useRef(false)
-  return useMemo(
-    () => ({
-      acquire() {
-        if (locked.current) return false
-        locked.current = true
-        return true
-      },
-      release() {
-        locked.current = false
-      },
-    }),
-    [],
-  )
+  const [lock] = useState(createActionLock)
+  return lock
 }

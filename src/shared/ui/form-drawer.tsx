@@ -63,7 +63,7 @@ export function FormDrawer({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!submitDisabled && !isSubmitting) onSubmit()
+    if (!confirmingDiscard && !submitDisabled && !isSubmitting) onSubmit()
   }
 
   return (
@@ -78,7 +78,7 @@ export function FormDrawer({
         aria-busy={isSubmitting}
       >
         <DetailDrawerBody>
-          <fieldset disabled={isSubmitting} className="grid min-w-0 gap-4">
+          <fieldset disabled={isSubmitting || confirmingDiscard} className="grid min-w-0 gap-4">
             {children}
           </fieldset>
           {submitHelp ? (

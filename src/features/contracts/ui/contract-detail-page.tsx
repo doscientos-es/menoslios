@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { statusVariant } from '@/shared/domain/status'
+import { useActionLock } from '@/shared/lib/use-action-lock'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDrawer } from '@/shared/ui/form-drawer'
@@ -67,6 +68,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
   const [duration, setDuration] = useState('60')
   const [ruleTitle, setRuleTitle] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const scheduleLock = useActionLock()
   const [generationMonth, setGenerationMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const operationIds = useRef(new Map<string, string>())
   const documentRef = useRef<ContractDocumentHandle>(null)
@@ -134,6 +136,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
     }
     const key = `rule:${JSON.stringify(payload)}`
     const operationId = stableOperation(key)
+    if (!scheduleLock.acquire()) return
     setBusy('rule')
     try {
       await addContractVisitRule({ ...payload, operationId })
@@ -148,12 +151,13 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
       })
       await refresh()
     } finally {
+      scheduleLock.release()
       setBusy(null)
     }
   }
 
   async function generate() {
-    if (busy) return
+    if (busy || !scheduleLock.acquire()) return
     setBusy('generate')
     try {
       const first = `${generationMonth}-01`
@@ -168,6 +172,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
         description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
       })
     } finally {
+      scheduleLock.release()
       setBusy(null)
     }
   }

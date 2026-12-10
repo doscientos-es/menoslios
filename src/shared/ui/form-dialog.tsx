@@ -67,7 +67,7 @@ export function FormDialog({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!submitDisabled && !isSubmitting) onSubmit()
+    if (!confirmingDiscard && !submitDisabled && !isSubmitting) onSubmit()
   }
 
   return (
@@ -87,7 +87,7 @@ export function FormDialog({
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
           </DialogHeader>
-          <fieldset disabled={isSubmitting} className="grid min-w-0 gap-4">
+          <fieldset disabled={isSubmitting || confirmingDiscard} className="grid min-w-0 gap-4">
             {children}
           </fieldset>
           <DialogFooter className="border-border border-t pt-4">
