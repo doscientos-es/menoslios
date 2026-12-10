@@ -24,7 +24,13 @@ export function DiscardConfirm({
       <p className="text-sm font-medium">{title}</p>
       <p className="text-muted-foreground mt-1 text-xs">{description}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onPress={onKeepEditing}>
+        <Button
+          type="button"
+          variant="outline"
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user explicitly requested a decision; focus the non-destructive answer.
+          autoFocus
+          onPress={onKeepEditing}
+        >
           Seguir editando
         </Button>
         <Button type="button" variant="destructive" onPress={onDiscard}>
