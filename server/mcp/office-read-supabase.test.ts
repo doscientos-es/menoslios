@@ -180,3 +180,40 @@ describe('MCP office queries', () => {
     expect(denied.calls).toEqual([])
   })
 })
+
+it('bounds project searches to the connected company and refuses unknown project profitability', async () => {
+  const project = {
+    estimate_id: fixtureId(10),
+    title: 'Instalación',
+    estimate_number: 'P-10',
+    client_name: 'Cliente ficticio',
+    project_status: 'in_progress',
+  }
+  const { operations, calls, accessCheck } = setup([[project], null])
+  expect(await operations.listProjects(grant, 'Instalación')).toEqual({
+    projects: [
+      {
+        id: project.estimate_id,
+        title: project.title,
+        number: project.estimate_number,
+        clientName: project.client_name,
+        status: project.project_status,
+        url: `https://app.menoslios.com/proyectos/${project.estimate_id}`,
+      },
+    ],
+    truncated: false,
+  })
+  expect(calls[0]?.url.searchParams.get('tenant_id')).toBe(`eq.${grant.companyId}`)
+  await expect(operations.projectProfitability(grant, fixtureId(11))).rejects.toThrow()
+  expect(calls[1]?.url.searchParams.get('tenant_id')).toBe(`eq.${grant.companyId}`)
+  expect(accessCheck).toHaveBeenCalledTimes(2)
+})
+
+it('denies project reads when membership is revoked', async () => {
+  const { operations, calls } = setup([], false)
+  await expect(operations.listProjects(grant)).rejects.toThrow('Access revoked')
+  await expect(operations.projectProfitability(grant, fixtureId(10))).rejects.toThrow(
+    'Access revoked',
+  )
+  expect(calls).toHaveLength(0)
+})

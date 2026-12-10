@@ -71,6 +71,8 @@ it('lists the office tools as read-only and requires their explicit scope before
       searchCatalog: vi.fn(async () => ({ items: [], truncated: false })),
       searchInventory: vi.fn(async () => ({ items: [], truncated: false })),
       listWork,
+      listProjects: vi.fn(async () => ({ projects: [], truncated: false })),
+      projectProfitability: vi.fn(async () => ({})),
     },
   }
   async function connected(
@@ -107,6 +109,8 @@ it('lists the office tools as read-only and requires their explicit scope before
       'buscar_clientes',
       'consultar_agenda',
       'buscar_presupuestos',
+      'buscar_proyectos',
+      'consultar_rentabilidad_proyecto',
       'buscar_catalogo',
       'consultar_stock',
       'consultar_trabajos',

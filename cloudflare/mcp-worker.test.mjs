@@ -192,6 +192,8 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         'buscar_clientes',
         'consultar_agenda',
         'buscar_presupuestos',
+        'buscar_proyectos',
+        'consultar_rentabilidad_proyecto',
         'buscar_catalogo',
         'consultar_stock',
         'consultar_trabajos',

@@ -69,6 +69,25 @@ type CatalogMatch = {
   unit: string
 }
 export type MenosLiosOfficeReads = {
+  listProjects(
+    grant: MenosLiosMcpGrant,
+    query?: string,
+  ): Promise<
+    Bounded & {
+      projects: readonly {
+        id: string
+        title: string
+        number: string
+        clientName: string
+        status: string
+        url: string
+      }[]
+    }
+  >
+  projectProfitability(
+    grant: MenosLiosMcpGrant,
+    projectId: string,
+  ): Promise<Record<string, unknown>>
   searchEstimates(
     grant: MenosLiosMcpGrant,
     input: z.infer<typeof officeEstimateInput>,
@@ -259,6 +278,12 @@ export function createMenosLiosMcp(
       async listWork() {
         throw new Error('Unauthorized')
       },
+      async listProjects() {
+        throw new Error('Unauthorized')
+      },
+      async projectProfitability() {
+        throw new Error('Unauthorized')
+      },
     }
     server.registerTool(
       'buscar_presupuestos',
@@ -271,6 +296,30 @@ export function createMenosLiosMcp(
         ...metadata,
       },
       (input) => run('office:read', () => reads.searchEstimates(grant, input)),
+    )
+    server.registerTool(
+      'buscar_proyectos',
+      {
+        title: 'Buscar proyectos',
+        description:
+          'Busca proyectos aceptados de la empresa por título. Devuelve hasta diez proyectos.',
+        inputSchema: z.object({ query: officeQuery.optional() }).strict(),
+        annotations: readOnly,
+        ...metadata,
+      },
+      ({ query }) => run('office:read', () => reads.listProjects(grant, query)),
+    )
+    server.registerTool(
+      'consultar_rentabilidad_proyecto',
+      {
+        title: 'Consultar rentabilidad de un proyecto',
+        description:
+          'Consulta facturación neta, costes y margen del proyecto usando los cálculos de Menos Líos. Los importes están en céntimos; el margen puede ser provisional. Usa el identificador de buscar_proyectos.',
+        inputSchema: z.object({ projectId: z.string().uuid() }).strict(),
+        annotations: readOnly,
+        ...metadata,
+      },
+      ({ projectId }) => run('office:read', () => reads.projectProfitability(grant, projectId)),
     )
     server.registerTool(
       'buscar_catalogo',
