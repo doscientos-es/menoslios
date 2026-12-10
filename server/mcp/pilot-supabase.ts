@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
+import { clientWriteOperations } from './client-write'
+import { estimateWriteOperations } from './estimate-write'
 import { onlyFieldReport, pilotFieldReportAccess } from './field-consent'
 import type { MenosLiosMcpOperations } from './menoslios-mcp'
 import { officeReadOperations } from './office-read-supabase'
@@ -81,6 +83,8 @@ export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOpera
 
   return {
     officeReads: officeReadOperations(database, requireCompanyAccess),
+    clientWrites: clientWriteOperations(database, requireCompanyAccess),
+    estimateWrites: estimateWriteOperations(database, requireCompanyAccess),
     async searchClients(grant, query) {
       await requireCompanyAccess(grant)
       // Escape Postgres LIKE metacharacters, including PostgREST's alias (*).

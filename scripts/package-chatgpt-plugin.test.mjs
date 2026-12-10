@@ -37,9 +37,13 @@ describe('package for the ChatGPT directory', () => {
             client: { mode: 'cimd' },
             defaultScopes: [
               'clients:read',
+              'clients:write',
               'agenda:read',
               'office:read',
+              'projects:read',
+              'profitability:read',
               'estimates:draft',
+              'estimates:write',
               'work:draft',
               'visits:report_draft',
             ],

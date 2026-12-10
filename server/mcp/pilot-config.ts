@@ -8,9 +8,13 @@ export const mcpMetadataPath = '/.well-known/oauth-protected-resource/mcp'
 export const maxPilotTokenSeconds = 15 * 60
 export const pilotScopes = [
   'clients:read',
+  'clients:write',
   'agenda:read',
   'office:read',
+  'projects:read',
+  'profitability:read',
   'estimates:draft',
+  'estimates:write',
   'work:draft',
   mcpVisitReportScope,
 ] as const

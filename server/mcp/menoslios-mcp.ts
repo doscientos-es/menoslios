@@ -7,15 +7,26 @@ import {
 } from '../../src/features/ai/domain/chat-tools'
 import type { mcpVisitReportScope } from '../../src/shared/domain/mcp-visit-report'
 import type { WorkReviewInput } from '../../src/shared/domain/mcp-work-review'
+import { createClientInput, updateClientInput, type ClientWrites } from './client-write'
+import {
+  createEstimateInput,
+  editLineInput,
+  updateEstimateInput,
+  type EstimateWrites,
+} from './estimate-write'
 import type { McpVisitReportOperations } from './visit-report-review'
 import { registerVisitReportTools } from './visit-report-tools'
 import { registerWorkReviewTool } from './work-review-tool'
 
 export type MenosLiosMcpScope =
   | 'clients:read'
+  | 'clients:write'
   | 'agenda:read'
   | 'estimates:draft'
+  | 'estimates:write'
   | 'office:read'
+  | 'projects:read'
+  | 'profitability:read'
   | 'work:draft'
   | typeof mcpVisitReportScope
 
@@ -138,6 +149,8 @@ export type MenosLiosOfficeReads = {
 export type MenosLiosMcpOperations = {
   searchClients(grant: MenosLiosMcpGrant, query: string): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
+  clientWrites?: ClientWrites
+  estimateWrites?: EstimateWrites
   officeReads?: MenosLiosOfficeReads
   visitReports?: McpVisitReportOperations
   prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
@@ -160,6 +173,8 @@ export function createMenosLiosMcp(
     discoverEstimateReview?: boolean
     discoverWorkReview?: boolean
     discoverOfficeReads?: boolean
+    discoverClientWrites?: boolean
+    discoverEstimateWrites?: boolean
     discoverVisitReportReview?: boolean
   },
 ) {
@@ -260,6 +275,128 @@ export function createMenosLiosMcp(
       })),
   )
 
+  const writes = operations.clientWrites
+  if (writes || authorization?.discoverClientWrites) {
+    const metadata = authorization
+      ? { _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['clients:write'] }] } }
+      : {}
+    const annotations = {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    }
+    server.registerTool(
+      'crear_cliente',
+      {
+        title: 'Crear cliente',
+        description:
+          'Crea un cliente en la empresa conectada. Comprueba antes con buscar_clientes si ya existe; no inventes datos y usa cadenas vacías para datos no facilitados. Usa un UUID estable por creación para reintentos.',
+        inputSchema: createClientInput,
+        annotations,
+        ...metadata,
+      },
+      (input) =>
+        run('clients:write', async () => {
+          if (!writes) throw new Error('Writes unavailable')
+          return writes.create(grant, input)
+        }),
+    )
+    server.registerTool(
+      'modificar_cliente',
+      {
+        title: 'Modificar cliente',
+        description:
+          'Modifica únicamente los campos indicados de un cliente activo. Identifica el cliente con buscar_clientes y no inventes datos.',
+        inputSchema: updateClientInput,
+        annotations: { ...annotations, destructiveHint: true },
+        ...metadata,
+      },
+      (input) =>
+        run('clients:write', async () => {
+          if (!writes) throw new Error('Writes unavailable')
+          return writes.update(grant, input)
+        }),
+    )
+  }
+
+  const estimateWrites = operations.estimateWrites
+  if (estimateWrites || authorization?.discoverEstimateWrites) {
+    const metadata = authorization
+      ? { _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['estimates:write'] }] } }
+      : {}
+    const annotations = {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    }
+    server.registerTool(
+      'ver_detalle_presupuesto',
+      {
+        title: 'Ver detalle de presupuesto',
+        description:
+          'Consulta las partidas de un presupuesto e identifica sus partidas antes de modificarlas.',
+        inputSchema: z.object({ estimateId: z.string().uuid() }).strict(),
+        annotations: readOnly,
+        ...metadata,
+      },
+      ({ estimateId }) =>
+        run('estimates:write', async () => {
+          if (!estimateWrites) throw new Error('Writes unavailable')
+          return estimateWrites.detail(grant, estimateId)
+        }),
+    )
+    server.registerTool(
+      'modificar_partida_presupuesto',
+      {
+        title: 'Modificar partida de presupuesto',
+        description:
+          'Modifica los campos indicados de una partida de un presupuesto en borrador. Usa ver_detalle_presupuesto para identificarla. No inventes precios.',
+        inputSchema: editLineInput,
+        annotations: { ...annotations, destructiveHint: true },
+        ...metadata,
+      },
+      (input) =>
+        run('estimates:write', async () => {
+          if (!estimateWrites) throw new Error('Writes unavailable')
+          return estimateWrites.updateLine(grant, input)
+        }),
+    )
+    server.registerTool(
+      'crear_presupuesto',
+      {
+        title: 'Crear presupuesto',
+        description:
+          'Crea un presupuesto de trabajo en borrador, sin enviarlo. Necesita cliente, fecha de validez, IVA y al menos una partida con precio conocido; no inventes importes ni selecciones clientes ambiguos. Usa un UUID estable para reintentos.',
+        inputSchema: createEstimateInput,
+        annotations,
+        ...metadata,
+      },
+      (input) =>
+        run('estimates:write', async () => {
+          if (!estimateWrites) throw new Error('Writes unavailable')
+          return estimateWrites.create(grant, input)
+        }),
+    )
+    server.registerTool(
+      'modificar_presupuesto',
+      {
+        title: 'Modificar presupuesto',
+        description:
+          'Modifica el título, la fecha de validez, el IVA o las cláusulas de un presupuesto en borrador. No modifica partidas ni documentos publicados.',
+        inputSchema: updateEstimateInput,
+        annotations: { ...annotations, destructiveHint: true },
+        ...metadata,
+      },
+      (input) =>
+        run('estimates:write', async () => {
+          if (!estimateWrites) throw new Error('Writes unavailable')
+          return estimateWrites.update(grant, input)
+        }),
+    )
+  }
+
   const office = operations.officeReads
   if (authorization ? authorization.discoverOfficeReads : office) {
     const metadata = authorization
@@ -305,9 +442,11 @@ export function createMenosLiosMcp(
           'Busca proyectos aceptados de la empresa por título. Devuelve hasta diez proyectos.',
         inputSchema: z.object({ query: officeQuery.optional() }).strict(),
         annotations: readOnly,
-        ...metadata,
+        ...(authorization && {
+          _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['projects:read'] }] },
+        }),
       },
-      ({ query }) => run('office:read', () => reads.listProjects(grant, query)),
+      ({ query }) => run('projects:read', () => reads.listProjects(grant, query)),
     )
     server.registerTool(
       'consultar_rentabilidad_proyecto',
@@ -317,9 +456,12 @@ export function createMenosLiosMcp(
           'Consulta facturación neta, costes y margen del proyecto usando los cálculos de Menos Líos. Los importes están en céntimos; el margen puede ser provisional. Usa el identificador de buscar_proyectos.',
         inputSchema: z.object({ projectId: z.string().uuid() }).strict(),
         annotations: readOnly,
-        ...metadata,
+        ...(authorization && {
+          _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['profitability:read'] }] },
+        }),
       },
-      ({ projectId }) => run('office:read', () => reads.projectProfitability(grant, projectId)),
+      ({ projectId }) =>
+        run('profitability:read', () => reads.projectProfitability(grant, projectId)),
     )
     server.registerTool(
       'buscar_catalogo',

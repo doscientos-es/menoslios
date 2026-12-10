@@ -20,7 +20,8 @@ const clientRow = '10000000-0000-4000-8000-000000000004'
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
 const publishableKey = 'sb_publishable_fake_key'
-const scopes = 'clients:read agenda:read office:read estimates:draft work:draft visits:report_draft'
+const scopes =
+  'clients:read clients:write agenda:read office:read projects:read profitability:read estimates:draft estimates:write work:draft visits:report_draft'
 const centerId = '10000000-0000-4000-8000-000000000005'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
@@ -191,6 +192,12 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       [
         'buscar_clientes',
         'consultar_agenda',
+        'crear_cliente',
+        'modificar_cliente',
+        'ver_detalle_presupuesto',
+        'modificar_partida_presupuesto',
+        'crear_presupuesto',
+        'modificar_presupuesto',
         'buscar_presupuestos',
         'buscar_proyectos',
         'consultar_rentabilidad_proyecto',

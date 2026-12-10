@@ -25,9 +25,13 @@ describe('private pilot configuration', () => {
   it('does not grant sending or outlive upstream authentication', () => {
     expect(requestedReadScopes([])).toEqual([
       'clients:read',
+      'clients:write',
       'agenda:read',
       'office:read',
+      'projects:read',
+      'profitability:read',
       'estimates:draft',
+      'estimates:write',
       'work:draft',
       'visits:report_draft',
     ])
