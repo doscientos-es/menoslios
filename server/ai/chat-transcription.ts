@@ -5,12 +5,50 @@ import { z } from 'zod'
 import { maxChatAudioBytes } from '../../src/features/ai/domain/chat-attachment-limits.js'
 import { chatTranscriptTextSchema } from '../../src/features/ai/domain/chat-transcript.js'
 import type { AiConfig } from './provider-config.js'
-import { countInput } from './token-budget.js'
+import { AiProviderHttpError, countInput } from './token-budget.js'
 
-const dictationResult = z.object({ text: chatTranscriptTextSchema })
+const dictationResult = z.object({ text: z.string().max(1200) })
+
+type TranscriptionFailure =
+  | 'invalid_audio'
+  | 'provider_http_error'
+  | 'provider_timeout'
+  | 'provider_error'
+  | 'invalid_response'
+  | 'empty_transcription'
+  | 'cancelled'
+
+function reportFailure(
+  provider: AiConfig['provider'] | 'openai',
+  model: string,
+  reason: TranscriptionFailure,
+  status?: number,
+) {
+  // Keep diagnostics deliberately small: never serialize provider errors or request data.
+  // oxlint-disable-next-line no-console -- Safe provider/model/category fields only.
+  console.warn('[ai_chat] transcription_failed', {
+    provider,
+    model,
+    reason,
+    ...(status ? { status } : {}),
+  })
+}
+
+function rejectTranscription(
+  provider: AiConfig['provider'] | 'openai',
+  model: string,
+  reason: TranscriptionFailure,
+  status?: number,
+): never {
+  reportFailure(provider, model, reason, status)
+  throw new ChatTranscriptionError(reason, status)
+}
 
 export class ChatTranscriptionError extends Error {
-  constructor() {
+  constructor(
+    readonly failure: TranscriptionFailure = 'invalid_response',
+    readonly providerStatus?: number,
+  ) {
     super('audio_transcription_failed')
   }
 }
@@ -22,24 +60,37 @@ export async function transcribeChatAudio(
   signal: AbortSignal,
   fetcher: typeof fetch = fetch,
 ) {
-  if (data.length <= 44 || data.length > maxChatAudioBytes) throw new ChatTranscriptionError()
+  const model = 'gpt-transcribe'
+  if (data.length <= 44 || data.length > maxChatAudioBytes)
+    rejectTranscription('openai', model, 'invalid_audio')
   const form = new FormData()
-  form.set('model', 'gpt-transcribe')
+  form.set('model', model)
   form.set('file', new File([Uint8Array.from(data)], 'audio.wav', { type: 'audio/wav' }))
+  const timeout = AbortSignal.timeout(8_000)
   try {
     const response = await fetcher('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       headers: { Authorization: `Bearer ${apiKey}` },
       body: form,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+      signal: AbortSignal.any([signal, timeout]),
     })
-    if (!response.ok) throw new ChatTranscriptionError()
-    const result = dictationResult.safeParse(await response.json())
-    if (!result.success) throw new ChatTranscriptionError()
-    return result.data.text
-  } catch {
-    throw new ChatTranscriptionError()
+    if (!response.ok) rejectTranscription('openai', model, 'provider_http_error', response.status)
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      rejectTranscription('openai', model, 'invalid_response')
+    }
+    const result = dictationResult.safeParse(payload)
+    if (!result.success) rejectTranscription('openai', model, 'invalid_response')
+    if (!result.data.text.trim()) rejectTranscription('openai', model, 'empty_transcription')
+    return chatTranscriptTextSchema.parse(result.data.text)
+  } catch (cause) {
+    if (cause instanceof ChatTranscriptionError) throw cause
+    if (timeout.aborted) rejectTranscription('openai', model, 'provider_timeout')
+    if (signal.aborted) rejectTranscription('openai', model, 'cancelled')
+    rejectTranscription('openai', model, 'provider_error')
   }
 }
 
@@ -51,11 +102,16 @@ export async function transcribeChatDictation(
   fetcher: typeof fetch = fetch,
 ) {
   if (config.provider === 'openai') return transcribeChatAudio(data, config.apiKey, signal, fetcher)
-  if (data.length <= 44 || data.length > maxChatAudioBytes) throw new ChatTranscriptionError()
+  if (data.length <= 44 || data.length > maxChatAudioBytes)
+    rejectTranscription(config.provider, config.model, 'invalid_audio')
+  const timeout = AbortSignal.timeout(12_000)
+  let providerStatus: number | undefined
   const guardedFetch: typeof fetch = async (url, init) => {
     const requestUrl = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
     await countInput(config, requestUrl, init, fetcher)
-    return fetcher(url, init)
+    const response = await fetcher(url, init)
+    if (!response.ok) providerStatus = response.status
+    return response
   }
   try {
     const result = await generateText({
@@ -80,16 +136,32 @@ export async function transcribeChatDictation(
       }),
       maxOutputTokens: 700,
       maxRetries: 0,
-      abortSignal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+      abortSignal: AbortSignal.any([signal, timeout]),
       providerOptions: /^gemini-3[.-]/.test(config.model)
         ? { google: { thinkingConfig: { thinkingLevel: 'minimal' } } }
         : {},
     })
-    if (result.finishReason !== 'stop') throw new ChatTranscriptionError()
+    if (result.finishReason !== 'stop')
+      rejectTranscription(config.provider, config.model, 'invalid_response', providerStatus)
     const parsed = dictationResult.safeParse(result.output)
-    if (!parsed.success) throw new ChatTranscriptionError()
-    return parsed.data.text
-  } catch {
-    throw new ChatTranscriptionError()
+    if (!parsed.success)
+      rejectTranscription(config.provider, config.model, 'invalid_response', providerStatus)
+    if (!parsed.data.text.trim())
+      rejectTranscription(config.provider, config.model, 'empty_transcription', providerStatus)
+    return chatTranscriptTextSchema.parse(parsed.data.text)
+  } catch (cause) {
+    if (cause instanceof ChatTranscriptionError) throw cause
+    if (cause instanceof AiProviderHttpError)
+      rejectTranscription(config.provider, config.model, 'provider_http_error', cause.status)
+    if (timeout.aborted)
+      rejectTranscription(config.provider, config.model, 'provider_timeout', providerStatus)
+    if (signal.aborted)
+      rejectTranscription(config.provider, config.model, 'cancelled', providerStatus)
+    rejectTranscription(
+      config.provider,
+      config.model,
+      providerStatus ? 'provider_http_error' : 'provider_error',
+      providerStatus,
+    )
   }
 }

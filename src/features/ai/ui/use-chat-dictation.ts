@@ -184,7 +184,7 @@ export function useChatDictation({
       if (!micError && onUnavailable?.()) return
       setNotice(
         error instanceof Error && error.message === 'unavailable'
-          ? 'Este navegador no ofrece dictado local en español. Puedes escribir o usar el dictado del teclado.'
+          ? 'El micrófono o la grabación no están disponibles en este navegador. Comprueba los permisos o usa el dictado del teclado.'
           : error instanceof DOMException && error.name === 'NotAllowedError'
             ? 'Permite el micrófono en el navegador para dictar.'
             : error instanceof DOMException && error.name === 'NotFoundError'

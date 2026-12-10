@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createChatHandler } from './chat-http'
 import { streamChat } from './chat-provider'
+import { ChatTranscriptionError } from './chat-transcription'
 import * as tokenBudget from './token-budget'
 
 const tenantId = '00000000-0000-4000-8000-000000000001'
@@ -693,6 +694,29 @@ describe('transcription-only dictation', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(await response.json()).toEqual({ text: 'Se ha revisado el cuadro.' })
+    expect(stream).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes unreadable audio, provider quota and temporary provider failures', async () => {
+    const cases = [
+      [new ChatTranscriptionError('empty_transcription'), 422, 'audio_transcription_failed'],
+      [new ChatTranscriptionError('provider_http_error', 429), 429, 'limit_reached'],
+      [new ChatTranscriptionError('provider_timeout'), 503, 'unavailable'],
+    ] as const
+    for (const [failure, status, error] of cases) {
+      const selected = createChatHandler({
+        origin: 'https://app.example',
+        authenticate,
+        reserve,
+        stream,
+        transcribeDictation: async () => {
+          throw failure
+        },
+      })
+      const response = await invoke(dictation, {}, selected)
+      expect(response.status).toBe(status)
+      expect(await response.json()).toEqual({ error })
+    }
     expect(stream).not.toHaveBeenCalled()
   })
 

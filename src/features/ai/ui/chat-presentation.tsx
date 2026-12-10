@@ -311,10 +311,11 @@ export function ChatMessage({
   streaming?: boolean
 }) {
   const [speaking, setSpeaking] = useState(false)
+  const [speechNotice, setSpeechNotice] = useState('')
   const utterance = useRef<SpeechSynthesisUtterance | null>(null)
   useEffect(
     () => () => {
-      if (activeSpeech !== utterance.current) return
+      if (activeSpeech !== utterance.current || !('speechSynthesis' in window)) return
       window.speechSynthesis.cancel()
       activeSpeech = null
     },
@@ -353,10 +354,15 @@ export function ChatMessage({
               setSpeaking(false)
               return
             }
+            setSpeechNotice('')
             window.speechSynthesis.cancel()
             activeSpeech = null
             const next = new SpeechSynthesisUtterance(text)
             next.lang = 'es-ES'
+            const spanishVoice = window.speechSynthesis
+              .getVoices()
+              .find((voice) => /^es([_-]|$)/i.test(voice.lang))
+            if (spanishVoice) next.voice = spanishVoice
             next.onend = () => {
               if (utterance.current === next) {
                 if (activeSpeech === next) activeSpeech = null
@@ -364,22 +370,37 @@ export function ChatMessage({
                 setSpeaking(false)
               }
             }
-            next.onerror = () => {
+            next.onerror = (event) => {
               if (utterance.current === next) {
                 if (activeSpeech === next) activeSpeech = null
                 utterance.current = null
                 setSpeaking(false)
+                setSpeechNotice(
+                  event.error === 'voice-unavailable'
+                    ? 'La voz en español ya no está disponible. Prueba con otra voz del dispositivo.'
+                    : 'No se pudo reproducir la respuesta. Comprueba el sonido del dispositivo e inténtalo de nuevo.',
+                )
               }
             }
             utterance.current = next
             activeSpeech = next
             setSpeaking(true)
-            window.speechSynthesis.speak(next)
+            try {
+              window.speechSynthesis.speak(next)
+            } catch {
+              activeSpeech = null
+              utterance.current = null
+              setSpeaking(false)
+              setSpeechNotice('No se pudo iniciar la lectura. Comprueba el sonido del dispositivo.')
+            }
           }}
         >
           {speaking ? <Stop aria-hidden="true" /> : <SpeakerHigh aria-hidden="true" />}
           {speaking ? 'Detener voz' : 'Escuchar respuesta'}
         </Button>
+      ) : null}
+      {speechNotice ? (
+        <output className="text-muted-foreground mt-1 text-xs">{speechNotice}</output>
       ) : null}
     </div>
   )

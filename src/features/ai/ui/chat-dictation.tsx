@@ -88,6 +88,8 @@ export function ChatDictation(props: Props) {
             ? 'Espera a que el micrófono esté listo.'
             : null
 
+  const notice = cloud?.notice || local?.notice
+
   const primary =
     listening || finishing
       ? {
@@ -97,7 +99,7 @@ export function ChatDictation(props: Props) {
       : cloud?.phase === 'intro'
         ? { label: 'Empezar a dictar', run: cloud.start }
         : cloud?.phase === 'ready'
-          ? { label: 'Transcribir', run: cloud.transcribe }
+          ? { label: notice ? 'Reintentar' : 'Transcribir', run: cloud.transcribe }
           : local?.phase === 'download'
             ? { label: 'Descargar español', run: local.download }
             : local?.phase === 'ready'
@@ -153,7 +155,16 @@ export function ChatDictation(props: Props) {
             ) : null}
           </p>
         ) : (
-          <p className="text-muted-foreground text-base font-normal">{description}</p>
+          <p
+            aria-live={notice ? 'assertive' : undefined}
+            className={
+              notice
+                ? 'text-destructive text-base font-normal'
+                : 'text-muted-foreground text-base font-normal'
+            }
+          >
+            {notice || description}
+          </p>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">

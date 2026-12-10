@@ -84,3 +84,18 @@ it('does not send audio on cancel or on reaching the limit', async () => {
     vi.useRealTimers()
   }
 })
+
+it('keeps the recording available to retry after a temporary transcription failure', async () => {
+  transcribe.mockRejectedValueOnce(new Error('La conexión tarda más de lo esperado.'))
+  transcribe.mockResolvedValueOnce('Texto recuperado')
+  const { voice, onTranscript, getUserMedia } = Fixture()
+  voice.startDirect()
+  await Promise.resolve()
+  voice.stopAndTranscribe()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(transcribe).toHaveBeenCalledOnce()
+  await voice.transcribe()
+  await vi.waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Texto recuperado'))
+  expect(getUserMedia).toHaveBeenCalledOnce()
+  expect(transcribe).toHaveBeenCalledTimes(2)
+})

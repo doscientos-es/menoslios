@@ -42,7 +42,7 @@ export function VisitReportVoice({
     typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
   function startCloud() {
     local.dismissNotice()
-    if (local.phase !== 'idle') local.cancel()
+    local.cancel()
     cloud.open()
   }
 
@@ -63,7 +63,12 @@ export function VisitReportVoice({
           onPress={() => {
             cloud.dismissNotice()
             if (!browserDictation() && canRecord) startCloud()
-            else void local.start()
+            else
+              void local.start(() => {
+                if (!canRecord) return false
+                startCloud()
+                return true
+              })
           }}
         >
           <MicrophoneIcon size={18} aria-hidden="true" />

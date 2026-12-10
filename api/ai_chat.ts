@@ -12,6 +12,17 @@ import { reply } from '../server/visit-report-pdf/http.js'
 export const config = { api: { bodyParser: false } }
 
 export default async function handler(request: IncomingMessage, response: ServerResponse) {
+  const startedAt = Date.now()
+  // oxlint-disable-next-line no-console -- Method only; used to confirm requests reach this route.
+  console.info('[ai_chat] request_received', { method: request.method })
+  response.once('finish', () => {
+    // oxlint-disable-next-line no-console -- Status and duration only; no request payload is logged.
+    console.info('[ai_chat] request_finished', {
+      method: request.method,
+      status: response.statusCode,
+      durationMs: Date.now() - startedAt,
+    })
+  })
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env
   const origin = aiAppOrigin(process.env)
   const ai = aiConfig(process.env)
@@ -29,7 +40,13 @@ export default async function handler(request: IncomingMessage, response: Server
     }),
     authenticate: async (token) => {
       const { data, error } = await admin.auth.getUser(token)
-      return error ? null : (data.user?.id ?? null)
+      if (error) {
+        if (error.message === 'Unregistered API key' || error.status !== 401) {
+          throw new Error('authentication_unavailable')
+        }
+        return null
+      }
+      return data.user?.id ?? null
     },
     reserve: async (tenantId, userId) => {
       const { data, error } = await admin.rpc('reserve_ai_request', {
