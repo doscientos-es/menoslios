@@ -55,6 +55,7 @@ import { FormDialog } from '@/shared/ui/form-dialog'
 import { ImportDialog } from '@/shared/ui/import-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
+import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-footer'
 import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
@@ -66,7 +67,7 @@ import {
 } from '../application/ledger-attachment-actions'
 import { saveLedgerEntry } from '../application/ledger-entry-actions'
 import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
-import { listLedgerEntries } from '../application/ledger-list-actions'
+import { listLedgerEntries, listLedgerEntriesForExport } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
 import { AccountingProjects } from './accounting-projects'
@@ -282,11 +283,43 @@ function LedgerContent({
     if (entriesQuery.data) setPageTotal(entriesQuery.data.count)
   }, [entriesQuery.data, setPageTotal])
   const visible = entriesQuery.data?.items ?? []
+  const allEntriesQuery = useQuery({
+    queryKey: ['ledger-list', tenant.id, 'filtered-total', filterKey],
+    enabled: tab === 'apuntes' && (entriesQuery.data?.count ?? 0) > 0,
+    queryFn: () =>
+      listLedgerEntriesForExport(tenant.id, {
+        month,
+        kind: kindFilter,
+        query,
+      }),
+  })
+  const ledgerTotals = useMemo(() => {
+    const entries = allEntriesQuery.data ?? []
+    return {
+      net: entries.reduce((sum, entry) => sum + ledgerNetCents(entry), 0),
+      total: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
+    }
+  }, [allEntriesQuery.data])
+  const ledgerTotalValues =
+    allEntriesQuery.isError || allEntriesQuery.data === undefined
+      ? {
+          net: allEntriesQuery.isError ? 'No se pudo calcular el total' : 'Calculando total…',
+          total: allEntriesQuery.isError ? 'No se pudo calcular el total' : 'Calculando total…',
+        }
+      : { net: formatEuros(ledgerTotals.net), total: formatEuros(ledgerTotals.total) }
   const orderedEntries = useMemo(
     () => [...ledger].sort((a, b) => b.date.localeCompare(a.date)),
     [ledger],
   )
   const quarters = useMemo(() => quarterlyVat(ledger), [ledger])
+  const vatTotals = useMemo(
+    () => ({
+      collected: quarters.reduce((sum, q) => sum + q.collected, 0),
+      paid: quarters.reduce((sum, q) => sum + q.paid, 0),
+      toPay: quarters.reduce((sum, q) => sum + q.toPay, 0),
+    }),
+    [quarters],
+  )
   const quarterOptions = useMemo(
     () => ledgerQuarterOptions(quarters.map(({ year }) => year)),
     [quarters],
@@ -736,6 +769,16 @@ function LedgerContent({
                   </TableRow>
                 ))}
               </TableBody>
+              <TableTotalsFooter
+                columnIds={['trimestre', 'repercutido', 'soportado', 'aIngresar', 'gestoria']}
+                label="Total"
+                totals={[
+                  { columnId: 'repercutido', value: formatEuros(vatTotals.collected) },
+                  { columnId: 'soportado', value: formatEuros(vatTotals.paid) },
+                  { columnId: 'aIngresar', value: formatEuros(vatTotals.toPay) },
+                ]}
+                hasActionsColumn={false}
+              />
             </Table>
           ) : (
             <div className="border-border bg-card rounded-xl border p-6 text-center">
@@ -1204,6 +1247,14 @@ function LedgerContent({
                 </li>
               ))}
             </ul>
+            <TableTotalsLine
+              label="Total"
+              totals={[
+                { columnId: 'net', value: ledgerTotalValues.net },
+                { columnId: 'total', value: ledgerTotalValues.total },
+              ]}
+              className="md:hidden"
+            />
 
             <Table containerClassName="max-md:hidden">
               <TableHeader>
@@ -1277,6 +1328,14 @@ function LedgerContent({
                   </TableRow>
                 ))}
               </TableBody>
+              <TableTotalsFooter
+                columnIds={columns.visible.map((column) => column.id)}
+                label="Total"
+                totals={[
+                  { columnId: 'net', value: ledgerTotalValues.net },
+                  { columnId: 'total', value: ledgerTotalValues.total },
+                ]}
+              />
             </Table>
             <TablePagination controller={pager} noun="apuntes" />
           </>

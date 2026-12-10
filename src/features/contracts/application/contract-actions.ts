@@ -6,6 +6,7 @@ export {
   findContractForEstimate,
   generateContractVisits,
   listServiceContracts,
+  loadFilteredContractTotal,
   loadServiceContract,
   transitionServiceContract,
   updateDraftContractDetails,
