@@ -97,8 +97,8 @@ function MenosLiosConsentPage() {
             Has iniciado sesión como <strong>{session.email}</strong>.
           </p>
           <p>
-            ChatGPT solo tendrá acceso a las funciones permitidas en la empresa que elijas. Las
-            propuestas se revisan y guardan en Menos Líos; no se envían documentos desde ChatGPT.
+            ChatGPT solo tendrá acceso a las funciones permitidas en la empresa que elijas. No se
+            envían documentos desde ChatGPT.
           </p>
           <p className="text-muted-foreground text-sm">
             El permiso dura hasta 15 minutos. El resultado de la autorización vuelve a chatgpt.com.
@@ -126,8 +126,8 @@ function MenosLiosConsentPage() {
             </p>
           ) : selectedCompany ? (
             <p className="text-muted-foreground text-sm">
-              Podrás consultar datos de oficina y preparar propuestas de presupuestos, trabajos y
-              partes.
+              Podrás consultar proyectos y rentabilidades, y crear y modificar clientes y
+              presupuestos en borrador. También podrás preparar propuestas de trabajos y partes.
             </p>
           ) : null}
           {!companies.length && <p>Tu cuenta no tiene acceso a ninguna empresa.</p>}

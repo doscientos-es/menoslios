@@ -63,6 +63,7 @@ it('discovers the three tools and only passes authorized company context to adap
 
 it('lists the office tools as read-only and requires their explicit scope before reading', async () => {
   const listWork = vi.fn(async () => ({ work: [], truncated: false }))
+  const projectProfitability = vi.fn(async () => ({ marginCents: 500 }))
   const operations = {
     searchClients: vi.fn(async () => []),
     listAgenda: vi.fn(async () => []),
@@ -71,6 +72,8 @@ it('lists the office tools as read-only and requires their explicit scope before
       searchCatalog: vi.fn(async () => ({ items: [], truncated: false })),
       searchInventory: vi.fn(async () => ({ items: [], truncated: false })),
       listWork,
+      listProjects: vi.fn(async () => ({ projects: [], truncated: false })),
+      projectProfitability,
     },
   }
   async function connected(
@@ -101,20 +104,38 @@ it('lists the office tools as read-only and requires their explicit scope before
   const anonymous = await connected([], true, true)
   const old = await connected(['clients:read', 'agenda:read'])
   const authorized = await connected(['office:read'])
+  const financial = await connected(['profitability:read'])
   try {
     const tools = (await anonymous.client.listTools()).tools
     expect(tools.map((tool) => tool.name)).toEqual([
       'buscar_clientes',
       'consultar_agenda',
       'buscar_presupuestos',
+      'buscar_proyectos',
+      'consultar_rentabilidad_proyecto',
       'buscar_catalogo',
       'consultar_stock',
       'consultar_trabajos',
     ])
     for (const tool of tools.slice(2)) {
       expect(tool.annotations?.readOnlyHint).toBe(true)
-      expect(tool._meta?.securitySchemes).toEqual([{ type: 'oauth2', scopes: ['office:read'] }])
+      const scope =
+        tool.name === 'buscar_proyectos'
+          ? 'projects:read'
+          : tool.name === 'consultar_rentabilidad_proyecto'
+            ? 'profitability:read'
+            : 'office:read'
+      expect(tool._meta?.securitySchemes).toEqual([{ type: 'oauth2', scopes: [scope] }])
     }
+    const profitRequest = {
+      name: 'consultar_rentabilidad_proyecto',
+      arguments: { projectId: clientId },
+    }
+    expect((await authorized.client.callTool(profitRequest)).isError).toBe(true)
+    expect(projectProfitability).not.toHaveBeenCalled()
+    expect((await financial.client.callTool(profitRequest)).structuredContent).toEqual({
+      marginCents: 500,
+    })
     const request = { name: 'consultar_trabajos', arguments: { status: 'completed' } }
     expect((await anonymous.client.callTool(request)).isError).toBe(true)
     expect((await old.client.callTool(request)).isError).toBe(true)
@@ -136,6 +157,62 @@ it('lists the office tools as read-only and requires their explicit scope before
       { status: 'completed' },
     )
   } finally {
-    await Promise.all([anonymous.close(), old.close(), authorized.close()])
+    await Promise.all([anonymous.close(), old.close(), authorized.close(), financial.close()])
+  }
+})
+
+it('requires explicit write scopes before creating clients or estimates', async () => {
+  const createClient = vi.fn(async () => ({ clientId }))
+  const createEstimate = vi.fn(async () => ({ estimateId: clientId }))
+  const operations = {
+    searchClients: vi.fn(async () => []),
+    listAgenda: vi.fn(async () => []),
+    clientWrites: { create: createClient, update: vi.fn(async () => ({})) },
+    estimateWrites: {
+      create: createEstimate,
+      update: vi.fn(async () => ({})),
+      detail: vi.fn(async () => ({})),
+      updateLine: vi.fn(async () => ({})),
+    },
+  }
+  const server = createMenosLiosMcp(grant, operations)
+  const client = new Client({ name: 'test', version: '1.0.0' })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  await client.connect(clientTransport)
+  try {
+    const result = await client.callTool({
+      name: 'crear_cliente',
+      arguments: {
+        operationId: clientId,
+        name: 'Cliente ficticio',
+        taxId: '',
+        email: '',
+        phone: '',
+        address: '',
+        billingAddress: '',
+        notes: '',
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(createClient).not.toHaveBeenCalled()
+    const budget = await client.callTool({
+      name: 'crear_presupuesto',
+      arguments: {
+        operationId: clientId,
+        clientId,
+        title: 'Trabajo',
+        validUntil: '2027-01-01',
+        vatRate: 21,
+        lines: [
+          { description: 'Trabajo', kind: 'labor', unit: 'ud', quantity: 1, unitPriceCents: 5000 },
+        ],
+      },
+    })
+    expect(budget.isError).toBe(true)
+    expect(createEstimate).not.toHaveBeenCalled()
+  } finally {
+    await client.close()
+    await server.close()
   }
 })

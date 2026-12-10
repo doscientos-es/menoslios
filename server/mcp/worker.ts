@@ -301,6 +301,8 @@ async function handleMcp(
       discoverEstimateReview: true,
       discoverWorkReview: true,
       discoverOfficeReads: true,
+      discoverClientWrites: true,
+      discoverEstimateWrites: true,
       discoverVisitReportReview: true,
     },
   )

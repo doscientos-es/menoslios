@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
   "version": "0.2.3",
-  "description": "Check field-service operations and prepare drafts to review in Menos Líos.",
+  "description": "Check operations and manage customers and draft quotes in Menos Líos.",
   "author": {
     "name": "Doscientos",
     "url": "https://doscientos.es/"
@@ -14,13 +14,13 @@
       "interface": {
         "displayName": "Menos Líos",
         "shortDescription": "Your office in ChatGPT",
-        "longDescription": "Check tomorrow’s jobs, find customers and look up quotes without leaving ChatGPT. Paste a customer request to draft a job, or turn visit notes into a service report. You decide what gets saved: review and confirm each draft in Menos Líos. Requires Lía and respects your account permissions.",
+        "longDescription": "Check projects, profitability, customers, jobs and quotes. Create or update customers and draft quotes when you ask. Prepare jobs and visit reports for review in Menos Líos. Requires Lía and respects your account permissions.",
         "developerName": "Doscientos",
         "category": "Business & Operations",
         "capabilities": [
-          "Check customers, schedules, jobs, quotes and catalog items",
-          "Turn pasted notices into job drafts",
-          "Prepare visit reports and quotes for review"
+          "Check projects, profitability, customers, schedules, jobs, quotes and catalog items",
+          "Create and update customers and draft quotes",
+          "Prepare jobs and visit reports for review"
         ],
         "websiteURL": "https://www.menoslios.com/mcp",
         "supportURL": "https://doscientos.es/contact",
@@ -36,11 +36,11 @@
         "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
       },
       "publication": {
-        "release_notes": "Refines the English and Spanish listing copy to make everyday workflows and human review clearer.",
+        "release_notes": "Adds project profitability and customer and draft quote management.",
         "translations": {
           "es-ES": {
             "subtitle": "Tu oficina en ChatGPT",
-            "description": "Consulta qué trabajos tienes mañana, busca clientes y revisa presupuestos sin salir de ChatGPT. Pega un aviso para preparar un trabajo o convierte las notas de una visita en un parte. Tú decides qué se guarda: revisa y confirma cada propuesta en Menos Líos. Requiere Lía activa y respeta los permisos de tu cuenta."
+            "description": "Consulta proyectos, rentabilidades, clientes, trabajos y presupuestos. Pide crear o modificar clientes y presupuestos en borrador. Prepara trabajos y partes para revisarlos en Menos Líos. Requiere Lía activa y respeta los permisos de tu cuenta."
           }
         }
       },
