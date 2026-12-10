@@ -40,7 +40,13 @@ export default async function handler(request: IncomingMessage, response: Server
     }),
     authenticate: async (token) => {
       const { data, error } = await admin.auth.getUser(token)
-      return error ? null : (data.user?.id ?? null)
+      if (error) {
+        if (error.message === 'Unregistered API key' || error.status !== 401) {
+          throw new Error('authentication_unavailable')
+        }
+        return null
+      }
+      return data.user?.id ?? null
     },
     reserve: async (tenantId, userId) => {
       const { data, error } = await admin.rpc('reserve_ai_request', {
