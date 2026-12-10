@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.121",
+      "date": "2026-12-10",
+      "title": "v0.0.121",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 4: formularios en drawer, descarte en línea y sin window.confirm (#189)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "00127cd5425b12038aa48768098c548c3dcf8d1f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 4: formularios en drawer, descarte en línea y sin window.confirm (#189)"
+        }
+      ]
+    },
+    {
       "version": "0.0.120",
       "date": "2026-12-10",
       "title": "v0.0.120",
