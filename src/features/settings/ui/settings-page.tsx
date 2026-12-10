@@ -55,7 +55,7 @@ export function SettingsPage() {
 function SettingsContent({ tenant }: { tenant: Tenant }) {
   const session = useSession()
   const navigate = useNavigate()
-  const { tab: requested, seccion, contacts } = useSearch({ from: '/ajustes' })
+  const { tab: requested, seccion, contacts, periodo } = useSearch({ from: '/ajustes' })
   const [form, setForm] = useState<Form>(() => toForm(tenant))
   const [saved, setSaved] = useState(false)
 
@@ -138,6 +138,14 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
           tenantId={session.tenantId}
           companyName={tenant.name}
           referralView={seccion === 'referidos'}
+          periodControl={{
+            period: periodo ?? 'year',
+            onChange: (next) =>
+              void navigate({
+                to: '/ajustes',
+                search: { tab: 'plan', ...(seccion ? { seccion } : {}), periodo: next },
+              }),
+          }}
         />
       ) : null}
       {tab === 'novedades' ? <ChangelogSection /> : null}

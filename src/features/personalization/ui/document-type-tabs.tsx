@@ -1,5 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@doscientos/ui'
-import { useState, type ReactNode } from 'react'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 
 import type { DocumentKind } from '@/shared/lib/send-document'
 
@@ -10,13 +11,19 @@ export function DocumentTypeTabs({
   label: string
   children: (type: DocumentKind) => ReactNode
 }) {
-  const [type, setType] = useState<DocumentKind>('estimate')
+  const search = useSearch({ from: '/personalizar' })
+  const navigate = useNavigate({ from: '/personalizar' })
+  const type: DocumentKind = search.tipo === 'factura' ? 'invoice' : 'estimate'
   return (
     <Tabs
       className="min-h-0 min-w-0 flex-1 gap-3"
       selectedKey={type}
       onSelectionChange={(key) => {
-        if (key === 'estimate' || key === 'invoice') setType(key)
+        if (key === type || (key !== 'estimate' && key !== 'invoice')) return
+        void navigate({
+          to: '/personalizar',
+          search: { ...search, tipo: key === 'invoice' ? 'factura' : 'presupuesto' },
+        })
       }}
     >
       <TabsList aria-label={label} className="shrink-0 print:hidden">

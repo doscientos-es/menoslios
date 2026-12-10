@@ -19,6 +19,18 @@ describe('worker navigation', () => {
     })
   })
 
+  it('retains the vacation subtab and person without applying it to other views', () => {
+    expect(
+      validateWorkersSearch({ vista: 'vacaciones', persona: 'ana', ausencias: 'calendario' }),
+    ).toEqual({ vista: 'vacaciones', persona: 'ana', ausencias: 'calendario' })
+    expect(
+      validateWorkersSearch({ vista: 'vacaciones', equipo: 'north', ausencias: 'invalid' }),
+    ).toEqual({ vista: 'vacaciones', equipo: 'north' })
+    expect(validateWorkersSearch({ vista: 'horarios', ausencias: 'calendario' })).toEqual({
+      vista: 'horarios',
+    })
+  })
+
   it('keeps valid dates through planning tools only', () => {
     expect(
       validateWorkersSearch({ vista: 'calendario', fecha: '2028-02-29', equipo: 'north' }),

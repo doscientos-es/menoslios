@@ -21,6 +21,7 @@ export type WorkersSearch = {
   equipo?: string
   persona?: string
   fecha?: string
+  ausencias?: 'solicitudes' | 'calendario'
 }
 
 /** Invalid or stale links must not silently broaden a selected team to the company. */
@@ -29,6 +30,7 @@ export function validateWorkersSearch(search: Record<string, unknown>): WorkersS
   const person = typeof search.persona === 'string' && search.persona ? search.persona : undefined
   const team = typeof search.equipo === 'string' && search.equipo ? search.equipo : undefined
   const date = search.fecha
+  const ausencias = search.ausencias
   const validDate =
     vista !== undefined &&
     isWorkerPlanningView(vista) &&
@@ -38,6 +40,9 @@ export function validateWorkersSearch(search: Record<string, unknown>): WorkersS
   return {
     ...(vista ? { vista } : {}),
     ...(validDate ? { fecha: date } : {}),
+    ...(vista === 'vacaciones' && (ausencias === 'solicitudes' || ausencias === 'calendario')
+      ? { ausencias }
+      : {}),
     ...(person ? { persona: person } : team ? { equipo: team } : {}),
   }
 }

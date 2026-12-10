@@ -231,6 +231,11 @@ se ejecuta sin su visto bueno en su PR.
 
 ## Cómo mantenerla
 
+- **Pestañas navegables en la URL:** guarda también la pestaña secundaria con un
+  parámetro validado por la ruta. Cambiar de pestaña añade historial, conserva
+  los parámetros de contexto compatibles y no ejecuta acciones. Un enlace
+  antiguo o inválido vuelve a la pestaña por defecto.
+
 - **Una sola forma buena** (Linear [Primaria]): cada patrón nuevo que no encaje aquí
   se discute y se añade a esta guía, o no se hace.
 - **Revisión por patrón, no por pantalla:** cuando se toque una tabla, se aplica §4c

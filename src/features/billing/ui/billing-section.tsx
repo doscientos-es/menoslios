@@ -35,7 +35,7 @@ import {
   type BillingTerms,
 } from '../domain/plans'
 import { PaymentHistory } from './payment-history'
-import { PricingCatalog } from './pricing-catalog'
+import { PricingCatalog, type BillingPeriodControl } from './pricing-catalog'
 import { ReferralProgram } from './referral-program'
 import { SubscriptionBillingProfileForm } from './subscription-billing-profile-form'
 
@@ -61,10 +61,12 @@ export function BillingSection({
   tenantId,
   companyName,
   referralView = false,
+  periodControl,
 }: {
   tenantId: string
   companyName: string
   referralView?: boolean
+  periodControl?: BillingPeriodControl
 }) {
   const subscriptionState = useQuery(subscriptionQuery(tenantId))
   const subscription = subscriptionState.data
@@ -361,6 +363,7 @@ export function BillingSection({
           showModuleCatalog={false}
           vatPercent={preview.data?.vat_percent ?? STANDARD_BILLING_VAT}
           fixedPrice={fixedPrice}
+          periodControl={periodControl}
           renderAction={(terms, plan) => {
             const current = preview.data?.current
             const same =

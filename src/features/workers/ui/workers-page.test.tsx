@@ -7,6 +7,7 @@ import { WorkersPage } from './workers-page'
 
 const mocks = vi.hoisted(() => ({
   search: {} as WorkersSearch,
+  navigate: vi.fn(),
   schedule: vi.fn(),
   vacations: vi.fn(),
   directory: vi.fn(),
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => mocks.search,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => mocks.navigate,
   Link: ({
     children,
     to,
@@ -138,6 +139,27 @@ describe('workers module navigation', () => {
       expect(html).not.toContain('vista=organigrama')
     },
   )
+
+  it('selects the URL vacation view and changes it without dropping date or scope', () => {
+    mocks.search = {
+      vista: 'vacaciones',
+      persona: 'ana',
+      fecha: '2026-11-27',
+      ausencias: 'calendario',
+    }
+    renderToStaticMarkup(<WorkersPage />)
+    const control = mocks.vacations.mock.lastCall?.[0].tabControl
+    expect(control.tab).toBe('calendar')
+    control.onChange('pending')
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      search: {
+        vista: 'vacaciones',
+        persona: 'ana',
+        fecha: '2026-11-27',
+        ausencias: 'solicitudes',
+      },
+    })
+  })
 
   it('opens the same calendar for general, team and worker scopes', () => {
     for (const [scope, members] of [
