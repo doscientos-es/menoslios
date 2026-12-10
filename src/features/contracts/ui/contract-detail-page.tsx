@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 import { can, useSession } from '@/features/auth'
 import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDrawer } from '@/shared/ui/form-drawer'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
@@ -172,7 +173,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
     }
   }
 
-  if (query.isPending)
+  if (query.isPending || query.isError || !contract)
     return (
       <div className="space-y-6">
         <nav
@@ -184,27 +185,26 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
           </Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page" className="text-foreground">
-            Cargando contrato…
+            Contrato
           </span>
         </nav>
-        <WorkspacePageHeading title="Cargando contrato…" />
+        <WorkspacePageHeading title="Contrato" />
         <WorkspacePageTabs>
           <ContractNavigation
             contractId={contractId}
-            section="resumen"
+            section={section}
             showFinances={showFinances}
           />
         </WorkspacePageTabs>
-        <output>Cargando contrato…</output>
+        {query.isPending ? (
+          <ContentLoading label="Cargando contrato…" layout="detail" />
+        ) : query.isError ? (
+          <ContentError title="No se pudo cargar el contrato" onRetry={() => query.refetch()} />
+        ) : (
+          <p className="text-muted-foreground text-sm">No encontramos este contrato.</p>
+        )}
       </div>
     )
-  if (query.isError || !contract) {
-    return (
-      <p role="alert" className="text-destructive">
-        No se pudo cargar el contrato: {query.error?.message ?? 'No encontrado'}
-      </p>
-    )
-  }
 
   const jobsPanel = (
     <CleaningServicesPanel

@@ -7,6 +7,7 @@ import { can, useSession } from '@/features/auth'
 import { TeamSection } from '@/features/settings/ui/team-section'
 import { StaffFunctionsSection, StaffSchedulesPage } from '@/features/staff-schedules'
 import { WorkTeamForm, WorkTeamsSection, workTeamsQuery } from '@/features/work-teams'
+import { ContentLoading } from '@/shared/ui/content-states'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { useWorkersData } from '../application/use-workers-data'
@@ -50,7 +51,7 @@ function WorkersContent({ tenantId }: { tenantId: string }) {
     ? activeTeams.filter((group) => group.memberIds.includes(person.userId))
     : []
 
-  if (data.pending) return <output>Cargando trabajadores y equipos…</output>
+  if (data.pending) return <ContentLoading label="Cargando trabajadores y equipos…" layout="rows" />
   if (data.failed)
     return (
       <div role="alert" className="space-y-3">
