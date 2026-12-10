@@ -13,6 +13,7 @@ import { useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import type { ClientPassport } from '@/features/clients/application/client-passport-actions'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 
 import {
   createIncident,
@@ -204,10 +205,12 @@ export function IncidentPanel({ tenantId, userId, clientId, visitId, passport }:
   return (
     <section className="border-border space-y-4 border-t pt-4" aria-label="Incidencias">
       <h3 className="font-semibold">Incidencias</h3>
+      {incidents.isPending ? <ContentLoading label="Cargando incidencias…" layout="rows" /> : null}
       {incidents.isError ? (
-        <p role="alert" className="text-destructive text-sm">
-          No se pudieron cargar las incidencias.
-        </p>
+        <ContentError
+          title="No se pudieron cargar las incidencias"
+          onRetry={() => incidents.refetch()}
+        />
       ) : null}
       {visitId || office ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -329,9 +332,9 @@ export function IncidentPanel({ tenantId, userId, clientId, visitId, passport }:
           </ul>
         </div>
       ) : null}
-      {!incidents.data?.incidents.length ? (
+      {incidents.isSuccess && !incidents.data.incidents.length ? (
         <p className="text-muted-foreground text-sm">Aún no hay incidencias registradas.</p>
-      ) : (
+      ) : incidents.data?.incidents.length ? (
         <div className="space-y-3">
           {incidents.data.incidents.map((incident) => (
             <IncidentCard
@@ -345,7 +348,7 @@ export function IncidentPanel({ tenantId, userId, clientId, visitId, passport }:
             />
           ))}
         </div>
-      )}
+      ) : null}
       {(incidents.data?.count ?? 0) > 0 ? (
         <div className="flex items-center gap-3 text-sm">
           <Button

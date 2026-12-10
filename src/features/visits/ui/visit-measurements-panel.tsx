@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent } from 'react'
 
 import { useBrowserOnline } from '@/shared/lib/use-browser-online'
+import { ContentLoading } from '@/shared/ui/content-states'
 
 import {
   readVisitMeasurementContext,
@@ -109,7 +110,9 @@ export function VisitMeasurementsPanel({
     },
   })
 
-  if (context.isPending || (context.isFetching && !context.isFetchedAfterMount)) return null
+  if (context.isPending || (context.isFetching && !context.isFetchedAfterMount)) {
+    return <ContentLoading label="Cargando mediciones del parte…" />
+  }
   if (context.isError)
     return (
       <div className="border-border space-y-2 border-t pt-4">
