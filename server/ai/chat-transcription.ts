@@ -70,7 +70,7 @@ export async function transcribeChatAudio(
   try {
     const response = await fetcher('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       headers: { Authorization: `Bearer ${apiKey}` },
       body: form,
       signal: AbortSignal.any([signal, timeout]),

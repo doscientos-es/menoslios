@@ -9,7 +9,7 @@ it('sends one bounded multipart WAV request to the configured OpenAI project', a
     expect(url).toBe('https://api.openai.com/v1/audio/transcriptions')
     expect(init).toMatchObject({
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       headers: { Authorization: 'Bearer test' },
       signal: expect.any(AbortSignal),
     })
@@ -39,6 +39,17 @@ it('rejects oversized recordings and handles provider failures without exposing 
   await expect(transcribeChatAudio(Buffer.alloc(50), 'test', signal, fetcher)).rejects.toThrow(
     'audio_transcription_failed',
   )
+  expect(fetcher).toHaveBeenCalledOnce()
+})
+
+it('rejects redirects instead of following them with provider credentials', async () => {
+  const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+    expect(init?.redirect).toBe('manual')
+    return new Response(null, { status: 302, headers: { Location: 'https://other.example/' } })
+  })
+  await expect(
+    transcribeChatAudio(Buffer.alloc(100), 'fixture', new AbortController().signal, fetcher),
+  ).rejects.toMatchObject({ failure: 'provider_http_error', providerStatus: 302 })
   expect(fetcher).toHaveBeenCalledOnce()
 })
 
