@@ -10,6 +10,7 @@ export type NavigationPreferences = {
   desktopGroups: string[]
   desktopItems: string[]
   desktopHidden: string[]
+  desktopFavorites: string[]
 }
 
 const mobileShortcutLimit = 4
@@ -19,6 +20,7 @@ export const defaultNavigationPreferences: NavigationPreferences = {
   desktopGroups: [],
   desktopItems: [],
   desktopHidden: [],
+  desktopFavorites: [],
 }
 
 function readOrder(value: unknown): string[] {
@@ -33,6 +35,7 @@ export function parseNavigationPreferences(value: unknown): NavigationPreference
     desktopGroups: readOrder(prefs.desktopGroups),
     desktopItems: readOrder(prefs.desktopItems),
     desktopHidden: readOrder(prefs.desktopHidden),
+    desktopFavorites: readOrder(prefs.desktopFavorites),
   }
 }
 
@@ -58,6 +61,13 @@ export function resolveNavigationLayout<T extends Destination>(
     items: orderBy(group.items, prefs.desktopItems, (item) => item.to),
   }))
   const hidden = new Set(prefs.desktopHidden)
+  const favoriteIds = new Set(prefs.desktopFavorites)
+  const isFavorite = (item: T) => favoriteIds.has(item.to) && !hidden.has(item.to)
+  const favorites = orderBy(
+    desktop.flatMap((group) => group.items.filter(isFavorite)),
+    prefs.desktopFavorites,
+    (item) => item.to,
+  )
 
   return {
     mobile: orderBy(choices, [...prefs.mobile, ...mobileDefaults], (item) => item.to).slice(
@@ -65,8 +75,12 @@ export function resolveNavigationLayout<T extends Destination>(
       mobileShortcutLimit,
     ),
     desktop,
+    desktopFavorites: favorites,
     desktopVisible: desktop
-      .map((group) => ({ ...group, items: group.items.filter((item) => !hidden.has(item.to)) }))
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !hidden.has(item.to) && !isFavorite(item)),
+      }))
       .filter((group) => group.items.length > 0),
     desktopHidden: desktop.flatMap((group) => group.items.filter((item) => hidden.has(item.to))),
   }

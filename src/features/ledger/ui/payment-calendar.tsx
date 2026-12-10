@@ -417,7 +417,7 @@ export function PaymentCalendar({
         }
         confirmLabel="Anular previsión"
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => {
           if (cancelling)
             void run(

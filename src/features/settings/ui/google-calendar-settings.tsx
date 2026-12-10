@@ -286,7 +286,7 @@ export function GoogleCalendarSettings() {
         }
         confirmLabel={busy ? 'Desconectando…' : 'Desconectar'}
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => void disconnect()}
       />
     </>

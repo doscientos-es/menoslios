@@ -113,7 +113,7 @@ export function PendingTeamActivations({
         }
         confirmLabel={busy ? 'Revocando…' : 'Revocar invitación'}
         destructive
-        pending={busy}
+        isPending={busy}
         onConfirm={() => void revoke()}
       />
     </section>
