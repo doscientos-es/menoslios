@@ -8,6 +8,7 @@ export function validateLedgerSearch(search: Record<string, unknown>): {
   tab?: LedgerTab
   q?: string
   purchase?: true
+  nuevo?: 'expense' | 'income'
   project?: string
 } {
   const project = z.string().uuid().safeParse(search.project)
@@ -18,5 +19,10 @@ export function validateLedgerSearch(search: Record<string, unknown>): {
     ...(tab === 'proyectos' && project.success ? { project: project.data } : {}),
     ...(q ? { q } : {}),
     ...(search.purchase === true ? { purchase: true as const } : {}),
+    ...(tab === 'apuntes' &&
+    search.purchase !== true &&
+    (search.nuevo === 'expense' || search.nuevo === 'income')
+      ? { nuevo: search.nuevo }
+      : {}),
   }
 }

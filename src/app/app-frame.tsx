@@ -27,6 +27,7 @@ import { PlanBanner } from '@/features/billing'
 import { ClientFormDialog } from '@/features/clients'
 import {
   GlobalSearch,
+  workspaceSearchActions,
   recentSectionScope,
   type SearchItem,
   type SearchMode,
@@ -134,13 +135,15 @@ export function AppFrame({ children }: { children: ReactNode }) {
       category: 'Navegación',
       target: { to: '/ajustes' },
     })
-  if (can(session?.role, 'clients:write'))
-    searchNavigation.push({
-      id: 'action:client',
-      title: 'Nuevo cliente',
-      category: 'Acciones',
-      target: { to: '/clientes/nuevo' },
-    })
+  if (session?.tenantId === tenant.id) {
+    searchNavigation.unshift(
+      ...workspaceSearchActions({
+        canCreateClient: can(session.role, 'clients:write'),
+        canCreateEstimate: can(session.role, 'estimates:write'),
+        canCreateLedgerEntry: session.role === 'admin',
+      }),
+    )
+  }
   const section =
     groups.find((group) =>
       group.items.some((item) =>

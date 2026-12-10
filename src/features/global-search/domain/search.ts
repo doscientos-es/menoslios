@@ -26,12 +26,17 @@ export type SearchTarget =
     }
   | { to: '/clientes/$clientId'; params: { clientId: string } }
   | { to: '/presupuestos/$estimateId'; params: { estimateId: string } }
+  | {
+      to: '/presupuestos/nuevo'
+      search: { clientId: ''; title: ''; format: 'sections'; purpose: 'contract' }
+    }
   | { to: '/facturas/$invoiceId'; params: { invoiceId: string } }
   | { to: '/contratos/$contractId'; params: { contractId: string } }
   | { to: '/trabajos/$workOrderId'; params: { workOrderId: string } }
   | { to: '/trabajadores'; search: { persona: string } | { equipo: string } }
   | { to: '/catalogo'; search: { q: string } }
   | { to: '/contabilidad'; search: { tab: 'apuntes'; q: string } }
+  | { to: '/contabilidad'; search: { tab: 'apuntes'; nuevo: 'expense' | 'income' } }
 
 export type SearchItem = {
   id: string
