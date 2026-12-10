@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.119",
+      "date": "2026-12-10",
+      "title": "v0.0.119",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mostrar el margen acumulado de cada proyecto con datos parciales (#182)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "78b9ffb1b4c7dcd2076b69f4744e51bc8f7ce1de",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mostrar el margen acumulado de cada proyecto con datos parciales (#182)"
+        }
+      ]
+    },
+    {
       "version": "0.0.118",
       "date": "2026-12-10",
       "title": "v0.0.118",

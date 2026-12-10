@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.119
+
+### Nuevas funciones
+
+- Mostrar el margen acumulado de cada proyecto con datos parciales (#182)
+
 ## 2026-12-10 — v0.0.118
 
 ### Nuevas funciones
