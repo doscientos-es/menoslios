@@ -16,7 +16,13 @@ function pattern(query: string) {
   return `"%${query.replace(/[\\%_]/g, '\\$&').replace(/"/g, '\\"')}%"`
 }
 
-export async function searchRecords(client: SupabaseClient, tenantId: string, input: SearchInput) {
+export async function searchRecords(
+  client: SupabaseClient,
+  tenantId: string,
+  input: SearchInput,
+  pagination?: { page: number; size: number },
+) {
+  const pageSize = pagination?.size ?? limit
   const { type, query, clientId, status, recordId } = input
   if (type === 'clientes') {
     const { data, error } = await client.rpc('search_lia_clients', {
@@ -32,7 +38,7 @@ export async function searchRecords(client: SupabaseClient, tenantId: string, in
           ...row,
           notesTruncated: notes_truncated,
         })),
-        truncated: rows.length > limit,
+        truncated: rows.length > pageSize,
       }
     }
     // An old deployment can still serve clients while the new RPC is being rolled out.
@@ -62,9 +68,13 @@ export async function searchRecords(client: SupabaseClient, tenantId: string, in
           : ['name', 'sku', 'category']
     request = request.or(fields.map((field) => `${field}.ilike.${pattern(query)}`).join(','))
   }
-  request = request
-    .order(type === 'presupuestos' ? 'created_at' : 'name', { ascending: type !== 'presupuestos' })
-    .limit(limit + 1)
+  request = request.order(type === 'presupuestos' ? 'created_at' : 'name', {
+    ascending: type !== 'presupuestos',
+  })
+  if (type === 'presupuestos') request = request.order('id')
+  request = pagination
+    ? request.range(pagination.page * pageSize, pagination.page * pageSize + pageSize)
+    : request.limit(pageSize + 1)
   if (type === 'presupuestos')
     request = request
       .order('position', { referencedTable: 'estimate_lines' })
@@ -72,7 +82,7 @@ export async function searchRecords(client: SupabaseClient, tenantId: string, in
   const { data, error } = await request
   if (error) throw new Error('No se pudieron consultar los datos.')
   const rows = (data ?? []) as unknown as Row[]
-  const selected = rows.slice(0, limit)
+  const selected = rows.slice(0, pageSize)
   if (type === 'inventario' && selected.length) {
     const stock = await client
       .from('inventory_items')
@@ -89,7 +99,7 @@ export async function searchRecords(client: SupabaseClient, tenantId: string, in
     return {
       type,
       matches: selected.map((row) => ({ ...row, stock: quantities.get(row.id) ?? null })),
-      truncated: rows.length > limit,
+      truncated: rows.length > pageSize,
     }
   }
   return {
@@ -130,6 +140,6 @@ export async function searchRecords(client: SupabaseClient, tenantId: string, in
         moreLines: lines.length > lineLimit,
       }
     }),
-    truncated: rows.length > limit,
+    truncated: rows.length > pageSize,
   }
 }

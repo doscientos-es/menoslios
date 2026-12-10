@@ -85,7 +85,7 @@ export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOpera
     officeReads: officeReadOperations(database, requireCompanyAccess),
     clientWrites: clientWriteOperations(database, requireCompanyAccess),
     estimateWrites: estimateWriteOperations(database, requireCompanyAccess),
-    async searchClients(grant, query) {
+    async searchClients(grant, query, page) {
       await requireCompanyAccess(grant)
       // Escape Postgres LIKE metacharacters, including PostgREST's alias (*).
       const literal = query.replace(/[\\%_*]/g, '\\$&')
@@ -96,7 +96,7 @@ export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOpera
         .ilike('name', `%${literal}%`)
         .order('name')
         .order('id')
-        .limit(10)
+        .range(page * 50, page * 50 + 50)
       if (error) throw new Error('Could not read clients')
       return data ?? []
     },

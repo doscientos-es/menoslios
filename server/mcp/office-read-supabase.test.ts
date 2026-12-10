@@ -79,6 +79,7 @@ describe('MCP office queries', () => {
     expect(calls[0]?.url.searchParams.get('client_id')).toBe(`eq.${clientId}`)
     expect(calls[0]?.url.searchParams.get('status')).toBe('eq.sent')
     expect(result).toEqual({
+      nextPage: null,
       estimates: [
         {
           id: estimate.id,
@@ -216,4 +217,32 @@ it('denies project reads when membership is revoked', async () => {
     'Access revoked',
   )
   expect(calls).toHaveLength(0)
+})
+
+it('lists every estimate in pages without requiring a search term', async () => {
+  const estimate = {
+    id: fixtureId(10),
+    number: 'P-1',
+    title: 'Trabajo',
+    status: 'draft',
+    vat_rate: 21,
+    discount_type: 'none',
+    valid_until: '2027-01-01',
+    document_format: 'table',
+    document_sections: [],
+    estimate_lines: [],
+  }
+  const { operations, calls } = setup([
+    Array.from({ length: 51 }, (_, index) => ({ ...estimate, id: fixtureId(100 + index) })),
+    [{ ...estimate, id: fixtureId(200) }],
+  ])
+  const first = await operations.searchEstimates(grant, {})
+  expect(first.estimates).toHaveLength(50)
+  expect(first.nextPage).toBe(1)
+  const second = await operations.searchEstimates(grant, { page: 1 })
+  expect(second.estimates).toHaveLength(1)
+  expect(second.nextPage).toBeNull()
+  expect(calls[0]?.url.searchParams.get('tenant_id')).toBe(`eq.${grant.companyId}`)
+  expect(calls[1]?.url.searchParams.get('offset')).toBe('50')
+  expect(calls[1]?.url.searchParams.get('limit')).toBe('51')
 })

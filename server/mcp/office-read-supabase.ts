@@ -104,15 +104,21 @@ export function officeReadOperations(
       )
       return { projectId, ...summary }
     },
-    async searchEstimates(grant, { query, status, clientId }) {
+    async searchEstimates(grant, { query, status, clientId, page = 0 }) {
       await requireCompanyAccess(grant)
-      const result = await searchRecords(database, grant.companyId, {
-        type: 'presupuestos',
-        query: query ?? '',
-        status,
-        clientId,
-      })
+      const result = await searchRecords(
+        database,
+        grant.companyId,
+        {
+          type: 'presupuestos',
+          query: query ?? '',
+          status,
+          clientId,
+        },
+        { page, size: 50 },
+      )
       return {
+        nextPage: result.truncated ? page + 1 : null,
         estimates: estimateRow
           .array()
           .parse(result.matches)
