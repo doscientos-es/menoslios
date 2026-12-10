@@ -114,7 +114,9 @@ describe('company billing controls', () => {
     const html = renderBilling(3, 'cuota')
     expect(html).toMatch(/41,14\s*€ con IVA \/ mes/)
     expect(html).toMatch(/Total previsto: 589,88\s*€ con IVA \/ año/)
-    expect(html).toMatch(/data-slot="select-value"[^>]*>Base pactada sin IVA<\/span>/)
+    expect(html).toMatch(
+      /data-slot="select-value"[^>]*>(?:<span[^>]*>)?Base pactada sin IVA<\/span>/,
+    )
     expect(html).toContain('value="297,50"')
     expect(html).toMatch(/<button\b(?![^>]*\bdisabled=)[^>]*>Guardar condiciones<\/button>/)
   })
@@ -227,7 +229,9 @@ describe('company billing controls', () => {
       next: { ...next, vat_percent: 0, amount_cents: 48750 },
     })
     const vat = renderBilling(3, 'iva')
-    expect(vat).toMatch(/data-slot="select-value"[^>]*>0 % · Revisión manual<\/span>/)
+    expect(vat).toMatch(
+      /data-slot="select-value"[^>]*>(?:<span[^>]*>)?0 % · Revisión manual<\/span>/,
+    )
     expect(vat).not.toContain('Guardar condiciones')
     const agreement = renderBilling(3, 'cuota')
     expect(agreement).toMatch(/Total previsto: 487,50\s*€ sin IVA \(0 %\) \/ año/)
