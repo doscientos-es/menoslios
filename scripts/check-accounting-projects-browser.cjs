@@ -3,7 +3,7 @@
 // PLAYWRIGHT_MODULE=/path/to/playwright CHROMIUM_PATH=/path/to/chrome node this-file.
 const assert = require('node:assert/strict')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
-const origin = 'http://127.0.0.1:4197'
+const origin = process.env.PROJECTS_BROWSER_ORIGIN || 'http://127.0.0.1:4197'
 const supabase = 'http://localhost:54399'
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const tenant = uuid(1)
@@ -33,6 +33,7 @@ const estimate = (id, title) => ({
 })
 const tables = {
   tenants: [{ id: tenant, name: 'Empresa ficticia' }],
+  memberships: [{ tenant_id: tenant, user_id: user.id, profiles: { full_name: 'María García' } }],
   clients: [{ id: client, tenant_id: tenant, name: 'Cliente ficticio' }],
   estimates: [
     estimate(project, 'Proyecto principal con un nombre largo para comprobar el diseño en móvil'),
@@ -155,6 +156,34 @@ async function main() {
   let failProjects = false
   let role = 'admin'
   let workCostsCents = 50000
+  let failContact = false
+  let failHistory = false
+  const historyEvents = [
+    {
+      event_id: 'invoice:F-TEST',
+      occurred_at: '2026-12-01T10:00:00+00:00',
+      category: 'change',
+      kind: 'invoice.issued',
+      detail: 'F-TEST',
+      actor_id: null,
+      channel: null,
+      invoice_id: uuid(10),
+      previous_state: null,
+      next_state: null,
+    },
+    ...Array.from({ length: 20 }, (_, index) => ({
+      event_id: `work:${index}`,
+      occurred_at: new Date(Date.UTC(2026, 10, 28 - index, 10)).toISOString(),
+      category: 'change',
+      kind: 'work.plan_changed',
+      detail: `Cambio de planificación ${index + 1}`,
+      actor_id: user.id,
+      channel: null,
+      invoice_id: null,
+      previous_state: null,
+      next_state: null,
+    })),
+  ]
   try {
     const context = await browser.newContext({
       viewport: { width: 375, height: 812 },
@@ -189,6 +218,36 @@ async function main() {
           },
         })
       if (request.method() === 'OPTIONS') return json(null)
+      if (name === 'list_project_history') {
+        if (failHistory) return json({ message: 'Fixture denied' }, 403)
+        const input = request.postDataJSON()
+        if (input.p_tenant_id !== tenant || input.p_estimate_id !== project) return json([])
+        const rows = historyEvents.filter(
+          (row) =>
+            (!input.p_category || row.category === input.p_category) &&
+            (!input.p_before_at || row.occurred_at < input.p_before_at),
+        )
+        return json(rows.slice(0, 21))
+      }
+      if (name === 'project_history_entries' && request.method() === 'POST') {
+        if (failContact) return json({ message: 'Fixture save failure' }, 503)
+        const contact = request.postDataJSON()
+        assert.equal(contact.tenant_id, tenant)
+        assert.equal(contact.estimate_id, project)
+        historyEvents.unshift({
+          event_id: `entry:${contact.id}`,
+          occurred_at: contact.occurred_at,
+          category: 'communication',
+          kind: 'contact',
+          detail: contact.detail,
+          actor_id: user.id,
+          channel: contact.channel,
+          invoice_id: null,
+          previous_state: null,
+          next_state: null,
+        })
+        return json(null, 201)
+      }
       if (name === 'ledger_entries' && request.method() === 'POST') {
         const payload = request.postDataJSON()
         for (const row of Array.isArray(payload) ? payload : [payload]) {
@@ -369,7 +428,63 @@ async function main() {
     failProjects = false
     await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
     await visible('Proyecto no disponible').waitFor()
+    failHistory = true
     await page.goto(`${origin}/proyectos/${project}`)
+    const projectNavigation = page.getByRole('navigation', { name: 'Secciones del proyecto' })
+    await projectNavigation.getByRole('link', { name: 'Historial', exact: true }).click()
+    await page.waitForURL((url) => url.searchParams.get('seccion') === 'historial')
+    const history = page.getByRole('region', { name: 'Historial del proyecto' })
+    await history
+      .getByRole('alert')
+      .getByText('No se pudo cargar el historial del proyecto.')
+      .waitFor()
+    failHistory = false
+    await history.getByRole('button', { name: 'Reintentar' }).click()
+    await history.getByText('Factura emitida', { exact: true }).waitFor()
+    await history.getByRole('button', { name: 'Cargar más actividad' }).click()
+    await history.getByText('Cambio de planificación 20', { exact: true }).waitFor()
+    assert.equal(
+      await page
+        .locator('#main-content')
+        .locator('section')
+        .last()
+        .getByRole('heading', {
+          name: 'Historial del proyecto',
+        })
+        .count(),
+      1,
+    )
+    await history.getByRole('button', { name: 'Filtrar historial' }).click()
+    await page.getByRole('option', { name: 'Comunicaciones' }).click()
+    await history.getByText('Todavía no hay comunicaciones registradas.').waitFor()
+    await history.getByRole('button', { name: 'Registrar comunicación' }).click()
+    await history.getByRole('button', { name: 'Canal' }).click()
+    await page.getByRole('option', { name: 'WhatsApp' }).click()
+    const detail = history.getByRole('textbox', { name: 'Resumen de la comunicación' })
+    await detail.fill('Fecha acordada con el cliente.')
+    failContact = true
+    await history.getByRole('button', { name: 'Guardar comunicación' }).click()
+    await history.getByRole('alert').waitFor()
+    assert.equal(await detail.inputValue(), 'Fecha acordada con el cliente.')
+    failContact = false
+    await history.getByRole('button', { name: 'Guardar comunicación' }).click()
+    const contact = history
+      .getByRole('listitem')
+      .filter({ hasText: 'Fecha acordada con el cliente.' })
+    await contact.getByText('WhatsApp', { exact: true }).waitFor()
+    await contact.getByText('María García', { exact: true }).waitFor()
+    await history.getByRole('button', { name: 'Registrar comunicación' }).waitFor()
+    for (const width of [320, 375, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await noOverflow()
+      if (width === 375 || width === 1440) {
+        await history.screenshot({ path: `/tmp/menoslios-project-history-${width}.png` })
+      }
+    }
+    await page.reload()
+    await contact.waitFor()
+    await projectNavigation.getByRole('link', { name: 'Economía', exact: true }).click()
+    await page.waitForURL((url) => url.searchParams.get('seccion') === 'economia')
     await page.getByRole('button', { name: 'Añadir gasto' }).click()
     await page.getByRole('textbox', { name: 'Base imponible sin IVA (€)' }).fill('2000')
     await page.getByRole('textbox', { name: 'Concepto' }).fill('Gasto nuevo desde proyecto')
@@ -416,7 +531,7 @@ async function main() {
     )
     assert.deepEqual(errors, [])
     console.log(
-      'Accounting projects: tab, net margin, income and expenses, direct URL/reload, filters, empty/error/retry, denied role and layouts at 320/375/1440 passed.',
+      'Projects: accounting, history filters and paging, manual contact and retry, tenant permissions, and mobile and desktop layouts passed.',
     )
   } finally {
     await browser.close()

@@ -18,6 +18,8 @@ import { todayInMadrid } from '@/shared/lib/date-range'
 import { newId, updateTenantData, useTenantData } from '@/shared/store/store'
 import { TextField } from '@/shared/ui/form'
 
+import { projectHistoryKey } from '../application/project-history-actions'
+
 export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
   const session = useSession()
   const { tenant } = useTenantData()
@@ -80,6 +82,7 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
     setSaving(true)
     try {
       await saveLedgerEntry(entry, queryClient)
+      await queryClient.invalidateQueries({ queryKey: projectHistoryKey(tenant.id, estimateId) })
       toast.success('Gasto asociado al proyecto')
       setConcept('')
       setCategory('Materiales')

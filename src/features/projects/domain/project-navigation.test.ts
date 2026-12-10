@@ -6,6 +6,7 @@ describe('project navigation', () => {
   it('retains the selected section on refresh', () => {
     expect(validateProjectSearch({ seccion: 'partes' })).toEqual({ seccion: 'partes' })
     expect(validateProjectSearch({ seccion: 'economia' })).toEqual({ seccion: 'economia' })
+    expect(validateProjectSearch({ seccion: 'historial' })).toEqual({ seccion: 'historial' })
   })
 
   it('drops unknown sections instead of inventing one', () => {
