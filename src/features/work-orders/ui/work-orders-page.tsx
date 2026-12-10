@@ -8,6 +8,7 @@ import { useStaffModule } from '@/features/product-modules'
 import { AgendaPage, ReportReviewInbox, ReportReviewTabLabel } from '@/features/visits'
 import { workTeamLabel, workTeamsQuery } from '@/features/work-teams'
 import { useTenantData } from '@/shared/store/store'
+import { ContentError } from '@/shared/ui/content-states'
 import { SelectField } from '@/shared/ui/form'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
@@ -214,12 +215,7 @@ function LegacyWorkOrdersPage() {
         </div>
       ) : null}
       {orders.isError ? (
-        <div role="alert" className="border-destructive rounded-lg border p-4 text-sm">
-          No se pudieron cargar los trabajos: {orders.error.message}
-          <Button variant="outline" className="ml-3" onPress={() => void orders.refetch()}>
-            Reintentar
-          </Button>
-        </div>
+        <ContentError title="No se pudieron cargar los trabajos" onRetry={() => orders.refetch()} />
       ) : null}
       {orders.isSuccess && orders.data.items.length === 0 ? (
         <EmptyPanel

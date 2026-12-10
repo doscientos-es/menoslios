@@ -29,6 +29,7 @@ import type { Invoice, InvoiceStatus } from '@/shared/domain/types'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { sendDocument } from '@/shared/lib/send-document'
 import { refreshStore, useTenantData } from '@/shared/store/store'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { SelectField } from '@/shared/ui/form'
@@ -415,9 +416,11 @@ export function InvoicesPage() {
               </Button>
             ) : null}
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:ml-auto sm:flex-none">
-              <output className="text-muted-foreground text-sm tabular-nums">
-                {filteredCount} {filteredCount === 1 ? 'factura' : 'facturas'}
-              </output>
+              {!invoiceQuery.isPending && !invoiceQuery.isError && !reversedIssuePeriod ? (
+                <output className="text-muted-foreground text-sm tabular-nums">
+                  {filteredCount} {filteredCount === 1 ? 'factura' : 'facturas'}
+                </output>
+              ) : null}
               {can(session?.role, 'invoices:read') ? (
                 <Button
                   size="sm"
@@ -450,12 +453,13 @@ export function InvoicesPage() {
             </p>
           ) : null}
           {invoiceQuery.isPending && !reversedIssuePeriod ? (
-            <output aria-live="polite">Cargando facturas…</output>
+            <ContentLoading label="Cargando facturas…" layout="rows" />
           ) : null}
           {invoiceQuery.isError ? (
-            <p role="alert" className="text-destructive text-sm">
-              No se pudieron cargar las facturas. Vuelve a intentarlo.
-            </p>
+            <ContentError
+              title="No se pudieron cargar las facturas"
+              onRetry={() => invoiceQuery.refetch()}
+            />
           ) : null}
           {visible.length === 0 &&
           !invoiceQuery.isPending &&
@@ -465,7 +469,7 @@ export function InvoicesPage() {
               icon={totalInvoices === 0 ? fieldIcons.file : fieldIcons.search}
               title={
                 totalInvoices === 0
-                  ? 'Aún no has hecho ninguna factura'
+                  ? 'Aún no hay facturas'
                   : !filtered && collection === 'vencidas'
                     ? 'No hay facturas vencidas'
                     : !filtered && collection === 'pendientes'

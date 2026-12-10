@@ -48,6 +48,7 @@ import {
   useSaveStatus,
   useTenantData,
 } from '@/shared/store/store'
+import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextField } from '@/shared/ui/form'
@@ -1155,11 +1156,12 @@ function LedgerContent({
       {tab === 'apuntes' ? (
         visible.length === 0 ? (
           entriesQuery.isPending ? (
-            <output aria-live="polite">Cargando apuntes…</output>
+            <ContentLoading label="Cargando apuntes…" layout="rows" />
           ) : entriesQuery.isError ? (
-            <p role="alert" className="text-destructive text-sm">
-              No se pudieron cargar los apuntes. Vuelve a intentarlo.
-            </p>
+            <ContentError
+              title="No se pudieron cargar los apuntes"
+              onRetry={() => entriesQuery.refetch()}
+            />
           ) : (
             <EmptyPanel
               icon={ledger.length === 0 ? fieldIcons.euro : fieldIcons.search}
