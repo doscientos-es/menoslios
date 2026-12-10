@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-10 — v0.0.122
+
+### Nuevas funciones
+
+- Distinguish loading empty and error states (#190)
+
 ## 2026-12-10 — v0.0.121
 
 ### Nuevas funciones
