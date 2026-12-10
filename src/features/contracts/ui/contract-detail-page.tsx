@@ -7,7 +7,7 @@ import { can, useSession } from '@/features/auth'
 import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import {
@@ -394,7 +394,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
                     <Button variant="outline" onPress={() => setRuleOpen(true)}>
                       Añadir frecuencia
                     </Button>
-                    <FormDialog
+                    <FormDrawer
                       open={ruleOpen}
                       onOpenChange={(open) => {
                         setRuleOpen(open)
@@ -454,7 +454,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
                         min={15}
                         max={720}
                       />
-                      <fieldset className="sm:col-span-2">
+                      <fieldset>
                         <legend className="text-sm font-medium">Meses de aplicación</legend>
                         <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
                           {monthNames.map((name, index) => {
@@ -478,7 +478,7 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
                           })}
                         </div>
                       </fieldset>
-                    </FormDialog>
+                    </FormDrawer>
                   </>
                 ) : null}
               </CardContent>

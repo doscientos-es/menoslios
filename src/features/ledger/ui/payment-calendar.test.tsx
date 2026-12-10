@@ -66,6 +66,7 @@ vi.mock('@/shared/store/store', () => ({
 }))
 vi.mock('@/shared/ui/form', () => ({ TextField: () => null }))
 vi.mock('@/shared/ui/form-dialog', () => ({ FormDialog: () => null }))
+vi.mock('@/shared/ui/form-drawer', () => ({ FormDrawer: () => null }))
 vi.mock('@/shared/ui/calendar-toolbar', () => ({ CalendarToolbar: () => null }))
 vi.mock('@/shared/ui/event-calendar', () => ({
   EventCalendar: (props: NonNullable<typeof mocks.calendar>) => {

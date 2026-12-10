@@ -1,0 +1,121 @@
+import {
+  Button,
+  DetailDrawer,
+  DetailDrawerBody,
+  DetailDrawerFooter,
+  DetailDrawerHeader,
+  DrawerDescription,
+  DrawerTitle,
+} from '@doscientos/ui'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+
+import { DiscardConfirm } from './discard-confirm'
+
+/**
+ * Drawer form for create/edit flows: the list stays visible behind it, fields
+ * run in one column with vertical scroll, and the submit action stays fixed in
+ * the footer. The form wraps body and footer so Enter submits natively, the
+ * same as {@link FormDialog}. Discarding a dirty form asks inline in the
+ * footer, never in a second overlay on top of the drawer.
+ */
+export function FormDrawer({
+  open,
+  onOpenChange,
+  title,
+  description,
+  submitLabel,
+  submitHelp,
+  submitDisabled = false,
+  isSubmitting = false,
+  isDirty = false,
+  onSubmit,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description?: string
+  submitLabel: string
+  submitHelp?: string | undefined
+  submitDisabled?: boolean
+  isSubmitting?: boolean
+  isDirty?: boolean
+  onSubmit: () => void
+  children: ReactNode
+}) {
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const submitHelpId = useId()
+
+  function requestOpenChange(next: boolean) {
+    if (isSubmitting) return
+    if (!next) {
+      if (isDirty && !confirmingDiscard) {
+        setConfirmingDiscard(true)
+        return
+      }
+      if (confirmingDiscard) {
+        setConfirmingDiscard(false)
+        return
+      }
+    }
+    onOpenChange(next)
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!submitDisabled && !isSubmitting) onSubmit()
+  }
+
+  return (
+    <DetailDrawer isOpen={open} onOpenChange={requestOpenChange}>
+      <DetailDrawerHeader>
+        <DrawerTitle>{title}</DrawerTitle>
+        {description ? <DrawerDescription>{description}</DrawerDescription> : null}
+      </DetailDrawerHeader>
+      <form
+        onSubmit={handleSubmit}
+        className="flex min-h-0 flex-1 flex-col"
+        aria-busy={isSubmitting}
+      >
+        <DetailDrawerBody>
+          <fieldset disabled={isSubmitting} className="grid min-w-0 gap-4">
+            {children}
+          </fieldset>
+          {submitHelp ? (
+            <output id={submitHelpId} className="text-muted-foreground mt-4 text-xs">
+              {submitHelp}
+            </output>
+          ) : null}
+        </DetailDrawerBody>
+        <DetailDrawerFooter>
+          {confirmingDiscard ? (
+            <DiscardConfirm
+              onKeepEditing={() => setConfirmingDiscard(false)}
+              onDiscard={() => {
+                setConfirmingDiscard(false)
+                onOpenChange(false)
+              }}
+            />
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                isDisabled={isSubmitting}
+                onPress={() => requestOpenChange(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                {...(submitHelp ? { 'aria-describedby': submitHelpId } : {})}
+                isDisabled={submitDisabled || isSubmitting}
+              >
+                {submitLabel}
+              </Button>
+            </>
+          )}
+        </DetailDrawerFooter>
+      </form>
+    </DetailDrawer>
+  )
+}

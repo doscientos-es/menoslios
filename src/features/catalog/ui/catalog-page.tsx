@@ -29,7 +29,7 @@ import { newId, updateTenantData, useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
 import { RowActions, TableRowActions } from '@/shared/ui/table-row-actions'
@@ -407,7 +407,7 @@ function CompanyCatalog() {
         />
       ) : null}
 
-      <FormDialog
+      <FormDrawer
         open={dialogOpen}
         onOpenChange={(open) => (open ? setDialogOpen(true) : reset())}
         title={editingId ? 'Editar artículo' : 'Nuevo artículo'}
@@ -423,7 +423,6 @@ function CompanyCatalog() {
           maxLength={formLimits.catalogName}
           required
           showCount
-          className="sm:col-span-2"
           placeholder="Ej. Alicatado de pared"
           icon={fieldIcons.tag}
           value={form.name}
@@ -473,7 +472,6 @@ function CompanyCatalog() {
           label="Precio unitario (€, sin IVA, opcional)"
           name="catalog-price"
           maxLength={18}
-          className="sm:col-span-2"
           placeholder="Sin precio"
           icon={fieldIcons.euro}
           helper="Si lo dejas vacío, lo indicarás al añadir una partida."
@@ -482,7 +480,7 @@ function CompanyCatalog() {
           error={priceError}
         />
         {attributes.length > 0 ? (
-          <fieldset className="border-border grid gap-3 border-t pt-3 sm:col-span-2 sm:grid-cols-2">
+          <fieldset className="border-border grid gap-3 border-t pt-3">
             <legend className="pr-2 text-sm font-medium">Atributos</legend>
             {attributes.map((attribute) => {
               const onChange = (value: string) => {
@@ -523,11 +521,11 @@ function CompanyCatalog() {
           </fieldset>
         ) : null}
         {saveError ? (
-          <p role="alert" className="text-destructive text-sm sm:col-span-2">
+          <p role="alert" className="text-destructive text-sm">
             {saveError}
           </p>
         ) : null}
-      </FormDialog>
+      </FormDrawer>
 
       <div className="space-y-2">
         <FilterBar>

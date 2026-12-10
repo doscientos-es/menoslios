@@ -8,7 +8,7 @@ import { calendarDate, moveDays } from '@/shared/lib/date-range'
 import { printDocument } from '@/shared/lib/print-document'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextareaField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import {
   saveContractJob,
@@ -414,9 +414,8 @@ export function CleaningServicesPanel({
           )
         })}
       </div>
-      <FormDialog
+      <FormDrawer
         open={open}
-        wide
         onOpenChange={setOpen}
         title={editingId ? 'Configurar trabajo contratado' : 'Añadir trabajo'}
         submitLabel="Guardar trabajo"
@@ -446,7 +445,7 @@ export function CleaningServicesPanel({
           </p>
         ) : null}
         {editingFrequency ? (
-          <p className="text-muted-foreground text-sm sm:col-span-2">
+          <p className="text-muted-foreground text-sm">
             Frecuencia acordada en el presupuesto: <strong>{editingFrequency}</strong>.
           </p>
         ) : null}
@@ -520,13 +519,13 @@ export function CleaningServicesPanel({
           </>
         ) : null}
         {daily ? (
-          <p className="text-muted-foreground text-sm sm:col-span-2">
+          <p className="text-muted-foreground text-sm">
             Las visitas diarias se calcularán al activar el contrato según el horario del centro, la
             disponibilidad del personal y la programación de las tareas.
           </p>
         ) : null}
         {weekly && multipleWeeklyDays ? (
-          <div className="flex flex-wrap gap-3 sm:col-span-2" aria-label="Días de trabajo">
+          <div className="flex flex-wrap gap-3" aria-label="Días de trabajo">
             {days.map((day, index) => {
               const weekday = index + 1
               return (
@@ -589,7 +588,7 @@ export function CleaningServicesPanel({
               onChange={(v) => set('duration_minutes', Number(v))}
               placeholder="60"
             />
-            <p className="text-muted-foreground text-sm sm:col-span-2">
+            <p className="text-muted-foreground text-sm">
               Se generará una visita el primer día elegido de cada mes dentro de la vigencia del
               contrato. Podrás moverla desde planificación.
             </p>
@@ -646,7 +645,7 @@ export function CleaningServicesPanel({
         {error || agreedDaysError ? (
           <p className="text-muted-foreground text-sm">{error || agreedDaysError}</p>
         ) : null}
-      </FormDialog>
+      </FormDrawer>
     </section>
   )
 }

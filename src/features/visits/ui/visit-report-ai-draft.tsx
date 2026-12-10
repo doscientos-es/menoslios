@@ -1,4 +1,12 @@
-import { Button } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from '@doscientos/ui'
 import { SparkleIcon } from '@phosphor-icons/react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
@@ -59,6 +67,7 @@ export function VisitReportAiDraft({
   )
   const available = online && hasConfirmedReport && access.data === true
   const [open, setOpen] = useState(Boolean(incomingMcpProposal))
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
   const [fromChatGpt, setFromChatGpt] = useState(Boolean(incomingMcpProposal))
   const [source, setSource] = useState('')
   const [photos, setPhotos] = useState<ReportPhoto[]>([])
@@ -243,11 +252,10 @@ export function VisitReportAiDraft({
           onPress={() => {
             if (open) {
               if (phase === 'applying') return
-              if (
-                (source.trim() || photos.length) &&
-                !window.confirm('¿Descartar la nota y las fotos de esta propuesta?')
-              )
+              if (source.trim() || photos.length) {
+                setDiscardConfirmOpen(true)
                 return
+              }
               collapse()
             } else {
               setAnnouncement('')
@@ -262,6 +270,37 @@ export function VisitReportAiDraft({
               : 'Cerrar Lía'
             : 'Preparar parte con audio o fotos'}
         </Button>
+      ) : null}
+      {discardConfirmOpen ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDiscardConfirmOpen(false)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Descartar la nota y las fotos de esta propuesta?</AlertDialogTitle>
+              <AlertDialogDescription>
+                La propuesta se cerrará sin aplicar y no se guardará nada.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setDiscardConfirmOpen(false)}>
+                Seguir editando
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={() => {
+                  setDiscardConfirmOpen(false)
+                  collapse()
+                }}
+              >
+                Descartar propuesta
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
       <output className={announcement ? 'text-muted-foreground block text-sm' : 'sr-only'}>
         {announcement}

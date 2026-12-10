@@ -16,7 +16,6 @@ const state = vi.hoisted(() => ({
   disabled: false,
   save: vi.fn(),
   invalidate: vi.fn(),
-  confirm: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }))
@@ -35,6 +34,12 @@ vi.mock('react', async (original) => ({
   useRef: (initial: unknown) => (initial === false ? state.lockRef : state.ref),
 }))
 vi.mock('@doscientos/ui', () => ({
+  AlertDialog: ({ children }: { children: ReactNode }) => <>{children}</>,
+  AlertDialogContent: ({ children }: { children: ReactNode }) => <>{children}</>,
+  AlertDialogDescription: ({ children }: { children: ReactNode }) => <>{children}</>,
+  AlertDialogFooter: ({ children }: { children: ReactNode }) => <>{children}</>,
+  AlertDialogHeader: ({ children }: { children: ReactNode }) => <>{children}</>,
+  AlertDialogTitle: ({ children }: { children: ReactNode }) => <>{children}</>,
   Button: ({
     children,
     onPress,
@@ -104,7 +109,6 @@ describe('selector de plantilla del contrato', () => {
     vi.clearAllMocks()
     state.invalidate.mockResolvedValue(undefined)
     state.save.mockResolvedValue(undefined)
-    vi.stubGlobal('window', { confirm: state.confirm })
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -114,10 +118,9 @@ describe('selector de plantilla del contrato', () => {
     state.select?.('template-b')
     render()
     expect(state.disabled).toBe(false)
-    state.confirm.mockReturnValueOnce(false)
     state.apply?.()
     expect(state.save).not.toHaveBeenCalled()
-    state.confirm.mockReturnValueOnce(true)
+    expect(render()).toContain('¿Aplicar esta plantilla?')
     state.apply?.()
     await vi.waitFor(() => expect(state.success).toHaveBeenCalled())
     expect(state.save).toHaveBeenCalledWith({
@@ -135,9 +138,10 @@ describe('selector de plantilla del contrato', () => {
 
   it('recarga también la biblioteca cuando hay un conflicto', async () => {
     state.save.mockRejectedValueOnce(new Error('La plantilla ha cambiado'))
-    state.confirm.mockReturnValue(true)
     render()
     state.select?.('template-a')
+    render()
+    state.apply?.()
     render()
     state.apply?.()
     await vi.waitFor(() =>
@@ -155,13 +159,14 @@ describe('selector de plantilla del contrato', () => {
         finish = resolve
       }),
     )
-    state.confirm.mockReturnValue(true)
     render()
     state.select?.('template-a')
     render()
     state.apply?.()
+    render()
     state.apply?.()
-    expect(state.confirm).toHaveBeenCalledTimes(1)
+    expect(state.save).toHaveBeenCalledTimes(1)
+    state.apply?.()
     expect(state.save).toHaveBeenCalledTimes(1)
     finish()
     await vi.waitFor(() => expect(state.success).toHaveBeenCalled())

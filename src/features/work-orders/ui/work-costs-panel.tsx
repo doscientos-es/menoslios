@@ -1,4 +1,17 @@
-import { Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  toast,
+} from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 
@@ -126,9 +139,14 @@ export function WorkCostsPanel({
     }
   }
 
+  const [reversing, setReversing] = useState<{
+    id: string
+    description: string
+    amount: string
+  } | null>(null)
+
   async function reverse(entryId: string) {
-    if (busy || !window.confirm('Se añadirá una anulación y se conservará el coste original.'))
-      return
+    if (busy) return
     const key = `reverse:${entryId}`
     let operationId = operationIds.current.get(key)
     if (!operationId) {
@@ -193,9 +211,9 @@ export function WorkCostsPanel({
             No se pudo comprobar la revisión de costes: {profitability.error.message}
           </p>
         ) : profitability.data.costsReviewed ? (
-          <p role="status" className="text-sm">
+          <output className="block text-sm">
             Costes revisados. Si registras o anulas un coste, habrá que confirmar de nuevo.
-          </p>
+          </output>
         ) : (
           <div className="border-warning/40 bg-warning/5 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
             <p className="text-sm">
@@ -314,7 +332,13 @@ export function WorkCostsPanel({
                     <Button
                       variant="outline"
                       isDisabled={busy}
-                      onPress={() => void reverse(entry.id)}
+                      onPress={() =>
+                        setReversing({
+                          id: entry.id,
+                          description: entry.description,
+                          amount: formatEuros(entry.signed_total_cost_cents),
+                        })
+                      }
                     >
                       Anular
                     </Button>
@@ -344,6 +368,40 @@ export function WorkCostsPanel({
           </div>
         ) : null}
       </CardContent>
+      {reversing ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReversing(null)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Anular este coste?</AlertDialogTitle>
+              <AlertDialogDescription>
+                «{reversing.description}» ({reversing.amount}) se anulará. Se añadirá una anulación
+                y se conservará el coste original.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setReversing(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                isDisabled={busy}
+                onPress={() => {
+                  const target = reversing
+                  setReversing(null)
+                  void reverse(target.id)
+                }}
+              >
+                Anular coste
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </Card>
   )
 }

@@ -1,3 +1,12 @@
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from '@doscientos/ui'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
 import { useRef, useState, type FormEvent } from 'react'
 
@@ -82,14 +91,13 @@ export function EstimateCreatePage({
   const status = useSaveStatus()
   const busy = synchronizing || (pending && status.state !== 'error')
 
-  useBlocker({
+  const blocker = useBlocker({
     // Switching tabs keeps the draft on screen; only leaving the page discards it.
     // No details means the caller did not say where it goes: treat it as leaving.
     shouldBlockFn: (details?: { current: { pathname: string }; next: { pathname: string } }) =>
-      !saved.current &&
-      (!details || details.current.pathname !== details.next.pathname) &&
-      !window.confirm('Este presupuesto todavía no está guardado. ¿Quieres descartarlo?'),
+      !saved.current && (!details || details.current.pathname !== details.next.pathname),
     enableBeforeUnload: () => !saved.current,
+    withResolver: true,
   })
 
   function patch(id: string, changes: Partial<Estimate>) {
@@ -183,6 +191,31 @@ export function EstimateCreatePage({
           void submit(event)
         }}
       >
+        {blocker.status === 'blocked' ? (
+          <AlertDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) blocker.reset()
+            }}
+          >
+            <AlertDialogContent size="sm" className="app-dialog--alert">
+              <AlertDialogHeader>
+                <AlertDialogTitle>¿Descartar este presupuesto?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Este presupuesto todavía no está guardado. ¿Quieres descartarlo?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <Button variant="outline" onPress={() => blocker.reset()}>
+                  Seguir editando
+                </Button>
+                <Button variant="destructive" onPress={() => blocker.proceed()}>
+                  Descartar presupuesto
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
         <fieldset disabled={busy} className="min-w-0">
           <EstimateEditorPage
             estimateId={draft.id}

@@ -138,8 +138,8 @@ vi.mock('@/shared/ui/form', () => {
   }
   return { SelectField: Field, TextField: Field, TextareaField: Field }
 })
-vi.mock('@/shared/ui/form-dialog', () => ({
-  FormDialog: (props: {
+vi.mock('@/shared/ui/form-drawer', () => ({
+  FormDrawer: (props: {
     open: boolean
     title: string
     children: ReactNode

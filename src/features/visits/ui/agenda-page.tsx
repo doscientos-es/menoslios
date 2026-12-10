@@ -33,7 +33,7 @@ import { CalendarDetailsDialog } from '@/shared/ui/calendar-details-dialog'
 import { VisitMapsAction } from '@/shared/ui/contact-actions'
 import { EventCalendar } from '@/shared/ui/event-calendar'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import {
   createServiceVisit,
@@ -749,7 +749,7 @@ export function AgendaPage() {
 
   return (
     <div className="space-y-4">
-      <FormDialog
+      <FormDrawer
         open={createOpen && !related.creating && validRepeatSession}
         onOpenChange={(open) => {
           setCreateOpen(open)
@@ -775,9 +775,9 @@ export function AgendaPage() {
             {technicianField}
             {repeatLocationUnavailable ? (
               targets.isPending ? (
-                <output className="sm:col-span-2">Comprobando el centro…</output>
+                <output>Comprobando el centro…</output>
               ) : (
-                <p role="alert" className="text-destructive text-sm sm:col-span-2">
+                <p role="alert" className="text-destructive text-sm">
                   El centro original no está disponible. Selecciona otro centro o «Sin ubicación».
                 </p>
               )
@@ -844,7 +844,6 @@ export function AgendaPage() {
           onChange={setTitle}
           placeholder="Ejemplo: cristales del centro"
           maxLength={200}
-          className="sm:col-span-2"
         />
         {!repeating ? dateField : null}
         <TextField
@@ -873,9 +872,8 @@ export function AgendaPage() {
           onChange={setNotes}
           placeholder="Instrucciones necesarias para la visita"
           maxLength={2000}
-          className="sm:col-span-2"
         />
-      </FormDialog>
+      </FormDrawer>
       {related.dialogs}
 
       <PlanningToolbar

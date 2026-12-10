@@ -32,7 +32,7 @@ import { useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { StatusBadge, statusLabels } from '@/shared/ui/status-badge'
@@ -590,10 +590,9 @@ export function EstimateListPage() {
         }}
       />
 
-      <FormDialog
+      <FormDrawer
         open={creating && !creatingClient}
         onOpenChange={setCreating}
-        compact
         title="Nuevo presupuesto"
         description="Elige el cliente, el título y cómo quieres construir este presupuesto."
         submitLabel={
@@ -603,7 +602,7 @@ export function EstimateListPage() {
         onSubmit={confirmNew}
       >
         {activeClients.length === 0 ? (
-          <div className="border-border bg-muted/40 flex flex-col items-start gap-2 rounded-lg border border-dashed p-4 sm:col-span-2">
+          <div className="border-border bg-muted/40 flex flex-col items-start gap-2 rounded-lg border border-dashed p-4">
             <p className="text-sm font-medium">Todavía no tienes ningún cliente</p>
             <p className="text-muted-foreground text-xs">
               Créalo ahora (solo hace falta el nombre) y se añadirá a este presupuesto.
@@ -642,7 +641,7 @@ export function EstimateListPage() {
           onChange={setNewTitle}
         />
         <EstimateFormatPicker value={newFormat} onChange={setNewFormat} />
-      </FormDialog>
+      </FormDrawer>
 
       <ClientFormDialog
         open={creatingClient}

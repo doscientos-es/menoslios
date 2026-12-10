@@ -23,7 +23,7 @@ import { fuzzySearch } from '@/shared/domain/fuzzy-search'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 
 import {
@@ -386,7 +386,7 @@ export function TeamSection({
           onClose={() => setEditingFunctions(null)}
         />
       ) : null}
-      <FormDialog
+      <FormDrawer
         open={inviteOpen}
         onOpenChange={(open) => {
           setInviteOpen(open)
@@ -459,11 +459,11 @@ export function TeamSection({
           {roleDescriptions[role]}
         </p>
         {message ? (
-          <p role="alert" className="text-destructive text-sm sm:col-span-2">
+          <p role="alert" className="text-destructive text-sm">
             {message}
           </p>
         ) : null}
-      </FormDialog>
+      </FormDrawer>
       <TeamImportDialog
         key={tenantId}
         open={importOpen}

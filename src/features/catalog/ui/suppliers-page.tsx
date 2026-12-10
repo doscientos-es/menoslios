@@ -28,7 +28,7 @@ import { formLimits } from '@/shared/domain/form-limits'
 import { statusVariant } from '@/shared/domain/status'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
@@ -396,7 +396,7 @@ export function SuppliersPage() {
           )}
         </section>
       ) : null}
-      <FormDialog
+      <FormDrawer
         open={form !== null}
         onOpenChange={(open) => {
           if (!open) {
@@ -410,7 +410,7 @@ export function SuppliersPage() {
         isSubmitting={saving}
         onSubmit={() => void save()}
       >
-        <div className="border-border space-y-1 border-b pb-3 sm:col-span-2">
+        <div className="border-border space-y-1 border-b pb-3">
           <h3 className="text-sm font-medium">Datos del proveedor</h3>
           <p className="text-muted-foreground text-xs">
             El correo y el teléfono son opcionales. Menos Líos no envía pedidos automáticamente.
@@ -426,7 +426,6 @@ export function SuppliersPage() {
           value={form?.name ?? ''}
           error={showErrors ? nameError : undefined}
           onChange={(name) => setForm((old) => (old ? { ...old, name } : old))}
-          className="sm:col-span-2"
         />
         <TextField
           label="Correo electrónico"
@@ -454,7 +453,7 @@ export function SuppliersPage() {
           value={form?.phone ?? ''}
           onChange={(phone) => setForm((old) => (old ? { ...old, phone } : old))}
         />
-      </FormDialog>
+      </FormDrawer>
     </div>
   )
 }

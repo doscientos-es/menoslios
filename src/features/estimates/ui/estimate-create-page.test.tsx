@@ -73,6 +73,7 @@ function form(extra: Partial<Parameters<typeof EstimateCreatePage>[0]> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.setters = []
+  mocks.blocker.mockReturnValue({ status: 'idle' })
   mocks.synchronize.mockResolvedValue(undefined)
   mocks.issues.mockReturnValue({})
   vi.stubGlobal('document', { activeElement: null })
@@ -195,7 +196,6 @@ describe('creation synchronization', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
     const guard = mocks.blocker.mock.calls[0]?.[0] as { shouldBlockFn: () => boolean }
     expect(guard.shouldBlockFn()).toBe(true)
-    expect(window.confirm).toHaveBeenCalledOnce()
     page.submit()
     await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce())
     expect(mocks.submit).toHaveBeenCalledOnce()
@@ -222,7 +222,6 @@ describe('creation synchronization', () => {
         next: { pathname: '/presupuestos' },
       }),
     ).toBe(true)
-    expect(window.confirm).toHaveBeenCalledOnce()
   })
 
   it('marks the fields with problems and does not save an invalid draft', () => {

@@ -139,8 +139,8 @@ vi.mock('@/shared/ui/form', () => ({
   },
   TextField: () => null,
 }))
-vi.mock('@/shared/ui/form-dialog', () => ({
-  FormDialog: (props: NonNullable<typeof mocks.form> & { children: ReactNode }) => {
+vi.mock('@/shared/ui/form-drawer', () => ({
+  FormDrawer: (props: NonNullable<typeof mocks.form> & { children: ReactNode }) => {
     mocks.form = props
     return <div>{props.children}</div>
   },

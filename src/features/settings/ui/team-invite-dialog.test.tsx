@@ -70,6 +70,7 @@ vi.mock('@/features/staff-schedules', async (importOriginal) => ({
 vi.mock('@/shared/ui/field-icons', () => ({ fieldIcons: {} }))
 vi.mock('@/shared/ui/form', () => ({ TextField: field, SelectField: field }))
 vi.mock('@/shared/ui/form-dialog', () => ({ FormDialog: dialog }))
+vi.mock('@/shared/ui/form-drawer', () => ({ FormDrawer: dialog }))
 vi.mock('./team-import-dialog', () => ({ TeamImportDialog: () => null }))
 vi.mock('./worker-personal-data', () => ({ WorkerPersonalDataSection: () => null }))
 vi.mock('./pending-team-activations', () => ({ PendingTeamActivations: () => null }))

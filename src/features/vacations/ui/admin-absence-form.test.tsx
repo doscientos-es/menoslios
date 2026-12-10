@@ -55,8 +55,8 @@ vi.mock('@/shared/ui/form', () => ({
   },
   TextareaField: () => null,
 }))
-vi.mock('@/shared/ui/form-dialog', () => ({
-  FormDialog: ({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) => {
+vi.mock('@/shared/ui/form-drawer', () => ({
+  FormDrawer: ({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) => {
     mocks.submit = onSubmit
     return <div>{children}</div>
   },

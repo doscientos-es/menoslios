@@ -1,4 +1,12 @@
-import { Button } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+} from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type RefObject } from 'react'
@@ -8,7 +16,7 @@ import type { Client } from '@/shared/domain/types'
 import { synchronizeStoreSaves, useTenantData } from '@/shared/store/store'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField, TextField, TextareaField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import { createClient, updateClient, type ClientInput } from '../application/client-actions'
 import {
@@ -261,14 +269,13 @@ export function ClientForm({
         <p className="text-muted-foreground mt-1 text-sm">
           Identificación para presupuestos y facturas.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4">
           <TextField
             label="Nombre"
             minLength={1}
             maxLength={formLimits.clientName}
             required
             showCount
-            className="sm:col-span-2"
             placeholder="Ej. Marta Soler"
             icon={fieldIcons.user}
             value={form.name}
@@ -317,7 +324,7 @@ export function ClientForm({
         <p className="text-muted-foreground mt-1 text-sm">
           Datos para comunicarse y enviar documentos.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4">
           <TextField
             label="Teléfono"
             maxLength={formLimits.phone}
@@ -382,11 +389,10 @@ export function ClientForm({
         <p className="text-muted-foreground mt-1 text-sm">
           Ubicación principal, facturación y observaciones.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4">
           <TextField
             label="Dirección principal de servicio"
             maxLength={formLimits.address}
-            className="sm:col-span-2"
             placeholder="C/ Mayor 12, 2º, Barcelona"
             icon={fieldIcons.pin}
             value={form.address}
@@ -397,7 +403,6 @@ export function ClientForm({
           <TextField
             label="Dirección de facturación"
             maxLength={500}
-            className="sm:col-span-2"
             placeholder="Si es distinta de la ubicación de servicio"
             icon={fieldIcons.pin}
             value={form.billingAddress ?? ''}
@@ -420,7 +425,6 @@ export function ClientForm({
           <TextareaField
             label="Notas"
             maxLength={formLimits.notes}
-            className="sm:col-span-2"
             placeholder="Preferencias, horarios, observaciones…"
             value={form.notes}
             onChange={set('notes')}
@@ -477,7 +481,7 @@ export function ClientForm({
   }
 
   return (
-    <FormDialog
+    <FormDrawer
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -490,13 +494,13 @@ export function ClientForm({
       isDirty={isDirty}
       onSubmit={() => void save()}
     >
-      <div className="sm:col-span-2">{fields}</div>
+      <div>{fields}</div>
       {saveError ? (
-        <p role="alert" className="text-destructive text-sm sm:col-span-2">
+        <p role="alert" className="text-destructive text-sm">
           {saveError}
         </p>
       ) : null}
-    </FormDialog>
+    </FormDrawer>
   )
 }
 
@@ -509,12 +513,37 @@ function ClientPageNavigationGuard({
   saved: RefObject<boolean>
   saving: RefObject<boolean>
 }) {
-  useBlocker({
-    shouldBlockFn: () =>
-      !saved.current &&
-      (saving.current ||
-        (isDirty && !window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos?'))),
+  const blocker = useBlocker({
+    shouldBlockFn: () => !saved.current && (saving.current || isDirty),
     enableBeforeUnload: () => !saved.current && (saving.current || isDirty),
+    withResolver: true,
   })
-  return null
+  // While a save is in flight the navigation is held silently; the user retries
+  // once it settles. The dialog only asks about unsaved changes.
+  if (blocker.status !== 'blocked' || saving.current) return null
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) blocker.reset()
+      }}
+    >
+      <AlertDialogContent size="sm" className="app-dialog--alert">
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Descartar los cambios?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Este cliente todavía no está guardado. ¿Quieres descartarlo?
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <Button variant="outline" onPress={() => blocker.reset()}>
+            Seguir editando
+          </Button>
+          <Button variant="destructive" onPress={() => blocker.proceed()}>
+            Descartar cliente
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
 }

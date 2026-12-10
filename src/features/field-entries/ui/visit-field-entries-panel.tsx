@@ -1,4 +1,13 @@
-import { Button, toast } from '@doscientos/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  toast,
+} from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 
@@ -210,8 +219,9 @@ export function VisitFieldEntriesPanel({
     )
   }
 
+  const [discarding, setDiscarding] = useState<PendingFieldEntry | null>(null)
+
   function discard(item: PendingFieldEntry) {
-    if (!window.confirm('¿Descartar esta actividad pendiente? No se enviará a la empresa.')) return
     const next = queue.filter((pending) => pending.operationId !== item.operationId)
     if (!writeFieldEntryQueue(queueKey, next)) {
       setStorageFailed(true)
@@ -401,7 +411,12 @@ export function VisitFieldEntriesPanel({
                 >
                   Reintentar
                 </Button>
-                <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => discard(item)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={busy}
+                  onPress={() => setDiscarding(item)}
+                >
                   Descartar
                 </Button>
               </li>
@@ -465,6 +480,38 @@ export function VisitFieldEntriesPanel({
             Siguiente
           </Button>
         </div>
+      ) : null}
+      {discarding ? (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDiscarding(null)
+          }}
+        >
+          <AlertDialogContent size="sm" className="app-dialog--alert">
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Descartar esta actividad pendiente?</AlertDialogTitle>
+              <AlertDialogDescription>
+                «{discarding.description}» no se enviará a la empresa.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button variant="outline" onPress={() => setDiscarding(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={() => {
+                  const target = discarding
+                  setDiscarding(null)
+                  discard(target)
+                }}
+              >
+                Descartar actividad
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </section>
   )
