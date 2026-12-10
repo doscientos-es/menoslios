@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.118",
+      "date": "2026-12-10",
+      "title": "v0.0.118",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Fase 3: detalle con pestañas en factura, presupuesto y empresa (#187)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ecb680542ab9b48180530eb61bd1fbdd3885a3a7",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Fase 3: detalle con pestañas en factura, presupuesto y empresa (#187)"
+        }
+      ]
+    },
+    {
       "version": "0.0.117",
       "date": "2026-12-10",
       "title": "v0.0.117",
