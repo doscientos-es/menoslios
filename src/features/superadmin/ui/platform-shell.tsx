@@ -46,26 +46,21 @@ const sections = [
 export function CompanyNavigation({ search }: { search: PlatformSearch }) {
   const section = search.seccion ?? 'suscripcion'
   return (
-    <ul className="border-border flex flex-wrap gap-1 border-b pb-2">
+    <nav aria-label="Secciones de la empresa" className="flex gap-1">
       {sections.map(({ id, label, icon: Icon }) => (
-        <li key={id} className="min-w-0">
-          <Link
-            to="/superadmin"
-            search={companySectionSearch(search, id)}
-            activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }}
-            data-current={id === section}
-            aria-current={id === section ? 'page' : undefined}
-            className={buttonVariants({
-              variant: id === section ? 'secondary' : 'ghost',
-              size: 'sm',
-            })}
-          >
-            <Icon aria-hidden="true" className="hidden size-4 shrink-0 min-[380px]:block" />
-            {label}
-          </Link>
-        </li>
+        <Link
+          key={id}
+          to="/superadmin"
+          search={companySectionSearch(search, id)}
+          activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }}
+          aria-current={id === section ? 'page' : undefined}
+          className="hover:bg-muted hover:text-foreground inline-flex items-center gap-1.5"
+        >
+          <Icon aria-hidden="true" className="hidden size-4 shrink-0 min-[380px]:block" />
+          {label}
+        </Link>
       ))}
-    </ul>
+    </nav>
   )
 }
 

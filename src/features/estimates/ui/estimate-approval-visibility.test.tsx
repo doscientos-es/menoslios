@@ -244,7 +244,9 @@ describe('acceso a la aprobación del presupuesto', () => {
   it('offers a work order instead of a contract for an accepted installation', () => {
     state.status = 'accepted'
     state.purpose = 'work'
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="gestion" />,
+    )
     expect(html).toContain('>Instalación<')
     expect(html).toContain('Programar trabajo')
     expect(html).not.toContain('Crear contrato')
@@ -403,7 +405,9 @@ describe('acceso a la aprobación del presupuesto', () => {
   })
 
   it('does not expose VAT as an editable general field for existing estimates either', () => {
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="partidas" />,
+    )
     expect(html).not.toContain('IVA %')
     expect(html).toContain('IVA 21%')
   })
@@ -412,7 +416,7 @@ describe('acceso a la aprobación del presupuesto', () => {
     'does not duplicate pricing or discounts in section estimates on %s',
     (mode) => {
       state.documentFormat = 'sections'
-      const page = <EstimateEditorPage estimateId="estimate" />
+      const page = <EstimateEditorPage estimateId="estimate" section="partidas" />
       const html = renderToStaticMarkup(
         mode === 'create' ? (
           <EstimateDraftProvider
@@ -447,7 +451,9 @@ describe('acceso a la aprobación del presupuesto', () => {
   )
 
   it('preserves discounts and totals for traditional line estimates', () => {
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="partidas" />,
+    )
     expect(html).toContain('Partidas')
     expect(html).toContain('Descuento global')
     expect(html).toContain('Sin descuento')
@@ -485,7 +491,9 @@ describe('acceso a la aprobación del presupuesto', () => {
   it('does not offer a second manual conversion for an automatically accepted contract', () => {
     state.status = 'accepted'
     state.automaticContract = true
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="gestion" />,
+    )
     expect(html).not.toContain('Crear contrato')
     expect(html).toContain('Recargar contrato')
     expect(html).not.toContain('Piscina o activo')
@@ -493,7 +501,9 @@ describe('acceso a la aprobación del presupuesto', () => {
 
   it('preserves conversion for legacy published proposals', () => {
     state.status = 'accepted'
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="gestion" />,
+    )
     expect(html).toContain('Crear contrato')
     expect(html).toContain('Crear centro')
     expect(html).not.toContain('Piscina o activo')
@@ -508,7 +518,9 @@ describe('acceso a la aprobación del presupuesto', () => {
       evidence_description: 'Aprobación directa',
     }
     state.emailSentAt = '2026-11-13T15:30:00Z'
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="gestion" />,
+    )
     expect(html).toContain('<details')
     expect(html).toContain('<summary')
     expect(html).toContain('Detalles de aprobación y envío')
@@ -524,14 +536,18 @@ describe('acceso a la aprobación del presupuesto', () => {
 
   it('does not show empty approval or email notices', () => {
     state.status = 'sent'
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="gestion" />,
+    )
     expect(html).not.toContain('Detalles de aprobación y envío')
     expect(html).not.toContain('Correo: sin confirmación')
   })
 
   it('keeps published details readable and document actions accessible on mobile', () => {
     state.status = 'sent'
-    const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = renderToStaticMarkup(
+      <EstimateEditorPage estimateId="estimate" section="gestion" />,
+    )
     expect(html).toContain('aria-label="Resumen del presupuesto"')
     expect(html).toContain('Trabajo')
     expect(html).toContain('Cliente')

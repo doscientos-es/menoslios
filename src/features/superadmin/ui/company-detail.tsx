@@ -1,11 +1,4 @@
-import {
-  Badge,
-  PageHeader,
-  PageHeaderDescription,
-  PageHeaderHeading,
-  PageHeaderTitle,
-  PageStack,
-} from '@doscientos/ui'
+import { Badge, PageStack } from '@doscientos/ui'
 import { Receipt, WarningCircle } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -14,6 +7,7 @@ import { billingCatalogQuery, billingPreviewQuery, planLabel } from '@/features/
 import { ModuleSubscriptions } from '@/features/product-modules'
 import { formatEuros } from '@/shared/domain/money'
 import { statusVariant } from '@/shared/domain/status'
+import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { manualCompanyQuery } from '../application/manual-company'
 import type { PlatformCompany } from '../application/superadmin-queries'
@@ -72,58 +66,56 @@ export function CompanyDetail({
     <PageStack>
       <div>
         <CompanyBackLink search={search} />
-        <PageHeader>
-          <PageHeaderHeading>
-            <PageHeaderTitle className="break-words whitespace-normal">
-              {company.name}
-            </PageHeaderTitle>
-            <PageHeaderDescription>
-              Gestiona el acceso y la facturación de esta empresa.
-            </PageHeaderDescription>
-          </PageHeaderHeading>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/superadmin"
-              search={invoiceSearch('', undefined, 1, company.id)}
-              className={platformActionClass}
-            >
-              <Receipt aria-hidden="true" /> Ver facturas
-            </Link>
-            <Link
-              to="/superadmin"
-              search={incidentSearch(company.id)}
-              className={platformActionClass}
-            >
-              <WarningCircle aria-hidden="true" /> Ver incidencias
-            </Link>
-            {manual.data?.mode === 'external' ? (
-              <Badge variant={statusVariant('empty')}>Facturación externa</Badge>
-            ) : company.is_complimentary ? (
-              <Badge variant={statusVariant('empty')}>
-                {manual.data?.mode === 'test' ? 'Prueba' : 'Cortesía'}
-              </Badge>
-            ) : (
-              <CompanyStatus status={company.subscription_status} />
-            )}
-          </div>
-        </PageHeader>
-        <dl className="border-border bg-card mt-3 grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-4">
-          <CompanyFact label="Plan" value={planLabel(company.plan, rates)} />
-          <CompanyFact label="Personas registradas" value={company.member_count} />
-          <CompanyFact label="Periodicidad" value={billingPeriodLabel(company.billing_interval)} />
-          <CompanyFact
-            label={manual.data?.mode === 'external' ? 'Acceso hasta' : 'Fin del periodo'}
-            value={
-              manual.data?.mode === 'external' && manual.data.until
-                ? formatPlatformDate(manual.data.until + 'T12:00:00Z')
-                : formatPlatformDate(company.current_period_end)
-            }
-          />
-        </dl>
+        <WorkspacePageHeading
+          title={company.name}
+          actions={
+            <>
+              <Link
+                to="/superadmin"
+                search={invoiceSearch('', undefined, 1, company.id)}
+                className={platformActionClass}
+              >
+                <Receipt aria-hidden="true" /> Ver facturas
+              </Link>
+              <Link
+                to="/superadmin"
+                search={incidentSearch(company.id)}
+                className={platformActionClass}
+              >
+                <WarningCircle aria-hidden="true" /> Ver incidencias
+              </Link>
+              {manual.data?.mode === 'external' ? (
+                <Badge variant={statusVariant('empty')}>Facturación externa</Badge>
+              ) : company.is_complimentary ? (
+                <Badge variant={statusVariant('empty')}>
+                  {manual.data?.mode === 'test' ? 'Prueba' : 'Cortesía'}
+                </Badge>
+              ) : (
+                <CompanyStatus status={company.subscription_status} />
+              )}
+            </>
+          }
+        />
       </div>
-      <nav aria-label="Secciones de la empresa">
+      <WorkspacePageTabs>
         <CompanyNavigation search={search} />
-      </nav>
+      </WorkspacePageTabs>
+      <p className="text-muted-foreground max-w-2xl text-sm">
+        Gestiona el acceso y la facturación de esta empresa.
+      </p>
+      <dl className="border-border bg-card grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-4">
+        <CompanyFact label="Plan" value={planLabel(company.plan, rates)} />
+        <CompanyFact label="Personas registradas" value={company.member_count} />
+        <CompanyFact label="Periodicidad" value={billingPeriodLabel(company.billing_interval)} />
+        <CompanyFact
+          label={manual.data?.mode === 'external' ? 'Acceso hasta' : 'Fin del periodo'}
+          value={
+            manual.data?.mode === 'external' && manual.data.until
+              ? formatPlatformDate(manual.data.until + 'T12:00:00Z')
+              : formatPlatformDate(company.current_period_end)
+          }
+        />
+      </dl>
       {search.seccion === 'datos' ? (
         <>
           <CompanyProfileSection tenantId={company.id} search={search} />
