@@ -122,16 +122,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
               Rentabilidad no disponible. Revisa los permisos o abre la ficha del proyecto.
             </p>
           ) : (
-            <>
-              <ProjectFinancialSummary amounts={financials.data} />
-              <p className="text-muted-foreground mt-2 text-xs">
-                {financials.data.marginCents === null
-                  ? 'Margen pendiente: puede faltar facturación o revisión de costes.'
-                  : financials.data.hasContracts
-                    ? 'Margen provisional según facturación y costes registrados.'
-                    : 'Margen calculado con costes revisados y facturación registrada.'}
-              </p>
-            </>
+            <ProjectFinancialSummary amounts={financials.data} />
           )}
         </div>
 

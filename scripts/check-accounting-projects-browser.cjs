@@ -134,6 +134,17 @@ const tables = {
       vat_rate: 21,
       category: 'Transporte',
     },
+    {
+      id: uuid(53),
+      tenant_id: tenant,
+      kind: 'expense',
+      estimate_id: contractEstimate,
+      concept: 'Desplazamiento antes de facturar',
+      entry_date: '2026-12-02',
+      amount_cents: 9680,
+      vat_rate: 21,
+      category: 'Transporte',
+    },
   ],
 }
 
@@ -143,6 +154,7 @@ async function main() {
   const requests = []
   let failProjects = false
   let role = 'admin'
+  let workCostsCents = 50000
   try {
     const context = await browser.newContext({
       viewport: { width: 375, height: 812 },
@@ -194,8 +206,8 @@ async function main() {
       if (name === 'user') return json(user)
       if (name === 'work_profitability_summary')
         return json({
-          costsReviewed: true,
-          actualCostCents: 50000,
+          costsReviewed: false,
+          actualCostCents: workCostsCents,
           activeCostCount: 2,
           billedNetCents: 100000,
           collectedGrossCents: 60500,
@@ -240,6 +252,9 @@ async function main() {
     page.setDefaultTimeout(15000)
     const visible = (text) =>
       page.getByText(text, { exact: true }).filter({ visible: true }).first()
+    const metric = (scope, label) =>
+      scope.getByText(label, { exact: true }).locator('xpath=following-sibling::dd')
+    const colorOf = (locator) => locator.evaluate((node) => getComputedStyle(node).color)
     const noOverflow = async () => {
       const dimensions = await page
         .locator('#main-content')
@@ -261,7 +276,24 @@ async function main() {
     await page.waitForURL((url) => url.searchParams.get('tab') === 'proyectos')
     const principal = page.getByRole('link', { name: /Proyecto principal/ })
     await principal.waitFor()
-    await visible('500,00 €').waitFor()
+    await metric(principal, 'Margen acumulado')
+      .filter({ hasText: /^500,00\s*€$/ })
+      .waitFor()
+    const profitability = metric(principal, 'Rentabilidad del proyecto')
+    await profitability.filter({ hasText: /^50 %$/ }).waitFor()
+    const orange = await colorOf(profitability)
+    assert.equal(await principal.getByText('Cobrado con IVA', { exact: true }).count(), 0)
+    await principal
+      .getByText('Margen provisional. Revisión de costes pendiente.', { exact: true })
+      .waitFor()
+    const contractCard = page.getByRole('link', { name: /Contrato de prueba/ })
+    await contractCard.getByText(/^-80,00\s*€$/).waitFor()
+    await metric(contractCard, 'Rentabilidad del proyecto')
+      .filter({ hasText: 'Sin facturación positiva' })
+      .waitFor()
+    await contractCard
+      .getByText('Margen provisional. Sin facturas emitidas.', { exact: true })
+      .waitFor()
     assert.equal(
       await page.getByRole('heading', { name: 'Proyecto finalizado', exact: true }).count(),
       0,
@@ -273,6 +305,24 @@ async function main() {
     await noOverflow()
     await page.screenshot({ path: '/tmp/menoslios-projects-mobile.png', fullPage: false })
     assert.equal(requests.filter((request) => request.name === 'work_cost_entries').length, 0)
+    const tierColors = new Map()
+    for (const [cost, percentage] of [
+      [84900, '15,1 %'],
+      [85000, '15 %'],
+      [100000, '0 %'],
+      [49900, '50,1 %'],
+    ]) {
+      workCostsCents = cost
+      await page.reload()
+      await profitability.filter({ hasText: percentage }).waitFor()
+      tierColors.set(percentage, await colorOf(profitability))
+    }
+    assert.equal(tierColors.get('15,1 %'), orange)
+    assert.equal(tierColors.get('0 %'), tierColors.get('15 %'))
+    assert.equal(new Set([orange, tierColors.get('15 %'), tierColors.get('50,1 %')]).size, 3)
+    workCostsCents = 50000
+    await page.reload()
+    await profitability.filter({ hasText: /^50 %$/ }).waitFor()
     await principal.focus()
     await page.keyboard.press('Enter')
     await page.waitForURL((url) => url.searchParams.get('project') === project)
@@ -291,7 +341,17 @@ async function main() {
     await page.getByRole('link', { name: '← Volver a proyectos', exact: true }).click()
     await page.getByRole('textbox', { name: 'Buscar proyectos' }).fill('Sin iniciar 10')
     await page.getByRole('heading', { name: 'Sin iniciar 10', exact: true }).waitFor()
-    await visible('Revisión de costes pendiente. El margen aún no es calculable.').waitFor()
+    const notStarted = page.getByRole('link', { name: /Sin iniciar 10/ })
+    await notStarted
+      .locator('dd')
+      .nth(2)
+      .filter({ hasText: /^0,00\s*€$/ })
+      .waitFor()
+    await notStarted
+      .getByText('Margen provisional. Sin facturas emitidas. Revisión de costes pendiente.', {
+        exact: true,
+      })
+      .waitFor()
     await page.getByRole('textbox', { name: 'Buscar proyectos' }).fill('sin coincidencias')
     await visible('No hay proyectos con estos filtros').waitFor()
     await page.getByRole('textbox', { name: 'Buscar proyectos' }).fill('')
@@ -317,7 +377,13 @@ async function main() {
     await page.getByRole('button', { name: 'Guardar gasto' }).click()
     await visible('Gasto nuevo desde proyecto').waitFor()
     const updatedCosts = /^2[.\s]?500,00\s*€$/
-    const updatedMargin = /^-1[.\s]?500,00\s*€/
+    const updatedMargin = /^-1[.\s]?500,00\s*€$/
+    const loss = metric(page, 'Rentabilidad del proyecto').filter({ hasText: /^-150 %$/ })
+    await loss.waitFor()
+    assert.equal(
+      new Set([await colorOf(loss), orange, tierColors.get('15 %'), tierColors.get('50,1 %')]).size,
+      4,
+    )
     await page.getByText(updatedCosts).first().waitFor()
     await page.getByText(updatedMargin).first().waitFor()
     const saved = tables.ledger_entries.filter(

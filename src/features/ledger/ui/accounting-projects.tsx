@@ -60,16 +60,6 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Account
           <p className="text-primary mt-4 text-sm font-medium">Ver ingresos y gastos →</p>
         </Link>
         {query.isError ? <ProjectLoadError retry={() => void query.refetch()} /> : null}
-        {query.data && !query.data.costsReviewed ? (
-          <p className="text-muted-foreground text-xs">
-            Revisión de costes pendiente. El margen aún no es calculable.
-          </p>
-        ) : null}
-        {query.data?.hasContracts ? (
-          <p className="text-muted-foreground text-xs">
-            Margen provisional del contrato según facturación y costes registrados.
-          </p>
-        ) : null}
       </CardContent>
     </Card>
   )
