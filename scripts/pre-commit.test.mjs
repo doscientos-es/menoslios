@@ -24,6 +24,13 @@ function command(cwd, executable, args) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')),
   )
+  // The sandbox git wrapper strips core.hooksPath from repo config and
+  // forces hooks off; a caller -c wins over it by design, so pass the
+  // hooks path on every git invocation instead of relying on `git config`.
+  // In CI (no wrapper) this is equivalent to the config the test used
+  // to set. A later -c in args still wins, so the baseline commit below
+  // keeps hooks off with core.hooksPath=.git/hooks.
+  if (executable === 'git') args = ['-c', 'core.hooksPath=.githooks', ...args]
   const result = spawnSync(executable, args, {
     cwd,
     encoding: 'utf8',
@@ -70,7 +77,6 @@ function repository() {
   git(cwd, 'config', 'user.email', 'hook-test@example.invalid')
   git(cwd, 'add', 'source.js', 'unrelated.js')
   git(cwd, '-c', 'core.hooksPath=.git/hooks', 'commit', '-qm', 'baseline')
-  git(cwd, 'config', 'core.hooksPath', '.githooks')
   return cwd
 }
 
