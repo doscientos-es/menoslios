@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.131",
+      "date": "2026-12-13",
+      "title": "v0.0.131",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Isolate the Menos Lios scheduler credentials (#202)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "81993fa7eb742c94c78af06f893aafbeba5a21e1",
+          "type": "fix",
+          "scope": "crm",
+          "breaking": false,
+          "description": "Isolate the Menos Lios scheduler credentials (#202)"
+        }
+      ]
+    },
+    {
       "version": "0.0.129",
       "date": "2026-12-13",
       "title": "v0.0.129",
