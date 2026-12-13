@@ -305,16 +305,16 @@ Rama `feat/DEV-195-mejoras-producto`. Verificado: `tsc` sin errores y 678 prueba
 | 08  | Hecha      | `/trabajos?tab=revision&visita=…` abre el parte exacto aunque esté en otra página.                                                                                                                       |
 | 09  | Parcial    | Decisión tomada: no se crea un origen nuevo; la visita aparte enlaza con la cola de facturación de su trabajo, que ya conoce plazos y extras. No hay borrador automático para visitas sin trabajo.       |
 | 10  | Hecha      | Orden por prioridad sobre los últimos 200 trabajos terminados, con resumen global y antigüedad. Más allá de 200 no se analiza (se indica).                                                               |
-| 11  | Parcial    | «Envía tu primer presupuesto» es ahora el primer paso de la guía. Falta derivar el avance de datos reales (hoy es una casilla local).                                                                    |
+| 11  | Parcial    | «Envía tu primer presupuesto» es el primer paso de la guía. Falta derivar el avance de datos reales (hoy es una casilla local).                                                                          |
 | 12  | Parcial    | Ya no se preselecciona cliente. El texto explica que el tipo decide qué pasa al aceptar. Falta la pregunta por modalidad.                                                                                |
-| 13  | Pendiente  | Recuperación local de borrador.                                                                                                                                                                          |
+| 13  | Hecha      | Copia local del borrador (7 días, por empresa y usuario) con aviso para recuperar o descartar. No se guarda en la empresa ni se numera.                                                                  |
 | 14  | Hecha      | Cada presupuesto enviado muestra una sola «Siguiente acción»; la petición del cliente va primero.                                                                                                        |
-| 15  | Pendiente  | Rediseño móvil de la firma; necesita revisión visual.                                                                                                                                                    |
+| 15  | Parcial    | Resumen sobre el documento con total, validez, consecuencia de aceptar y botón «Revisar y firmar». No verificado en móvil real.                                                                          |
 | 16  | Parcial    | Cliente y estado de facturas, y estado y tipo de presupuestos, viven en la URL. Faltan página y fila.                                                                                                    |
 | 17  | Parcial    | Cada cierre pendiente se nombra con cliente y visita. Falta el estado por fases (guardado, enviando, recibido).                                                                                          |
 | 18  | Pendiente  | Cambia el modelo del parte; validar antes con empresas de mantenimiento.                                                                                                                                 |
-| 19  | Pendiente  | Segunda fase condicionada a demanda.                                                                                                                                                                     |
-| 20  | Pendiente  | Primero medir; sin cambios de arquitectura todavía.                                                                                                                                                      |
+| 19  | Parcial    | Factura pública con «Quedan X», total, recibido y vencimiento. No se amplió el portal ni el acceso a datos.                                                                                              |
+| 20  | Medida     | Prueba que fija el coste de arranque: filas descargadas = todo el histórico. Sin cambio de arquitectura, a propósito.                                                                                    |
 
 ## Pruebas realizadas y límites
 
