@@ -63,7 +63,9 @@ describe('platform guided registrations', () => {
       'select public.superadmin_onboarding_registrations($1,$2,$3) as value',
       [q, stage, offset],
     )
-    return rows[0]!.value
+    const result = rows[0]?.value
+    if (!result) throw new Error('Missing fixture RPC response')
+    return result
   }
 
   it('refuses ordinary users and allows only the safe projection to a platform admin', async () => {
@@ -77,7 +79,7 @@ describe('platform guided registrations', () => {
       stage: 'complete',
       appointment_at: expect.any(String),
     })
-    expect(Object.keys(result.rows[0]!).sort()).toEqual([
+    expect(Object.keys(result.rows[0] ?? {}).sort()).toEqual([
       'appointment_at',
       'created_at',
       'id',

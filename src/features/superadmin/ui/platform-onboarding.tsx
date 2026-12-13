@@ -37,7 +37,7 @@ import {
 } from './platform-ui'
 
 const statuses = {
-  selection: { label: 'Sin plan elegido', meaning: 'draft' },
+  selection: { label: 'Pendiente de contratar', meaning: 'draft' },
   pending: { label: 'Pago en curso', meaning: 'pending' },
   billing_issue: { label: 'Pago por revisar', meaning: 'awaitingAction' },
   booking: { label: 'Por reservar', meaning: 'scheduled' },
