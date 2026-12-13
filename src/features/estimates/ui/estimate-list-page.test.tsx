@@ -112,13 +112,15 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
-    queryKey[2] === 'count-all'
-      ? { data: 2, isPending: false, isError: false }
-      : queryKey[2] === 'count-follow-up'
-        ? { data: 1, isPending: false, isError: false }
-        : queryKey[2] === 'filtered-total'
-          ? { data: 13100, isPending: false, isError: false }
-          : { data: { items: [draft, sent], count: 2 }, isPending: false, isError: false },
+    queryKey[2] === 'pending-changes'
+      ? { data: [], isPending: false, isError: false }
+      : queryKey[2] === 'count-all'
+        ? { data: 2, isPending: false, isError: false }
+        : queryKey[2] === 'count-follow-up'
+          ? { data: 1, isPending: false, isError: false }
+          : queryKey[2] === 'filtered-total'
+            ? { data: 13100, isPending: false, isError: false }
+            : { data: { items: [draft, sent], count: 2 }, isPending: false, isError: false },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock('@/features/auth', () => ({ can, useSession: () => ({ role: mocks.role }) }))

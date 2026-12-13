@@ -27,6 +27,27 @@ export function matchesEstimateFollowUp(
   )
 }
 
+/** What the office should do next. A pending customer request always comes first. */
+export type EstimateNextAction = 'responder-cambio' | 'renovar' | 'contactar' | 'esperar'
+
+export function estimateNextAction(
+  estimate: FollowableEstimate,
+  today: string,
+  hasPendingChange: boolean,
+): EstimateNextAction | null {
+  if (estimate.status !== 'sent') return null
+  if (hasPendingChange) return 'responder-cambio'
+  if (matchesEstimateFollowUp(estimate, 'fecha-pasada', today)) return 'renovar'
+  return estimate.validUntil && hasEstimateValidity(estimate.validUntil) ? 'contactar' : 'esperar'
+}
+
+export const estimateNextActionLabels: Record<EstimateNextAction, string> = {
+  'responder-cambio': 'Responder a su petición de cambios',
+  renovar: 'Caducado: prepara una versión nueva',
+  contactar: 'Sigue vigente: puedes contactar',
+  esperar: 'Sin fecha de vigencia',
+}
+
 export function compareEstimateValidity(a: FollowableEstimate, b: FollowableEstimate): number {
   const first = hasEstimateValidity(a.validUntil) ? a.validUntil : '9999-12-31'
   const second = hasEstimateValidity(b.validUntil) ? b.validUntil : '9999-12-31'

@@ -49,6 +49,7 @@ import {
   listEstimates,
   loadFilteredEstimateTotal,
 } from '../application/estimate-list-actions'
+import { listEstimateIdsWithPendingChange } from '../application/estimate-publication-actions'
 import {
   type EstimateFollowUp,
   hasEstimateValidity,
@@ -198,6 +199,11 @@ export function EstimateListPage() {
         today,
       }),
   })
+  const changeQuery = useQuery({
+    queryKey: ['estimates', tenant.id, 'pending-changes'],
+    queryFn: () => listEstimateIdsWithPendingChange(tenant.id),
+  })
+  const withChange = new Set(changeQuery.data ?? [])
   const setPageTotal = pager.setTotal
   useEffect(() => {
     if (estimateQuery.data) setPageTotal(estimateQuery.data.count)
@@ -226,7 +232,8 @@ export function EstimateListPage() {
   }
 
   function startNew() {
-    setNewClientId(activeClients[0]?.id ?? '')
+    // Never preselect a recipient: a wrong default client is the costlier mistake.
+    setNewClientId('')
     setNewTitle('')
     setNewFormat('sections')
     setCreating(true)
@@ -462,7 +469,11 @@ export function EstimateListPage() {
                     <span className="font-semibold tabular-nums">
                       {formatEuros(estimateTotalCents(estimate))}
                     </span>
-                    <EstimateValidity estimate={estimate} today={today} />
+                    <EstimateValidity
+                      estimate={estimate}
+                      today={today}
+                      pendingChange={withChange.has(estimate.id)}
+                    />
                   </div>
                   <EstimateActions
                     estimate={estimate}
@@ -533,7 +544,11 @@ export function EstimateListPage() {
                       status: (
                         <TableCell>
                           <StatusBadge status={estimate.status} />
-                          <EstimateValidity estimate={estimate} today={today} />
+                          <EstimateValidity
+                            estimate={estimate}
+                            today={today}
+                            pendingChange={withChange.has(estimate.id)}
+                          />
                         </TableCell>
                       ),
                       total: (
@@ -600,7 +615,7 @@ export function EstimateListPage() {
         open={creating && !creatingClient}
         onOpenChange={setCreating}
         title="Nuevo presupuesto"
-        description="Elige el cliente, el título y cómo quieres construir este presupuesto."
+        description="Elige primero para quién es y qué vas a vender. El tipo decide qué pasa al aceptarlo."
         submitLabel={
           newFormat === 'sections' ? 'Continuar con las secciones' : 'Continuar con las partidas'
         }
