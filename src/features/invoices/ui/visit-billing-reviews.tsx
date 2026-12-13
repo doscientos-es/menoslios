@@ -112,9 +112,9 @@ function ReviewItem({
         <Link
           className="text-primary inline-flex min-h-11 items-center text-sm font-medium underline"
           to="/trabajos"
-          search={{ tab: 'revision' }}
+          search={{ tab: 'revision', visita: review.visitId }}
         >
-          Ir a partes por revisar
+          Revisar el parte de esta visita
         </Link>
       ) : null}
       {review.status === 'bill_separately' && !review.coverageInvoiceId ? (

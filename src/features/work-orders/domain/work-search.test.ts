@@ -14,6 +14,12 @@ describe('shareable work filters', () => {
     expect(parseWorkSearch({ tab: 'desconocido' }).tab).toBeUndefined()
   })
 
+  it('keeps a linked visit only when it is a valid identifier', () => {
+    const visita = '00000000-0000-4000-8000-000000000001'
+    expect(parseWorkSearch({ tab: 'revision', visita })).toMatchObject({ tab: 'revision', visita })
+    expect(parseWorkSearch({ tab: 'revision', visita: 'no-es-un-uuid' }).visita).toBeUndefined()
+  })
+
   it('keeps planning and historical filters together without mixing their statuses', () => {
     expect(
       parseWorkSearch({
