@@ -233,6 +233,73 @@ export function classifyWorkBilling(input: {
   return items
 }
 
+export type WorkBillingOrder = 'prioridad' | 'recientes'
+
+export type WorkBillingSummary = {
+  /** Completed works with something pending, among the ones analysed. */
+  total: number
+  /** Works where an invoice draft can be prepared right now. */
+  ready: number
+  /** Works that already have a draft waiting for review. */
+  inReview: number
+  /** Works that cannot move forward until something is resolved. */
+  blocked: number
+  /** Completion date of the oldest work that someone can act on today. */
+  oldestActionableAt: string | null
+  analysed: number
+  /** True when older completed works were not analysed. */
+  truncated: boolean
+}
+
+/** 0 = a draft can be prepared, 1 = a draft awaits review, 2 = only blocked items. */
+function workBillingRank(candidate: Pick<WorkBillingCandidate, 'items'>): 0 | 1 | 2 {
+  if (candidate.items.some(({ action }) => action.kind === 'prepare')) return 0
+  if (candidate.items.some(({ action }) => action.kind === 'review')) return 1
+  return 2
+}
+
+/**
+ * "prioridad" puts what can be billed first and, inside each group, the work that has been
+ * waiting longest. "recientes" keeps the incoming order (newest completion first).
+ */
+export function orderWorkBilling<
+  T extends Pick<WorkBillingCandidate, 'id' | 'items' | 'completedAt'>,
+>(candidates: readonly T[], order: WorkBillingOrder): T[] {
+  if (order === 'recientes') return [...candidates]
+  return [...candidates].sort(
+    (a, b) =>
+      workBillingRank(a) - workBillingRank(b) ||
+      (a.completedAt ?? '9999').localeCompare(b.completedAt ?? '9999') ||
+      a.id.localeCompare(b.id),
+  )
+}
+
+export function summarizeWorkBilling(
+  candidates: readonly Pick<WorkBillingCandidate, 'items' | 'completedAt'>[],
+  scan: { analysed: number; truncated: boolean },
+): WorkBillingSummary {
+  let ready = 0
+  let inReview = 0
+  let blocked = 0
+  let oldest: string | null = null
+  for (const candidate of candidates) {
+    const rank = workBillingRank(candidate)
+    if (rank === 0) ready++
+    else if (rank === 1) inReview++
+    else blocked++
+    if (rank < 2 && candidate.completedAt && (!oldest || candidate.completedAt < oldest))
+      oldest = candidate.completedAt
+  }
+  return {
+    total: candidates.length,
+    ready,
+    inReview,
+    blocked,
+    oldestActionableAt: oldest,
+    ...scan,
+  }
+}
+
 export function workBillingReason(action: WorkBillingAction): string {
   if (action.kind === 'blocked') return action.reason
   const origin =

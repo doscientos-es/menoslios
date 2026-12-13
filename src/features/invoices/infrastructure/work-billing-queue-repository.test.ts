@@ -98,6 +98,15 @@ describe('completed-work billing adapter', () => {
     })
     await expect(listWorkBillingQueue('tenant1', 0, 'work')).resolves.toEqual({
       hasNext: false,
+      summary: {
+        total: 1,
+        ready: 0,
+        inReview: 1,
+        blocked: 0,
+        oldestActionableAt: '2026-12-01',
+        analysed: 1,
+        truncated: false,
+      },
       items: [
         {
           id: 'work',
