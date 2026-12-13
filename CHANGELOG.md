@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-13 — v0.0.128
+
+### Nuevas funciones
+
+- Separar ingresos y gastos en Contabilidad (#198)
+
 ## 2026-12-10 — v0.0.126
 
 ### Nuevas funciones

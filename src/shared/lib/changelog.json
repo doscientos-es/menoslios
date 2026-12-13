@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.128",
+      "date": "2026-12-13",
+      "title": "v0.0.128",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Separar ingresos y gastos en Contabilidad (#198)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "a13f2f688250572051856e005cb6489be0949511",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Separar ingresos y gastos en Contabilidad (#198)"
+        }
+      ]
+    },
+    {
       "version": "0.0.126",
       "date": "2026-12-10",
       "title": "v0.0.126",
