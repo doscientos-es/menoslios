@@ -53,15 +53,16 @@ vi.mock('react', async (original) => ({
   ...(await original<typeof React>()),
   useState: (initial: unknown) => {
     const index = mocks.stateIndex++
-    if (index === 3) return [mocks.clientId, vi.fn()]
-    if (index === 7)
+    // Order of useState calls: query, creating, newClientId, newTitle, creatingClient, toDelete, newFormat.
+    if (index === 2) return [mocks.clientId, vi.fn()]
+    if (index === 6)
       return [
         mocks.format,
         (value: 'sections' | 'table') => {
           mocks.format = value
         },
       ]
-    return [index === 6 ? mocks.target : initial, index === 6 ? mocks.setTarget : vi.fn()]
+    return [index === 5 ? mocks.target : initial, index === 5 ? mocks.setTarget : vi.fn()]
   },
 }))
 vi.mock('@doscientos/ui', () => {
