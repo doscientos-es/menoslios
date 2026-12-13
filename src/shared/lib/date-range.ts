@@ -36,28 +36,7 @@ export function moveMonths(value: string, months: number): string {
   return dateValue(date)
 }
 
-export function selectRangeDay(start: string, end: string, day: string) {
-  if (!start || end) return { start: day, end: '' }
-  return day < start ? { start: day, end: start } : { start, end: day }
-}
-
 export function monthDateRange(value: string) {
   const from = `${value.slice(0, 7)}-01`
   return { from, to: moveDays(moveMonths(from, 1), -1) }
-}
-
-export function dateRangePresets(today: string) {
-  const monday = moveDays(today, -((calendarDate(today).getDay() + 6) % 7))
-  const month = monthDateRange(today)
-  return [
-    { label: 'Hoy', start: today, end: today },
-    { label: 'Ayer', start: moveDays(today, -1), end: moveDays(today, -1) },
-    { label: 'Esta semana', start: monday, end: moveDays(monday, 6) },
-    { label: 'La semana que viene', start: moveDays(monday, 7), end: moveDays(monday, 13) },
-    {
-      label: 'Este mes',
-      start: month.from,
-      end: month.to,
-    },
-  ]
 }
