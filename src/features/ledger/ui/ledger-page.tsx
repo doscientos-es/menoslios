@@ -51,7 +51,8 @@ import {
 import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
 import { fieldIcons } from '@/shared/ui/field-icons'
-import { SelectField, TextField } from '@/shared/ui/form'
+import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
+import { FormField, SelectField, TextField } from '@/shared/ui/form'
 import { FormDrawer } from '@/shared/ui/form-drawer'
 import { ImportDialog } from '@/shared/ui/import-dialog'
 import { EmptyPanel } from '@/shared/ui/page-states'
@@ -110,29 +111,6 @@ const ledgerColumns = [
   { id: 'net', label: 'Base', headClassName: 'text-right' },
   { id: 'total', label: 'Total', headClassName: 'text-right' },
 ] as const
-
-function MonthFilter({ month, onChange }: { month: string; onChange: (month: string) => void }) {
-  return (
-    <div className="border-border/70 bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Periodo</p>
-        <p className="text-muted-foreground text-xs">Filtra los movimientos por mes.</p>
-      </div>
-      <Input
-        type="month"
-        aria-label="Filtrar por mes"
-        className="w-44"
-        value={month}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {month ? (
-        <Button variant="ghost" size="sm" onPress={() => onChange('')}>
-          Ver todos
-        </Button>
-      ) : null}
-    </div>
-  )
-}
 
 function FiscalDetails({ entry }: { entry: LedgerEntry }) {
   if (
@@ -195,7 +173,10 @@ function LedgerContent({
   const isList = tab === 'apuntes' || tab === 'ingresos' || tab === 'gastos'
   const saveStatus = useSaveStatus()
   const queryClient = useQueryClient()
-  const [month, setMonth] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [category, setCategory] = useState('')
+  const [counterparty, setCounterparty] = useState('')
   const [quarterKey, setQuarterKey] = useState('')
   const query = search.q ?? ''
   const setQuery = (q: string) =>
@@ -206,6 +187,30 @@ function LedgerContent({
     })
   const [legacyKindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
   const kindFilter = tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : legacyKindFilter
+  const relevantEntries = ledger.filter(
+    (entry) => kindFilter === 'all' || entry.kind === kindFilter,
+  )
+  const categories = [
+    ...new Set(relevantEntries.map((entry) => entry.category).filter(Boolean)),
+  ].sort()
+  const counterparties = [
+    ...new Set(
+      relevantEntries
+        .map((entry) => entry.counterpartyName)
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ].sort()
+  const periodOptions = ledgerQuarterOptions(
+    relevantEntries
+      .filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date))
+      .map((entry) => Number(entry.date.slice(0, 4)))
+      .filter((year) => year >= 1000),
+  )
+  const selectedQuarter = periodOptions.find(({ year, quarter }) => {
+    const start = `${year}-${String((quarter - 1) * 3 + 1).padStart(2, '0')}-01`
+    const end = new Date(Date.UTC(year, quarter * 3, 0)).toISOString().slice(0, 10)
+    return start === fromDate && end === toDate
+  })?.value
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -270,16 +275,28 @@ function LedgerContent({
     setDialogOpen(true)
   }, [isAdmin, navigate, search.purchase, tenant.defaultVatRate])
 
-  const filterKey = `${month}|${kindFilter}|${query.trim().toLocaleLowerCase('es')}`
+  const reversedDates = Boolean(fromDate && toDate && fromDate > toDate)
+  const filterKey = JSON.stringify([
+    fromDate,
+    toDate,
+    category,
+    counterparty,
+    kindFilter,
+    query.trim(),
+  ])
   const pager = useServerPagination(filterKey)
   const entriesQuery = useQuery({
     queryKey: ['ledger-list', tenant.id, filterKey, pager.page, pager.pageSize],
-    enabled: isList,
+    enabled: isList && !reversedDates,
     queryFn: () =>
       listLedgerEntries(tenant.id, {
         page: pager.page - 1,
         pageSize: pager.pageSize,
-        month,
+        month: '',
+        fromDate,
+        toDate,
+        category,
+        counterparty,
         kind: kindFilter,
         query,
       }),
@@ -291,10 +308,14 @@ function LedgerContent({
   const visible = entriesQuery.data?.items ?? []
   const allEntriesQuery = useQuery({
     queryKey: ['ledger-list', tenant.id, 'filtered-total', filterKey],
-    enabled: isList && (entriesQuery.data?.count ?? 0) > 0,
+    enabled: isList && !reversedDates && (entriesQuery.data?.count ?? 0) > 0,
     queryFn: () =>
       listLedgerEntriesForExport(tenant.id, {
-        month,
+        month: '',
+        fromDate,
+        toDate,
+        category,
+        counterparty,
         kind: kindFilter,
         query,
       }),
@@ -746,12 +767,14 @@ function LedgerContent({
       <WorkspacePageTabs>
         <Tabs
           selectedKey={tab}
-          onSelectionChange={(key) =>
+          onSelectionChange={(key) => {
+            setCategory('')
+            setCounterparty('')
             void navigate({
               to: '/contabilidad',
               search: { ...(search.q ? { q: search.q } : {}), tab: key as LedgerTab },
             })
-          }
+          }}
         >
           <TabsList aria-label="Secciones de contabilidad">
             {(tab === 'apuntes' ? [...ledgerTabs, 'apuntes' as const] : ledgerTabs).map((id) => (
@@ -895,7 +918,6 @@ function LedgerContent({
               {pager.total} {pager.total === 1 ? 'apunte' : 'apuntes'}
             </p>
           </div>
-          <MonthFilter month={month} onChange={setMonth} />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Input
               type="search"
@@ -920,19 +942,109 @@ function LedgerContent({
                 onChange={(value) => setKindFilter(value as 'all' | LedgerKind)}
               />
             ) : null}
-            {query || (tab === 'apuntes' && kindFilter !== 'all') ? (
+            <FilterDisclosure
+              context={
+                tab === 'gastos' ? 'gastos' : tab === 'ingresos' ? 'ingresos' : 'movimientos'
+              }
+              activeCount={
+                Number(Boolean(fromDate || toDate)) +
+                Number(Boolean(category)) +
+                Number(Boolean(counterparty))
+              }
+            >
+              <SelectField
+                label={
+                  tab === 'gastos'
+                    ? 'Proveedor'
+                    : tab === 'ingresos'
+                      ? 'Cliente'
+                      : 'Cliente o proveedor'
+                }
+                value={counterparty}
+                onChange={setCounterparty}
+                options={[
+                  { value: '', label: 'Todos' },
+                  ...counterparties.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+              <SelectField
+                label="Categoría"
+                value={category}
+                onChange={setCategory}
+                options={[
+                  { value: '', label: 'Todas las categorías' },
+                  ...categories.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+              <SelectField
+                label="Trimestre"
+                value={selectedQuarter ?? (fromDate || toDate ? 'custom' : 'all')}
+                options={[
+                  { value: 'all', label: 'Todos los periodos' },
+                  ...periodOptions,
+                  ...(!selectedQuarter && (fromDate || toDate)
+                    ? [{ value: 'custom', label: 'Fechas personalizadas' }]
+                    : []),
+                ]}
+                onChange={(value) => {
+                  if (value === 'custom') return
+                  const quarter = periodOptions.find((option) => option.value === value)
+                  setFromDate(
+                    quarter
+                      ? `${quarter.year}-${String((quarter.quarter - 1) * 3 + 1).padStart(2, '0')}-01`
+                      : '',
+                  )
+                  setToDate(
+                    quarter
+                      ? new Date(Date.UTC(quarter.year, quarter.quarter * 3, 0))
+                          .toISOString()
+                          .slice(0, 10)
+                      : '',
+                  )
+                }}
+              />
+              <FormField label="Fecha desde">
+                <Input
+                  type="date"
+                  value={fromDate}
+                  onChange={(event) => setFromDate(event.target.value)}
+                />
+              </FormField>
+              <FormField label="Fecha hasta">
+                <Input
+                  type="date"
+                  value={toDate}
+                  onChange={(event) => setToDate(event.target.value)}
+                />
+              </FormField>
+            </FilterDisclosure>
+            {query ||
+            fromDate ||
+            toDate ||
+            category ||
+            counterparty ||
+            (tab === 'apuntes' && kindFilter !== 'all') ? (
               <Button
                 variant="ghost"
                 size="sm"
                 onPress={() => {
                   setQuery('')
                   setKindFilter('all')
+                  setFromDate('')
+                  setToDate('')
+                  setCategory('')
+                  setCounterparty('')
                 }}
               >
                 Limpiar filtros
               </Button>
             ) : null}
           </div>
+          {reversedDates ? (
+            <p role="alert" className="text-destructive text-sm">
+              La fecha desde no puede ser posterior a la fecha hasta.
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -1248,7 +1360,7 @@ function LedgerContent({
         ) : null}
       </FormDrawer>
 
-      {isList ? (
+      {isList && !reversedDates ? (
         visible.length === 0 ? (
           entriesQuery.isPending ? (
             <ContentLoading label="Cargando apuntes…" layout="rows" />
@@ -1279,7 +1391,10 @@ function LedgerContent({
                 <Button
                   variant="outline"
                   onPress={() => {
-                    setMonth('')
+                    setFromDate('')
+                    setToDate('')
+                    setCategory('')
+                    setCounterparty('')
                     setKindFilter('all')
                     setQuery('')
                   }}
