@@ -202,6 +202,27 @@ function PublicEstimateResponse({ token }: { token: string }) {
           {formatEuros(totalCents)}
         </p>
       </header>
+      {estimate.status === 'sent' && !expired && !reviewPending ? (
+        <section
+          aria-label="Resumen de la decisión"
+          className="border-border bg-card mx-auto flex w-full max-w-5xl flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between print:hidden"
+        >
+          <p className="text-sm">
+            <strong className="tabular-nums">{formatEuros(totalCents)}</strong> · válido hasta{' '}
+            {estimate.validUntil}.{' '}
+            {estimate.conversionDestination === 'contract'
+              ? 'Al aceptar, la empresa recibirá tu firma y preparará el contrato de mantenimiento.'
+              : 'Al aceptar, la empresa recibirá tu firma y acordaréis los pagos indicados en el presupuesto.'}{' '}
+            Puedes revisar las partidas y condiciones antes de firmar.
+          </p>
+          <a
+            href="#responder"
+            className="bg-primary text-primary-foreground inline-flex min-h-11 shrink-0 items-center justify-center rounded-md px-4 text-sm font-medium"
+          >
+            Revisar y firmar
+          </a>
+        </section>
+      ) : null}
       {publicationSource === 'migration' ? (
         <p className="border-warning/40 bg-warning/5 mx-auto max-w-5xl rounded-lg border p-3 text-sm">
           Esta copia se reconstruyó con los datos disponibles durante una migración. Solicita a la
@@ -215,7 +236,7 @@ function PublicEstimateResponse({ token }: { token: string }) {
         documentRef={documentRef}
         paginated={false}
       />
-      <Card className="mx-auto max-w-3xl print:hidden">
+      <Card id="responder" className="mx-auto max-w-3xl scroll-mt-4 print:hidden">
         <CardContent className="space-y-4 pt-6">
           {reviewPending ? (
             <output className="bg-muted block rounded-lg p-3 text-sm">
