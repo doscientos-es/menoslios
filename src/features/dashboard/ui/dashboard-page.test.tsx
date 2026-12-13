@@ -276,7 +276,7 @@ describe('dashboard customization', () => {
     expect(html).toMatch(/href="\/contabilidad"[^>]*title="Cobrado este mes/)
     expect(html).toContain('aceptados entre presupuestos aceptados o rechazados')
     expect(html).toContain('0 presupuestos enviados')
-    expect(html).toContain('De presupuestos aceptados')
+    expect(html).toContain('Aceptado y aún sin facturar')
     expect(html).toContain('Gastos')
   })
 
