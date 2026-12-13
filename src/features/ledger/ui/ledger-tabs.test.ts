@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { validateLedgerSearch } from './ledger-tabs'
 
 describe('contabilidad tabs', () => {
-  it.each(['resumen', 'apuntes', 'iva', 'calendario', 'proyectos', 'recibidas'])(
+  it.each([
+    'resumen',
+    'ingresos',
+    'gastos',
+    'apuntes',
+    'iva',
+    'calendario',
+    'proyectos',
+    'recibidas',
+  ])(
     'supports direct links to %s',
     (tab) => {
       expect(validateLedgerSearch({ tab })).toEqual({ tab })

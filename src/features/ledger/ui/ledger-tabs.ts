@@ -2,14 +2,16 @@ import { z } from 'zod'
 
 export const ledgerTabs = [
   'resumen',
-  'apuntes',
+  'ingresos',
+  'gastos',
   'iva',
   'calendario',
   'proyectos',
   'recibidas',
 ] as const
 
-export type LedgerTab = (typeof ledgerTabs)[number]
+// Keep old links from search and dashboards working.
+export type LedgerTab = (typeof ledgerTabs)[number] | 'apuntes'
 
 export function validateLedgerSearch(search: Record<string, unknown>): {
   tab?: LedgerTab
@@ -19,7 +21,8 @@ export function validateLedgerSearch(search: Record<string, unknown>): {
   project?: string
 } {
   const project = z.string().uuid().safeParse(search.project)
-  const tab = ledgerTabs.find((candidate) => candidate === search.tab)
+  const tab =
+    search.tab === 'apuntes' ? 'apuntes' : ledgerTabs.find((candidate) => candidate === search.tab)
   const q = typeof search.q === 'string' ? search.q.trim().slice(0, 120) : ''
   return {
     ...(tab ? { tab } : {}),

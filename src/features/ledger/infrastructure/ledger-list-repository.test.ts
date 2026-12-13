@@ -7,6 +7,7 @@ const { query, from } = vi.hoisted(() => {
     select: vi.fn(),
     eq: vi.fn(),
     gte: vi.fn(),
+    lte: vi.fn(),
     lt: vi.fn(),
     or: vi.fn(),
     order: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   from.mockReturnValue(query)
-  for (const method of ['select', 'eq', 'gte', 'lt', 'or', 'order'] as const)
+  for (const method of ['select', 'eq', 'gte', 'lte', 'lt', 'or', 'order'] as const)
     query[method].mockReturnValue(query)
   query.range.mockResolvedValue({
     data: [
@@ -45,6 +46,24 @@ beforeEach(() => {
 })
 
 describe('ledger list repository', () => {
+  it('filters dates, category and counterparty before pagination', async () => {
+    await listLedgerEntries('tenant', {
+      page: 0,
+      pageSize: 10,
+      month: '',
+      kind: 'expense',
+      query: '',
+      fromDate: '2026-01-01',
+      toDate: '2026-03-31',
+      category: 'Material',
+      counterparty: 'Proveedor',
+    })
+    expect(query.gte).toHaveBeenCalledWith('entry_date', '2026-01-01')
+    expect(query.lte).toHaveBeenCalledWith('entry_date', '2026-03-31')
+    expect(query.eq).toHaveBeenCalledWith('category', 'Material')
+    expect(query.eq).toHaveBeenCalledWith('counterparty_name', 'Proveedor')
+    expect(query.range).toHaveBeenCalledWith(0, 9)
+  })
   it('applies tenant, month, kind and text filters before stable server pagination', async () => {
     const result = await listLedgerEntries('tenant', {
       page: 1,
