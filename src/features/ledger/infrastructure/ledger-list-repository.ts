@@ -9,6 +9,10 @@ export type LedgerListFilters = {
   month: string
   kind: LedgerKind | 'all'
   query: string
+  fromDate?: string
+  toDate?: string
+  category?: string
+  counterparty?: string
 }
 
 function filteredQuery(
@@ -21,6 +25,10 @@ function filteredQuery(
   query = query.eq('tenant_id', tenantId)
 
   if (filters.kind !== 'all') query = query.eq('kind', filters.kind)
+  if (filters.fromDate) query = query.gte('entry_date', filters.fromDate)
+  if (filters.toDate) query = query.lte('entry_date', filters.toDate)
+  if (filters.category) query = query.eq('category', filters.category)
+  if (filters.counterparty) query = query.eq('counterparty_name', filters.counterparty)
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(filters.month)) {
     const year = Number(filters.month.slice(0, 4))
     const month = Number(filters.month.slice(5, 7))
