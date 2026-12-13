@@ -21,6 +21,7 @@ import {
   Package,
   Receipt,
   ShieldCheck,
+  UserPlus,
   Wallet,
 } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
@@ -32,6 +33,7 @@ import {
   companySectionSearch,
   directorySearch,
   invoiceNavigation,
+  onboardingSearch,
   platformLocationKey,
   type PlatformSearch,
 } from '../domain/platform-navigation'
@@ -159,6 +161,7 @@ function PlatformBrand() {
 
 const platformSections = [
   { id: 'resumen', label: 'Resumen', icon: ChartBar },
+  { id: 'altas', label: 'Altas', icon: UserPlus },
   { id: undefined, label: 'Empresas', icon: Buildings },
   { id: 'facturas', label: 'Facturas', icon: Receipt },
   { id: 'planes', label: 'Planes y precios', icon: Wallet },
@@ -167,6 +170,7 @@ const platformSections = [
 ] as const
 
 function PlatformNavigation({ search, mobile }: { search: PlatformSearch; mobile?: boolean }) {
+  const active = search.origen === 'altas' ? 'altas' : search.vista
   return (
     <ul className={mobile ? 'flex min-w-max gap-1' : 'space-y-1'}>
       {platformSections.map(({ id, label, icon: Icon }) => (
@@ -176,20 +180,24 @@ function PlatformNavigation({ search, mobile }: { search: PlatformSearch; mobile
             search={
               id === 'facturas'
                 ? invoiceNavigation(search)
-                : id
-                  ? { vista: id }
-                  : directorySearch(search)
+                : id === 'altas'
+                  ? active === 'altas'
+                    ? onboardingSearch(search.q, search.alta, search.page)
+                    : onboardingSearch()
+                  : id
+                    ? { vista: id }
+                    : directorySearch(search)
             }
             activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }}
             aria-current={
-              search.vista === id
+              active === id
                 ? search.empresa || search.plan || search.referencia
                   ? 'location'
                   : 'page'
                 : undefined
             }
             className={cn(
-              buttonVariants({ variant: search.vista === id ? 'secondary' : 'ghost', size: 'sm' }),
+              buttonVariants({ variant: active === id ? 'secondary' : 'ghost', size: 'sm' }),
               'w-full',
               mobile ? 'min-h-10 px-3' : 'justify-start',
             )}

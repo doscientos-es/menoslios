@@ -1,6 +1,8 @@
 import { paidPlans, type PaidPlan } from '@/features/billing'
 import { isModuleCode, type ModuleCode } from '@/features/product-modules'
 
+import { onboardingStages, type OnboardingStage } from './platform-onboarding'
+
 export const platformPageSize = 50
 export const platformMaxPage = Math.floor(2_147_483_647 / platformPageSize) + 1
 export const companySections = ['suscripcion', 'datos', 'modulos', 'pagos'] as const
@@ -37,9 +39,10 @@ export type ActivityKind = keyof typeof activityKinds
 export const maxActivityPage = 100
 
 export type PlatformSearch = {
-  vista?: 'resumen' | 'facturas' | 'planes' | 'actividad' | 'incidencias'
+  vista?: 'resumen' | 'facturas' | 'planes' | 'actividad' | 'incidencias' | 'altas'
   ambitoIncidencias?: 'plataforma'
   accion?: ActivityKind
+  alta?: OnboardingStage
   estado?: CompanyFilter
   periodo?: CompanyPeriod
   orden?: CompanySort
@@ -48,7 +51,7 @@ export type PlatformSearch = {
   empresa?: string
   seccion?: CompanySection
   factura?: InvoiceFilter
-  origen?: 'facturas'
+  origen?: 'facturas' | 'altas'
   ambitoFacturas?: 'empresa'
   plan?: PaidPlan
   modulo?: ModuleCode
@@ -71,6 +74,8 @@ export function parsePlatformSearch(raw: Record<string, unknown>): PlatformSearc
       : undefined
   const section = companySections.find((item) => item === raw.seccion)
   const pagination = Number.isInteger(page) && page > 1 && page <= platformMaxPage ? { page } : {}
+  const alta = onboardingStages.find((stage) => stage === raw.alta)
+  const fromOnboarding = Boolean(empresa && raw.origen === 'altas')
   const factura = invoiceFilters.find((filter) => filter === raw.factura)
   const reference =
     typeof raw.referencia === 'string'
@@ -90,6 +95,7 @@ export function parsePlatformSearch(raw: Record<string, unknown>): PlatformSearc
   }
   if (raw.vista === 'incidencias')
     return incidentSearch(empresa, raw.ambitoIncidencias === 'plataforma', page)
+  if (raw.vista === 'altas') return onboardingSearch(q, alta, pagination.page)
   if (raw.vista === 'resumen') return { vista: 'resumen' }
   if (raw.vista === 'planes') {
     const plan = paidPlans.find((item) => item === raw.plan)
@@ -103,15 +109,15 @@ export function parsePlatformSearch(raw: Record<string, unknown>): PlatformSearc
   }
 
   const estado =
-    raw.origen === 'facturas' && empresa
+    (raw.origen === 'facturas' || fromOnboarding) && empresa
       ? undefined
       : companyFilters.find(({ id }) => id === raw.estado)?.id
   const periodo =
-    !empresa || raw.origen !== 'facturas'
+    !empresa || (!fromOnboarding && raw.origen !== 'facturas')
       ? companyPeriods.find((item) => item === raw.periodo)
       : undefined
   const orden =
-    !empresa || raw.origen !== 'facturas'
+    !empresa || (!fromOnboarding && raw.origen !== 'facturas')
       ? companySorts.find((item) => item === raw.orden && item !== 'name')
       : undefined
   const modulo =
@@ -141,6 +147,7 @@ export function parsePlatformSearch(raw: Record<string, unknown>): PlatformSearc
     ...(empresa && { empresa, ...(section && section !== 'suscripcion' && { seccion: section }) }),
     ...(modulo && { modulo }),
     ...(edicion && { edicion }),
+    ...(fromOnboarding && { origen: 'altas' as const, ...(alta && { alta }) }),
     ...(empresa &&
       raw.origen === 'facturas' && {
         origen: 'facturas',
@@ -226,7 +233,23 @@ export function companyFromInvoice(search: PlatformSearch, tenantId: string): Pl
   }
 }
 
+export function onboardingSearch(q = '', alta?: OnboardingStage, page = 1): PlatformSearch {
+  const query = q.trim().slice(0, 120)
+  return {
+    vista: 'altas',
+    ...(query && { q: query }),
+    ...(alta && { alta }),
+    ...(Number.isInteger(page) && page > 1 && page <= platformMaxPage && { page }),
+  }
+}
+
+export function companyFromOnboarding(search: PlatformSearch, tenantId: string): PlatformSearch {
+  const { vista: _view, ...list } = onboardingSearch(search.q, search.alta, search.page)
+  return { ...list, empresa: tenantId, origen: 'altas' }
+}
+
 export function companyBackSearch(search: PlatformSearch): PlatformSearch {
+  if (search.origen === 'altas') return onboardingSearch(search.q, search.alta, search.page)
   if (search.origen !== 'facturas') return directorySearch(search)
   return {
     ...invoiceNavigation(search),

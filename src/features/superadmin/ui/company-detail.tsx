@@ -44,11 +44,13 @@ export function CompanyBackLink({ search }: { search: PlatformSearch }) {
   const fromInvoices = search.origen === 'facturas'
   return (
     <PlatformBackLink search={companyBackSearch(search)}>
-      {!fromInvoices
-        ? 'Volver a empresas'
-        : search.referencia
-          ? 'Volver a la factura'
-          : 'Volver a facturas'}
+      {search.origen === 'altas'
+        ? 'Volver a altas'
+        : !fromInvoices
+          ? 'Volver a empresas'
+          : search.referencia
+            ? 'Volver a la factura'
+            : 'Volver a facturas'}
     </PlatformBackLink>
   )
 }
