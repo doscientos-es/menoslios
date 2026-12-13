@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.132",
+      "date": "2026-12-13",
+      "title": "v0.0.132",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Muestra altas y puesta en marcha de empresas (#204)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Retire the automatic Menos Lios sender (#203)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6afb04fea2771fc1918a2022f9a2d9d12d4ac3fe",
+          "type": "feat",
+          "scope": "superadmin",
+          "breaking": false,
+          "description": "Muestra altas y puesta en marcha de empresas (#204)"
+        },
+        {
+          "sha": "ae4daf3b95684a0ce048c0844e69f3e26e2969c2",
+          "type": "fix",
+          "scope": "crm",
+          "breaking": false,
+          "description": "Retire the automatic Menos Lios sender (#203)"
+        }
+      ]
+    },
+    {
       "version": "0.0.131",
       "date": "2026-12-13",
       "title": "v0.0.131",
