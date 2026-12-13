@@ -49,7 +49,11 @@ import {
 } from '../application/visit-report-local-draft'
 import type { OfflineReportBase } from '../application/worker-offline-day'
 import { localVisitDay } from '../domain/next-assigned-visit'
-import { pendingNoteMaxLength, pendingReasonSuggestions } from '../domain/pending-reasons'
+import {
+  checklistStatusLabel,
+  pendingNoteMaxLength,
+  pendingReasonSuggestions,
+} from '../domain/pending-reasons'
 import { visitReportFollowupLimit, visitReportNotesLimit } from '../domain/visit-report-ai-draft'
 import { visitReportReviewAnchor } from '../domain/visit-report-close-review'
 import { ClosedVisitReport } from './closed-visit-report'
@@ -428,7 +432,7 @@ export function VisitReportEditor({
                 <ul className="list-inside list-disc">
                   {report.data?.data.checklist.map((item) => (
                     <li key={item.id}>
-                      {item.done ? 'Hecha' : 'Pendiente'}: {item.label}
+                      {checklistStatusLabel(item)}: {item.label}
                     </li>
                   ))}
                 </ul>
@@ -441,7 +445,7 @@ export function VisitReportEditor({
                 <ul className="list-inside list-disc">
                   {data.checklist.map((item) => (
                     <li key={item.id}>
-                      {item.done ? 'Hecha' : 'Pendiente'}: {item.label}
+                      {checklistStatusLabel(item)}: {item.label}
                     </li>
                   ))}
                 </ul>
