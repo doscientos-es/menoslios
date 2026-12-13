@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { validateLedgerSearch } from './ledger-tabs'
 
 describe('contabilidad tabs', () => {
-  it.each(['resumen', 'apuntes', 'iva', 'calendario', 'proyectos'])(
+  it.each(['resumen', 'apuntes', 'iva', 'calendario', 'proyectos', 'recibidas'])(
     'supports direct links to %s',
     (tab) => {
       expect(validateLedgerSearch({ tab })).toEqual({ tab })
@@ -38,6 +38,19 @@ describe('contabilidad tabs', () => {
 })
 
 describe('ledger creation links', () => {
+  it('opens the receipt form with project context and keeps it out of the manual expense flow', () => {
+    const project = '00000000-0000-4000-8000-000000000001'
+    expect(validateLedgerSearch({ tab: 'recibidas', nuevo: 'supplier', project })).toEqual({
+      tab: 'recibidas',
+      nuevo: 'supplier',
+      project,
+    })
+    expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'supplier', project })).toEqual({
+      tab: 'apuntes',
+    })
+    expect(validateLedgerSearch({ tab: 'recibidas', project })).toEqual({ tab: 'recibidas' })
+  })
+
   it('only opens explicit supported forms on the entries tab', () => {
     expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'expense' }).nuevo).toBe('expense')
     expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'income' }).nuevo).toBe('income')

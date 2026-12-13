@@ -62,7 +62,7 @@ export async function hasProtectedLedgerHistory(
   kind: 'income' | 'expense',
 ) {
   if (kind === 'expense') {
-    const [allocated, scheduled] = await Promise.all([
+    const [allocated, scheduled, supplierInvoice] = await Promise.all([
       hasExpenseAllocationHistory(tenantId, ledgerEntryId),
       createBrowserSupabaseClient()
         .from('scheduled_payments')
@@ -70,9 +70,16 @@ export async function hasProtectedLedgerHistory(
         .eq('tenant_id', tenantId)
         .eq('ledger_entry_id', ledgerEntryId)
         .limit(1),
+      createBrowserSupabaseClient()
+        .from('supplier_invoices')
+        .select('id')
+        .eq('tenant_id', tenantId)
+        .eq('ledger_entry_id', ledgerEntryId)
+        .limit(1),
     ])
     if (scheduled.error) throw new Error(scheduled.error.message)
-    return allocated || (scheduled.data?.length ?? 0) > 0
+    if (supplierInvoice.error) throw new Error(supplierInvoice.error.message)
+    return allocated || Boolean(scheduled.data?.length || supplierInvoice.data?.length)
   }
   const db = createBrowserSupabaseClient()
   const [payments, refunds] = await Promise.all([

@@ -1,0 +1,415 @@
+import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
+
+import { centsToInput, formatEuros } from '@/shared/domain/money'
+import { todayInMadrid } from '@/shared/lib/date-range'
+import { SelectField, TextField } from '@/shared/ui/form'
+
+import {
+  downloadSupplierOriginal,
+  invalidateSupplierInvoices,
+  recordSupplierPayment,
+  reverseSupplierPayment,
+  supplierDues,
+  supplierPaymentHistory,
+  supplierPaymentOptions,
+  type SupplierInvoice,
+} from '../application/supplier-invoice-actions'
+import { downloadInvoiceFile } from '../application/supplier-invoice-export'
+import { getCents } from '../domain/supplier-invoice'
+
+const methods = [
+  { value: 'transfer', label: 'Transferencia' },
+  { value: 'cash', label: 'Efectivo' },
+  { value: 'card', label: 'Tarjeta' },
+  { value: 'other', label: 'Otro' },
+]
+
+export function SupplierInvoiceDetail({
+  tenantId,
+  invoice,
+  onClose,
+}: {
+  tenantId: string
+  invoice: SupplierInvoice
+  onClose: () => void
+}) {
+  const client = useQueryClient()
+  const key = ['supplier-invoices', tenantId] as const
+  const dues = useQuery({
+    queryKey: [...key, 'dues', invoice.id],
+    queryFn: () => supplierDues(tenantId, invoice.id),
+  })
+  const [historyPage, setHistoryPage] = useState(0)
+  const history = useQuery({
+    queryKey: [...key, 'payments', invoice.id, historyPage],
+    queryFn: () => supplierPaymentHistory(tenantId, invoice.id, historyPage),
+  })
+  const [paying, setPaying] = useState(false)
+  const supplierId = invoice.supplier_id ?? ''
+  const paymentOptions = useQuery({
+    queryKey: [...key, 'payment-options', supplierId, invoice.id],
+    queryFn: () => supplierPaymentOptions(tenantId, supplierId, invoice.id),
+    enabled: paying && Boolean(supplierId),
+  })
+  const [amounts, setAmounts] = useState<Record<string, string>>({})
+  const [date, setDate] = useState(todayInMadrid)
+  const [method, setMethod] = useState('transfer')
+  const [reversing, setReversing] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const busy = useRef(false)
+  const lastOperation = useRef<{ key: string; fingerprint: string } | null>(null)
+  const dueIds = new Set(dues.data?.map((row) => row.id))
+  const pendingTotal = dues.data?.reduce((sum, row) => sum + row.pending_cents, 0)
+  const total = invoice.total_cents ?? 0
+
+  function operation(payload: unknown) {
+    const fingerprint = JSON.stringify(payload)
+    if (lastOperation.current?.fingerprint !== fingerprint)
+      lastOperation.current = { fingerprint, key: crypto.randomUUID() }
+    return lastOperation.current.key
+  }
+  async function perform(action: () => Promise<void>) {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    setError('')
+    try {
+      await action()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Inténtalo de nuevo.')
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          {invoice.number} · {invoice.supplier_name}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onPress={onClose}>
+            Volver al listado
+          </Button>
+          {invoice.original_path ? (
+            <Button
+              type="button"
+              variant="outline"
+              isDisabled={pending}
+              onPress={() => {
+                const path = invoice.original_path
+                if (path)
+                  void perform(async () =>
+                    downloadInvoiceFile(
+                      await downloadSupplierOriginal(path),
+                      invoice.original_name ?? 'factura.' + path.split('.').at(-1),
+                    ),
+                  )
+              }}
+            >
+              Descargar original
+            </Button>
+          ) : null}
+          {invoice.ledger_entry_id ? (
+            <Link
+              to="/contabilidad"
+              search={{ tab: 'apuntes', q: invoice.number || invoice.concept || '' }}
+              className="self-center text-sm underline"
+            >
+              Ver en apuntes
+            </Link>
+          ) : null}
+        </div>
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground">NIF</dt>
+            <dd>{invoice.tax_id}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Fecha de emisión</dt>
+            <dd>{invoice.issue_date}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Fecha contable</dt>
+            <dd>{invoice.accounting_date}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Concepto</dt>
+            <dd>{invoice.concept}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Total</dt>
+            <dd>{formatEuros(total)}</dd>
+          </div>
+          {pendingTotal !== undefined ? (
+            <div>
+              <dt className="text-muted-foreground">Pendiente</dt>
+              <dd>{formatEuros(pendingTotal)}</dd>
+            </div>
+          ) : null}
+        </dl>
+        <ul className="text-sm" aria-label="Desglose de IVA">
+          {invoice.vat_breakdown?.map((tax) => (
+            <li key={tax.rate}>
+              IVA {tax.rate} % · Base {formatEuros(tax.baseCents)} · Cuota{' '}
+              {formatEuros(tax.vatCents)}
+            </li>
+          ))}
+        </ul>
+        <section className="space-y-3 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-medium">Vencimientos</h3>
+            {pendingTotal && !paying ? (
+              <Button size="sm" isDisabled={pending} onPress={() => setPaying(true)}>
+                Registrar pago
+              </Button>
+            ) : null}
+          </div>
+          {dues.isPending ? <output>Cargando vencimientos…</output> : null}
+          {dues.isError ? (
+            <Button variant="outline" onPress={() => void dues.refetch()}>
+              Reintentar carga de vencimientos
+            </Button>
+          ) : null}
+          <ul className="space-y-2 text-sm">
+            {dues.data?.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-wrap justify-between gap-2 rounded-lg border p-3"
+              >
+                <span>{row.due_date}</span>
+                <span>{formatEuros(row.amount_cents)}</span>
+                <span>
+                  {row.pending_cents
+                    ? formatEuros(row.pending_cents) +
+                      (row.due_date < todayInMadrid() ? ' vencidos' : ' pendientes')
+                    : 'Pagado'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {paying ? (
+          <fieldset disabled={pending} className="space-y-3 rounded-lg border p-4">
+            <legend className="px-1 text-sm font-medium">Aplicar un pago del proveedor</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField
+                label="Fecha de pago"
+                type="date"
+                value={date}
+                placeholder="dd/mm/aaaa"
+                onChange={setDate}
+              />
+              <SelectField
+                label="Método de pago"
+                options={methods}
+                value={method}
+                onChange={setMethod}
+                placeholder="Selecciona"
+              />
+            </div>
+            {paymentOptions.isPending ? <output>Cargando saldos…</output> : null}
+            {paymentOptions.isError ? (
+              <Button type="button" variant="outline" onPress={() => void paymentOptions.refetch()}>
+                Reintentar carga de saldos
+              </Button>
+            ) : null}
+            {paymentOptions.data?.length === 0 ? (
+              <p className="text-sm">El proveedor no tiene vencimientos pendientes.</p>
+            ) : null}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {paymentOptions.data?.map((term) => (
+                <TextField
+                  key={term.id}
+                  label={
+                    term.number +
+                    ' · ' +
+                    term.due_date +
+                    ' · pendiente ' +
+                    formatEuros(term.pending_cents)
+                  }
+                  value={amounts[term.id] ?? ''}
+                  placeholder={centsToInput(term.pending_cents)}
+                  inputMode="decimal"
+                  onChange={(value) => setAmounts((current) => ({ ...current, [term.id]: value }))}
+                />
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                isDisabled={pending || !paymentOptions.data?.length}
+                onPress={() =>
+                  void perform(async () => {
+                    const selected: Record<string, number> = {}
+                    for (const [id, amount] of Object.entries(amounts)) {
+                      if (!amount.trim()) continue
+                      const cents = getCents(amount)
+                      const term = paymentOptions.data?.find((item) => item.id === id)
+                      if (!cents || !term || cents > term.pending_cents)
+                        throw new Error('Revisa los importes y los saldos pendientes.')
+                      selected[id] = cents
+                    }
+                    if (!date || Object.keys(selected).length === 0)
+                      throw new Error('Indica la fecha y al menos un importe.')
+                    await recordSupplierPayment(
+                      tenantId,
+                      operation([date, method, selected]),
+                      supplierId,
+                      date,
+                      method,
+                      selected,
+                    )
+                    lastOperation.current = null
+                    setPaying(false)
+                    setAmounts({})
+                    invalidateSupplierInvoices(client, tenantId)
+                  })
+                }
+              >
+                Confirmar pago
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                isDisabled={pending}
+                onPress={() => setPaying(false)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </fieldset>
+        ) : null}
+
+        <section className="space-y-3 border-t pt-4">
+          <h3 className="font-medium">Historial de pagos</h3>
+          {history.isPending ? <output>Cargando pagos…</output> : null}
+          {history.isError ? (
+            <Button variant="outline" onPress={() => void history.refetch()}>
+              Reintentar carga de pagos
+            </Button>
+          ) : null}
+          {history.data?.rows.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Todavía no hay pagos registrados.</p>
+          ) : null}
+          {history.data?.rows.map((payment) => {
+            const applied = Object.entries(payment.applications).reduce(
+              (sum, [dueId, cents]) => (dueIds.has(dueId) ? sum + cents : sum),
+              0,
+            )
+            return (
+              <div key={payment.id} className="space-y-2 rounded-lg border p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p>
+                    {payment.paid_on} ·{' '}
+                    {methods.find((item) => item.value === payment.method)?.label} ·{' '}
+                    {formatEuros(payment.amount_cents)}
+                    {applied > 0 && applied !== payment.amount_cents
+                      ? ' (' + formatEuros(applied) + ' en esta factura)'
+                      : ''}
+                  </p>
+                  {!payment.supplier_payment_reversals && payment.id !== reversing ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      isDisabled={pending}
+                      onPress={() => {
+                        setReversing(payment.id)
+                        setReason('')
+                      }}
+                    >
+                      Revertir pago
+                    </Button>
+                  ) : null}
+                </div>
+                {payment.supplier_payment_reversals ? (
+                  <p>Revertido · {payment.supplier_payment_reversals.reason}</p>
+                ) : null}
+                {payment.id === reversing ? (
+                  <div className="space-y-2">
+                    <TextField
+                      label="Motivo de la reversión"
+                      maxLength={500}
+                      value={reason}
+                      onChange={setReason}
+                      placeholder="Motivo"
+                    />
+                    <p>La reversión restaura el saldo en todos los vencimientos de este pago.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="destructive"
+                        isDisabled={pending || !reason.trim()}
+                        onPress={() =>
+                          void perform(async () => {
+                            await reverseSupplierPayment(
+                              tenantId,
+                              operation([payment.id, reason]),
+                              payment.id,
+                              reason,
+                            )
+                            setReversing(null)
+                            lastOperation.current = null
+                            invalidateSupplierInvoices(client, tenantId)
+                          })
+                        }
+                      >
+                        Confirmar reversión
+                      </Button>
+                      <Button
+                        variant="outline"
+                        isDisabled={pending}
+                        onPress={() => setReversing(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+          {historyPage > 0 || history.data?.hasMore ? (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                isDisabled={historyPage === 0}
+                onPress={() => setHistoryPage(historyPage - 1)}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                isDisabled={!history.data?.hasMore}
+                onPress={() => setHistoryPage(historyPage + 1)}
+              >
+                Siguiente
+              </Button>
+            </div>
+          ) : null}
+        </section>
+        {error ? (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        ) : null}
+        {pending ? (
+          <output aria-live="polite" className="block text-sm">
+            Procesando…
+          </output>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
