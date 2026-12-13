@@ -25,7 +25,7 @@ create table public.supplier_invoices (
   foreign key (supplier_id, tenant_id) references public.suppliers(id, tenant_id) on delete restrict,
   foreign key (ledger_entry_id, tenant_id) references public.ledger_entries(id, tenant_id) on delete restrict,
   check ((status = 'registered') = (ledger_entry_id is not null)),
-  check (status <> 'registered' or (
+  constraint supplier_registered_fields check (status <> 'registered' or (
     supplier_id is not null and number is not null and tax_id is not null and supplier_name is not null
     and issue_date is not null and accounting_date is not null and concept is not null
     and total_cents > 0 and vat_breakdown is not null and registered_at is not null

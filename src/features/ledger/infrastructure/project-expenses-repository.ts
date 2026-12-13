@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { ledgerNetCents } from '@/shared/domain/estimate'
+import { ledgerEconomicCostCents } from '@/shared/domain/estimate'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
 import { ledgerFromRow } from '@/shared/store/supabase-mappers'
@@ -8,7 +8,7 @@ import { ledgerFromRow } from '@/shared/store/supabase-mappers'
 import { activeProjectEvents } from '../domain/accounting-project'
 
 export const projectExpenseLedgerColumns =
-  'id,tenant_id,kind,estimate_id,entry_date,concept,category,amount_cents,vat_rate,vat_breakdown'
+  'id,tenant_id,kind,estimate_id,entry_date,concept,category,amount_cents,vat_rate,vat_breakdown,supplier_fiscal'
 
 async function loadProjectExpenses(
   tenantId: string,
@@ -66,7 +66,7 @@ export async function loadUnallocatedProjectExpenses(
     }
   }
   return entries.flatMap((entry) => {
-    const remaining = ledgerNetCents(entry) - (allocated.get(entry.id) ?? 0)
+    const remaining = ledgerEconomicCostCents(entry) - (allocated.get(entry.id) ?? 0)
     return remaining === 0 ? [] : [{ entry, netCents: remaining }]
   })
 }

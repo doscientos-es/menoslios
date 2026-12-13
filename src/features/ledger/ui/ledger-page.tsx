@@ -1244,7 +1244,9 @@ function LedgerContent({
                       <FiscalDetails entry={entry} />
                     </div>
                     <p className="shrink-0 text-right font-semibold tabular-nums">
-                      {entry.kind === 'income' && entry.amountCents > 0 ? '+' : '−'}
+                      {(entry.kind === 'income' ? entry.amountCents > 0 : entry.amountCents < 0)
+                        ? '+'
+                        : '−'}
                       {formatEuros(Math.abs(entry.amountCents))}
                       <span className="text-muted-foreground block text-xs font-normal">
                         Base {formatEuros(ledgerNetCents(entry))}
@@ -1261,7 +1263,9 @@ function LedgerContent({
                         ? entry.amountCents < 0
                           ? 'Reembolso'
                           : 'Ingreso'
-                        : 'Gasto'}
+                        : entry.amountCents < 0
+                          ? 'Abono de proveedor'
+                          : 'Gasto'}
                     </Badge>
                     {attachmentButton(entry)}
                     {entry.kind === 'expense' && isAdmin ? (
@@ -1327,7 +1331,9 @@ function LedgerContent({
                                 ? entry.amountCents < 0
                                   ? 'Reembolso'
                                   : 'Ingreso'
-                                : 'Gasto'}
+                                : entry.amountCents < 0
+                                  ? 'Abono de proveedor'
+                                  : 'Gasto'}
                             </Badge>
                           </TableCell>
                         ),

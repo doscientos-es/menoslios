@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
 import { ledgerVatBreakdownSchema } from '@/shared/domain/ledger-vat'
+import { supplierInvoiceFiscalSchema } from '@/shared/domain/supplier-tax'
 import { receiptUpload, uploadExtension } from '@/shared/domain/upload-file'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import {
   browserFileStorage,
   downloadStorageBlob,
@@ -15,6 +17,7 @@ import {
   type InvoiceOriginal,
   type registrationFromDraft,
 } from '../domain/supplier-invoice'
+import { invoiceOcrResult } from '../domain/supplier-ocr'
 
 const bucket = 'supplier-invoice-originals'
 const pageSize = 25
@@ -35,11 +38,19 @@ const invoiceRow = z.object({
   original_path: z.string().nullable(),
   original_name: z.string().nullable(),
   vat_breakdown: ledgerVatBreakdownSchema.nullable(),
+  fiscal: supplierInvoiceFiscalSchema.nullish(),
+  details: z.record(z.unknown()).nullish(),
+  tax_country: z.string().optional(),
+  document_type: z.enum(['ordinary', 'simplified', 'difference', 'replacement']).optional(),
+  reception_number: z.number().nullish(),
   created_at: z.string(),
 })
 const listRow = invoiceRow.extend({
   pending_cents: z.number().nullable(),
   next_due_date: z.string().nullable(),
+  credit_cents: z.number().nullish(),
+  project_id: z.string().nullish(),
+  export_state: z.enum(['new', 'changed', 'exported']).optional(),
 })
 export type SupplierInvoiceListItem = z.infer<typeof listRow>
 const dueRow = z.object({
@@ -66,12 +77,24 @@ export async function listSupplierInvoices(
   page: number,
   search: string,
   month: string,
+  supplierId = '',
+  state = 'all',
+  projectId = '',
+  exportState = 'all',
 ) {
   let query = createBrowserSupabaseClient()
     .from('supplier_invoice_list')
     .select('*', { count: 'exact' })
     .eq('tenant_id', tenantId)
     .neq('status', 'discarded')
+  if (supplierId) query = query.eq('supplier_id', supplierId)
+  if (projectId) query = query.eq('project_id', projectId)
+  if (exportState !== 'all') query = query.eq('export_state', exportState)
+  if (state === 'draft') query = query.eq('status', 'draft')
+  if (state === 'pending') query = query.gt('pending_cents', 0)
+  if (state === 'overdue') query = query.gt('pending_cents', 0).lt('next_due_date', todayInMadrid())
+  if (state === 'paid') query = query.eq('pending_cents', 0).gt('total_cents', 0)
+  if (state === 'credit') query = query.lt('total_cents', 0)
   if (search) {
     const expression = search.replace(/[\\"%_]/g, (character) => '\\' + character)
     query = query.or(
@@ -158,11 +181,11 @@ export async function registerSupplierInvoice(
   version: number,
   invoice: ReturnType<typeof registrationFromDraft>,
 ) {
-  const { error } = await createBrowserSupabaseClient().rpc('register_supplier_invoice', {
+  const { error } = await createBrowserSupabaseClient().rpc('register_supplier_fiscal_invoice', {
     p_tenant: tenantId,
     p_id: id,
     p_version: version,
-    p_invoice: invoice,
+    p_payload: invoice,
   })
   if (error) throw new Error(error.message)
 }
@@ -282,17 +305,419 @@ const exportSnapshot = z.object({
     .array(),
 })
 
-export async function loadSupplierExport(tenantId: string, period: string) {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || period < '1900-01' || period >= '9999-12')
-    throw new Error('Selecciona el mes para la exportación.')
-  const end = new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5)), 1))
-    .toISOString()
-    .slice(0, 10)
-  const { data, error } = await createBrowserSupabaseClient().rpc('supplier_invoice_export', {
+const accountingSnapshot = exportSnapshot.extend({
+  issuer: z.object({ name: z.string(), taxId: z.string(), address: z.string().nullable() }),
+  issued: z.record(z.unknown()).array(),
+  documents: z
+    .object({ id: z.string(), invoice_id: z.string(), storage_path: z.string(), role: z.string() })
+    .array(),
+  rectifications: z.object({ id: z.string(), original: z.string(), number: z.string() }).array(),
+  movements: z
+    .object({
+      id: z.string(),
+      supplier_id: z.string(),
+      kind: z.string(),
+      effective_on: z.string(),
+      amount_cents: z.number(),
+      method: z.string().nullable(),
+      reference: z.string(),
+      advance_id: z.string().nullable(),
+      credit_id: z.string().nullable(),
+      due_id: z.string().nullable(),
+      reversal_of: z.string().nullable(),
+    })
+    .array(),
+  payments: z
+    .object({
+      id: z.string(),
+      supplier_id: z.string(),
+      paid_on: z.string(),
+      amount_cents: z.number(),
+      method: z.string(),
+      reversal: z.object({ created_at: z.string(), reason: z.string() }).nullable(),
+    })
+    .array(),
+  otherTax: z
+    .object({ id: z.string(), rate: z.number(), vat: ledgerVatBreakdownSchema.nullable() })
+    .array(),
+  taxPeriod: z
+    .object({
+      id: z.string(),
+      fiscal: supplierInvoiceFiscalSchema.nullable(),
+      taxes: ledgerVatBreakdownSchema.nullable(),
+    })
+    .array(),
+})
+
+const exportBucket = 'supplier-accounting-exports'
+export async function loadSupplierExport(
+  tenantId: string,
+  batchId: string,
+  start: string,
+  end: string,
+) {
+  const { data, error } = await createBrowserSupabaseClient().rpc(
+    'prepare_supplier_accounting_export',
+    {
+      p_tenant: tenantId,
+      p_batch: batchId,
+      p_start: start,
+      p_end: end,
+    },
+  )
+  if (error) throw new Error(error.message)
+  return accountingSnapshot.parse(data)
+}
+
+export async function archiveSupplierExport(
+  tenantId: string,
+  batchId: string,
+  bytes: Uint8Array<ArrayBuffer>,
+) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const storage = browserFileStorage(exportBucket)
+  const path = tenantId + '/' + batchId + '/' + hash + '.zip'
+  const blob = new Blob([bytes], { type: 'application/zip' })
+  if (blob.size > 24 * 1024 * 1024)
+    throw new Error('El lote supera 24 MB. Selecciona un periodo más corto.')
+  try {
+    await uploadStorageFile(storage, { path, body: blob, contentType: 'application/zip' })
+  } catch (error) {
+    try {
+      await signedStorageUrl(storage, path, 60)
+    } catch {
+      throw error
+    }
+  }
+  const { error } = await createBrowserSupabaseClient().rpc('finish_supplier_accounting_export', {
     p_tenant: tenantId,
-    p_start: period + '-01',
-    p_end: end,
+    p_batch: batchId,
+    p_hash: hash,
   })
   if (error) throw new Error(error.message)
-  return exportSnapshot.parse(data)
+  return blob
+}
+
+export async function listSupplierExports(tenantId: string, page: number) {
+  const { data, error, count } = await createBrowserSupabaseClient()
+    .from('supplier_accounting_exports')
+    .select('id,start_on,end_before,created_at,ready_at,storage_path,sha256', { count: 'exact' })
+    .eq('tenant_id', tenantId)
+    .not('ready_at', 'is', null)
+    .order('created_at', { ascending: false })
+    .order('id')
+    .range(page * 20, (page + 1) * 20 - 1)
+  if (error) throw new Error(error.message)
+  return {
+    items: z
+      .object({
+        id: z.string(),
+        start_on: z.string(),
+        end_before: z.string(),
+        created_at: z.string(),
+        ready_at: z.string(),
+        storage_path: z.string(),
+        sha256: z.string(),
+      })
+      .array()
+      .parse(data),
+    more: (count ?? 0) > (page + 1) * 20,
+  }
+}
+export const downloadSupplierExport = (path: string) =>
+  downloadStorageBlob(browserFileStorage(exportBucket), path)
+
+const profileRow = z.object({
+  supplier_id: z.string(),
+  legal_name: z.string(),
+  tax_id: z.string().nullable(),
+  tax_country: z.string(),
+  billing_address: z.string(),
+  payment_days: z.number(),
+  payment_method: z.string(),
+  expense_category: z.string(),
+  iban: z.string().nullable(),
+  accounting_code: z.string(),
+  notes: z.string(),
+  archived_at: z.string().nullable(),
+  updated_at: z.string(),
+})
+export type SupplierFiscalProfile = z.infer<typeof profileRow>
+
+export async function listSupplierProfiles(tenantId: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('supplier_invoice_profiles')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('supplier_id')
+  if (error) throw new Error(error.message)
+  return profileRow.array().parse(data)
+}
+
+export async function saveSupplierProfile(
+  tenantId: string,
+  supplierId: string,
+  expected: string | null,
+  input: Record<string, unknown>,
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('save_supplier_invoice_profile', {
+    p_tenant: tenantId,
+    p_supplier: supplierId,
+    p_expected: expected,
+    p_data: input,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function listRectificationOriginals(
+  tenantId: string,
+  supplierId: string,
+  query: string,
+) {
+  const request = createBrowserSupabaseClient()
+    .from('supplier_invoices')
+    .select('id,number,issue_date')
+    .eq('tenant_id', tenantId)
+    .eq('supplier_id', supplierId)
+    .eq('status', 'registered')
+    .in('document_type', ['ordinary', 'simplified'])
+    .order('issue_date', { ascending: false })
+    .limit(75)
+  const { data, error } = await (query.trim()
+    ? request.ilike('number', '%' + query.trim().replace(/[\\%_]/g, '\\$&') + '%')
+    : request)
+  if (error) throw new Error(error.message)
+  return z
+    .object({ id: z.string(), number: z.string(), issue_date: z.string() })
+    .array()
+    .parse(data)
+}
+
+export async function loadSupplierOcr(tenantId: string, invoiceId: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('supplier_invoice_ocr_jobs')
+    .select(
+      'id,document_id,status,attempt_count,last_error,result,supplier_invoice_documents(storage_path)',
+    )
+    .eq('tenant_id', tenantId)
+    .eq('invoice_id', invoiceId)
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(error.message)
+  return z
+    .object({
+      id: z.string(),
+      document_id: z.string(),
+      status: z.enum(['queued', 'processing', 'succeeded', 'failed']),
+      attempt_count: z.number(),
+      last_error: z.string().nullable(),
+      result: invoiceOcrResult.nullable(),
+      supplier_invoice_documents: z.object({ storage_path: z.string() }).nullable(),
+    })
+    .array()
+    .parse(data)
+}
+
+export async function enqueueSupplierInvoiceOcr(
+  tenantId: string,
+  invoiceId: string,
+  original: InvoiceOriginal,
+  retry: boolean,
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('enqueue_supplier_invoice_ocr', {
+    p_tenant: tenantId,
+    p_invoice: invoiceId,
+    p_document: original,
+    p_retry: retry,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function listSupplierDocuments(tenantId: string, invoiceId: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('supplier_invoice_documents')
+    .select('id,storage_path,name,sha256,role,created_at')
+    .eq('tenant_id', tenantId)
+    .eq('invoice_id', invoiceId)
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(error.message)
+  return z
+    .object({
+      id: z.string(),
+      storage_path: z.string(),
+      name: z.string(),
+      sha256: z.string(),
+      role: z.string(),
+      created_at: z.string(),
+    })
+    .array()
+    .parse(data)
+}
+
+export async function addSupplierDocument(
+  tenantId: string,
+  invoiceId: string,
+  document: InvoiceOriginal,
+  role: string,
+  paymentId?: string,
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('save_supplier_invoice_document', {
+    p_tenant: tenantId,
+    p_invoice: invoiceId,
+    p_document: { ...document, paymentId },
+    p_role: role,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export const supplierPreviewUrl = (path: string) =>
+  signedStorageUrl(browserFileStorage(bucket), path, 120)
+
+export async function listSupplierCredits(tenantId: string, supplierId: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('supplier_credits_available')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .eq('supplier_id', supplierId)
+    .gt('available_cents', 0)
+    .order('source_date')
+    .limit(200)
+  if (error) throw new Error(error.message)
+  return z
+    .object({
+      id: z.string(),
+      source: z.enum(['advance', 'credit']),
+      source_date: z.string(),
+      label: z.string(),
+      available_cents: z.number(),
+    })
+    .array()
+    .parse(data)
+}
+
+export async function listSupplierMovements(tenantId: string, supplierId: string, page: number) {
+  const { data, error, count } = await createBrowserSupabaseClient()
+    .from('supplier_balance_movements')
+    .select('*', { count: 'exact' })
+    .eq('tenant_id', tenantId)
+    .eq('supplier_id', supplierId)
+    .order('created_at', { ascending: false })
+    .order('id')
+    .range(page * 20, (page + 1) * 20 - 1)
+  if (error) throw new Error(error.message)
+  return {
+    items: z
+      .object({
+        id: z.string(),
+        kind: z.enum(['advance', 'apply_advance', 'compensate', 'refund', 'reverse']),
+        effective_on: z.string(),
+        amount_cents: z.number(),
+        reference: z.string(),
+        reversal_of: z.string().nullable(),
+        reversed: z.object({ id: z.string() }).nullable().optional(),
+      })
+      .array()
+      .parse(data),
+    more: (count ?? 0) > (page + 1) * 20,
+  }
+}
+
+export async function moveSupplierBalance(
+  tenantId: string,
+  supplierId: string,
+  id: string,
+  input: Record<string, unknown>,
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('record_supplier_balance_movement', {
+    p_tenant: tenantId,
+    p_supplier: supplierId,
+    p_id: id,
+    p_input: input,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function receiveSupplierStock(
+  tenantId: string,
+  invoiceId: string,
+  positions: number[],
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('receive_supplier_invoice_stock', {
+    p_tenant: tenantId,
+    p_invoice: invoiceId,
+    p_positions: positions,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function listSupplierAlerts(tenantId: string) {
+  const db = createBrowserSupabaseClient()
+  const [preferences, alerts] = await Promise.all([
+    db.from('supplier_due_preferences').select('days').eq('tenant_id', tenantId).maybeSingle(),
+    db.rpc('list_supplier_due_alerts', { p_tenant: tenantId }),
+  ])
+  if (preferences.error || alerts.error)
+    throw new Error(preferences.error?.message ?? alerts.error?.message)
+  return {
+    days: z.number().parse(preferences.data?.days ?? 0),
+    items: z
+      .object({
+        invoice_id: z.string(),
+        number: z.string(),
+        supplier: z.string(),
+        due_date: z.string(),
+        pending_cents: z.number(),
+      })
+      .array()
+      .parse(alerts.data),
+  }
+}
+export async function saveSupplierAlertDays(tenantId: string, days: number) {
+  const { error } = await createBrowserSupabaseClient().rpc('save_supplier_due_preferences', {
+    p_tenant: tenantId,
+    p_days: days,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function getSupplierInvoice(tenantId: string, id: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('supplier_invoice_list')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .eq('id', id)
+    .single()
+  if (error) throw new Error(error.message)
+  return listRow.parse(data)
+}
+
+export async function consumeSupplierStock(
+  tenantId: string,
+  invoiceId: string,
+  line: number,
+  quantity: number,
+  target: { id: string; kind: 'work' | 'contract' },
+  date: string,
+  operation: string,
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('consume_supplier_invoice_stock', {
+    p_tenant: tenantId,
+    p_invoice: invoiceId,
+    p_line: line,
+    p_quantity: quantity,
+    p_work: target.kind === 'work' ? target.id : null,
+    p_contract: target.kind === 'contract' ? target.id : null,
+    p_date: date,
+    p_operation: operation,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function supplierFiscalIndicators(tenantId: string, period: string) {
+  const { data, error } = await createBrowserSupabaseClient().rpc('supplier_invoice_indicators', {
+    p_tenant: tenantId,
+    p_period: period,
+  })
+  if (error) throw new Error(error.message)
+  return z.object({ deductible: z.number(), review: z.number() }).parse(data)
 }

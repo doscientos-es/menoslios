@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 export type ExpenseAllocation = {
@@ -183,6 +185,56 @@ export async function reverseExpenseAllocation(
     p_tenant_id: tenantId,
     p_allocation_id: allocationId,
     p_operation_id: operationId,
+  })
+  if (error) throw new Error(error.message)
+}
+
+export async function loadSupplierAllocationLines(tenantId: string, ledgerId: string) {
+  const db = createBrowserSupabaseClient()
+  const lookup = await db
+    .from('supplier_invoices')
+    .select('id')
+    .eq('tenant_id', tenantId)
+    .eq('ledger_entry_id', ledgerId)
+    .maybeSingle()
+  if (lookup.error) throw new Error(lookup.error.message)
+  if (!lookup.data) return null
+  const invoiceId = z.string().uuid().parse(lookup.data.id)
+  const { data, error } = await db.rpc('supplier_invoice_line_costs', {
+    p_tenant: tenantId,
+    p_invoice: invoiceId,
+  })
+  if (error) throw new Error(error.message)
+  return {
+    invoiceId,
+    lines: z
+      .object({
+        position: z.number(),
+        description: z.string(),
+        cost_cents: z.number(),
+        allocated: z.boolean(),
+      })
+      .array()
+      .parse(data),
+  }
+}
+
+export async function allocateSupplierLines(
+  tenantId: string,
+  invoiceId: string,
+  positions: number[],
+  target: AllocationTarget,
+  cost: string | null,
+  operation: string,
+) {
+  const { error } = await createBrowserSupabaseClient().rpc('allocate_supplier_invoice_lines', {
+    p_tenant: tenantId,
+    p_invoice: invoiceId,
+    p_positions: positions,
+    p_work: target.kind === 'work' ? target.id : null,
+    p_contract: target.kind === 'contract' ? target.id : null,
+    p_cost: cost,
+    p_operation: operation,
   })
   if (error) throw new Error(error.message)
 }

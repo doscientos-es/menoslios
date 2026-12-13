@@ -1,36 +1,47 @@
 # Facturas de proveedores
 
-La primera entrega añade **Contabilidad → Facturas recibidas**. Usa el directorio de proveedores existente y permite abrir el alta desde un proyecto. El borrador puede conservar los datos, el desglose de IVA y el original. La lectura con IA reutiliza el servicio de justificantes y solo se solicita mediante una acción explícita. Los campos sugeridos se revisan antes de registrar.
+Abre **Contabilidad → Facturas recibidas**. Desde **Proyectos → Gastos → Añadir gasto** también se puede abrir el alta con el proyecto preseleccionado. Los datos de contacto usan el directorio de proveedores. Los administradores pueden completar o archivar la ficha fiscal desde Facturas recibidas sin cambiar la identidad guardada en facturas ya registradas.
 
-## Contrato económico
+## Registro y contabilidad
 
-- El registro y sus vencimientos se crean en la misma transacción. Un registro tiene un solo apunte. Los pagos, las reversiones y las exportaciones usan sus propios datos sin crear apuntes.
-- Si existe un apunte conciliado, se selecciona explícitamente. Se conservan su identificador, sus justificantes y sus imputaciones. Se comprueban fecha contable, importe, IVA, proyecto e identidad fiscal cuando consta en el apunte.
-- La identidad fiscal normaliza el NIF español, conserva la serie del proveedor y compara el número completo sin distinguir mayúsculas. La unicidad del número se acota al ejercicio de emisión. La huella del original es una segunda comprobación dentro de la empresa.
-- Registrar con proyecto asigna el coste al proyecto. Para repartir entre trabajos o contratos se utiliza la acción **Imputar** del apunte existente. Los informes mantienen la deducción de las imputaciones activas al calcular el resto del gasto directo.
-- Cada pago puede repartirse entre varios vencimientos del mismo proveedor. Los pagos y sus reversiones bloquean la fila del proveedor durante la transacción. La reversión restaura todos los saldos aplicados por el movimiento y conserva el motivo.
+- Los borradores, los originales y las lecturas con IA se guardan por empresa. Solo Registrar factura crea o vincula el apunte y da de alta los vencimientos.
+- El registro guarda número del proveedor, referencia de recepción, datos fiscales históricos, fechas de emisión, operación, recepción y contabilización, periodo fiscal, impuestos y líneas opcionales. Se bloquean duplicados por identidad fiscal y huella del original. Puede enlazarse un gasto histórico cuando coinciden importe, desglose fiscal, fecha, proyecto y datos de identidad disponibles.
+- El libro conserva el bruto del documento antes de retenciones. La proyección fiscal distingue base, cuota soportada, deducción, cuota autorrepercutida, retenciones, recargo, coste económico y saldo exigible. La ficha y el ZIP conservan el desglose por régimen. La rentabilidad usa el coste económico.
+- Los originales se conservan. Una rectificativa por diferencias contabiliza el ajuste firmado en el documento. Una sustitución conserva lo que figura en el documento nuevo y resta el saldo fiscal que ya estaba registrado para esos originales. Se rechazan sustituciones que dejen fuera parte de un ajuste conjunto anterior.
+- La firma del archivo se comprueba al subirlo desde la aplicación. La lectura con IA también verifica en servidor el tipo, la huella y el tamaño. Los documentos se descargan mediante Storage privado con autorización por empresa y factura. El acceso a los originales de borradores descartados se retira.
 
-## Permisos y documentos
+## Pagos, avisos e inventario
 
-Solo propietario y administrador pueden leer las tablas del módulo. Las escrituras pasan por RPC con comprobación de rol y plan. Storage autoriza las rutas por empresa y factura. El bucket es privado. Los objetos son inmutables y el registro comprueba que exista el original referenciado. Se admiten PDF, JPEG, PNG y WebP de hasta 6 MiB. El adaptador de navegador comprueba la firma del tipo y calcula la huella SHA‑256. Los borradores descartados conservan su trazabilidad y los originales dejan de ser accesibles en la interfaz.
+- Una factura positiva tiene uno o varios plazos. Pueden registrarse pagos parciales, pagos repartidos entre facturas del proveedor y reversiones con motivo. Los plazos reflejan las aplicaciones vigentes. Los pagos y las reversiones bloquean el proveedor durante la transacción.
+- Los anticipos, las compensaciones de abonos y las devoluciones recibidas tienen historial independiente. Las compensaciones reducen deuda sin salida bancaria. Las reversiones conservan la operación anterior. La ficha muestra el saldo acreedor del proveedor y permite aplicarlo a vencimientos. Los avisos internos de vencimiento se configuran entre 7 y 90 días.
+- Para repartir un gasto entre trabajos o contratos, abre **Apuntes → Imputar**. Puedes elegir importe, porcentaje o líneas. Se conserva el historial y se puede enlazar un coste operativo ya existente para que figure una sola vez. Las rectificativas se imputan mediante eventos firmados. Para una sustitución se imputa el ajuste por importe o porcentaje, dado que las líneas son las del documento completo.
+- Una compra para almacén se recibe desde la factura registrada. Se requiere el módulo de compras y que la unidad coincida con el catálogo. Las entradas son idempotentes por factura y línea. Una factura recibida en almacén queda fuera de las imputaciones directas. Al registrar consumo se reutilizan los costes de trabajos o contratos; si el presupuesto ya reservó existencias, se limita al saldo de esa reserva y se evita otra salida de stock. Las fracciones se valoran con redondeo acumulado por línea.
 
-## Exportación
+## OCR y exportaciones
 
-El ZIP mensual contiene CSV de facturas recibidas, desglose de IVA, otros gastos, aplicaciones de pagos y originales privados. El manifiesto incluye la versión de formato y la fecha de corte. Una sola consulta obtiene los datos; los originales se descargan después. El CSV de otros gastos omite todos los apuntes vinculados a facturas. Los pagos con varias aplicaciones comparten identificador. Se limita la descarga a 250 facturas y 96 MiB de originales por periodo.
+- La aplicación pone el original en cola mediante una acción explícita. El Worker reclama un trabajo por ejecución, usa los créditos y el proveedor de IA ya configurados, y permite hasta tres intentos. Guarda el resultado, el modelo, la página y la confianza estimada cuando están disponibles. Si el PDF es complejo, está cifrado o no se puede acotar a 30 páginas, se conserva el original para alta manual. La lectura admite hasta 2 MB; la carga de documentos admite hasta 6 MiB.
+- La respuesta de IA propone los importes, referencias y partidas visibles. El usuario elige si los incorpora y revisa destinatario, impuestos y fechas. La detección de varias facturas, una moneda distinta de EUR o un destinatario diferente bloquea la incorporación de esas sugerencias. La lectura no actualiza el IBAN del proveedor.
+- **Exportar periodo** crea una instantánea con facturas recibidas y emitidas, desglose fiscal, otros gastos, movimientos, aplicaciones y originales. Las emitidas incluyen una copia PDF generada desde su registro de emisión. Los adjuntos y archivos se enumeran en el manifiesto. El lote cerrado guarda fecha de corte, versión, archivo privado y huella. Se puede volver a descargar desde **Historial de exportaciones**.
+- La exportación de otros gastos omite apuntes representados por facturas recibidas. El listado permite ver documentos añadidos o cambiados desde el último lote del periodo. El ZIP admite hasta 24 MiB. Si un periodo es mayor, se puede dividir por meses.
 
-## Alcance pendiente
+## Validación fiscal y activación
 
-El registro admite facturas ordinarias en EUR con tipos de IVA 4 %, 10 % o 21 % y deducción completa. Antes de activar el flujo en producción queda por cubrir el tratamiento de abonos y rectificativas. También quedan pendientes retenciones, recargo, ISP y otros regímenes, deducción parcial, anticipos, créditos y devoluciones, y el circuito completo de fiscalidad y exportación con gestoría.
+El flujo conserva en EUR las magnitudes de IVA ordinario, exentas, no sujetas, inversión del sujeto pasivo, adquisiciones intracomunitarias e importación; distingue cuota deducible, retención y recargo. La cuota de una importación documentada en aduanas no se añade a la deuda con el proveedor. En criterio de caja y bienes de inversión se conserva la información para revisión de gestoría y queda identificada como pendiente en los informes. La exportación contable no presenta impuestos ni se declara compatible con SII, A3 o Sage.
 
-El OCR actual es una lectura interactiva de justificantes. Quedan pendientes la cola persistente, confianza por campo y documento, y el reconocimiento avanzado de líneas e impuestos. El ZIP inicial cubre compras y otros gastos; la exportación de emitidas sigue disponible en Contabilidad. El historial de lotes, la conciliación avanzada con inventario y los avisos de vencimiento pueden añadirse sobre las entidades existentes.
+Antes de habilitar en producción hay que comprobar con la gestoría la deducibilidad, periodos, tratamientos especiales y formatos de intercambio. Referencias de la AEAT consultadas.
 
-## Verificación
+- [Libro registro de facturas recibidas](https://sede.agenciatributaria.gob.es/Sede/iva/facturacion-registro/libros-registro-iva/libro-registro-facturas-recibidas.html)
+- [Preguntas frecuentes sobre registros, incluida la rectificación por sustitución](https://sede.agenciatributaria.gob.es/Sede/impuestos-tasas/iva/iva-libros-registro-iva-traves-aeat/preguntas-frecuentes/2-registro-cuestiones-comunes.html?faqId=d6ce6c3d02bc9510VgnVCM100000dc381e0aRCRD)
 
-```sh
-pnpm test:migrations src/shared/domain/supplier-invoices-migration.test.ts
-pnpm exec vitest run src/features/ledger/ui/ledger-tabs.test.ts
-pnpm quality
-pnpm build
-```
+Para probar el módulo, aplica el conjunto de migraciones del PR al entorno autorizado y arranca ese código con su configuración. La lectura persistente requiere el Worker actualizado con su programación y las credenciales de IA que ya usa Menos Líos. Las migraciones y el Worker quedan para revisión y publicación conjunta.
 
-La prueba de migración usa PostgreSQL en memoria con usuarios, empresas y documentos ficticios. La comprobación de dos sesiones simultáneas y la validación de Storage con el runtime completo requieren un entorno de pruebas autorizado. La migración se entrega para revisión junto al código.
+## Recorridos para la revisión manual
+
+1. Crea un borrador con dos tipos de IVA y un original. Solicita la lectura, comprueba los datos contra el archivo y registra. Reintenta el alta con el mismo documento y verifica que solo quede un apunte.
+2. Vincula otro documento a un gasto histórico con los mismos datos, y comprueba que conserva su ID. Intenta cambiar ese apunte desde la ruta de apuntes.
+3. Registra una factura con retención y deducción parcial. Comprueba por separado coste, deducible, bruto y total a pagar. Repite con inversión del sujeto pasivo.
+4. Abre una factura con dos plazos, aplica un pago parcial, reviértelo y verifica que la deuda cambia sin alterar el coste. Registra también un anticipo y aplícalo.
+5. Registra un abono por diferencias y compensa parte del crédito. Crea una sustitución y comprueba los importes del documento y su ajuste en contabilidad.
+6. Reparte un gasto por líneas y por porcentaje entre trabajos. Recibe otra factura como material de almacén y registra consumo en un trabajo o contrato. Revisa la rentabilidad.
+7. Exporta un periodo y descarga el mismo lote desde el historial. Revisa el manifiesto, los originales, las copias de emitidas y la ausencia de facturas recibidas en otros gastos.
+8. Con un usuario trabajador y otro de una empresa distinta, intenta acceder a las facturas, los originales, las fichas fiscales y los ZIP. Comprueba también dos operaciones simultáneas sobre el mismo vencimiento.

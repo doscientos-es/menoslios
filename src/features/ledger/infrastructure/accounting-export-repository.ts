@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { ExportClient, ExportExpense, ExportInvoice, ExportPayment } from '@/shared/domain/csv'
 import { ledgerVatBreakdownSchema } from '@/shared/domain/ledger-vat'
+import { supplierLedgerFiscalSchema } from '@/shared/domain/supplier-tax'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 type ExportTable =
@@ -94,7 +95,7 @@ export async function loadAccountingExport(
           db,
           'ledger_entries',
           tenantId,
-          'id,entry_date,concept,category,amount_cents,vat_rate,estimate_id,milestone_id,counterparty_name,counterparty_tax_id,document_number,vat_breakdown',
+          'id,entry_date,concept,category,amount_cents,vat_rate,estimate_id,milestone_id,counterparty_name,counterparty_tax_id,document_number,vat_breakdown,supplier_fiscal',
           true,
         )
       : [],
@@ -172,6 +173,9 @@ export async function loadAccountingExport(
       counterpartyName: string(row.counterparty_name),
       counterpartyTaxId: string(row.counterparty_tax_id),
       documentNumber: string(row.document_number),
+      ...(row.supplier_fiscal == null
+        ? {}
+        : { supplierFiscal: supplierLedgerFiscalSchema.parse(row.supplier_fiscal) }),
       ...(row.vat_breakdown == null
         ? {}
         : { vatBreakdown: ledgerVatBreakdownSchema.parse(row.vat_breakdown) }),

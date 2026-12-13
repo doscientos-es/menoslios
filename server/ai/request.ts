@@ -18,6 +18,7 @@ const documentInput = z
   .strict()
 const requestInput = z.discriminatedUnion('task', [
   z.object({ task: z.literal('receipt'), document: documentInput }).strict(),
+  z.object({ task: z.literal('supplier-invoice'), document: documentInput }).strict(),
   z
     .object({
       task: z.literal('supplier-catalog'),

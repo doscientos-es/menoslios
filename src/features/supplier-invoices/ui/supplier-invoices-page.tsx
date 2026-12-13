@@ -1,17 +1,23 @@
 import { Button, Card, CardContent, Input } from '@doscientos/ui'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 
 import { formatEuros } from '@/shared/domain/money'
 import { todayInMadrid } from '@/shared/lib/date-range'
+import { useTenantData } from '@/shared/store/store'
 import { SelectField } from '@/shared/ui/form'
 
 import {
+  getSupplierInvoice,
   listSupplierInvoices,
   supplierDueSummary,
+  supplierFiscalIndicators,
   type SupplierInvoiceListItem,
 } from '../application/supplier-invoice-actions'
 import { exportSupplierInvoices } from '../application/supplier-invoice-export'
+import { SupplierDueAlerts } from './supplier-due-alerts'
+import { SupplierExportHistory } from './supplier-export-history'
+import { SupplierFiscalDirectory } from './supplier-fiscal-directory'
 import { SupplierInvoiceDetail } from './supplier-invoice-detail'
 import { SupplierInvoiceForm } from './supplier-invoice-form'
 
@@ -26,9 +32,19 @@ export function SupplierInvoicesPage({
   projectId: string
   onClearCreation: () => void
 }) {
+  const { estimates } = useTenantData()
+  const [projectFilter, setProjectFilter] = useState('')
+  const [exportState, setExportState] = useState('all')
   const [editing, setEditing] = useState<SupplierInvoiceListItem | 'new' | null>(null)
   const [viewing, setViewing] = useState<SupplierInvoiceListItem | null>(null)
   const [page, setPage] = useState(0)
+  const client = useQueryClient()
+  const [archive, setArchive] = useState(false)
+  const [endMonth, setEndMonth] = useState('')
+  const endMonthId = useId()
+  const [directory, setDirectory] = useState(false)
+  const [supplierId, setSupplierId] = useState('')
+  const [status, setStatus] = useState('all')
   const [search, setSearch] = useState('')
   const [month, setMonth] = useState('')
   const [horizon, setHorizon] = useState('30')
@@ -37,9 +53,31 @@ export function SupplierInvoicesPage({
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
   const exportLock = useRef(false)
+  const exportAttempt = useRef({ period: '', id: '' })
   const list = useQuery({
-    queryKey: ['supplier-invoices', tenantId, 'list', page, search, month],
-    queryFn: () => listSupplierInvoices(tenantId, page, search.trim(), month),
+    queryKey: [
+      'supplier-invoices',
+      tenantId,
+      'list',
+      page,
+      search,
+      month,
+      supplierId,
+      status,
+      projectFilter,
+      exportState,
+    ],
+    queryFn: () =>
+      listSupplierInvoices(
+        tenantId,
+        page,
+        search.trim(),
+        month,
+        supplierId,
+        status,
+        projectFilter,
+        exportState,
+      ),
     enabled: !newInvoice && !editing && !viewing,
   })
   const today = todayInMadrid()
@@ -48,6 +86,25 @@ export function SupplierInvoicesPage({
     queryFn: () => supplierDueSummary(tenantId, today, Number(horizon)),
     enabled: !newInvoice && !editing && !viewing,
   })
+  const indicators = useQuery({
+    queryKey: ['supplier-invoices', tenantId, 'indicators', month || today.slice(0, 7)],
+    queryFn: () => supplierFiscalIndicators(tenantId, month || today.slice(0, 7)),
+    enabled: !newInvoice && !editing && !viewing && !archive && !directory,
+  })
+  if (archive)
+    return <SupplierExportHistory tenantId={tenantId} onClose={() => setArchive(false)} />
+  if (directory)
+    return (
+      <SupplierFiscalDirectory
+        tenantId={tenantId}
+        onClose={() => setDirectory(false)}
+        onInvoices={(id) => {
+          setSupplierId(id)
+          setPage(0)
+          setDirectory(false)
+        }}
+      />
+    )
   const form = newInvoice ? 'new' : editing
   if (form)
     return (
@@ -89,6 +146,75 @@ export function SupplierInvoicesPage({
           ))}
         </dl>
       ) : null}
+      {indicators.data ? (
+        <div className="flex flex-wrap gap-3 text-sm">
+          <p>IVA deducible registrado · {formatEuros(indicators.data.deductible)}</p>
+          <p>Documentos por revisar · {indicators.data.review}</p>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onPress={() => setDirectory(true)}>
+          Fichas de proveedores
+        </Button>
+        <Button variant="outline" onPress={() => setArchive(true)}>
+          Historial de exportaciones
+        </Button>
+        {supplierId ? (
+          <Button
+            variant="outline"
+            onPress={() => {
+              setSupplierId('')
+              setPage(0)
+            }}
+          >
+            Quitar filtro de proveedor
+          </Button>
+        ) : null}
+      </div>
+      <SelectField
+        label="Estado de la factura"
+        value={status}
+        onChange={(value) => {
+          setStatus(value)
+          setPage(0)
+        }}
+        options={[
+          { value: 'all', label: 'Todas' },
+          { value: 'draft', label: 'Borradores' },
+          { value: 'pending', label: 'Pendientes' },
+          { value: 'overdue', label: 'Vencidas' },
+          { value: 'paid', label: 'Pagadas' },
+          { value: 'credit', label: 'Abonos' },
+        ]}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField
+          label="Proyecto de la factura"
+          value={projectFilter}
+          options={[
+            { value: '', label: 'Todos' },
+            ...estimates.map((project) => ({ value: project.id, label: project.title })),
+          ]}
+          onChange={(value) => {
+            setProjectFilter(value)
+            setPage(0)
+          }}
+        />
+        <SelectField
+          label="Estado de exportación"
+          value={exportState}
+          options={[
+            { value: 'all', label: 'Todos' },
+            { value: 'new', label: 'Sin exportar' },
+            { value: 'changed', label: 'Cambios pendientes' },
+            { value: 'exported', label: 'Exportadas' },
+          ]}
+          onChange={(value) => {
+            setExportState(value)
+            setPage(0)
+          }}
+        />
+      </div>
       <SelectField
         label="Horizonte de vencimientos"
         value={horizon}
@@ -97,6 +223,16 @@ export function SupplierInvoicesPage({
           value: String(days),
           label: days + ' días',
         }))}
+      />
+      <SupplierDueAlerts
+        tenantId={tenantId}
+        onInvoice={(id) =>
+          void getSupplierInvoice(tenantId, id)
+            .then(setViewing)
+            .catch((cause: unknown) =>
+              setError(cause instanceof Error ? cause.message : 'No se pudo abrir la factura.'),
+            )
+        }
       />
       {summary.isError ? (
         <Button variant="outline" onPress={() => void summary.refetch()}>
@@ -132,6 +268,15 @@ export function SupplierInvoicesPage({
                 }}
               />
             </label>
+            <label className="text-sm" htmlFor={endMonthId}>
+              <span className="mb-1 block">Último mes para exportar (opcional)</span>
+              <Input
+                id={endMonthId}
+                type="month"
+                value={endMonth}
+                onChange={(event) => setEndMonth(event.target.value)}
+              />
+            </label>
             <Button
               variant="outline"
               isDisabled={!month || exporting}
@@ -140,7 +285,19 @@ export function SupplierInvoicesPage({
                 exportLock.current = true
                 setExporting(true)
                 setError('')
-                void exportSupplierInvoices(tenantId, month)
+                const period = month + ':' + endMonth
+                if (exportAttempt.current.period !== period)
+                  exportAttempt.current = { period, id: crypto.randomUUID() }
+                void exportSupplierInvoices(
+                  tenantId,
+                  month,
+                  exportAttempt.current.id,
+                  endMonth || month,
+                )
+                  .then(() => {
+                    exportAttempt.current = { period: '', id: '' }
+                    void client.invalidateQueries({ queryKey: ['supplier-invoices', tenantId] })
+                  })
                   .catch((cause: unknown) =>
                     setError(
                       cause instanceof Error
@@ -154,7 +311,7 @@ export function SupplierInvoicesPage({
                   })
               }}
             >
-              {exporting ? 'Preparando ZIP…' : 'Exportar mes'}
+              {exporting ? 'Preparando ZIP…' : 'Exportar periodo'}
             </Button>
             <Button onPress={() => setEditing('new')}>Nueva factura</Button>
           </div>
@@ -203,7 +360,11 @@ export function SupplierInvoicesPage({
                     <div className="text-muted-foreground tabular-nums">
                       <p>
                         {formatEuros(invoice.total_cents ?? 0)} ·{' '}
-                        {pending > 0 ? formatEuros(pending) + ' pendientes' : 'Pagada'}
+                        {(invoice.total_cents ?? 0) < 0
+                          ? 'Saldo acreedor ' + formatEuros(invoice.credit_cents ?? 0)
+                          : pending > 0
+                            ? formatEuros(pending) + ' pendientes'
+                            : 'Liquidada'}
                       </p>
                       {invoice.next_due_date ? (
                         <p>

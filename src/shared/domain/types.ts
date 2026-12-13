@@ -7,6 +7,7 @@ import type { EstimateDesign } from './estimate-design'
 import type { EstimateFormat, EstimateSection } from './estimate-document'
 import type { InvoiceDesign } from './invoice-design'
 import type { MonthlyChartFormat } from './monthly-chart-format'
+import type { SupplierLedgerFiscal } from './supplier-tax'
 
 /** Money is always stored as integer cents to avoid floating point drift. */
 export type Cents = number
@@ -178,6 +179,7 @@ export type LedgerEntry = {
   counterpartyTaxId?: string
   documentNumber?: string
   vatBreakdown?: LedgerVatLine[]
+  supplierFiscal?: SupplierLedgerFiscal
   estimateId: string | null
   milestoneId: string | null
 }

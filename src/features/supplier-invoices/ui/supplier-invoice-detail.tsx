@@ -4,10 +4,14 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
 import { centsToInput, formatEuros } from '@/shared/domain/money'
+import { receiptUpload } from '@/shared/domain/upload-file'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { SelectField, TextField } from '@/shared/ui/form'
+import { UploadFileField } from '@/shared/ui/upload-file-field'
 
 import {
+  addSupplierDocument,
+  uploadSupplierOriginal,
   downloadSupplierOriginal,
   invalidateSupplierInvoices,
   recordSupplierPayment,
@@ -19,6 +23,8 @@ import {
 } from '../application/supplier-invoice-actions'
 import { downloadInvoiceFile } from '../application/supplier-invoice-export'
 import { getCents } from '../domain/supplier-invoice'
+import { SupplierInvoiceDocuments } from './supplier-invoice-documents'
+import { SupplierTreasury } from './supplier-treasury'
 
 const methods = [
   { value: 'transfer', label: 'Transferencia' },
@@ -47,6 +53,7 @@ export function SupplierInvoiceDetail({
     queryKey: [...key, 'payments', invoice.id, historyPage],
     queryFn: () => supplierPaymentHistory(tenantId, invoice.id, historyPage),
   })
+  const [proof, setProof] = useState<{ id: string; file: File | null } | null>(null)
   const [paying, setPaying] = useState(false)
   const supplierId = invoice.supplier_id ?? ''
   const paymentOptions = useQuery({
@@ -332,6 +339,63 @@ export function SupplierInvoiceDetail({
                     </Button>
                   ) : null}
                 </div>
+                {proof?.id !== payment.id ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    isDisabled={pending}
+                    onPress={() => setProof({ id: payment.id, file: null })}
+                  >
+                    Añadir justificante de pago
+                  </Button>
+                ) : null}
+                {proof?.id === payment.id ? (
+                  <div className="space-y-2">
+                    <UploadFileField
+                      label="Justificante de pago"
+                      rules={{ ...receiptUpload, maxMiB: 6 }}
+                      file={proof.file}
+                      disabled={pending}
+                      onChange={(file) => setProof({ id: payment.id, file })}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      isDisabled={!proof.file || pending}
+                      onPress={() =>
+                        void perform(async () => {
+                          if (!proof.file) return
+                          const uploaded = await uploadSupplierOriginal(
+                            tenantId,
+                            invoice.id,
+                            proof.file,
+                          )
+                          await addSupplierDocument(
+                            tenantId,
+                            invoice.id,
+                            uploaded,
+                            'payment',
+                            payment.id,
+                          )
+                          setProof(null)
+                          invalidateSupplierInvoices(client, tenantId)
+                        })
+                      }
+                    >
+                      Guardar justificante
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      isDisabled={pending}
+                      onPress={() => setProof(null)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                ) : null}
                 {payment.supplier_payment_reversals ? (
                   <p>Revertido · {payment.supplier_payment_reversals.reason}</p>
                 ) : null}
@@ -399,6 +463,35 @@ export function SupplierInvoiceDetail({
             </div>
           ) : null}
         </section>
+        {invoice.fiscal ? (
+          <section className="space-y-2 border-t pt-4">
+            <h3 className="font-medium">Registro fiscal y económico</h3>
+            <p className="text-sm">
+              Base {formatEuros(invoice.fiscal.baseCents)} · IVA soportado{' '}
+              {formatEuros(invoice.fiscal.supportedCents)}
+              {' · Deducible ' + formatEuros(invoice.fiscal.deductibleCents)}
+              {' · Coste económico ' + formatEuros(invoice.fiscal.economicCents)}
+            </p>
+            <p className="text-sm">
+              Retención {formatEuros(invoice.fiscal.withholdingCents)} · Recargo{' '}
+              {formatEuros(invoice.fiscal.surchargeCents)}
+              {' · Cuota autorrepercutida ' + formatEuros(invoice.fiscal.selfAssessedCents)}
+            </p>
+            {invoice.fiscal.taxState === 'review' ? (
+              <p className="text-sm">Las cuotas quedan pendientes de revisión fiscal.</p>
+            ) : null}
+            {invoice.document_type === 'difference' || invoice.document_type === 'replacement' ? (
+              <p className="text-sm">
+                Total del documento {formatEuros(invoice.fiscal.document.payableCents)} · ajuste{' '}
+                {formatEuros(invoice.fiscal.payableCents)}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+        <SupplierInvoiceDocuments tenantId={tenantId} invoice={invoice} />
+        {supplierId ? (
+          <SupplierTreasury tenantId={tenantId} supplierId={supplierId} invoiceId={invoice.id} />
+        ) : null}
         {error ? (
           <p role="alert" className="text-destructive text-sm">
             {error}

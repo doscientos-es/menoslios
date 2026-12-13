@@ -10,6 +10,8 @@ import { FormDialog } from '@/shared/ui/form-dialog'
 
 import {
   allocateExpense,
+  allocateSupplierLines,
+  loadSupplierAllocationLines,
   loadAllocationTargets,
   loadExpenseAllocations,
   loadMatchingCosts,
@@ -23,6 +25,8 @@ export function ExpenseAllocationDialog({
   entry: LedgerEntry | null
   onClose: () => void
 }) {
+  const [basis, setBasis] = useState('amount')
+  const [lineIds, setLineIds] = useState<number[]>([])
   const [targetKey, setTargetKey] = useState('')
   const [amount, setAmount] = useState('')
   const [costEntryId, setCostEntryId] = useState('')
@@ -34,6 +38,11 @@ export function ExpenseAllocationDialog({
     queryKey: ['expense-allocations', tenantId, expenseId],
     queryFn: () => loadExpenseAllocations(tenantId, expenseId),
     enabled: !!entry,
+  })
+  const supplierLines = useQuery({
+    queryKey: ['expense-allocations', tenantId, expenseId, 'supplier-lines'],
+    queryFn: () => loadSupplierAllocationLines(tenantId, expenseId),
+    enabled: !!entry?.supplierFiscal,
   })
   const targetQuery = useQuery({
     queryKey: ['allocation-targets', tenantId],
@@ -50,21 +59,47 @@ export function ExpenseAllocationDialog({
     enabled: !!target,
   })
   const allocated = allocationQuery.data?.reduce((sum, item) => sum + item.gross_cents, 0) ?? 0
-  const remaining = (entry?.amountCents ?? 0) - allocated
-  const grossCents = parseEuros(amount)
+  const sourceCents = entry?.supplierFiscal?.economicCents ?? entry?.amountCents ?? 0
+  const remaining = Math.abs(sourceCents) - Math.abs(allocated)
+  const eligible =
+    supplierLines.data?.lines.filter(
+      (line) => !line.allocated && Math.sign(line.cost_cents) === Math.sign(sourceCents),
+    ) ?? []
+  const percentage = Number(amount.replace(',', '.'))
+  const grossCents =
+    basis === 'percent'
+      ? percentage > 0 && percentage <= 100
+        ? Math.round((Math.abs(sourceCents) * percentage) / 100)
+        : 0
+      : basis === 'lines'
+        ? eligible
+            .filter((line) => lineIds.includes(line.position))
+            .reduce((sum, line) => sum + Math.abs(line.cost_cents), 0)
+        : parseEuros(amount)
 
   async function submit() {
     if (!entry || !target || busy || grossCents <= 0 || grossCents > remaining) return
     setBusy(true)
     try {
-      await allocateExpense({
-        tenantId,
-        ledgerEntryId: expenseId,
-        target,
-        grossCents,
-        costEntryId: costEntryId || null,
-        operationId: newId(),
-      })
+      if (basis === 'lines') {
+        if (!supplierLines.data) return
+        await allocateSupplierLines(
+          tenantId,
+          supplierLines.data.invoiceId,
+          lineIds,
+          target,
+          costEntryId || null,
+          newId(),
+        )
+      } else
+        await allocateExpense({
+          tenantId,
+          ledgerEntryId: expenseId,
+          target,
+          grossCents,
+          costEntryId: costEntryId || null,
+          operationId: newId(),
+        })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['expense-allocations', tenantId, expenseId] }),
         queryClient.invalidateQueries({ queryKey: ['work-profitability', tenantId] }),
@@ -72,6 +107,7 @@ export function ExpenseAllocationDialog({
         queryClient.invalidateQueries({ queryKey: ['contract-profitability', tenantId] }),
       ])
       setAmount('')
+      setLineIds([])
       setCostEntryId('')
       toast.success('Gasto imputado')
     } catch (error) {
@@ -110,6 +146,8 @@ export function ExpenseAllocationDialog({
       onOpenChange={(open) => {
         if (!open) {
           setTargetKey('')
+          setBasis('amount')
+          setLineIds([])
           setAmount('')
           setCostEntryId('')
           onClose()
@@ -144,13 +182,55 @@ export function ExpenseAllocationDialog({
           setCostEntryId('')
         }}
       />
-      <TextField
-        label="Importe con IVA (€)"
-        value={amount}
-        onChange={setAmount}
-        placeholder={entry ? formatEuros(remaining) : '0,00'}
-        helper="Puedes imputar parte del gasto y repartir el resto después."
+      <SelectField
+        label="Forma de reparto"
+        value={basis}
+        options={[
+          { value: 'amount', label: 'Por importe' },
+          { value: 'percent', label: 'Por porcentaje' },
+          ...(eligible.length ? [{ value: 'lines', label: 'Por líneas' }] : []),
+        ]}
+        onChange={(value) => {
+          setBasis(value)
+          setAmount('')
+          setLineIds([])
+        }}
       />
+      {basis === 'lines' ? (
+        <fieldset className="space-y-2 sm:col-span-2">
+          <legend className="text-sm">Líneas pendientes de imputar</legend>
+          {eligible.map((line) => (
+            <label key={line.position} className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={lineIds.includes(line.position)}
+                onChange={(event) =>
+                  setLineIds(
+                    event.target.checked
+                      ? [...lineIds, line.position]
+                      : lineIds.filter((id) => id !== line.position),
+                  )
+                }
+              />
+              {line.description} · {formatEuros(line.cost_cents)}
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <TextField
+          label={
+            basis === 'percent'
+              ? 'Porcentaje del gasto (%)'
+              : entry?.supplierFiscal
+                ? 'Coste económico (€)'
+                : 'Importe con IVA (€)'
+          }
+          value={amount}
+          onChange={setAmount}
+          placeholder={entry ? formatEuros(remaining) : '0,00'}
+          helper="Puedes imputar parte del gasto y repartir el resto después."
+        />
+      )}
       <SelectField
         label="Coste operativo ya registrado"
         value={costEntryId}
@@ -186,7 +266,8 @@ export function ExpenseAllocationDialog({
               return (
                 <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
                   <span>
-                    {destination?.title ?? 'Destino'} · {formatEuros(item.gross_cents)} con IVA
+                    {destination?.title ?? 'Destino'} · {formatEuros(item.gross_cents)}
+                    {entry?.supplierFiscal ? ' de coste' : ' con IVA'}
                     {item.work_cost_entry_id || item.contract_cost_entry_id
                       ? ' · coste ya registrado'
                       : ''}

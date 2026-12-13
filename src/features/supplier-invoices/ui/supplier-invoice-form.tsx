@@ -1,33 +1,59 @@
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
-import { createReceiptAnalysis, useAiAccess } from '@/features/ai'
+import { useAiAccess } from '@/features/ai'
 import { useSession } from '@/features/auth'
 import { listSuppliers } from '@/features/catalog'
-import { centsToInput, formatEuros } from '@/shared/domain/money'
+import { formatEuros } from '@/shared/domain/money'
 import { receiptUpload } from '@/shared/domain/upload-file'
+import { moveDays } from '@/shared/lib/date-range'
 import { useTenantData } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { UploadFileField } from '@/shared/ui/upload-file-field'
 
 import {
   invalidateSupplierInvoices,
+  type SupplierInvoice,
+  enqueueSupplierInvoiceOcr,
+  listRectificationOriginals,
+  listSupplierProfiles,
+  loadSupplierOcr,
   registerSupplierInvoice,
   saveSupplierDraft,
+  supplierPreviewUrl,
   uploadSupplierOriginal,
-  type SupplierInvoice,
 } from '../application/supplier-invoice-actions'
 import {
-  type InvoiceDraft,
   draftSchema,
   emptyDraft,
   registrationFromDraft,
+  type InvoiceDraft,
 } from '../domain/supplier-invoice'
+import { SupplierFiscalFields, SupplierInvoiceLines } from './supplier-fiscal-fields'
+import { SupplierOcrReview } from './supplier-ocr-review'
 
-const blankTax = { rate: '', base: '', vat: '' }
 const originals = { ...receiptUpload, maxMiB: 6 }
+const types = [
+  { value: 'ordinary', label: 'Ordinaria' },
+  { value: 'simplified', label: 'Simplificada' },
+  { value: 'difference', label: 'Rectificativa por diferencias' },
+  { value: 'replacement', label: 'Rectificativa por sustitución' },
+] as const
+const documentFields = [
+  ['taxCountry', 'País fiscal (ISO)', 'ES', 2],
+  ['taxId', 'NIF del proveedor', 'Identificación fiscal', 40],
+  ['number', 'Número de factura', 'Serie y número', 100],
+  ['concept', 'Concepto', 'Descripción de la compra', 200],
+  ['category', 'Categoría', 'Categoría del gasto', 120],
+] as const
+const dateFields = [
+  ['issueDate', 'Fecha de emisión'],
+  ['accountingDate', 'Fecha contable'],
+  ['operationDate', 'Fecha de operación'],
+  ['receivedDate', 'Fecha de recepción'],
+] as const
 
 export function SupplierInvoiceForm({
   tenantId,
@@ -40,34 +66,57 @@ export function SupplierInvoiceForm({
   projectId: string
   onClose: () => void
 }) {
-  const { estimates, ledger } = useTenantData()
+  const { estimates, ledger, catalog, tenant } = useTenantData()
   const session = useSession()
   const ai = useAiAccess(tenantId, session?.userId)
-  const analyzer = useMemo(() => createReceiptAnalysis(tenantId), [tenantId])
-  useEffect(() => () => analyzer.cancel(), [analyzer])
   const client = useQueryClient()
-  const suppliers = useQuery({
-    queryKey: ['suppliers', tenantId],
-    queryFn: () => listSuppliers(tenantId),
-  })
   const [id] = useState(() => invoice?.id ?? crypto.randomUUID())
   const version = useRef(invoice?.version ?? 0)
+  const [stored, setStored] = useState(Boolean(invoice))
   const [draft, setDraft] = useState<InvoiceDraft>(() =>
     draftSchema.catch(emptyDraft(projectId)).parse(invoice?.draft),
   )
   const [file, setFile] = useState<File | null>(null)
-  const [ocrMessage, setOcrMessage] = useState('')
+  const [preview, setPreview] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [originalQuery, setOriginalQuery] = useState('')
   const [discardPrompt, setDiscardPrompt] = useState(false)
-  const busy = useRef(false)
-  function edit<Key extends keyof InvoiceDraft>(key: Key, value: InvoiceDraft[Key]) {
-    setDraft((current) => ({ ...current, confirmed: false, [key]: value }))
-  }
+  const locked = useRef(false)
+  const suppliers = useQuery({
+    queryKey: ['suppliers', tenantId],
+    queryFn: () => listSuppliers(tenantId),
+  })
+  const profiles = useQuery({
+    queryKey: ['supplier-invoices', tenantId, 'profiles'],
+    queryFn: () => listSupplierProfiles(tenantId),
+  })
+  const rectifying = draft.documentType === 'difference' || draft.documentType === 'replacement'
+  const originalOptions = useQuery({
+    queryKey: ['supplier-invoices', tenantId, 'originals', draft.supplierId, originalQuery],
+    queryFn: () => listRectificationOriginals(tenantId, draft.supplierId, originalQuery),
+    enabled: rectifying && !!draft.supplierId,
+  })
+  const ocr = useQuery({
+    queryKey: ['supplier-invoices', tenantId, 'ocr', id],
+    queryFn: () => loadSupplierOcr(tenantId, id),
+    enabled: !!draft.original,
+    refetchInterval: (query) =>
+      query.state.data?.some((job) => job.status === 'queued' || job.status === 'processing')
+        ? 3000
+        : false,
+  })
+  const job = ocr.data?.find(
+    (item) => item.supplier_invoice_documents?.storage_path === draft.original?.path,
+  )
+  const profile = profiles.data?.find((row) => row.supplier_id === draft.supplierId)
 
+  function patch(change: Partial<InvoiceDraft>) {
+    setDraft((current) => ({ ...current, confirmed: false, ...change }))
+  }
   async function perform(action: () => Promise<void>) {
-    if (busy.current) return
-    busy.current = true
+    if (locked.current) return
+    locked.current = true
     setPending(true)
     setError('')
     try {
@@ -75,91 +124,25 @@ export function SupplierInvoiceForm({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Inténtalo de nuevo.')
     } finally {
-      busy.current = false
+      locked.current = false
       setPending(false)
     }
   }
-
-  function runOcr() {
-    if (!file || !ai.data) return
-    void perform(async () => {
-      const result = await analyzer.analyze(file)
-      void client.invalidateQueries({ queryKey: ['ai-credits', tenantId] })
-      if (result.status === 'obsolete') return
-      if (result.status === 'error') throw new Error(result.message)
-      const suggested = result.suggestion
-      const matches = suggested.issuerName
-        ? (suppliers.data ?? []).filter(
-            (supplier) =>
-              supplier.name.toLocaleLowerCase('es') ===
-              suggested.issuerName?.toLocaleLowerCase('es'),
-          )
-        : []
-      setDraft((current) => ({
-        ...current,
-        confirmed: false,
-        supplierId: current.supplierId || (matches.length === 1 ? (matches[0]?.id ?? '') : ''),
-        taxId: suggested.issuerTaxId ?? current.taxId,
-        number: suggested.documentNumber ?? current.number,
-        concept: suggested.concept ?? current.concept,
-        issueDate: suggested.date ?? current.issueDate,
-        accountingDate:
-          suggested.date && suggested.date > current.accountingDate
-            ? suggested.date
-            : current.accountingDate,
-        total: suggested.grossCents === null ? current.total : centsToInput(suggested.grossCents),
-        taxes:
-          suggested.vatLines?.map((tax) => ({
-            rate: String(tax.rate),
-            base: centsToInput(tax.baseCents),
-            vat: centsToInput(tax.vatCents),
-          })) ?? current.taxes,
-      }))
-      setOcrMessage(
-        'Revisa los datos sugeridos con el original, incluido el destinatario. ' +
-          (suggested.recipientName ?? '') +
-          (suggested.recipientTaxId ? ' · ' + suggested.recipientTaxId : ''),
-      )
-    })
+  async function persistOriginal() {
+    if (version.current === 0) {
+      version.current = await saveSupplierDraft(tenantId, id, 0, draft)
+      setStored(true)
+      invalidateSupplierInvoices(client, tenantId)
+    }
+    if (!file) return draft
+    const original = await uploadSupplierOriginal(tenantId, id, file)
+    const next = { ...draft, original }
+    version.current = await saveSupplierDraft(tenantId, id, version.current, next)
+    setDraft(next)
+    setFile(null)
+    return next
   }
 
-  function persist(mode: 'save' | 'register' | 'discard') {
-    void perform(async () => {
-      let next = draft
-      if (mode === 'register') registrationFromDraft(next)
-      if (version.current === 0) {
-        version.current = await saveSupplierDraft(tenantId, id, 0, next)
-        invalidateSupplierInvoices(client, tenantId)
-      }
-      if (file && mode !== 'discard') {
-        const original = await uploadSupplierOriginal(tenantId, id, file)
-        next = { ...next, original }
-        // Persist the reference before registration so a failed registration can be resumed.
-        version.current = await saveSupplierDraft(tenantId, id, version.current, next)
-        setDraft(next)
-        setFile(null)
-      } else if (mode === 'save' || mode === 'discard') {
-        version.current = await saveSupplierDraft(
-          tenantId,
-          id,
-          version.current,
-          next,
-          mode === 'discard',
-        )
-      }
-      if (mode === 'register') {
-        await registerSupplierInvoice(tenantId, id, version.current, registrationFromDraft(next))
-      }
-      invalidateSupplierInvoices(client, tenantId, mode === 'register')
-      onClose()
-    })
-  }
-
-  const selectableEntries = ledger.filter(
-    (entry) =>
-      entry.kind === 'expense' &&
-      (entry.date === draft.accountingDate || entry.id === draft.existingEntryId),
-  )
   return (
     <Card>
       <CardHeader>
@@ -171,95 +154,189 @@ export function SupplierInvoiceForm({
             <SelectField
               label="Proveedor"
               value={draft.supplierId}
+              isDisabled={pending}
               placeholder={
                 suppliers.isPending ? 'Cargando proveedores…' : 'Selecciona un proveedor'
               }
-              onChange={(value) => edit('supplierId', value)}
-              options={(suppliers.data ?? []).map((supplier) => ({
-                value: supplier.id,
-                label: supplier.name,
-              }))}
-            />
-            <TextField
-              label="NIF del proveedor"
-              value={draft.taxId}
-              maxLength={40}
-              placeholder="B12345678"
-              onChange={(value) => edit('taxId', value)}
-            />
-            <TextField
-              label="Número de factura"
-              value={draft.number}
-              maxLength={100}
-              placeholder="Serie y número"
-              onChange={(value) => edit('number', value)}
-            />
-            <TextField
-              label="Concepto"
-              value={draft.concept}
-              maxLength={200}
-              placeholder="Descripción del gasto"
-              onChange={(value) => edit('concept', value)}
-            />
-            <TextField
-              label="Fecha de emisión"
-              type="date"
-              value={draft.issueDate}
-              placeholder="dd/mm/aaaa"
-              onChange={(value) => edit('issueDate', value)}
-            />
-            <TextField
-              label="Fecha contable"
-              type="date"
-              value={draft.accountingDate}
-              placeholder="dd/mm/aaaa"
-              onChange={(value) => edit('accountingDate', value)}
+              options={(suppliers.data ?? [])
+                .filter(
+                  (supplier) =>
+                    supplier.id === draft.supplierId ||
+                    !profiles.data?.some(
+                      (row) => row.supplier_id === supplier.id && row.archived_at,
+                    ),
+                )
+                .map((supplier) => ({ value: supplier.id, label: supplier.name }))}
+              onChange={(supplierId) => {
+                const selected = profiles.data?.find(
+                  (candidate) => candidate.supplier_id === supplierId,
+                )
+                patch({
+                  supplierId,
+                  originalIds: [],
+                  taxId: selected?.tax_id ?? '',
+                  taxCountry: selected?.tax_country ?? 'ES',
+                  category: selected?.expense_category ?? draft.category,
+                  terms:
+                    selected && draft.terms.length === 1 && !draft.terms[0]?.amount
+                      ? [{ date: moveDays(draft.issueDate, selected.payment_days), amount: '' }]
+                      : draft.terms,
+                })
+              }}
             />
             <SelectField
-              label="Proyecto"
+              label="Tipo de documento"
+              value={draft.documentType}
+              isDisabled={pending}
+              options={[...types]}
+              onChange={(value) => {
+                const type = types.find((candidate) => candidate.value === value)
+                if (type) patch({ documentType: type.value, originalIds: [], existingEntryId: '' })
+              }}
+            />
+            {documentFields.map(([key, label, placeholder, maxLength]) => (
+              <TextField
+                key={key}
+                label={label}
+                value={draft[key]}
+                placeholder={placeholder}
+                maxLength={maxLength}
+                onChange={(value) => patch({ [key]: value })}
+              />
+            ))}
+            {dateFields.map(([key, label]) => (
+              <TextField
+                key={key}
+                label={label}
+                value={draft[key]}
+                type="date"
+                placeholder="dd/mm/aaaa"
+                onChange={(value) => patch({ [key]: value })}
+              />
+            ))}
+            <TextField
+              label="Periodo fiscal"
+              type="month"
+              value={draft.taxPeriod || draft.accountingDate.slice(0, 7)}
+              placeholder="aaaa-mm"
+              onChange={(taxPeriod) => patch({ taxPeriod })}
+            />
+            <SelectField
+              label="Proyecto del gasto directo"
               value={draft.projectId || 'none'}
+              isDisabled={pending}
               placeholder="Gasto general"
-              onChange={(value) => edit('projectId', value === 'none' ? '' : value)}
               options={[
                 { value: 'none', label: 'Gasto general' },
                 ...estimates.map((project) => ({ value: project.id, label: project.title })),
               ]}
+              onChange={(value) => patch({ projectId: value === 'none' ? '' : value })}
             />
-            <SelectField
-              label="Apunte histórico de la fecha contable"
-              value={draft.existingEntryId || 'none'}
-              placeholder="Crear un apunte"
-              onChange={(value) => {
-                const entry = selectableEntries.find((item) => item.id === value)
-                setDraft((current) => ({
-                  ...current,
-                  confirmed: false,
-                  existingEntryId: entry?.id ?? '',
-                  projectId: entry ? (entry.estimateId ?? '') : current.projectId,
-                }))
-              }}
-              options={[
-                { value: 'none', label: 'Crear un apunte' },
-                ...selectableEntries.map((entry) => ({
-                  value: entry.id,
-                  label: entry.concept + ' · ' + formatEuros(entry.amountCents),
-                })),
-              ]}
-            />
+            {!rectifying ? (
+              <SelectField
+                label="Apunte histórico de la fecha contable"
+                value={draft.existingEntryId || 'none'}
+                isDisabled={pending}
+                options={[
+                  { value: 'none', label: 'Crear un apunte' },
+                  ...ledger
+                    .filter(
+                      (entry) =>
+                        entry.kind === 'expense' &&
+                        !entry.supplierFiscal &&
+                        (entry.date === draft.accountingDate || entry.id === draft.existingEntryId),
+                    )
+                    .map((entry) => ({
+                      value: entry.id,
+                      label: entry.concept + ' · ' + formatEuros(entry.amountCents),
+                    })),
+                ]}
+                onChange={(value) => {
+                  const entry = ledger.find((candidate) => candidate.id === value)
+                  patch({
+                    existingEntryId: entry?.id ?? '',
+                    reviewedHistoricExport: false,
+                    projectId: entry ? (entry.estimateId ?? '') : draft.projectId,
+                  })
+                }}
+              />
+            ) : null}
           </div>
-          {suppliers.isError ? (
-            <p role="alert">
-              No se pudieron cargar los proveedores.{' '}
-              <Button type="button" variant="outline" onPress={() => void suppliers.refetch()}>
-                Reintentar
-              </Button>
-            </p>
+          {draft.existingEntryId ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.reviewedHistoricExport}
+                onChange={(event) => patch({ reviewedHistoricExport: event.target.checked })}
+              />
+              He revisado la conciliación si el gasto ya se envió en un lote anterior.
+            </label>
+          ) : null}
+          {suppliers.isError || profiles.isError ? (
+            <p role="alert">No se pudieron cargar las fichas de proveedor.</p>
           ) : null}
           <Link to="/proveedores" target="_blank" rel="noopener" className="text-sm underline">
-            Gestionar proveedores
+            Gestionar contactos de proveedores
           </Link>
-
-          <section aria-label="Documento original" className="space-y-2 border-t pt-4">
+          {profile?.archived_at ? (
+            <p role="alert" className="text-sm">
+              El proveedor está archivado.
+            </p>
+          ) : null}
+          {rectifying ? (
+            <section className="space-y-3 rounded-lg border p-3">
+              <TextField
+                label="Motivo de rectificación"
+                value={draft.reason}
+                maxLength={500}
+                placeholder="Motivo indicado en la rectificativa"
+                onChange={(reason) => patch({ reason })}
+              />
+              <TextField
+                label="Buscar número de original"
+                value={originalQuery}
+                placeholder="Número"
+                maxLength={100}
+                onChange={setOriginalQuery}
+              />
+              <SelectField
+                label="Añadir original"
+                value=""
+                isDisabled={pending || !draft.supplierId || draft.originalIds.length >= 30}
+                options={(originalOptions.data ?? [])
+                  .filter((item) => !draft.originalIds.includes(item.id))
+                  .map((item) => ({
+                    value: item.id,
+                    label: item.number + ' · ' + item.issue_date,
+                  }))}
+                onChange={(value) => patch({ originalIds: [...draft.originalIds, value] })}
+              />
+              {originalOptions.isError ? (
+                <p role="alert">No se pudieron consultar las facturas originales.</p>
+              ) : null}
+              {draft.originalIds.map((key) => (
+                <Button
+                  key={key}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  isDisabled={pending}
+                  onPress={() =>
+                    patch({ originalIds: draft.originalIds.filter((current) => current !== key) })
+                  }
+                >
+                  Quitar{' '}
+                  {originalOptions.data?.find((row) => row.id === key)?.number ?? key.slice(0, 8)}
+                </Button>
+              ))}
+              <p className="text-muted-foreground text-sm">
+                {draft.documentType === 'replacement'
+                  ? 'Introduce los importes correctos del documento. Los vencimientos corresponden al ajuste calculado respecto a los originales.'
+                  : 'Introduce los importes incrementales con signo. Los abonos quedan disponibles como crédito.'}
+              </p>
+            </section>
+          ) : null}
+          <section className="space-y-3 border-t pt-4" aria-label="Documento original">
             <UploadFileField
               label="Original de la factura"
               rules={originals}
@@ -267,108 +344,142 @@ export function SupplierInvoiceForm({
               disabled={pending}
               onChange={(selected) => {
                 setFile(selected)
-                setOcrMessage('')
-                edit('confirmed', false)
+                setPreview('')
+                patch({})
               }}
             />
-            {draft.original && !file ? (
-              <p className="text-muted-foreground text-sm">
-                Original guardado · {draft.original.name}
-              </p>
+            {draft.original ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm break-all">{draft.original.name}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  isDisabled={pending}
+                  onPress={() =>
+                    void perform(async () => {
+                      if (draft.original) setPreview(await supplierPreviewUrl(draft.original.path))
+                    })
+                  }
+                >
+                  Preparar vista del original
+                </Button>
+                {preview ? (
+                  <a
+                    href={preview}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm underline"
+                  >
+                    Abrir original
+                  </a>
+                ) : null}
+              </div>
             ) : null}
-            {file && ai.data ? (
+            {preview && draft.original?.path.endsWith('.pdf') ? (
+              <iframe
+                title="Documento original de la factura"
+                src={preview}
+                sandbox=""
+                loading="lazy"
+                className="h-80 w-full rounded-md border"
+              />
+            ) : null}
+            {preview && !draft.original?.path.endsWith('.pdf') ? (
+              <img
+                alt="Documento original de la factura"
+                src={preview}
+                className="max-h-80 max-w-full object-contain"
+              />
+            ) : null}
+            {(file || draft.original) && ai.data ? (
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
-                isDisabled={pending}
-                onPress={runOcr}
+                variant="outline"
+                isDisabled={
+                  pending || (!file && (job?.status === 'processing' || job?.status === 'queued'))
+                }
+                onPress={() =>
+                  void perform(async () => {
+                    const replace = !!file
+                    const next = await persistOriginal()
+                    if (!next.original) return
+                    await enqueueSupplierInvoiceOcr(
+                      tenantId,
+                      id,
+                      next.original,
+                      !replace && job?.status === 'failed',
+                    )
+                    await ocr.refetch()
+                  })
+                }
               >
-                Analizar con IA (consume una solicitud)
+                {job?.status === 'failed' && !file
+                  ? 'Reintentar lectura'
+                  : 'Solicitar lectura con IA'}
               </Button>
             ) : null}
-            {ocrMessage ? (
+            {job && !file ? (
               <output className="block text-sm" aria-live="polite">
-                {ocrMessage}
+                {job.status === 'queued'
+                  ? 'Documento en cola.'
+                  : job.status === 'processing'
+                    ? 'Leyendo documento…'
+                    : job.status === 'failed'
+                      ? 'Lectura fallida. Puedes continuar el alta manual.'
+                      : 'Lectura disponible.'}
               </output>
+            ) : null}
+            {job?.result && !file ? (
+              <SupplierOcrReview
+                result={job.result}
+                draft={draft}
+                recipientTaxId={tenant.taxId}
+                apply={setDraft}
+              />
             ) : null}
           </section>
 
-          <section aria-label="Desglose de IVA" className="space-y-3 border-t pt-4">
-            <h3 className="font-medium">Desglose de IVA</h3>
-            {draft.taxes.map((tax, index) => (
-              <div key={index} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-                <SelectField
-                  label="Tipo de IVA"
-                  options={[4, 10, 21].map((rate) => ({ value: String(rate), label: rate + ' %' }))}
-                  value={tax.rate}
-                  placeholder="Selecciona"
-                  onChange={(rate) =>
-                    edit(
-                      'taxes',
-                      draft.taxes.map((row, i) => (i === index ? { ...row, rate } : row)),
-                    )
-                  }
-                />
-                <TextField
-                  label="Base (€)"
-                  value={tax.base}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                  onChange={(base) =>
-                    edit(
-                      'taxes',
-                      draft.taxes.map((row, i) => (i === index ? { ...row, base } : row)),
-                    )
-                  }
-                />
-                <TextField
-                  label="Cuota (€)"
-                  value={tax.vat}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                  onChange={(vat) =>
-                    edit(
-                      'taxes',
-                      draft.taxes.map((row, i) => (i === index ? { ...row, vat } : row)),
-                    )
-                  }
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  isDisabled={draft.taxes.length === 1}
-                  onPress={() =>
-                    edit(
-                      'taxes',
-                      draft.taxes.filter((_, i) => i !== index),
-                    )
-                  }
-                >
-                  Quitar tipo {index + 1}
-                </Button>
-              </div>
-            ))}
-            {draft.taxes.length < 3 ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onPress={() => edit('taxes', [...draft.taxes, blankTax])}
-              >
-                Añadir tipo de IVA
-              </Button>
-            ) : null}
+          <SupplierFiscalFields
+            rows={draft.taxes}
+            disabled={pending}
+            onChange={(taxes) => patch({ taxes })}
+          />
+          <SupplierInvoiceLines
+            rows={draft.lines}
+            disabled={pending}
+            onChange={(lines) => patch({ lines })}
+            materials={catalog
+              .filter((item) => item.kind === 'material')
+              .map((item) => ({ id: item.id, name: item.name, unit: item.unit }))}
+          />
+          <div className="space-y-2 border-t pt-4">
             <TextField
-              label="Total de factura (€)"
+              label="Total del documento (€)"
               value={draft.total}
               placeholder="0,00"
               inputMode="decimal"
-              onChange={(value) => edit('total', value)}
+              onChange={(total) => patch({ total })}
             />
-          </section>
-
-          <section aria-label="Vencimientos" className="space-y-3 border-t pt-4">
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.cashBasis}
+                onChange={(event) => patch({ cashBasis: event.target.checked })}
+              />{' '}
+              Criterio de caja · requiere revisión fiscal
+            </label>
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.capitalGood}
+                onChange={(event) => patch({ capitalGood: event.target.checked })}
+              />{' '}
+              Bien de inversión · requiere revisión fiscal
+            </label>
+          </div>
+          <section className="space-y-3 border-t pt-4" aria-label="Vencimientos">
             <h3 className="font-medium">Vencimientos</h3>
             {draft.terms.map((term, index) => (
               <div key={index} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
@@ -378,36 +489,27 @@ export function SupplierInvoiceForm({
                   value={term.date}
                   placeholder="dd/mm/aaaa"
                   onChange={(date) =>
-                    edit(
-                      'terms',
-                      draft.terms.map((row, i) => (i === index ? { ...row, date } : row)),
-                    )
+                    patch({
+                      terms: draft.terms.map((row, i) => (i === index ? { ...row, date } : row)),
+                    })
                   }
                 />
                 <TextField
-                  label="Importe (€)"
+                  label="Importe exigible (€)"
                   value={term.amount}
-                  placeholder={
-                    draft.terms.length === 1 ? draft.total || 'Total de factura' : '0,00'
-                  }
+                  placeholder="0,00"
                   inputMode="decimal"
                   onChange={(amount) =>
-                    edit(
-                      'terms',
-                      draft.terms.map((row, i) => (i === index ? { ...row, amount } : row)),
-                    )
+                    patch({
+                      terms: draft.terms.map((row, i) => (i === index ? { ...row, amount } : row)),
+                    })
                   }
                 />
                 <Button
                   type="button"
                   variant="outline"
-                  isDisabled={draft.terms.length === 1}
-                  onPress={() =>
-                    edit(
-                      'terms',
-                      draft.terms.filter((_, i) => i !== index),
-                    )
-                  }
+                  isDisabled={pending}
+                  onPress={() => patch({ terms: draft.terms.filter((_, i) => i !== index) })}
                 >
                   Quitar plazo {index + 1}
                 </Button>
@@ -418,40 +520,52 @@ export function SupplierInvoiceForm({
                 type="button"
                 variant="outline"
                 size="sm"
+                isDisabled={pending}
                 onPress={() =>
-                  edit('terms', [...draft.terms, { date: draft.issueDate, amount: '' }])
+                  patch({
+                    terms: [
+                      ...draft.terms,
+                      { date: moveDays(draft.issueDate, profile?.payment_days ?? 0), amount: '' },
+                    ],
+                  })
                 }
               >
                 Añadir plazo
               </Button>
             ) : null}
           </section>
-
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
-              className="accent-primary mt-1"
               checked={draft.confirmed}
-              onChange={(event) => edit('confirmed', event.target.checked)}
-            />
-            He revisado la factura. Es una factura ordinaria en EUR con IVA español totalmente
-            deducible, sin retenciones, recargos ni rectificaciones.
+              onChange={(event) => patch({ confirmed: event.target.checked })}
+            />{' '}
+            He comprobado el destinatario, los importes y el tratamiento fiscal contra el original.
           </label>
           {error ? (
-            <p role="alert" className="text-destructive text-sm">
+            <p className="text-destructive text-sm" role="alert">
               {error}
             </p>
           ) : null}
-          {pending ? (
-            <output aria-live="polite" className="block text-sm">
-              Procesando…
-            </output>
-          ) : null}
+          {pending ? <output className="block text-sm">Procesando…</output> : null}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               isDisabled={pending || !draft.confirmed}
-              onPress={() => persist('register')}
+              onPress={() =>
+                void perform(async () => {
+                  registrationFromDraft(draft)
+                  const next = await persistOriginal()
+                  await registerSupplierInvoice(
+                    tenantId,
+                    id,
+                    version.current,
+                    registrationFromDraft(next),
+                  )
+                  invalidateSupplierInvoices(client, tenantId, true)
+                  onClose()
+                })
+              }
             >
               Registrar factura
             </Button>
@@ -459,44 +573,48 @@ export function SupplierInvoiceForm({
               type="button"
               variant="outline"
               isDisabled={pending}
-              onPress={() => persist('save')}
+              onPress={() =>
+                void perform(async () => {
+                  const hasDraft = version.current > 0
+                  const next = await persistOriginal()
+                  if (hasDraft && !file)
+                    version.current = await saveSupplierDraft(tenantId, id, version.current, next)
+                  invalidateSupplierInvoices(client, tenantId)
+                  onClose()
+                })
+              }
             >
               Guardar borrador
             </Button>
             <Button type="button" variant="ghost" isDisabled={pending} onPress={onClose}>
               Cerrar
             </Button>
-            {invoice && !discardPrompt ? (
+            {stored ? (
               <Button
                 type="button"
                 variant="ghost"
                 isDisabled={pending}
-                onPress={() => setDiscardPrompt(true)}
+                onPress={() => setDiscardPrompt(!discardPrompt)}
               >
                 Descartar borrador
               </Button>
             ) : null}
           </div>
           {discardPrompt ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm">El borrador dejará de aparecer en facturas recibidas.</p>
-              <Button
-                type="button"
-                variant="destructive"
-                isDisabled={pending}
-                onPress={() => persist('discard')}
-              >
-                Confirmar descarte
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                isDisabled={pending}
-                onPress={() => setDiscardPrompt(false)}
-              >
-                Cancelar descarte
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              isDisabled={pending}
+              onPress={() =>
+                void perform(async () => {
+                  await saveSupplierDraft(tenantId, id, version.current, draft, true)
+                  invalidateSupplierInvoices(client, tenantId)
+                  onClose()
+                })
+              }
+            >
+              Confirmar descarte
+            </Button>
           ) : null}
         </fieldset>
       </CardContent>
