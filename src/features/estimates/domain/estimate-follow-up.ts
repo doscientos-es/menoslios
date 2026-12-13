@@ -5,9 +5,17 @@ type FollowableEstimate = Pick<Estimate, 'status' | 'validUntil'>
 
 export function validateEstimateFollowUpSearch(search: Record<string, unknown>): {
   seguimiento?: Exclude<EstimateFollowUp, 'todos'>
+  estado?: 'draft' | 'sent' | 'accepted' | 'rejected'
+  tipo?: 'work' | 'contract'
 } {
   const v = search.seguimiento
-  return v === 'sin-respuesta' || v === 'fecha-pasada' ? { seguimiento: v } : {}
+  const s = search.estado
+  const t = search.tipo
+  return {
+    ...(v === 'sin-respuesta' || v === 'fecha-pasada' ? { seguimiento: v } : {}),
+    ...(s === 'draft' || s === 'sent' || s === 'accepted' || s === 'rejected' ? { estado: s } : {}),
+    ...(t === 'work' || t === 'contract' ? { tipo: t } : {}),
+  }
 }
 
 export function hasEstimateValidity(date: string): boolean {

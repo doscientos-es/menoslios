@@ -160,9 +160,10 @@ export function EstimateListPage() {
   const session = useSession()
   const activeClients = clients.filter((client) => !client.archivedAt)
   const navigate = useNavigate()
-  const followUp = useSearch({ from: '/presupuestos/' }).seguimiento ?? 'todos'
+  const search = useSearch({ from: '/presupuestos/' })
+  const followUp = search.seguimiento ?? 'todos'
   const today = todayInMadrid()
-  const [selectedStatus, setStatus] = useState<'all' | EstimateStatus>('all')
+  const selectedStatus: 'all' | EstimateStatus = search.estado ?? 'all'
   const status = followUp === 'todos' ? selectedStatus : 'all'
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
@@ -171,7 +172,22 @@ export function EstimateListPage() {
   const [creatingClient, setCreatingClient] = useState(false)
   const [toDelete, setToDelete] = useState<Estimate | null>(null)
   const [newFormat, setNewFormat] = useState<EstimateFormat>('sections')
-  const [purpose, setPurpose] = useState<'all' | EstimatePurpose>('all')
+  const purpose: 'all' | EstimatePurpose = search.tipo ?? 'all'
+  function setFilters(next: { estado?: 'all' | EstimateStatus; tipo?: 'all' | EstimatePurpose }) {
+    const estado = next.estado ?? selectedStatus
+    const tipo = next.tipo ?? purpose
+    void navigate({
+      to: '/presupuestos',
+      search: {
+        ...(search.seguimiento ? { seguimiento: search.seguimiento } : {}),
+        ...(estado !== 'all' ? { estado } : {}),
+        ...(tipo !== 'all' ? { tipo } : {}),
+      },
+      replace: true,
+    })
+  }
+  const setStatus = (estado: 'all' | EstimateStatus) => setFilters({ estado })
+  const setPurpose = (tipo: 'all' | EstimatePurpose) => setFilters({ tipo })
   const queryClient = useQueryClient()
   const filterKey = `${followUp}|${status}|${purpose}|${query.trim().toLocaleLowerCase('es')}`
   const pager = useServerPagination(filterKey)
@@ -244,7 +260,6 @@ export function EstimateListPage() {
   const columns = useTableColumns('presupuestos', estimateColumns)
 
   function selectFollowUp(next: EstimateFollowUp) {
-    setStatus('all')
     void navigate({
       to: '/presupuestos',
       search: next === 'todos' ? {} : { seguimiento: next },
@@ -349,8 +364,7 @@ export function EstimateListPage() {
               className="max-md:min-h-11"
               onPress={() => {
                 setQuery('')
-                setStatus('all')
-                setPurpose('all')
+                setFilters({ estado: 'all', tipo: 'all' })
               }}
             >
               Limpiar filtros
@@ -390,8 +404,7 @@ export function EstimateListPage() {
                 variant="ghost"
                 className="min-h-11"
                 onPress={() => {
-                  setStatus('all')
-                  setPurpose('all')
+                  setFilters({ estado: 'all', tipo: 'all' })
                 }}
               >
                 Limpiar filtros
@@ -456,8 +469,7 @@ export function EstimateListPage() {
               variant="outline"
               onPress={() => {
                 setQuery('')
-                setStatus('all')
-                setPurpose('all')
+                setFilters({ estado: 'all', tipo: 'all' })
               }}
             >
               Limpiar filtros
