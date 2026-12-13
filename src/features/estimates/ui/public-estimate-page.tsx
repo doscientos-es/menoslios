@@ -1,7 +1,7 @@
 import { Button, Card, CardContent } from '@doscientos/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { estimateTotals, milestoneAmounts } from '@/shared/domain/estimate'
+import { estimateTotals } from '@/shared/domain/estimate'
 import { isEstimateSignature } from '@/shared/domain/estimate-signature'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
@@ -16,6 +16,7 @@ import {
   type PublicEstimate,
   type PublicFiscalData,
   type PublicFiscalField,
+  type PublicPendingInvoice,
 } from '../application/public-estimate-actions'
 import { EstimateDocument } from './estimate-document'
 import { PublicEstimateSignature } from './public-estimate-signature'
@@ -186,7 +187,6 @@ function PublicEstimateResponse({ token }: { token: string }) {
   // The server reports the review state on every read, so it survives reloads and other devices.
   const reviewPending = estimate.status === 'sent' && state.data.changeRequest === 'received'
   const totalCents = estimateTotals(estimate).totalCents
-  const firstPayment = milestoneAmounts(estimate.milestones, totalCents)[0]
 
   return (
     <main className="public-estimate-portal bg-muted/30 min-h-screen space-y-6 px-4 py-6 sm:px-8 sm:py-10">
@@ -346,31 +346,75 @@ function PublicEstimateResponse({ token }: { token: string }) {
         </CardContent>
       </Card>
       {estimate.status === 'accepted' && tenant.iban ? (
-        <Card className="mx-auto max-w-3xl print:hidden">
-          <CardContent className="space-y-3 pt-6">
-            <div>
-              <h2 className="font-semibold">Pagar por transferencia bancaria</h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {firstPayment
-                  ? `Primer pago acordado: ${formatEuros(firstPayment.amountCents)}.`
-                  : 'Consulta con la empresa el importe y el vencimiento acordados.'}
-              </p>
-            </div>
+        <PendingPaymentsCard
+          iban={tenant.iban}
+          estimateNumber={estimate.number}
+          invoices={state.data.pendingInvoices}
+        />
+      ) : null}
+    </main>
+  )
+}
+
+/** Transfer instructions only for invoices that exist and still have a balance. */
+function PendingPaymentsCard({
+  iban,
+  estimateNumber,
+  invoices,
+}: {
+  iban: string
+  estimateNumber: string
+  invoices: PublicPendingInvoice[] | undefined
+}) {
+  const owed = invoices ?? []
+  const reference = owed.length === 1 && owed[0] ? `Factura ${owed[0].number}` : null
+  return (
+    <Card className="mx-auto max-w-3xl print:hidden">
+      <CardContent className="space-y-3 pt-6">
+        <h2 className="font-semibold">Pagar por transferencia bancaria</h2>
+        {invoices === undefined ? (
+          <p className="text-muted-foreground text-sm">
+            Consulta con la empresa el importe y el vencimiento de tu factura antes de pagar.
+          </p>
+        ) : owed.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            Ahora mismo no tienes ninguna factura pendiente de pago de este presupuesto. Cuando la
+            empresa emita la siguiente, te enviará la factura con el importe y el vencimiento.
+          </p>
+        ) : (
+          <>
+            <ul className="divide-border divide-y text-sm">
+              {owed.map((invoice) => (
+                <li
+                  key={invoice.number}
+                  className="flex flex-wrap items-baseline justify-between gap-x-3 py-2"
+                >
+                  <span className="font-medium">Factura {invoice.number}</span>
+                  <span className="tabular-nums">
+                    Quedan {formatEuros(invoice.outstandingCents)}
+                    {invoice.dueDate ? ` · vence el ${invoice.dueDate}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
             <div className="bg-muted/60 space-y-1 rounded-lg p-3 text-sm">
               <p className="text-muted-foreground text-xs">IBAN</p>
-              <p className="font-mono font-medium break-all">{tenant.iban}</p>
+              <p className="font-mono font-medium break-all">{iban}</p>
               <p className="text-muted-foreground pt-2 text-xs">Concepto de la transferencia</p>
-              <p className="font-medium">Presupuesto {estimate.number}</p>
+              <p className="font-medium">{reference ?? 'El número de la factura que pagas'}</p>
             </div>
-            <TransferCopyButtons iban={tenant.iban} reference={`Presupuesto ${estimate.number}`} />
+            <TransferCopyButtons
+              iban={iban}
+              reference={reference ?? `Presupuesto ${estimateNumber}`}
+            />
             <p className="text-muted-foreground text-xs">
               La transferencia se realiza desde tu banco. Este enlace no confirma automáticamente el
               pago; la empresa lo registrará cuando lo reciba.
             </p>
-          </CardContent>
-        </Card>
-      ) : null}
-    </main>
+          </>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

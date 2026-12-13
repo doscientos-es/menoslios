@@ -276,6 +276,25 @@ Deno.serve(async (request) => {
     changeRequestPending = pending
   }
 
+  // What the client owes is decided by the issued invoices, never inferred from the agreed schedule.
+  let pendingInvoices: Record<string, unknown>[] | undefined
+  if (estimate.status === 'accepted') {
+    const { data, error } = await admin
+      .from('invoices')
+      .select('number, outstanding_cents, due_date')
+      .eq('tenant_id', estimate.tenant_id)
+      .eq('estimate_id', estimate.id)
+      .gt('outstanding_cents', 0)
+      .order('due_date', { ascending: true })
+      .limit(10)
+    if (error) return reply(500, { error: 'lookup_failed' })
+    pendingInvoices = (data ?? []).map((invoice) => ({
+      number: invoice.number,
+      outstanding_cents: invoice.outstanding_cents,
+      due_date: invoice.due_date,
+    }))
+  }
+
   let fiscalRequirements: string[] | undefined
   if (action === 'view' && estimate.status === 'sent') {
     const { data, error } = await admin.rpc('public_estimate_fiscal_requirements', {
@@ -364,6 +383,7 @@ Deno.serve(async (request) => {
     publicationSource: publication.source,
     ...(fiscalRequirements?.length ? { fiscal_requirements: fiscalRequirements } : {}),
     ...(changeRequestPending ? { changeRequest: 'received' } : {}),
+    ...(pendingInvoices ? { pending_invoices: pendingInvoices } : {}),
   })
 })
 
