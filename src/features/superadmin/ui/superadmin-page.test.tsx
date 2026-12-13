@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { companyFromInvoice, type PlatformSearch } from '../domain/platform-navigation'
+import {
+  companyFromInvoice,
+  companyFromOnboarding,
+  type PlatformSearch,
+} from '../domain/platform-navigation'
 import { SuperadminPage } from './superadmin-page'
 
 const tenantId = '37b30000-0000-0000-0000-000000000001'
@@ -131,6 +135,21 @@ vi.mock('@tanstack/react-query', () => ({
           atCapacity: false,
         },
       }
+    if (queryKey[0] === 'platform-onboarding')
+      return {
+        data: {
+          rows: [
+            {
+              id: tenantId,
+              name: company.name,
+              created_at: '2030-07-14T08:00:00Z',
+              stage: 'complete',
+              appointment_at: '2030-07-15T12:00:00Z',
+            },
+          ],
+          total: 51,
+        },
+      }
     if (queryKey[0] === 'platform-companies')
       return { data: { rows: [company], hasMore: false, counts: { active: 1 }, total: 1 } }
     if (queryKey[0] === 'platform-overview')
@@ -241,10 +260,37 @@ describe('platform administration navigation', () => {
     { vista: 'facturas', referencia: invoice.merchant_order },
     { vista: 'planes' },
     { vista: 'resumen' },
+    { vista: 'altas' },
   ])('does not request platform data without access: %j', (search) => {
     const html = renderToStaticMarkup(<SuperadminPage search={search} />)
     expect(html).toContain('No tienes acceso')
     expect(state.queries).toEqual([['platform-access', 'platform-user']])
+  })
+
+  it('shows compact guided registrations to platform admins and keeps the filtered return link', () => {
+    state.allowed = true
+    const search = {
+      vista: 'altas',
+      q: 'prueba',
+      alta: 'complete',
+      page: 2,
+    } satisfies PlatformSearch
+    const html = renderToStaticMarkup(<SuperadminPage search={search} />)
+    expect(html).toMatch(/<table[^>]*data-density="compact"[^>]*aria-label="Altas de empresas"/)
+    expect(html).toContain('Alta completada')
+    expect(html).toContain('2030-07-15T12:00:00Z')
+    expect(state.queries).toContainEqual([
+      'platform-onboarding',
+      'platform-user',
+      'prueba',
+      'complete',
+      50,
+    ])
+    const detail = renderToStaticMarkup(
+      <SuperadminPage search={companyFromOnboarding(search, tenantId)} />,
+    )
+    expect(detail).toContain('Volver a altas')
+    expect(detail).toContain('vista=altas&amp;q=prueba&amp;alta=complete&amp;page=2')
   })
 
   it('does not query activity without platform access', () => {

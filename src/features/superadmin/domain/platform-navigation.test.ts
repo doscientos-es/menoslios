@@ -4,6 +4,8 @@ import {
   companyBackSearch,
   companyFromInvoice,
   companySectionSearch,
+  companyFromOnboarding,
+  onboardingSearch,
   directorySearch,
   invoiceNavigation,
   parsePlatformSearch,
@@ -100,6 +102,19 @@ describe('platform search parameters', () => {
     expect(parsePlatformSearch({ ...company, seccion: 'pagos', edicion: 'cuota' })).toEqual({
       ...company,
       seccion: 'pagos',
+    })
+  })
+
+  it('preserves the registration filters and position when switching company sections', () => {
+    const tenantId = '37b30000-0000-0000-0000-000000000001'
+    const list = onboardingSearch('taller', 'booking', 3)
+    const company = companyFromOnboarding(list, tenantId)
+    expect(parsePlatformSearch({ ...list, estado: 'active', empresa: tenantId })).toEqual(list)
+    const selected = parsePlatformSearch({ ...company, seccion: 'datos', estado: 'active' })
+    expect(selected).toEqual({ ...company, seccion: 'datos' })
+    expect(companyBackSearch(selected)).toEqual(list)
+    expect(parsePlatformSearch({ vista: 'altas', alta: 'inventada', page: -1 })).toEqual({
+      vista: 'altas',
     })
   })
 
