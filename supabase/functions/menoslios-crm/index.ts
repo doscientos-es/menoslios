@@ -1,10 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-import { isCronAuthorized } from '../_shared/cron-auth.ts'
+import { isMenosliosCrmCronAuthorized } from '../_shared/menoslios-crm-cron-auth.ts'
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 })
-  if (!isCronAuthorized(request, Deno.env.get('CRON_SECRET') ?? ''))
+  if (!isMenosliosCrmCronAuthorized(request, (name) => Deno.env.get(name)))
     return new Response(null, { status: 401 })
 
   const project = Deno.env.get('SUPABASE_URL')
