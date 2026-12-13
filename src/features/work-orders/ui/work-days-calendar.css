@@ -1,4 +1,4 @@
-.date-range-picker .rdp-root {
+.work-days-calendar .rdp-root {
   --rdp-accent-color: var(--primary);
   --rdp-accent-background-color: var(--muted);
   --rdp-day-height: 36px;
@@ -9,31 +9,31 @@
   font-size: 0.875rem;
 }
 
-.date-range-picker .rdp-months {
+.work-days-calendar .rdp-months {
   justify-content: center;
 }
 
-.date-range-picker .rdp-month_caption {
+.work-days-calendar .rdp-month_caption {
   color: var(--foreground);
   font-size: 0.875rem;
   text-transform: capitalize;
 }
 
-.date-range-picker .rdp-weekday {
+.work-days-calendar .rdp-weekday {
   color: var(--muted-foreground);
 }
 
-.date-range-picker .rdp-selected {
+.work-days-calendar .rdp-selected {
   font-size: inherit;
 }
 
-.date-range-picker .rdp-day_button:focus-visible,
-.date-range-picker .rdp-button_previous:focus-visible,
-.date-range-picker .rdp-button_next:focus-visible {
+.work-days-calendar .rdp-day_button:focus-visible,
+.work-days-calendar .rdp-button_previous:focus-visible,
+.work-days-calendar .rdp-button_next:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-.date-range-picker .rdp-day_button:hover:not(:disabled) {
+.work-days-calendar .rdp-day_button:hover:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--primary);
 }

@@ -18,7 +18,7 @@ import { calendarDate, dateValue, todayInMadrid } from '@/shared/lib/date-range'
 import { SelectField, TextField } from '@/shared/ui/form'
 
 import 'react-day-picker/style.css'
-import '@/shared/ui/date-range-picker.css'
+import './work-days-calendar.css'
 
 import {
   listWorkDayVisits,
@@ -301,7 +301,7 @@ function WorkDaysEditor({
           void onSave(baseVisits, days, time, minutes, technician)
       }}
     >
-      <fieldset className="date-range-picker" disabled={disabled}>
+      <fieldset className="work-days-calendar" disabled={disabled}>
         <legend className="sr-only">Días de la obra</legend>
         <DayPicker
           mode="multiple"
