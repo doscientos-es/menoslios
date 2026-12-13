@@ -183,6 +183,8 @@ function PublicEstimateResponse({ token }: { token: string }) {
 
   const { estimate, tenant, client, publicationSource } = state.data
   const expired = estimate.validUntil < todayInMadrid()
+  // The server reports the review state on every read, so it survives reloads and other devices.
+  const reviewPending = estimate.status === 'sent' && state.data.changeRequest === 'received'
   const totalCents = estimateTotals(estimate).totalCents
   const firstPayment = milestoneAmounts(estimate.milestones, totalCents)[0]
 
@@ -215,10 +217,11 @@ function PublicEstimateResponse({ token }: { token: string }) {
       />
       <Card className="mx-auto max-w-3xl print:hidden">
         <CardContent className="space-y-4 pt-6">
-          {estimate.status === 'sent' && state.data.changeRequest === 'received' ? (
-            <output className="bg-muted rounded-lg p-3 text-sm">
-              Tu solicitud de cambios se ha enviado. La empresa la revisará antes de que puedas
-              responder al presupuesto.
+          {reviewPending ? (
+            <output className="bg-muted block rounded-lg p-3 text-sm">
+              <strong>Cambios solicitados.</strong> La empresa está revisando tu petición. No hace
+              falta que hagas nada más: cuando responda podrás aceptar o rechazar la versión
+              actualizada desde este mismo enlace.
             </output>
           ) : null}
           {estimate.status === 'accepted' || estimate.status === 'rejected' ? (
@@ -227,7 +230,7 @@ function PublicEstimateResponse({ token }: { token: string }) {
               {estimate.respondedBy ? ` por ${estimate.respondedBy}` : ''}
               {estimate.respondedAt ? ` el ${estimate.respondedAt.slice(0, 10)}` : ''}. Gracias.
             </p>
-          ) : expired ? (
+          ) : reviewPending ? null : expired ? (
             <p className="text-sm">{errorTexts.expired}</p>
           ) : (
             <>

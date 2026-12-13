@@ -174,6 +174,18 @@ Deno.serve(async (request) => {
   if (!publishedEstimate || !publishedTenant || !publishedClient)
     return reply(500, { error: 'publication_invalid' })
 
+  // The review state belongs to the published estimate, not to the screen that created it.
+  async function hasPendingChangeRequest(): Promise<boolean | null> {
+    const { data, error } = await admin
+      .from('estimate_change_requests')
+      .select('id')
+      .eq('estimate_id', estimate.id)
+      .eq('tenant_id', estimate.tenant_id)
+      .is('reviewed_at', null)
+      .limit(1)
+    return error ? null : Boolean(data?.length)
+  }
+
   let changeRequestCreated = false
   if (action === 'request_changes') {
     if (estimate.status !== 'sent')
@@ -200,6 +212,9 @@ Deno.serve(async (request) => {
     if (estimate.status !== 'sent')
       return reply(409, { error: 'already_responded', status: estimate.status })
     if (String(estimate.valid_until) < todayInMadrid()) return reply(409, { error: 'expired' })
+    const pending = await hasPendingChangeRequest()
+    if (pending === null) return reply(500, { error: 'lookup_failed' })
+    if (pending) return reply(409, { error: 'change_request_pending' })
     if (action === 'accept' && name.length < 2) return reply(422, { error: 'name_required' })
     if (name.length > 120) return reply(422, { error: 'name_too_long' })
     if (action === 'accept' && !isValidSignature(signature))
@@ -252,6 +267,13 @@ Deno.serve(async (request) => {
       estimate.responded_by = name || null
       estimate.responded_signature = null
     }
+  }
+
+  let changeRequestPending = false
+  if (estimate.status === 'sent') {
+    const pending = await hasPendingChangeRequest()
+    if (pending === null) return reply(500, { error: 'lookup_failed' })
+    changeRequestPending = pending
   }
 
   let fiscalRequirements: string[] | undefined
@@ -341,7 +363,7 @@ Deno.serve(async (request) => {
     client: publicClient,
     publicationSource: publication.source,
     ...(fiscalRequirements?.length ? { fiscal_requirements: fiscalRequirements } : {}),
-    ...(action === 'request_changes' ? { changeRequest: 'received' } : {}),
+    ...(changeRequestPending ? { changeRequest: 'received' } : {}),
   })
 })
 
