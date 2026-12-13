@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { Estimate } from '@/shared/domain/types'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import { whatsappNumber } from '@/shared/lib/whatsapp'
 
 export const estimateReminderUnavailable =
@@ -8,7 +9,7 @@ export const estimateReminderUnavailable =
 
 export function estimateCanBeReminded(
   estimate: Pick<Estimate, 'status' | 'respondedAt' | 'validUntil'>,
-  today = new Date().toISOString().slice(0, 10),
+  today = todayInMadrid(),
 ) {
   // Match the day boundary on the public estimate page.
   return (

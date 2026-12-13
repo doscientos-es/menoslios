@@ -6,6 +6,7 @@ import { isEstimateSignature } from '@/shared/domain/estimate-signature'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
 import type { EstimateSignature } from '@/shared/domain/types'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import { TextField } from '@/shared/ui/form'
 
 import {
@@ -181,7 +182,7 @@ function PublicEstimateResponse({ token }: { token: string }) {
   }
 
   const { estimate, tenant, client, publicationSource } = state.data
-  const expired = estimate.validUntil < new Date().toISOString().slice(0, 10)
+  const expired = estimate.validUntil < todayInMadrid()
   const totalCents = estimateTotals(estimate).totalCents
   const firstPayment = milestoneAmounts(estimate.milestones, totalCents)[0]
 

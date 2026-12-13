@@ -8,6 +8,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+import { todayInMadrid } from '../_shared/business-date.ts'
 import { publicEstimateDocument } from '../_shared/public-estimate-document.ts'
 import { sendEmail } from '../_shared/resend.ts'
 
@@ -177,8 +178,7 @@ Deno.serve(async (request) => {
   if (action === 'request_changes') {
     if (estimate.status !== 'sent')
       return reply(409, { error: 'already_responded', status: estimate.status })
-    if (String(estimate.valid_until) < new Date().toISOString().slice(0, 10))
-      return reply(409, { error: 'expired' })
+    if (String(estimate.valid_until) < todayInMadrid()) return reply(409, { error: 'expired' })
     const { data: result, error: requestError } = await admin.rpc(
       'create_public_estimate_change_request',
       {
@@ -199,8 +199,7 @@ Deno.serve(async (request) => {
   } else if (action !== 'view') {
     if (estimate.status !== 'sent')
       return reply(409, { error: 'already_responded', status: estimate.status })
-    if (String(estimate.valid_until) < new Date().toISOString().slice(0, 10))
-      return reply(409, { error: 'expired' })
+    if (String(estimate.valid_until) < todayInMadrid()) return reply(409, { error: 'expired' })
     if (action === 'accept' && name.length < 2) return reply(422, { error: 'name_required' })
     if (name.length > 120) return reply(422, { error: 'name_too_long' })
     if (action === 'accept' && !isValidSignature(signature))

@@ -866,7 +866,22 @@ describe('AgendaPage: nueva visita', () => {
       technician: 'worker-one',
     }
     render()
+    // A filter hides a visit of the contract: moving the group would move work that is not visible.
     expect(mocks.calendarIds).toEqual(['contract:contract:2026-11-13'])
+    expect(mocks.events.some((event) => event.editable)).toBe(false)
+    expect(mocks.events[0]?.description).toContain('1 de 2 trabajos')
+    const hiddenEvent = mocks.events[0]
+    if (!hiddenEvent) throw new Error('Missing event')
+    mocks.change?.({
+      item: hiddenEvent,
+      kind: 'move',
+      start: new Date(2026, 10, 14, 9),
+      end: new Date(2026, 10, 14, 11),
+    })
+    expect(mocks.replanContract).not.toHaveBeenCalled()
+
+    mocks.search = { view: 'calendar', date: '2026-11-13', period: 'week' }
+    render()
     expect(mocks.events.every((event) => event.editable)).toBe(true)
     const event = mocks.events[0]
     if (!event) throw new Error('Missing event')

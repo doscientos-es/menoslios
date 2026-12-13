@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { VisitSummary } from '../application/visit-actions'
-import { groupVisitsByContractDay } from './visit-calendar-groups'
+import { groupVisitsByContractDay, visibleGroupMembers } from './visit-calendar-groups'
 
 const base: VisitSummary = {
   id: 'one',
@@ -48,5 +48,25 @@ describe('groupVisitsByContractDay', () => {
     expect(grouped?.end.getHours()).toBe(12)
     expect(groups.find((group) => group.visits[0]?.id === 'tomorrow')?.id).toBe('tomorrow')
     expect(groups.find((group) => group.id === 'standalone')?.title).toBe('Fregar')
+  })
+})
+
+describe('visibleGroupMembers', () => {
+  const [group] = groupVisitsByContractDay([
+    base,
+    { ...base, id: 'two', scheduled_start_at: '2026-11-13T10:00:00Z' },
+  ])
+  if (!group) throw new Error('El contrato debe formar un grupo')
+
+  it('marks a group as partial when a filter hides one of its visits', () => {
+    expect(visibleGroupMembers(group, new Set(['one']))).toEqual({
+      visible: 1,
+      total: 2,
+      partial: true,
+    })
+  })
+
+  it('allows the collective move only when every visit is visible', () => {
+    expect(visibleGroupMembers(group, new Set(['one', 'two'])).partial).toBe(false)
   })
 })

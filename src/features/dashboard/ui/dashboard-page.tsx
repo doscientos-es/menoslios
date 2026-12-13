@@ -318,7 +318,7 @@ function DashboardWidget({
           <CardContent className="p-0">
             {data.owed.length ? (
               data.owed.slice(0, 5).map((invoice) => {
-                const late = invoice.dueDate < new Date().toISOString().slice(0, 10)
+                const late = invoice.dueDate < todayInMadrid()
                 return (
                   <Link
                     key={invoice.id}
