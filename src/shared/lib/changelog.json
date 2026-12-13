@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.129",
+      "date": "2026-12-13",
+      "title": "v0.0.129",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Añadir filtros a ingresos y gastos (#199)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "65aa94cd669eac40570e727b5bccca31b8cc225a",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Añadir filtros a ingresos y gastos (#199)"
+        }
+      ]
+    },
+    {
       "version": "0.0.128",
       "date": "2026-12-13",
       "title": "v0.0.128",

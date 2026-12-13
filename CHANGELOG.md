@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-13 — v0.0.129
+
+### Nuevas funciones
+
+- Añadir filtros a ingresos y gastos (#199)
+
 ## 2026-12-13 — v0.0.128
 
 ### Nuevas funciones
