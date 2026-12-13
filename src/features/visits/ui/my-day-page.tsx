@@ -818,6 +818,10 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
         </section>
       ) : null}
       <WorkerPendingVisitCompletions
+        describeVisit={(visitId) => {
+          const visit = dayVisits.find((candidate) => candidate.id === visitId)
+          return visit ? `${visit.client_name || visit.title} · ${visit.title}` : undefined
+        }}
         pending={completionOutbox.pending}
         delivery={completionOutbox.delivery}
         online={online}
