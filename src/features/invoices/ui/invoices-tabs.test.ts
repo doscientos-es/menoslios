@@ -10,6 +10,12 @@ describe('facturas tabs', () => {
     },
   )
 
+  it('keeps the client and status filters in the URL so a detail view can return to them', () => {
+    const cliente = '11111111-1111-4111-8111-111111111111'
+    expect(validateInvoicesSearch({ cliente, estado: 'sent' })).toEqual({ cliente, estado: 'sent' })
+    expect(validateInvoicesSearch({ cliente: 'no-uuid', estado: 'cancelada' })).toEqual({})
+  })
+
   it('only accepts specific work and draft UUIDs with the matching tab and known source', () => {
     const id = '11111111-1111-4111-8111-111111111111'
     expect(validateInvoicesSearch({ tab: 'trabajos', trabajo: id })).toEqual({

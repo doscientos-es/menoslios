@@ -52,6 +52,8 @@ import {
 import { listEstimateIdsWithPendingChange } from '../application/estimate-publication-actions'
 import {
   type EstimateFollowUp,
+  estimateNextAction,
+  estimateNextActionLabels,
   hasEstimateValidity,
   matchesEstimateFollowUp,
 } from '../domain/estimate-follow-up'
@@ -74,17 +76,41 @@ const validityDate = new Intl.DateTimeFormat('es-ES', {
   year: 'numeric',
 })
 
-function EstimateValidity({ estimate, today }: { estimate: Estimate; today: string }) {
+function EstimateValidity({
+  estimate,
+  today,
+  pendingChange,
+}: {
+  estimate: Estimate
+  today: string
+  pendingChange: boolean
+}) {
   if (estimate.status !== 'sent') return null
   const isPast = matchesEstimateFollowUp(estimate, 'fecha-pasada', today)
+  const next = estimateNextAction(estimate, today, pendingChange)
   return (
-    <span
-      className={isPast ? 'text-destructive block text-xs' : 'text-muted-foreground block text-xs'}
-    >
-      {hasEstimateValidity(estimate.validUntil)
-        ? `${isPast ? 'Vigencia hasta el' : 'Válido hasta el'} ${validityDate.format(calendarDate(estimate.validUntil))}`
-        : 'Sin fecha de vigencia'}
-    </span>
+    <>
+      <span
+        className={
+          isPast ? 'text-destructive block text-xs' : 'text-muted-foreground block text-xs'
+        }
+      >
+        {hasEstimateValidity(estimate.validUntil)
+          ? `${isPast ? 'Vigencia hasta el' : 'Válido hasta el'} ${validityDate.format(calendarDate(estimate.validUntil))}`
+          : 'Sin fecha de vigencia'}
+      </span>
+      {next ? (
+        <span
+          className={
+            next === 'responder-cambio'
+              ? 'block text-xs font-medium'
+              : 'text-muted-foreground block text-xs'
+          }
+        >
+          Siguiente: {estimateNextActionLabels[next]}
+        </span>
+      ) : null}
+    </>
   )
 }
 
