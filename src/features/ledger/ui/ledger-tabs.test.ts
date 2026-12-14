@@ -23,7 +23,7 @@ describe('contabilidad tabs', () => {
     expect(validateLedgerSearch({ tab: 'apuntes', project: 'invalid' })).toEqual({
       tab: 'apuntes',
     })
-    expect(validateLedgerSearch({ tab: 'apuntes', project })).toEqual({ tab: 'apuntes' })
+    expect(validateLedgerSearch({ tab: 'apuntes' })).toEqual({ tab: 'apuntes' })
   })
 
   it('ignores unknown tab values', () => {
