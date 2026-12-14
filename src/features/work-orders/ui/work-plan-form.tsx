@@ -2,20 +2,15 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   DateRangePicker,
   SegmentedControl,
   SegmentedControlItem,
   toast,
 } from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 
-import { can, useSession } from '@/features/auth'
-import { assignableWorkTeams, workTeamLabel, workTeamsQuery } from '@/features/work-teams'
+import { useSession } from '@/features/auth'
 import { formatWorkPlanningHints, type WorkPlanningHints } from '@/shared/domain/mcp-work-review'
 import { SelectField, TextField, TextareaField } from '@/shared/ui/form'
 
@@ -38,13 +33,11 @@ export function WorkPlanForm({
   mcpHints?: WorkPlanningHints
 }) {
   const session = useSession()
-  const teams = useQuery(workTeamsQuery(tenantId))
   const members = useQuery({
     queryKey: ['work-member-options', tenantId],
     queryFn: () => loadWorkMemberOptions(tenantId),
   })
   const [responsibleId, setResponsibleId] = useState(order.responsible_user_id ?? '')
-  const [workTeamId, setWorkTeamId] = useState(order.work_team_id ?? '')
   const initialDates = workPlanDates(order)
   const [dates, setDates] = useState(initialDates)
   const [description, setDescription] = useState(order.description)
@@ -53,19 +46,15 @@ export function WorkPlanForm({
   const operationId = useRef(crypto.randomUUID())
   const dirty =
     responsibleId !== (order.responsible_user_id ?? '') ||
-    workTeamId !== (order.work_team_id ?? '') ||
     JSON.stringify(dates) !== JSON.stringify(initialDates) ||
     description !== order.description
   const schedule = writeWorkPlanDates(dates)
   const dateError = typeof schedule === 'string' ? schedule : ''
-  const optionsReady =
-    (responsibleId === (order.responsible_user_id ?? '') || members.isSuccess) &&
-    (workTeamId === (order.work_team_id ?? '') || teams.isSuccess)
+  const optionsReady = responsibleId === (order.responsible_user_id ?? '') || members.isSuccess
   const reviewHint = formatWorkPlanningHints(mcpHints)
 
   function reset() {
     setResponsibleId(order.responsible_user_id ?? '')
-    setWorkTeamId(order.work_team_id ?? '')
     setDates(initialDates)
     setDescription(order.description)
     setError('')
@@ -90,7 +79,8 @@ export function WorkPlanForm({
         tenantId,
         workOrder: order,
         responsibleUserId: responsibleId || null,
-        workTeamId: workTeamId || null,
+        // This form does not edit the existing team assignment.
+        workTeamId: order.work_team_id,
         ...schedule,
         description,
         operationId: operationId.current,
@@ -106,13 +96,7 @@ export function WorkPlanForm({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Fechas y asignación</CardTitle>
-        <CardDescription>
-          Reserva fechas aunque todavía no tengas equipo ni horario.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 p-4 sm:p-5">
         {reviewHint ? (
           <p className="border-border rounded-lg border p-3 text-sm">
             Sugerencia del mensaje: {reviewHint}. Comprueba los datos antes de guardar la
@@ -190,7 +174,7 @@ export function WorkPlanForm({
                 </div>
               )}
             </div>
-            {(!members.isSuccess || !teams.isSuccess) && !members.isError && !teams.isError ? (
+            {!members.isSuccess && !members.isError ? (
               <output className="text-muted-foreground text-sm sm:col-span-2">
                 Cargando personas y equipos…
               </output>
@@ -202,14 +186,6 @@ export function WorkPlanForm({
                 </p>
                 <Button variant="outline" onPress={() => void members.refetch()}>
                   Reintentar personas
-                </Button>
-              </div>
-            ) : null}
-            {teams.isError ? (
-              <div role="alert" className="text-destructive space-y-2 text-sm sm:col-span-2">
-                <p>{teams.error.message}</p>
-                <Button variant="outline" onPress={() => void teams.refetch()}>
-                  Reintentar equipos
                 </Button>
               </div>
             ) : null}
@@ -247,37 +223,6 @@ export function WorkPlanForm({
                 </Button>
               ) : null}
             </div>
-            <div className="space-y-2">
-              <SelectField
-                label="Equipo de trabajo"
-                isDisabled={saving || !teams.isSuccess}
-                value={workTeamId}
-                options={[
-                  { value: '', label: 'Sin equipo asignado' },
-                  ...assignableWorkTeams(teams.data ?? [], order.work_team_id).map((team) => ({
-                    value: team.id,
-                    label: workTeamLabel(team),
-                  })),
-                ]}
-                onChange={(value) => {
-                  setWorkTeamId(value)
-                  changed()
-                }}
-              />
-              <p className="text-muted-foreground text-xs">
-                El responsable coordina el trabajo. Asignar un equipo no crea visitas ni cambia
-                permisos.
-              </p>
-              {can(session?.role, 'team:manage') ? (
-                <Link
-                  to="/trabajadores"
-                  search={{ vista: 'equipos' }}
-                  className="text-primary text-xs underline"
-                >
-                  Gestionar equipos
-                </Link>
-              ) : null}
-            </div>
             {dateError ? (
               <p role="alert" className="text-destructive text-sm sm:col-span-2">
                 {dateError}
@@ -292,7 +237,6 @@ export function WorkPlanForm({
               }}
               placeholder="Preparación y detalles de ejecución"
               maxLength={4000}
-              className="sm:col-span-2"
             />
             {error ? (
               <p role="alert" className="text-destructive text-sm sm:col-span-2">

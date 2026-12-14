@@ -1,8 +1,9 @@
 import { Badge, Card, CardContent, CardHeader, CardTitle, buttonVariants } from '@doscientos/ui'
-import { CalendarBlankIcon, CaretLeftIcon, ClipboardTextIcon } from '@phosphor-icons/react'
+import { CalendarBlankIcon, ClipboardTextIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearch } from '@tanstack/react-router'
 
+import { can, useSession } from '@/features/auth'
 import { IncidentQuotePhotoPreview } from '@/features/incidents'
 import { listVisitPhotoReferences } from '@/features/visits/application/visit-photo-actions'
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
@@ -14,7 +15,7 @@ import { EmptyPanel, PageLoading, PageNotFound } from '@/shared/ui/page-states'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
 import { projectQuery } from '../application/project-actions'
-import { projectProgressPercent, projectStatusLabel } from '../domain/project-progress'
+import { projectProgressPercent, projectStatusPresentation } from '../domain/project-progress'
 import { ProjectBillingPanel } from './project-billing-panel'
 import { ProjectExpensesPanel } from './project-expenses-panel'
 import { ProjectHistoryPanel } from './project-history-panel'
@@ -33,7 +34,8 @@ function dateLabel(value: string | null | undefined) {
 function statusVariant(status: string) {
   if (status === 'completed') return statusVariantOf('completed')
   if (status === 'canceled') return statusVariantOf('canceled')
-  if (status === 'in_progress' || status === 'planned') return statusVariantOf('inProgress')
+  if (status === 'in_progress') return statusVariantOf('inProgress')
+  if (status === 'planned') return statusVariantOf('scheduled')
   return statusVariantOf('pending')
 }
 
@@ -69,6 +71,7 @@ function ReportVisitPhotos({ tenantId, visitId }: { tenantId: string; visitId: s
 
 export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
   const { tenant } = useTenantData()
+  const session = useSession()
   const { seccion } = useSearch({ from: '/proyectos/$estimateId' })
   const section = seccion ?? 'resumen'
   const query = useQuery(projectQuery(tenant.id, estimateId))
@@ -89,6 +92,11 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
     )
 
   const { overview, estimate, client, reports, visits } = query.data
+  const state = projectStatusPresentation(overview)
+  const canEditPlan =
+    can(session?.role, 'work:write') &&
+    overview.status !== 'canceled' &&
+    overview.status !== 'completed'
   const confirmed = reports
     .filter((report) => report.status === 'confirmed')
     .sort((a, b) => (b.confirmedSequence ?? 0) - (a.confirmedSequence ?? 0))[0]
@@ -123,53 +131,60 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
 
   return (
     <div className="min-w-0 space-y-5">
-      <nav aria-label="Ruta de proyectos">
-        <Link
-          to="/proyectos"
-          className="text-muted-foreground hover:text-foreground focus-visible:outline-ring inline-flex min-h-9 items-center gap-1.5 rounded-sm text-sm focus-visible:outline-2 max-md:min-h-11"
-        >
-          <CaretLeftIcon aria-hidden="true" />
-          Proyectos
-        </Link>
-      </nav>
       <WorkspacePageHeading
         title={estimate.title}
         actions={
-          section === 'resumen' && (overview.workOrderId || overview.contractId) ? (
-            <Link
-              to="/proyectos/$estimateId"
-              params={{ estimateId: estimate.id }}
-              search={{ seccion: 'planificacion' }}
-              className={buttonVariants()}
-            >
-              <CalendarBlankIcon aria-hidden="true" /> Ver planificación
-            </Link>
-          ) : undefined
+          <>
+            <Badge variant={statusVariant(state.status)}>{state.label}</Badge>
+            {section === 'resumen' && (overview.workOrderId || overview.contractId) ? (
+              <Link
+                to="/proyectos/$estimateId"
+                params={{ estimateId: estimate.id }}
+                search={{ seccion: 'planificacion' }}
+                className={buttonVariants({ size: 'sm' })}
+              >
+                <CalendarBlankIcon aria-hidden="true" />
+                {start ? 'Ver planificación' : 'Planificación'}
+              </Link>
+            ) : null}
+            {section === 'planificacion' &&
+            overview.destination === 'contract' &&
+            overview.contractId ? (
+              <Link
+                to="/contratos/$contractId"
+                params={{ contractId: overview.contractId }}
+                className={buttonVariants({ size: 'sm' })}
+              >
+                Abrir contrato
+              </Link>
+            ) : null}
+          </>
         }
       />
       <WorkspacePageTabs>
         <ProjectNavigation estimateId={estimate.id} section={section} />
       </WorkspacePageTabs>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-        <Badge variant={statusVariant(overview.status)}>
-          {projectStatusLabel(overview.status)}
-        </Badge>
-        <span className="font-medium break-words">{client?.name ?? overview.clientName}</span>
-        <Link
-          to="/presupuestos/$estimateId"
-          params={{ estimateId: estimate.id }}
-          className="text-primary focus-visible:outline-ring rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2"
-        >
-          Presupuesto {estimate.number}
-        </Link>
-      </div>
 
-      {section === 'planificacion' ? <ProjectPlanningPanel project={overview} /> : null}
+      {section === 'planificacion' ? (
+        <ProjectPlanningPanel project={overview} canEdit={canEditPlan} />
+      ) : null}
       {section === 'resumen' ? (
         <section aria-label="Resumen del proyecto" className="space-y-4">
           <div className="border-border bg-card grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-3">
             <section
-              className="border-border min-w-0 space-y-2 border-r border-b p-3 sm:border-b-0 md:p-5"
+              className="border-border col-span-2 min-w-0 space-y-1 border-b p-3 sm:col-span-1 sm:border-r sm:border-b-0 md:p-5"
+              aria-label="Fechas previstas"
+            >
+              <h2 className="text-muted-foreground text-sm font-medium">Fechas previstas</h2>
+              <p className="text-xl font-semibold">
+                {start ? dateLabel(start) : end ? 'Hasta ' + dateLabel(end) : 'Sin fecha prevista'}
+              </p>
+              {start && end ? (
+                <p className="text-muted-foreground text-sm">Hasta el {dateLabel(end)}</p>
+              ) : null}
+            </section>
+            <section
+              className="border-border min-w-0 space-y-1 border-r p-3 md:p-5"
               aria-label="Avance"
             >
               <h2 className="text-muted-foreground text-sm font-medium">Avance confirmado</h2>
@@ -201,27 +216,12 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                 </>
               )}
             </section>
-            <section
-              className="border-border min-w-0 space-y-2 border-b p-3 sm:border-r sm:border-b-0 md:p-5"
-              aria-label="Importe aceptado"
-            >
+            <section className="min-w-0 space-y-1 p-3 md:p-5" aria-label="Importe aceptado">
               <h2 className="text-muted-foreground text-sm font-medium">Importe aceptado</h2>
               <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums md:text-3xl">
                 {formatEuros(totals.subtotalCents)}
               </p>
               <p className="text-muted-foreground text-sm">Sin IVA</p>
-            </section>
-            <section
-              className="col-span-2 space-y-2 p-3 sm:col-span-1 md:p-5"
-              aria-label="Previsión"
-            >
-              <h2 className="text-muted-foreground text-sm font-medium">Previsión</h2>
-              <p className="text-xl font-semibold">
-                {start ? dateLabel(start) : end ? 'Hasta ' + dateLabel(end) : 'Sin fecha'}
-              </p>
-              {start && end ? (
-                <p className="text-muted-foreground text-sm">Hasta el {dateLabel(end)}</p>
-              ) : null}
             </section>
           </div>
           {canFinish ? (
@@ -304,6 +304,12 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
               <CardContent>
                 <dl className="divide-border divide-y text-sm">
                   <div className="space-y-1 pb-3">
+                    <dt className="text-muted-foreground">Cliente</dt>
+                    <dd className="font-medium break-words">
+                      {client?.name ?? overview.clientName}
+                    </dd>
+                  </div>
+                  <div className="space-y-1 py-3">
                     <dt className="text-muted-foreground">Responsable</dt>
                     <dd className="font-medium">
                       {assignedPerson ?? (assignedUserId ? 'Responsable asignado' : 'Sin asignar')}
@@ -327,27 +333,32 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                     </div>
                   ) : null}
                 </dl>
-                {overview.workOrderId || overview.contractId ? (
-                  <div className="border-border border-t pt-3">
-                    {overview.workOrderId ? (
-                      <Link
-                        to="/trabajos/$workOrderId"
-                        params={{ workOrderId: overview.workOrderId }}
-                        className="text-primary text-sm font-medium underline-offset-4 hover:underline"
-                      >
-                        Abrir trabajo
-                      </Link>
-                    ) : overview.contractId ? (
-                      <Link
-                        to="/contratos/$contractId"
-                        params={{ contractId: overview.contractId }}
-                        className="text-primary text-sm font-medium underline-offset-4 hover:underline"
-                      >
-                        Abrir contrato
-                      </Link>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div className="border-border flex flex-wrap gap-3 border-t pt-3">
+                  <Link
+                    to="/presupuestos/$estimateId"
+                    params={{ estimateId: estimate.id }}
+                    className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    Presupuesto {estimate.number}
+                  </Link>
+                  {overview.workOrderId ? (
+                    <Link
+                      to="/trabajos/$workOrderId"
+                      params={{ workOrderId: overview.workOrderId }}
+                      className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      Abrir trabajo
+                    </Link>
+                  ) : overview.contractId ? (
+                    <Link
+                      to="/contratos/$contractId"
+                      params={{ contractId: overview.contractId }}
+                      className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      Abrir contrato
+                    </Link>
+                  ) : null}
+                </div>
               </CardContent>
             </Card>
           </div>

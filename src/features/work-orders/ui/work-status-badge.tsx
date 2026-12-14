@@ -20,6 +20,15 @@ const variants = {
   canceled: statusVariant('canceled'),
 } as const
 
-export function WorkStatusBadge({ status }: { status: WorkOrderStatus }) {
+export function WorkStatusBadge({
+  status,
+  hasPlannedDate = false,
+}: {
+  status: WorkOrderStatus
+  hasPlannedDate?: boolean
+}) {
+  if (status === 'ready' && hasPlannedDate) {
+    return <Badge variant={variants.scheduled}>Fechas previstas</Badge>
+  }
   return <Badge variant={variants[status]}>{workStatusLabels[status]}</Badge>
 }

@@ -188,12 +188,12 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
     enabled: showWork && can(session?.role, 'work:read'),
   })
   const timedPlans = useQuery({
-    queryKey: ['work-plans-timed', tenant.id, from, to],
+    queryKey: ['work-plans-timed', tenant.id, session?.userId, from, to],
     enabled: showTimedPlans,
     queryFn: () => (showTimedPlans ? listTimedWorkPlans(tenant.id, from, to) : Promise.resolve([])),
   })
   const payments = useQuery({
-    queryKey: ['payment-calendar', tenant.id, from, to],
+    queryKey: ['payment-calendar', tenant.id, session?.userId, from, to],
     enabled: showPayments,
     queryFn: () =>
       showPayments ? loadScheduledPaymentsForPeriod(tenant.id, from, to) : Promise.resolve([]),
@@ -1007,7 +1007,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
         }
       />
       <div className="space-y-4">
-        {showWork && canReplan ? (
+        {!global && showWork && canReplan ? (
           <div className="flex flex-wrap items-center gap-2">
             <BatchVisitReplan
               key={tenant.id}
@@ -1033,7 +1033,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
             ) : null}
           </div>
         ) : null}
-        {dailyList ? (
+        {!global && dailyList ? (
           <BatchWorkSheets
             tenantId={tenant.id}
             visits={visibleVisits.filter((v) => v.status !== 'canceled' && v.status !== 'skipped')}
@@ -1388,7 +1388,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
           </CalendarDetailsDialog>
         ) : null}
       </div>
-      {showWork && canReplan ? (
+      {!global && canReplan ? (
         <AgendaResolutionPanel
           key={tenant.id}
           tenantId={tenant.id}
@@ -1399,7 +1399,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
           onSaved={refreshReplannedVisits}
         />
       ) : null}
-      {showWork && canReplan && session?.userId ? (
+      {!global && canReplan && session?.userId ? (
         <VisitSwapsPanel
           key={`${tenant.id}:${session.userId}`}
           tenantId={tenant.id}
@@ -1408,7 +1408,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
           onSaved={refreshReplannedVisits}
         />
       ) : null}
-      {showWork && canReplan ? (
+      {!global && canReplan ? (
         <AppointmentChangeInbox
           key={tenant.id}
           tenantId={tenant.id}

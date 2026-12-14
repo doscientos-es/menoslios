@@ -1,7 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
 
-import type { ProjectPlanningScope } from '../domain/project-planning'
-import { listProjectCalendarVisits } from '../infrastructure/project-calendar-repository'
 import {
   listProjects,
   loadProject,
@@ -22,17 +20,6 @@ export const projectQuery = (tenantId: string, estimateId: string) =>
     queryKey: ['project', tenantId, estimateId],
     queryFn: () => loadProject(tenantId, estimateId),
     retry: false,
-  })
-
-export const projectCalendarQuery = (
-  tenantId: string,
-  scope: ProjectPlanningScope,
-  from: string,
-  to: string,
-) =>
-  queryOptions({
-    queryKey: ['project-calendar', tenantId, scope.kind, scope.id, from, to],
-    queryFn: ({ signal }) => listProjectCalendarVisits(tenantId, scope, from, to, signal),
   })
 
 export { saveProjectWorkReport }

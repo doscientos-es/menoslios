@@ -380,7 +380,10 @@ describe('AgendaPage: nueva visita', () => {
       { ...payment, id: 'two', status: 'pending', paid_on: null, ledger_entry_id: null },
       { ...payment, id: 'three', status: 'cancelled', paid_on: null, ledger_entry_id: null },
     ]
-    expect(render(true)).toContain('Calendario de trabajos')
+    const html = render(true)
+    expect(html).toContain('Calendario de trabajos')
+    expect(html).not.toContain('Por resolver')
+    expect(mocks.buttons.has('Reprogramar varias visitas')).toBe(false)
     expect(mocks.calendarView).toBe('day')
     expect(mocks.paymentsQuery?.enabled).toBe(true)
     void mocks.paymentsQuery?.queryFn()

@@ -19,11 +19,6 @@ vi.mock('@/features/auth', () => ({
   can: () => false,
   useSession: () => (lookup.self ? { tenantId: 'tenant-1', userId: 'admin-1' } : null),
 }))
-vi.mock('@/features/work-teams', () => ({
-  workTeamsQuery: () => ({ queryKey: ['work-teams'] }),
-  assignableWorkTeams: () => [],
-  workTeamLabel: () => '',
-}))
 vi.mock('../application/work-order-actions', () => ({
   loadWorkMemberOptions: vi.fn(),
   updateWorkOrderPlan: vi.fn(),
@@ -130,19 +125,18 @@ describe('WorkPlanForm feedback', () => {
     expect(html).toContain('Hora de fin')
   })
 
-  it('disables assignment controls and explains pending lookups', () => {
+  it('disables only the responsible selector while loading people', () => {
     lookup.pending = true
     const html = render()
     expect(html).toContain('Cargando personas y equipos…')
     expect(html).toContain('<select aria-label="Responsable" disabled=""')
-    expect(html).toContain('<select aria-label="Equipo de trabajo" disabled=""')
+    expect(render({ work_team_id: 'existing-team' })).not.toContain('Equipo de trabajo')
   })
 
-  it('offers separate retries for failed people and team lookups', () => {
+  it('offers to retry a failed people lookup', () => {
     lookup.failed = true
     const html = render()
     expect(html).toContain('Reintentar personas')
-    expect(html).toContain('Reintentar equipos')
     expect(html).toContain('Sin conexión')
     expect(html).toContain('<select aria-label="Responsable" disabled=""')
     expect(html).not.toContain('Cargando personas y equipos…')
