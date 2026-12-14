@@ -11,6 +11,7 @@ import {
   eventIntersectsDay,
   type CalendarEventView,
 } from '@/shared/lib/event-calendar'
+import { useWidePlanningViewport } from '@/shared/lib/planning-viewport'
 import { CalendarDetailsDialog } from '@/shared/ui/calendar-details-dialog'
 import { CalendarToolbar } from '@/shared/ui/calendar-toolbar'
 import { EventCalendar } from '@/shared/ui/event-calendar'
@@ -54,7 +55,9 @@ function ScopedProjectCalendar({
   const [day, setDay] = useState(() =>
     plan && (today < plan.start || today >= plan.end) ? plan.start : today,
   )
-  const [view, setView] = useState<EventCalendarView>('month')
+  const wideViewport = useWidePlanningViewport()
+  const [manualView, setView] = useState<EventCalendarView>()
+  const view = manualView ?? (wideViewport ? 'month' : 'day')
   const [selectedId, setSelectedId] = useState<string>()
   const range = calendarVisibleRange(day, view)
   const visits = useQuery(projectCalendarQuery(project.tenantId, scope, range.from, range.to))
@@ -87,7 +90,7 @@ function ScopedProjectCalendar({
                   className: 'max-md:min-h-11',
                 })}
               >
-                Abrir planificación del trabajo
+                Abrir trabajo
               </Link>
             ) : (
               <Link

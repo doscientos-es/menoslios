@@ -169,7 +169,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
         <section aria-label="Resumen del proyecto" className="space-y-4">
           <div className="border-border bg-card grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-3">
             <section
-              className="border-border space-y-2 border-r border-b p-3 sm:border-b-0 md:p-5"
+              className="border-border min-w-0 space-y-2 border-r border-b p-3 sm:border-b-0 md:p-5"
               aria-label="Avance"
             >
               <h2 className="text-muted-foreground text-sm font-medium">Avance confirmado</h2>
@@ -189,7 +189,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                 </>
               ) : (
                 <>
-                  <p className="text-2xl font-semibold tracking-tight break-words tabular-nums md:text-3xl">
+                  <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums md:text-3xl">
                     {progress.toLocaleString('es-ES')} %
                   </p>
                   <div
@@ -206,11 +206,11 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
               )}
             </section>
             <section
-              className="border-border space-y-2 border-b p-3 sm:border-r sm:border-b-0 md:p-5"
+              className="border-border min-w-0 space-y-2 border-b p-3 sm:border-r sm:border-b-0 md:p-5"
               aria-label="Importe aceptado"
             >
               <h2 className="text-muted-foreground text-sm font-medium">Importe aceptado</h2>
-              <p className="text-2xl font-semibold tracking-tight break-words tabular-nums md:text-3xl">
+              <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums md:text-3xl">
                 {formatEuros(totals.subtotalCents)}
               </p>
               <p className="text-muted-foreground text-sm">Sin IVA</p>
