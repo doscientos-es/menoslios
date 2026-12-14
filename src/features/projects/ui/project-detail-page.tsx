@@ -17,6 +17,7 @@ import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-p
 import { projectQuery } from '../application/project-actions'
 import { projectProgressPercent, projectStatusPresentation } from '../domain/project-progress'
 import { ProjectBillingPanel } from './project-billing-panel'
+import { ProjectBreadcrumb } from './project-breadcrumb'
 import { ProjectExpensesPanel } from './project-expenses-panel'
 import { ProjectHistoryPanel } from './project-history-panel'
 import { ProjectInvoicesPanel } from './project-invoices-panel'
@@ -132,6 +133,10 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
 
   return (
     <div className="min-w-0 space-y-5">
+      <ProjectBreadcrumb
+        clientId={overview.clientId}
+        clientName={client?.name ?? overview.clientName}
+      />
       <WorkspacePageHeading
         title={estimate.title}
         actions={
