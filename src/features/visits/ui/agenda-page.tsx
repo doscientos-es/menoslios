@@ -9,11 +9,12 @@ import {
   useRelatedRecordCreation,
 } from '@/features/clients/ui/related-record-creation'
 import { loadScheduledPaymentsForPeriod } from '@/features/ledger/application/payment-calendar-actions'
-import { calendarItems } from '@/features/ledger/domain/payment-calendar'
+import { calendarItems as scheduledPaymentItems } from '@/features/ledger/domain/payment-calendar'
 import { staffAbsencesQuery } from '@/features/staff-schedules/application/staff-schedule-actions'
 import { visitOverlapsVacation } from '@/features/vacations/application/vacation-actions'
 import {
   listAllDayWorkPlans,
+  listTimedWorkPlans,
   loadWorkTargetOptions,
 } from '@/features/work-orders/application/work-order-actions'
 import { plannedWorkCalendarEvent } from '@/features/work-orders/domain/work-plan-dates'
@@ -70,6 +71,7 @@ import { AppointmentLinkManager } from './appointment-link-manager'
 import { BatchVisitReplan } from './batch-visit-replan'
 import { BatchWorkSheets } from './batch-work-sheets'
 import { paymentCalendarEvent, paymentLabel } from './global-calendar-payment'
+import { plansWithoutVisit, timedPlanEvent } from './global-calendar-work'
 import { PaperVisitPanel } from './paper-visit-panel'
 import { PlanningToolbar } from './planning-toolbar'
 import { groupVisitsByContractDay, visibleGroupMembers } from './visit-calendar-groups'
@@ -108,7 +110,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
   const { tenant, clients } = useTenantData()
   const session = useSession()
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
+  const navigate = useNavigate({ from: '/trabajos' })
   const search = useSearch({ from: global ? '/calendario' : '/trabajos' })
   const today = todayInMadrid()
   const date = search.date ?? today
@@ -117,6 +119,8 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
   const period: AgendaPeriod =
     search.period ?? (wide || (!global && view === 'calendar') ? 'month' : 'day')
   const showWork = !global || search.kind !== 'payments'
+  const showTimedPlans =
+    global && showWork && can(session?.role, 'calendar:global') && session?.tenantId === tenant.id
   const showPayments =
     global &&
     search.kind !== 'work' &&
@@ -183,6 +187,11 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
     queryFn: () => listAllDayWorkPlans(tenant.id, from, to),
     enabled: showWork && can(session?.role, 'work:read'),
   })
+  const timedPlans = useQuery({
+    queryKey: ['work-plans-timed', tenant.id, from, to],
+    enabled: showTimedPlans,
+    queryFn: () => (showTimedPlans ? listTimedWorkPlans(tenant.id, from, to) : Promise.resolve([])),
+  })
   const payments = useQuery({
     queryKey: ['payment-calendar', tenant.id, from, to],
     enabled: showPayments,
@@ -190,7 +199,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
       showPayments ? loadScheduledPaymentsForPeriod(tenant.id, from, to) : Promise.resolve([]),
   })
   const paymentItems = showPayments
-    ? calendarItems([], payments.data ?? []).filter((item) =>
+    ? scheduledPaymentItems([], payments.data ?? []).filter((item) =>
         `${item.concept} ${item.party}`
           .toLocaleLowerCase('es')
           .includes(textFilter.trim().toLocaleLowerCase('es')),
@@ -199,7 +208,11 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
   const paymentEntries = new Map(paymentItems.map((item) => ['payment:' + item.id, item]))
   const selectedPayment = selectedPaymentId ? paymentEntries.get(selectedPaymentId) : undefined
   const paymentEvents = paymentItems.map((item) => paymentCalendarEvent(item, today))
-  const plans = (showWork ? (allDayPlans.data ?? []) : []).filter(
+  const plans = (
+    showWork
+      ? [...(allDayPlans.data ?? []), ...(showTimedPlans ? (timedPlans.data ?? []) : [])]
+      : []
+  ).filter(
     (plan) =>
       (!statusFilter || statusFilter === 'scheduled') &&
       (!filterTechnicianId || plan.responsible_user_id === filterTechnicianId) &&
@@ -207,11 +220,6 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
         (teamFilter === 'unassigned' ? !plan.work_team_id : plan.work_team_id === teamFilter)) &&
       plan.title.toLocaleLowerCase('es').includes(textFilter.trim().toLocaleLowerCase('es')),
   )
-  const plannedItems = plans.flatMap((plan) => {
-    const item = plannedWorkCalendarEvent(plan)
-    return item ? [item] : []
-  })
-  const plansByEventId = new Map(plans.map((plan) => ['work-plan:' + plan.id, plan.id]))
   const teams = useQuery({ ...workTeamsQuery(tenant.id), enabled: showWork })
   const visibleVisits = (showWork ? (visits.data ?? []) : [])
     .filter(
@@ -246,6 +254,14 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
           a.scheduled_start_at.localeCompare(b.scheduled_start_at) ||
           a.id.localeCompare(b.id),
     )
+  const plansToDisplay = global ? plansWithoutVisit(plans, visibleVisits) : plans
+  const plannedItems = plansToDisplay.flatMap((plan) => {
+    const item = plan.planned_all_day
+      ? plannedWorkCalendarEvent(plan)
+      : timedPlanEvent(plan, from, to)
+    return item ? [item] : []
+  })
+  const plansByEventId = new Map(plansToDisplay.map((plan) => ['work-plan:' + plan.id, plan.id]))
   const approvedVacations = useQuery({
     ...staffAbsencesQuery(tenant.id, from, moveDays(to, 1)),
     enabled: showWork && session?.role === 'admin',
@@ -1035,9 +1051,11 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
           </p>
         ) : null}
 
-        {showWork && allDayPlans.isError ? (
+        {showWork && (allDayPlans.isError || (showTimedPlans && timedPlans.isError)) ? (
           <p role="alert" className="text-destructive text-sm">
-            No se pudieron cargar los trabajos de día completo.
+            {global
+              ? 'No se pudieron cargar todos los trabajos previstos.'
+              : 'No se pudieron cargar los trabajos de día completo.'}
           </p>
         ) : null}
         {showPayments && payments.isPending ? <output>Cargando pagos…</output> : null}
@@ -1074,23 +1092,32 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
         ) : null}
         {view === 'list' && plannedItems.length ? (
           <section
-            aria-label="Trabajos de día completo"
+            aria-label={global ? 'Trabajos previstos' : 'Trabajos de día completo'}
             className="space-y-2 rounded-lg border p-3"
           >
-            <h2 className="text-sm font-semibold">Trabajos de día completo</h2>
+            <h2 className="text-sm font-semibold">
+              {global ? 'Trabajos previstos' : 'Trabajos de día completo'}
+            </h2>
             <ul className="space-y-1">
-              {plans.map((plan) => (
-                <li key={plan.id}>
-                  <Link
-                    to="/trabajos/$workOrderId"
-                    params={{ workOrderId: plan.id }}
-                    search={{ seccion: 'planificacion' }}
-                    className="text-primary text-sm underline"
-                  >
-                    {plan.title}
-                  </Link>
-                </li>
-              ))}
+              {plannedItems.map((item) => {
+                const id = plansByEventId.get(item.id)
+                if (!id) return null
+                return (
+                  <li key={item.id}>
+                    <Link
+                      to="/trabajos/$workOrderId"
+                      params={{ workOrderId: id }}
+                      search={{ seccion: 'planificacion' }}
+                      className="text-primary text-sm underline"
+                    >
+                      {!item.allDay
+                        ? `${dateValue(item.start)} · ${calendarTime(item.start)} · `
+                        : ''}
+                      {item.title}
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ) : null}
@@ -1113,7 +1140,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
                 items={[...plannedItems, ...paymentEvents, ...calendarItems]}
                 minuteStep={15}
                 showInstructions={false}
-                showAllDay={plannedItems.length > 0 || paymentEvents.length > 0}
+                showAllDay={plannedItems.some((item) => item.allDay) || paymentEvents.length > 0}
                 dayMoveTargets={canReplan}
                 compactEmptyHours
                 renderDayLabel={(day) =>
@@ -1153,6 +1180,12 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
                 onItemChange={canReplan ? (change) => void saveCalendarChange(change) : undefined}
                 renderItem={(item) => {
                   if (item.allDay) return <span className="truncate font-medium">{item.title}</span>
+                  if (plansByEventId.has(item.id))
+                    return (
+                      <span className="truncate font-medium">
+                        {calendarTime(item.start)} · {item.title}
+                      </span>
+                    )
                   const group = calendarGroupById.get(item.id)
                   const visit = group?.visits[0]
                   const warning = group ? calendarWarning(group.visits) : null

@@ -15,6 +15,7 @@ export {
   convertAcceptedEstimate,
   findWorkOrderForEstimate,
   listAllDayWorkPlans,
+  listTimedWorkPlans,
   listWorkOrders,
   loadWorkMemberOptions,
   loadWorkTargetOptions,

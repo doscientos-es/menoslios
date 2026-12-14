@@ -1,4 +1,5 @@
 import type { Estimate } from '@/shared/domain/types'
+import { moveDays } from '@/shared/lib/date-range'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { estimateFromRow, type EstimateRow } from '@/shared/store/supabase-mappers'
 
@@ -260,9 +261,28 @@ export async function updateWorkOrderPlan(input: {
   if (error) throw new Error(error.message)
 }
 
-export async function listAllDayWorkPlans(tenantId: string, from: string, to: string) {
-  const fromInstant = from + 'T00:00:00.000Z'
-  const toInstant = to + 'T00:00:00.000Z'
+export function listAllDayWorkPlans(tenantId: string, from: string, to: string) {
+  return listCalendarWorkPlans(tenantId, from, to, true)
+}
+
+export function listTimedWorkPlans(tenantId: string, from: string, to: string) {
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(to) ||
+    !Number.isInteger(days) ||
+    days < 0 ||
+    days > 41
+  )
+    throw new Error('Selecciona un periodo de calendario válido.')
+  return listCalendarWorkPlans(tenantId, from, to, false)
+}
+
+async function listCalendarWorkPlans(tenantId: string, from: string, to: string, allDay: boolean) {
+  // All-day points are civil dates encoded at UTC midnight. Timed plans are instants;
+  // include boundary days, then clip to the exact visible Madrid-local range in the calendar.
+  const fromInstant = (allDay ? from : moveDays(from, -1)) + 'T00:00:00.000Z'
+  const toInstant = (allDay ? to : moveDays(to, 2)) + 'T00:00:00.000Z'
   const db = createBrowserSupabaseClient()
   const plans: Pick<
     WorkOrder,
@@ -277,15 +297,17 @@ export async function listAllDayWorkPlans(tenantId: string, from: string, to: st
   >[] = []
   const pageSize = 100
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await db
+    const query = db
       .from('work_orders')
       .select(
         'id,title,planned_start_at,planned_end_at,planned_all_day,work_team_id,responsible_user_id,client_id',
       )
       .eq('tenant_id', tenantId)
-      .eq('planned_all_day', true)
+      .eq('planned_all_day', allDay)
       .not('status', 'in', '(canceled,completed)')
-      .lte('planned_start_at', toInstant)
+    const { data, error } = await (
+      allDay ? query.lte('planned_start_at', toInstant) : query.lt('planned_start_at', toInstant)
+    )
       .or(
         `planned_end_at.gte.${fromInstant},and(planned_end_at.is.null,planned_start_at.gte.${fromInstant})`,
       )

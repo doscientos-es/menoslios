@@ -143,6 +143,7 @@ export async function listOfficeVisits(
       ...row,
       ...(label ? { contract_id: label.contract_id, contract_title: label.contract_title } : {}),
       work_team_id: detail?.work_team_id,
+      ...(detail ? { work_order_id: detail.work_order_id } : {}),
       route_order: detail?.route_order,
       ...(detail ? { contract_occurrence_on: detail.contract_occurrence_on } : {}),
       work_team_name: team?.name ?? '',

@@ -35,6 +35,15 @@ const mocks = vi.hoisted(() => ({
     responsible_user_id: string | null
   }>,
   listPlanning: vi.fn(),
+  timedPlans: [] as Array<{
+    id: string
+    title: string
+    planned_start_at: string
+    planned_end_at: string | null
+    planned_all_day: boolean
+    work_team_id: string | null
+    responsible_user_id: string | null
+  }>,
   payments: [] as ScheduledPayment[],
   paymentsQuery: undefined as { enabled: boolean; queryFn: () => unknown } | undefined,
   listPayments: vi.fn(),
@@ -206,7 +215,9 @@ vi.mock('@tanstack/react-query', () => ({
               ? mocks.plans
               : queryKey[0] === 'payment-calendar'
                 ? mocks.payments
-                : [],
+                : queryKey[0] === 'work-plans-timed'
+                  ? mocks.timedPlans
+                  : [],
     }
   },
 }))
@@ -242,6 +253,7 @@ vi.mock('@/shared/store/store', () => ({
 vi.mock('@/features/work-orders/application/work-order-actions', () => ({
   loadWorkTargetOptions: vi.fn(),
   listAllDayWorkPlans: vi.fn(),
+  listTimedWorkPlans: vi.fn(),
 }))
 vi.mock('../application/visit-actions', () => ({
   createServiceVisit: mocks.create,
@@ -317,6 +329,7 @@ describe('AgendaPage: nueva visita', () => {
     mocks.calendarShowInstructions = undefined
     mocks.visits = []
     mocks.plans = []
+    mocks.timedPlans = []
     mocks.payments = []
     mocks.paymentsQuery = undefined
     mocks.selectedVisitId = null
@@ -387,6 +400,43 @@ describe('AgendaPage: nueva visita', () => {
       to: '/calendario',
       search: { date: '2026-11-14', period: 'day' },
       replace: false,
+    })
+  })
+
+  it('shows timed work once, leaving separate visits visible when their order is already represented', () => {
+    mocks.search = { date: '2026-11-13', period: 'day' }
+    const plan = {
+      id: 'linked',
+      title: 'Trabajo con hora',
+      planned_start_at: '2026-11-13T08:15:00Z',
+      planned_end_at: null,
+      planned_all_day: false,
+      work_team_id: null,
+      responsible_user_id: null,
+    }
+    const visit: VisitSummary = {
+      id: 'visit-one',
+      work_order_id: 'linked',
+      title: 'Visita vinculada',
+      client_name: 'TEST',
+      location_name: '',
+      address: '',
+      timezone: 'Europe/Madrid',
+      status: 'scheduled',
+      priority: 'normal',
+      notes: '',
+      updated_at: 'version',
+      scheduled_start_at: '2026-11-13T09:00:00Z',
+      scheduled_end_at: '2026-11-13T10:00:00Z',
+    }
+    mocks.timedPlans = [plan, { ...plan, id: 'other' }]
+    mocks.visits = [visit, { ...visit, id: 'visit-two' }]
+    render(true)
+    expect(mocks.calendarIds).toEqual(['work-plan:other', 'visit-one', 'visit-two'])
+    expect(mocks.events[0]).toMatchObject({
+      title: 'Trabajo con hora · Sin hora de fin',
+      start: new Date(2026, 10, 13, 9, 15),
+      editable: false,
     })
   })
 
