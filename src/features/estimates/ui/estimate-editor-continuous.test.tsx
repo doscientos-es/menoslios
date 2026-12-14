@@ -9,7 +9,7 @@ vi.mock('@doscientos/ui', () => {
   return { Button: box, Card: box, CardContent: box }
 })
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Link: ({ children }: { children: ReactNode }) => <a href="/presupuestos">{children}</a>,
 }))
 vi.mock('@/features/ai', () => ({ useAiAccess: () => ({}), useAiChat: () => null }))
 vi.mock('@/features/auth', () => ({ can: () => false, useSession: () => null }))
