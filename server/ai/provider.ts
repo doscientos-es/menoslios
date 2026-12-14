@@ -14,7 +14,12 @@ import {
 import { visitReportSuggestionSchema } from '../../src/features/ai/domain/visit-report-suggestion.js'
 import type { AiConfig } from './provider-config.js'
 import { parseAiRequest, type AiRequest } from './request.js'
-import { AiProviderHttpError, countInput } from './token-budget.js'
+import {
+  AiProviderHttpError,
+  countInput,
+  maxCountedInputTokens,
+  maxReceiptInputTokens,
+} from './token-budget.js'
 
 const instructions = {
   'visit-report':
@@ -170,7 +175,13 @@ export async function generateSuggestion(
   const guardedFetch: typeof fetch = async (url, init) => {
     try {
       const requestUrl = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
-      await countInput(config, requestUrl, init, fetcher)
+      await countInput(
+        config,
+        requestUrl,
+        init,
+        fetcher,
+        request.task === 'receipt' ? maxReceiptInputTokens : maxCountedInputTokens,
+      )
     } catch (error) {
       countError = error
       throw error

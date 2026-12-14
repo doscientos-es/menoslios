@@ -69,6 +69,20 @@ describe('AI client', () => {
     ).rejects.toThrow('límite de uso')
   })
 
+  it('keeps an oversized receipt recoverable as a manual attachment', async () => {
+    getSession.mockResolvedValueOnce({
+      data: { session: { access_token: 'session-test' } },
+      error: null,
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 413 })))
+    await expect(
+      requestSuggestion('tenant', {
+        task: 'receipt',
+        document: { mimeType: 'application/pdf', data: 'JVBERi0=' },
+      }),
+    ).rejects.toThrow('guárdala como adjunto')
+  })
+
   it('explains provider limits without confusing them with company credit limits', async () => {
     getSession.mockResolvedValueOnce({
       data: { session: { access_token: 'session-test' } },

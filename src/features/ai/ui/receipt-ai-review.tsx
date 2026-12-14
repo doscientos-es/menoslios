@@ -7,6 +7,7 @@ import { receiptUpload } from '@/shared/domain/upload-file'
 import { UploadFileField } from '@/shared/ui/upload-file-field'
 
 import { createReceiptAnalysis } from '../application/receipt-analysis'
+import { maxAiDocumentBytes } from '../domain/requests'
 import type { ReceiptSuggestion } from '../domain/suggestions'
 
 export function ReceiptAiReview({
@@ -59,6 +60,7 @@ export function ReceiptAiReview({
     onApply(result.suggestion)
   }
 
+  const attachmentOnly = !!file && file.size > maxAiDocumentBytes
   const detected =
     suggestion &&
     Object.entries(suggestion).some(([key, value]) =>
@@ -67,14 +69,9 @@ export function ReceiptAiReview({
 
   return (
     <section className="space-y-2" aria-label="Factura y análisis con IA">
-      <h3 className="text-sm font-semibold">Importar factura</h3>
-      <p className="text-muted-foreground text-xs">
-        {canAnalyze
-          ? 'Arrastra la factura aquí o selecciónala. La IA la analizará para completar el gasto; podrás revisar y editar cada dato antes de guardarlo. Máximo 2 MB para el análisis.'
-          : 'Puedes adjuntar la factura y completar el gasto manualmente.'}
-      </p>
       <UploadFileField
-        label="Factura (opcional)"
+        label="Importar factura"
+        compact
         rules={receiptUpload}
         file={file}
         disabled={checkingAccess}
@@ -86,15 +83,23 @@ export function ReceiptAiReview({
           setError('')
           setSuggestion(null)
           onFileChange(selected)
-          if (selected && canAnalyze) void analyze(selected)
+          if (selected && canAnalyze && selected.size <= maxAiDocumentBytes) void analyze(selected)
         }}
       />
-      {checkingAccess ? (
-        <p className="text-muted-foreground text-xs">Comprobando acceso a IA…</p>
+      {checkingAccess || !file || (canAnalyze && attachmentOnly) ? (
+        <p className="text-muted-foreground text-xs" role="status">
+          {checkingAccess
+            ? 'Comprobando acceso a IA…'
+            : canAnalyze && attachmentOnly
+              ? 'Se adjuntará sin analizar: supera los 2 MB. Puedes completar el gasto manualmente.'
+              : canAnalyze
+                ? 'Completa el gasto automáticamente con una factura de hasta 2 MB.'
+                : 'Adjunta una factura o completa el gasto manualmente.'}
+        </p>
       ) : null}
       {busy ? (
         <output className="text-muted-foreground block text-sm" aria-live="polite">
-          Analizando la factura y completando el gasto…
+          Leyendo la factura…
         </output>
       ) : null}
       {error ? (
@@ -105,7 +110,7 @@ export function ReceiptAiReview({
       {suggestion && !busy ? (
         <output className="text-muted-foreground block text-sm">
           {detected
-            ? `Análisis finalizado. Revisa todos los campos antes de guardar.${suggestion.materials?.length ? ` Se han reconocido ${suggestion.materials.length} líneas de material; podrás vincularlas al catálogo y revisar el stock al guardar el gasto.` : ''}`
+            ? 'Datos añadidos. Revísalos antes de guardar.'
             : 'No se han detectado datos fiables. Completa el apunte manualmente.'}
           {suggestion.date === null ? ' No se ha identificado la fecha.' : ''}
           {suggestion.vatRate === null && !suggestion.vatLines
@@ -113,12 +118,16 @@ export function ReceiptAiReview({
             : ''}
         </output>
       ) : null}
-      {file && canAnalyze && !busy ? (
-        <Button type="button" variant="outline" size="sm" onPress={() => void analyze(file)}>
+      {file && canAnalyze && !attachmentOnly && !busy ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          title="Consume una solicitud de IA"
+          onPress={() => void analyze(file)}
+        >
           <Sparkle aria-hidden="true" className="size-4" />{' '}
-          {error || suggestion
-            ? 'Analizar de nuevo (consume otra solicitud)'
-            : 'Analizar con IA (consume una solicitud)'}
+          {error || suggestion ? 'Volver a analizar' : 'Completar con IA'}
         </Button>
       ) : null}
     </section>
