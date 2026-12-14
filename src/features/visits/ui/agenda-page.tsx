@@ -208,6 +208,10 @@ export function AgendaPage() {
     queryFn: () => loadWorkTargetOptions(tenant.id, clientId),
   })
   const selectedLocation = targets.data?.locations.find((location) => location.id === locationId)
+  const selectedClient = clients.find((client) => client.id === clientId)
+  const clientAddress = selectedClient?.address.trim() ?? ''
+  const noLocationLabel = clientAddress ? 'Dirección principal' : 'Sin ubicación'
+  const plannedAddress = locationId ? (selectedLocation?.address ?? '') : clientAddress
   const visibleIds = new Set(visibleVisits.map((visit) => visit.id))
   const calendarGroups = groupVisitsByContractDay(visits.data ?? []).filter((group) =>
     group.visits.some((visit) => visibleIds.has(visit.id)),
@@ -280,9 +284,9 @@ export function AgendaPage() {
   const availabilityDraft: VisitSummary = {
     id: `new-visit:${tenant.id}`,
     title: title.trim() || 'Nueva visita',
-    client_name: clients.find((client) => client.id === clientId)?.name ?? '',
+    client_name: selectedClient?.name ?? '',
     location_name: selectedLocation?.name ?? '',
-    address: selectedLocation?.address ?? '',
+    address: plannedAddress,
     timezone,
     assigned_user_id: assignedUserId || null,
     scheduled_start_at: '2000-01-01T00:00:00Z',
@@ -775,10 +779,10 @@ export function AgendaPage() {
             {technicianField}
             {repeatLocationUnavailable ? (
               targets.isPending ? (
-                <output>Comprobando el centro…</output>
+                <output>Comprobando la ubicación…</output>
               ) : (
                 <p role="alert" className="text-destructive text-sm">
-                  El centro original no está disponible. Selecciona otro centro o «Sin ubicación».
+                  La ubicación original ya no está disponible. Elige otra o «{noLocationLabel}».
                 </p>
               )
             ) : null}
@@ -803,10 +807,10 @@ export function AgendaPage() {
         </div>
         <div className="flex flex-col gap-1.5">
           <SelectField
-            label="Centro"
+            label="Ubicación"
             value={locationId}
             options={[
-              { value: '', label: 'Sin ubicación' },
+              { value: '', label: noLocationLabel },
               ...(targets.data?.locations ?? []).map((location) => ({
                 value: location.id,
                 label: location.name,
@@ -814,9 +818,16 @@ export function AgendaPage() {
             ]}
             onChange={setLocationId}
           />
+          {plannedAddress ? (
+            <p className="text-muted-foreground text-xs break-words">{plannedAddress}</p>
+          ) : !locationId && selectedClient ? (
+            <p className="text-muted-foreground text-xs">
+              El cliente no tiene dirección principal. Puedes planificar sin ubicación.
+            </p>
+          ) : null}
           {related.allowed && clientId ? (
             <RelatedCreateButton
-              label="Crear centro"
+              label="Crear ubicación"
               disabled={related.pending}
               onPress={() => related.start('location')}
             />
@@ -842,7 +853,7 @@ export function AgendaPage() {
           label="Asunto"
           value={title}
           onChange={setTitle}
-          placeholder="Ejemplo: cristales del centro"
+          placeholder="Ejemplo: limpieza de cristales"
           maxLength={200}
         />
         {!repeating ? dateField : null}
