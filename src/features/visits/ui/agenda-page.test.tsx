@@ -3,6 +3,7 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ScheduledPayment } from '@/features/ledger/domain/payment-calendar'
 import type { WorkPlanningSearch } from '@/shared/domain/work-planning-search'
 import type { CalendarEvent, CalendarEventChange } from '@/shared/lib/event-calendar'
 
@@ -34,6 +35,9 @@ const mocks = vi.hoisted(() => ({
     responsible_user_id: string | null
   }>,
   listPlanning: vi.fn(),
+  payments: [] as ScheduledPayment[],
+  paymentsQuery: undefined as { enabled: boolean; queryFn: () => unknown } | undefined,
+  listPayments: vi.fn(),
   queryVisits: undefined as undefined | (() => unknown),
   selectedVisitId: null as string | null,
   role: 'admin',
@@ -175,11 +179,23 @@ vi.mock('@/shared/ui/calendar-details-dialog', () => ({
 vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
-  useQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn?: () => unknown }) => {
+  useQuery: ({
+    queryKey,
+    queryFn,
+    enabled,
+  }: {
+    queryKey: unknown[]
+    queryFn?: () => unknown
+    enabled?: boolean
+  }) => {
     mocks.queryKeys.push(queryKey)
     if (queryKey[0] === 'office-visits' && queryKey[2] !== 'resolution') mocks.queryVisits = queryFn
+    if (queryKey[0] === 'payment-calendar' && queryFn)
+      mocks.paymentsQuery = { enabled: enabled ?? false, queryFn }
     return {
-      isSuccess: queryKey[0] === 'office-visits' && mocks.visitsLoaded,
+      isSuccess:
+        (queryKey[0] === 'office-visits' && mocks.visitsLoaded) ||
+        queryKey[0] === 'payment-calendar',
       isFetching: queryKey[0] === 'office-visits' && mocks.visitsFetching,
       data:
         queryKey[0] === 'work-target-options'
@@ -188,7 +204,9 @@ vi.mock('@tanstack/react-query', () => ({
             ? mocks.visits
             : queryKey[0] === 'work-plans-all-day'
               ? mocks.plans
-              : [],
+              : queryKey[0] === 'payment-calendar'
+                ? mocks.payments
+                : [],
     }
   },
 }))
@@ -197,8 +215,11 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: () => mocks.search,
 }))
 vi.mock('@/features/auth', () => ({
-  can: () => true,
+  can: (role: string, permission: string) => permission !== 'calendar:global' || role === 'admin',
   useSession: () => ({ tenantId: mocks.activeTenantId, userId: 'user-1', role: mocks.role }),
+}))
+vi.mock('@/features/ledger/application/payment-calendar-actions', () => ({
+  loadScheduledPaymentsForPeriod: mocks.listPayments,
 }))
 vi.mock('./report-review-inbox', () => ({ ReportReviewInbox: () => null }))
 vi.mock('@/features/clients/ui/related-record-creation', () => ({
@@ -281,9 +302,9 @@ vi.mock('./agenda-travel-review', () => ({
   ),
 }))
 
-function render() {
+function render(global = false) {
   mocks.stateIndex = 0
-  return renderToStaticMarkup(<AgendaPage />)
+  return renderToStaticMarkup(<AgendaPage global={global} />)
 }
 
 describe('AgendaPage: nueva visita', () => {
@@ -296,6 +317,8 @@ describe('AgendaPage: nueva visita', () => {
     mocks.calendarShowInstructions = undefined
     mocks.visits = []
     mocks.plans = []
+    mocks.payments = []
+    mocks.paymentsQuery = undefined
     mocks.selectedVisitId = null
     mocks.replanning = null
     mocks.cancelReplan = undefined
@@ -321,6 +344,67 @@ describe('AgendaPage: nueva visita', () => {
     mocks.replan.mockResolvedValue(undefined)
     mocks.replanContract.mockResolvedValue(undefined)
     mocks.invalidate.mockResolvedValue(undefined)
+  })
+
+  it('opens the global calendar on mobile and plots registered and pending payments on their due dates', () => {
+    mocks.wide = false
+    mocks.search = { date: '2026-11-13' }
+    const payment: ScheduledPayment = {
+      id: 'one',
+      tenant_id: 'tenant-1',
+      concept: 'Factura de prueba',
+      supplier: 'TEST',
+      status: 'paid',
+      due_date: '2026-11-13',
+      paid_on: '2026-11-14',
+      amount_cents: 500,
+      vat_rate: 21,
+      category: '',
+      ledger_entry_id: 'ledger-1',
+    }
+    mocks.payments = [
+      payment,
+      { ...payment, id: 'two', status: 'pending', paid_on: null, ledger_entry_id: null },
+      { ...payment, id: 'three', status: 'cancelled', paid_on: null, ledger_entry_id: null },
+    ]
+    expect(render(true)).toContain('Calendario de trabajos')
+    expect(mocks.calendarView).toBe('day')
+    expect(mocks.paymentsQuery?.enabled).toBe(true)
+    void mocks.paymentsQuery?.queryFn()
+    expect(mocks.listPayments).toHaveBeenCalledWith('tenant-1', '2026-11-13', '2026-11-13')
+    expect(mocks.events).toHaveLength(2)
+    expect(mocks.events[0]).toMatchObject({
+      id: 'payment:one',
+      title: 'Pago registrado · Factura de prueba',
+      start: new Date(2026, 10, 13),
+      end: new Date(2026, 10, 14),
+      allDay: true,
+      editable: false,
+    })
+    expect(mocks.events[1]?.title).toMatch(/^Pago (previsto|vencido) · /)
+    mocks.buttons.get('Periodo siguiente')?.()
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/calendario',
+      search: { date: '2026-11-14', period: 'day' },
+      replace: false,
+    })
+  })
+
+  it('does not request or leak payment data in legacy planning, as a worker or in another tenant', () => {
+    mocks.payments = [{ id: 'secret', concept: 'Confidencial' } as ScheduledPayment]
+    const forbidden = [
+      { global: false, role: 'admin', tenant: 'tenant-1' },
+      { global: true, role: 'user', tenant: 'tenant-1' },
+      { global: true, role: 'admin', tenant: 'tenant-other' },
+    ]
+    for (const { global, role, tenant } of forbidden) {
+      mocks.role = role
+      mocks.activeTenantId = tenant
+      expect(render(global)).not.toContain('Confidencial')
+      expect(mocks.paymentsQuery?.enabled).toBe(false)
+      void mocks.paymentsQuery?.queryFn()
+    }
+    expect(mocks.listPayments).not.toHaveBeenCalled()
   })
 
   it('opens all-day operations as work details, not as a visit to replan', () => {

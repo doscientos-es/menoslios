@@ -125,7 +125,7 @@ describe('worker navigation', () => {
     for (const path of ['/mi-jornada', '/mis-vacaciones', '/ajustes']) {
       expect(html).toContain(`href="${path}"`)
     }
-    for (const path of ['/clientes', '/facturas', '/trabajos', '/superadmin']) {
+    for (const path of ['/clientes', '/facturas', '/trabajos', '/calendario', '/superadmin']) {
       expect(html).not.toContain(`href="${path}"`)
     }
     expect(html).toContain('Menú de usuario')

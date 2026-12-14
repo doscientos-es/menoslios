@@ -4,6 +4,7 @@ export type NavTo =
   | '/'
   | '/presupuestos'
   | '/clientes'
+  | '/calendario'
   | '/trabajos'
   | '/proyectos'
   | '/trabajadores'
@@ -63,6 +64,7 @@ const navigationGroups: readonly NavigationGroup[] = [
     items: [
       { to: '/', label: 'Resumen', icon: 'home' },
       { to: '/mi-jornada', label: 'Mi jornada', icon: 'myDay' },
+      { to: '/calendario', label: 'Calendario', icon: 'visits' },
       { to: '/horarios', label: 'Mi horario', icon: 'mySchedule' },
       { to: '/mis-vacaciones', label: 'Mis ausencias', icon: 'myAbsences' },
     ],
@@ -82,7 +84,6 @@ const navigationGroups: readonly NavigationGroup[] = [
     id: 'operations',
     label: 'Operaciones',
     items: [
-      { to: '/trabajos', label: 'Planificación', mobileLabel: 'Trabajos', icon: 'work' },
       { to: '/proyectos', label: 'Proyectos', icon: 'work' },
       { to: '/trabajadores', label: 'Trabajadores', icon: 'clients' },
     ],
@@ -110,7 +111,7 @@ export const mobileDefaults: readonly NavTo[] = [
   '/',
   '/presupuestos',
   '/clientes',
-  '/trabajos',
+  '/calendario',
   '/contratos',
   '/trabajadores',
   '/facturas',
@@ -123,7 +124,7 @@ const settingsItem: NavigationItem = { to: '/ajustes', label: 'Ajustes', icon: '
 /** UI visibility only; backend authorization remains authoritative. */
 const requiredPermissions: Partial<Record<NavTo, Permission>> = {
   '/trabajadores': 'team:manage',
-  '/trabajos': 'work:read',
+  '/calendario': 'calendar:global',
   '/proyectos': 'work:read',
   '/horarios': 'settings:personal',
   '/mi-jornada': 'visits:assigned',

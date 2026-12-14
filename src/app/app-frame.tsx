@@ -114,7 +114,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     '/': 'g r',
     '/presupuestos': 'g p',
     '/clientes': 'g c',
-    '/trabajos': 'g t',
+    '/calendario': 'g t',
     '/trabajadores': 'g e',
     '/facturas': 'g f',
   }

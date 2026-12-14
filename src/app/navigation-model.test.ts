@@ -16,6 +16,8 @@ describe('modelo de navegación del shell', () => {
     expect(paths).toContain('/mis-vacaciones')
     expect(paths).toContain('/personalizar')
     expect(paths).not.toContain('/trabajos')
+    expect(paths).not.toContain('/calendario')
+    expect(paths).toContain('/mi-jornada')
     expect(paths).not.toContain('/trabajadores')
     expect(paths).not.toContain('/proveedores')
     expect(paths).not.toContain('/facturas')
@@ -34,6 +36,12 @@ describe('modelo de navegación del shell', () => {
     const paths = navigation.groups.flatMap((group) => group.items.map((item) => item.to))
 
     expect(paths).toContain('/superadmin')
+    const general = navigation.groups.find((group) => group.id === 'general')?.items ?? []
+    expect(general[general.findIndex(({ to }) => to === '/mi-jornada') + 1]).toMatchObject({
+      to: '/calendario',
+      label: 'Calendario',
+    })
+    expect(paths).not.toContain('/trabajos')
     expect(navigation.groups.find((group) => group.id === 'account')?.items).toContainEqual({
       to: '/superadmin',
       label: 'Superadmin',

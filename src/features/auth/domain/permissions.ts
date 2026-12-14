@@ -23,6 +23,7 @@ export type Permission =
   | 'clients:write'
   | 'catalog:read'
   | 'catalog:write'
+  | 'calendar:global'
   | 'work:read'
   | 'work:write'
   | 'work:costs'
@@ -48,6 +49,7 @@ const everything: readonly Permission[] = [
   'clients:write',
   'catalog:read',
   'catalog:write',
+  'calendar:global',
   'work:read',
   'work:write',
   'work:costs',
