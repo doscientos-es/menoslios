@@ -240,16 +240,21 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
     .filter(({ status }) => status === 'scheduled' || status === 'in_progress')
     .map(({ id }) => id)
     .sort()
+  // The arrivals RPC serves assigned field staff only; office roles can still
+  // open Mi jornada but must not query or display this payload.
+  const canReadArrivals = online && session?.role === 'user'
   const arrival = useQuery({
     queryKey: ['assigned-visit-arrivals', tenantId, userId, openVisitIds],
-    enabled: Boolean(tenantId && userId && dayOpen && visits.isSuccess && openVisitIds.length),
+    enabled: Boolean(
+      canReadArrivals && tenantId && userId && dayOpen && visits.isSuccess && openVisitIds.length,
+    ),
     staleTime: 0,
     retry: false,
     refetchOnMount: 'always',
     queryFn: () => (tenantId ? listAssignedVisitArrivals(tenantId, openVisitIds) : []),
   })
   const arrivalByVisit = new Map(
-    arrival.isSuccess && arrival.isFetchedAfterMount && !arrival.isFetching
+    canReadArrivals && arrival.isSuccess && arrival.isFetchedAfterMount && !arrival.isFetching
       ? arrival.data.map((details) => [details.visit_id, details])
       : [],
   )
@@ -717,11 +722,12 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
         </p>
       ) : null}
       {dayOpen ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b pb-3">
           <time
             dateTime={date}
-            className="text-muted-foreground block text-sm first-letter:uppercase"
+            className="block text-lg leading-tight font-semibold first-letter:uppercase sm:text-xl"
           >
+            {date === today ? 'Hoy · ' : ''}
             {longDay.format(calendarDate(date))}
           </time>
           <div className="worker-day-controls">
@@ -849,14 +855,6 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           onOpenVisit={openVisit}
         />
       ) : null}
-      {dayOpen && tenantId && userId && session?.role === 'user' ? (
-        <VisitSwapsPanel
-          key={`${tenantId}:${userId}`}
-          tenantId={tenantId}
-          userId={userId}
-          office={false}
-        />
-      ) : null}
       {tenantId && userId && view === 'history' ? (
         <WorkerClosedVisitHistory tenantId={tenantId} userId={userId} today={today} />
       ) : null}
@@ -880,19 +878,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
           />
         </>
       ) : null}
-      <div hidden={!dayOpen} className="space-y-6">
-        {tenantId && userId && dayOpen ? (
-          <WorkerPendingReports
-            dayVisits={dayVisits}
-            online={online}
-            tenantId={tenantId}
-            today={today}
-            userId={userId}
-            onResume={resumeReport}
-          />
-        ) : null}
+      <div hidden={!dayOpen} className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-          <h2 className="text-lg font-semibold">Visitas del día</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Visitas del día</h2>
           {dayVisits.length ? (
             <dl aria-label="Estado de las visitas" className="flex flex-wrap gap-1.5 text-xs">
               {dayStatusLabels.map(([status, label]) => {
@@ -910,9 +898,9 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
             </dl>
           ) : null}
         </div>
-        {arrival.isError && openVisitIds.length > 0 && dayOpen ? (
+        {canReadArrivals && arrival.isError && openVisitIds.length > 0 && dayOpen ? (
           <div className="border-border flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
-            <p role="alert">No se pudieron consultar las indicaciones compartidas de llegada.</p>
+            <p role="alert">No se pudieron cargar las indicaciones de llegada.</p>
             <Button variant="outline" size="sm" onPress={() => void arrival.refetch()}>
               Reintentar indicaciones
             </Button>
@@ -1249,6 +1237,24 @@ export function MyDayPage({ calendarVisit = null }: { calendarVisit?: CalendarVi
               Reintentar
             </Button>
           </div>
+        ) : null}
+        {tenantId && userId && dayOpen ? (
+          <WorkerPendingReports
+            dayVisits={dayVisits}
+            online={online}
+            tenantId={tenantId}
+            today={today}
+            userId={userId}
+            onResume={resumeReport}
+          />
+        ) : null}
+        {dayOpen && tenantId && userId && session?.role === 'user' ? (
+          <VisitSwapsPanel
+            key={`${tenantId}:${userId}`}
+            tenantId={tenantId}
+            userId={userId}
+            office={false}
+          />
         ) : null}
         <section
           aria-label="Jornada sin conexión"
