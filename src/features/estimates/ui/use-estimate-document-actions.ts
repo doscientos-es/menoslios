@@ -3,7 +3,6 @@ import { useRef, useState } from 'react'
 
 import { paymentMilestonesError } from '@/shared/domain/estimate'
 import type { Client, Estimate } from '@/shared/domain/types'
-import { sendDocument } from '@/shared/lib/send-document'
 import { whatsappLink } from '@/shared/lib/whatsapp'
 import { getSaveStatus, refreshStore } from '@/shared/store/store'
 
@@ -15,6 +14,7 @@ import {
   type EstimateFiscalField,
 } from '../application/estimate-publication-actions'
 import { recordManualApproval } from '../application/record-manual-approval'
+import { estimateReminderPhone } from '../domain/estimate-reminder'
 import { requiredEstimateSectionsError } from '../domain/estimate-sections'
 
 export function useEstimateDocumentActions({
@@ -59,39 +59,20 @@ export function useEstimateDocumentActions({
     }
   }
 
-  async function sendByEmail() {
-    const paymentError = estimate.status === 'draft' ? paymentMilestonesError(estimate) : null
-    if (paymentError) {
-      toast.error('No se puede enviar el presupuesto', { description: paymentError })
-      return
-    }
-    const sectionsError =
-      estimate.status === 'draft' ? requiredEstimateSectionsError(estimate) : null
-    if (sectionsError) {
-      toast.error('No se puede enviar el presupuesto', { description: sectionsError })
-      return
-    }
-    if (getSaveStatus().state !== 'saved') {
-      toast.error('Espera a que termine el guardado antes de enviar.')
-      return
-    }
-    if (!client?.email) {
-      toast.error('No se envió', {
-        description: 'El cliente no tiene email. Añádelo en Clientes y vuelve a enviar.',
-      })
-      return
-    }
-    await sendDocument('estimate', estimate.id)
-    await refreshStore()
-  }
+  const whatsappPhone = estimateReminderPhone(client?.phone ?? '')
 
   async function sendByWhatsapp() {
+    if (!whatsappPhone) return
     let popup: Window | null = null
     try {
       if (getSaveStatus().state !== 'saved') {
         throw new Error('Espera a que termine el guardado antes de enviar.')
       }
+      const sectionsError =
+        estimate.status === 'draft' ? requiredEstimateSectionsError(estimate) : null
+      if (sectionsError) throw new Error(sectionsError)
       popup = window.open('', '_blank')
+      if (popup) popup.opener = null
       const { link, snapshot } = await publishWithLink()
       const message = [
         `Hola ${snapshot.client.name},`,
@@ -99,7 +80,7 @@ export function useEstimateDocumentActions({
         `Puedes verlo y responder aquí: ${link}`,
         snapshot.tenant.name,
       ].join('\n\n')
-      const url = whatsappLink(client?.phone ?? '', message)
+      const url = whatsappLink(whatsappPhone, message)
       if (popup) popup.location.replace(url)
       else window.location.assign(url)
       await refreshStore()
@@ -174,8 +155,8 @@ export function useEstimateDocumentActions({
 
   return {
     copyPublicLink,
-    sendByEmail,
     sendByWhatsapp,
+    whatsappAvailable: Boolean(whatsappPhone),
     approve: () => approve(),
     acceptingManually,
     fiscalDialog: missingFiscal.length
