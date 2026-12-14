@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -7,7 +7,7 @@ import { LocationFields } from './location-fields'
 
 const optionalDetails = vi.hoisted(() => ({ open: false }))
 vi.mock('react', async (load) => ({
-  ...(await load<typeof import('react')>()),
+  ...(await load<typeof React>()),
   useRef: () => ({ current: optionalDetails }),
   useEffect: (run: () => void) => run(),
 }))
@@ -31,7 +31,7 @@ vi.mock('@/shared/ui/form', () => ({
     </label>
   ),
   TextareaField: ({ label }: { label: string }) => <label>{label}</label>,
-  SelectField: ({ label }: { label: ReactNode }) => <label>{label}</label>,
+  SelectField: ({ label }: { label: React.ReactNode }) => <label>{label}</label>,
 }))
 vi.mock('./location-coordinate-search', () => ({
   LocationCoordinateSearch: () => <div>Buscar coordenadas</div>,
