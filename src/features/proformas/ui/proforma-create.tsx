@@ -53,7 +53,8 @@ function ProformaForm({
   const [customerReference, setCustomerReference] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const operationId = useRef<string | null>(null)
+  const pendingRequest = useRef<Parameters<typeof prepareProforma>[0] | null>(null)
+  const [recovering, setRecovering] = useState(false)
   const lock = useActionLock()
   const today = todayInMadrid()
   const client = clients.find((item) => item.id === clientId)
@@ -63,35 +64,45 @@ function ProformaForm({
     if (defaults === null || !lock.acquire()) return
     setError('')
     try {
-      const parsed = parseProformaDraft(
-        { clientId, concept, amount, vat, validUntil, instructions, customerReference },
-        today,
-      )
-      if (!parsed.success) {
-        setError(parsed.error.issues[0]?.message ?? 'Revisa los datos de la proforma.')
-        return
+      if (!pendingRequest.current) {
+        const parsed = parseProformaDraft(
+          { clientId, concept, amount, vat, validUntil, instructions, customerReference },
+          today,
+        )
+        if (!parsed.success) {
+          setError(parsed.error.issues[0]?.message ?? 'Revisa los datos de la proforma.')
+          return
+        }
+        pendingRequest.current = {
+          ...parsed.data,
+          tenantId: tenant.id,
+          operationId: crypto.randomUUID(),
+          ...(estimate ? { estimateId: estimate.id } : {}),
+          ...(milestoneId ? { milestoneId } : {}),
+        }
       }
       setBusy(true)
-      operationId.current ??= crypto.randomUUID()
-      const id = await prepareProforma({
-        ...parsed.data,
-        tenantId: tenant.id,
-        operationId: operationId.current,
-        ...(estimate ? { estimateId: estimate.id } : {}),
-        ...(milestoneId ? { milestoneId } : {}),
-      })
+      const id = await prepareProforma(pendingRequest.current)
       toast.success('Proforma preparada')
       onSaved(id)
     } catch (cause) {
-      setError(
+      if (
         cause &&
-          typeof cause === 'object' &&
-          'code' in cause &&
-          cause.code === '22023' &&
-          'message' in cause
-          ? String(cause.message)
-          : 'No se pudo confirmar el guardado. Reinténtalo para recuperar el resultado.',
-      )
+        typeof cause === 'object' &&
+        'code' in cause &&
+        cause.code === '22023' &&
+        'message' in cause
+      ) {
+        // A validation error is a definite rejection; no proforma was prepared.
+        pendingRequest.current = null
+        setRecovering(false)
+        setError(String(cause.message))
+      } else {
+        setRecovering(true)
+        setError(
+          'No se pudo confirmar el guardado. Comprueba el resultado antes de cambiar los datos.',
+        )
+      }
     } finally {
       lock.release()
       setBusy(false)
@@ -110,84 +121,87 @@ function ProformaForm({
         <p role="alert">El plazo seleccionado ya no está disponible en el presupuesto publicado.</p>
       ) : (
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
-          {estimate ? (
-            <p className="text-sm">
-              <strong>{estimate.number}</strong> · {client?.name ?? estimate.title}
-            </p>
-          ) : (
-            <SelectField
-              label="Cliente"
-              value={clientId}
-              onChange={setClientId}
-              placeholder="Selecciona un cliente"
-              options={clients
-                .filter((item) => !item.archivedAt)
-                .map((item) => ({ value: item.id, label: item.name }))}
-            />
-          )}
-          <TextField
-            label="Concepto"
-            value={concept}
-            onChange={setConcept}
-            placeholder="Ej. Anticipo para la instalación"
-            required
-            maxLength={proformaLimits.concept}
-          />
-          <div className="grid gap-4 sm:grid-cols-3">
+          <fieldset disabled={busy || recovering} className="min-w-0 space-y-4">
+            {estimate ? (
+              <p className="text-sm">
+                <strong>{estimate.number}</strong> · {client?.name ?? estimate.title}
+              </p>
+            ) : (
+              <SelectField
+                label="Cliente"
+                isDisabled={busy || recovering}
+                value={clientId}
+                onChange={setClientId}
+                placeholder="Selecciona un cliente"
+                options={clients
+                  .filter((item) => !item.archivedAt)
+                  .map((item) => ({ value: item.id, label: item.name }))}
+              />
+            )}
             <TextField
-              label="Total con IVA (€)"
-              value={amount}
-              onChange={setAmount}
-              placeholder="0,00"
-              inputMode="decimal"
+              label="Concepto"
+              value={concept}
+              onChange={setConcept}
+              placeholder="Ej. Anticipo para la instalación"
               required
+              maxLength={proformaLimits.concept}
             />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <TextField
+                label="Total con IVA (€)"
+                value={amount}
+                onChange={setAmount}
+                placeholder="0,00"
+                inputMode="decimal"
+                required
+              />
+              <TextField
+                label="IVA (%)"
+                value={vat}
+                onChange={setVat}
+                placeholder="21"
+                inputMode="decimal"
+                required
+              />
+              <TextField
+                label="Válida hasta"
+                type="date"
+                value={validUntil}
+                onChange={setValidUntil}
+                min={today}
+                placeholder=""
+              />
+            </div>
             <TextField
-              label="IVA (%)"
-              value={vat}
-              onChange={setVat}
-              placeholder="21"
-              inputMode="decimal"
-              required
+              label="Referencia del cliente"
+              value={customerReference}
+              onChange={setCustomerReference}
+              placeholder="Ej. número de pedido"
+              maxLength={proformaLimits.reference}
             />
-            <TextField
-              label="Válida hasta"
-              type="date"
-              value={validUntil}
-              onChange={setValidUntil}
-              min={today}
-              placeholder=""
+            <TextareaField
+              label="Instrucciones de pago"
+              value={instructions}
+              onChange={setInstructions}
+              placeholder="Opcional. Ej. transferencia, indicando la referencia de la proforma."
+              maxLength={proformaLimits.instructions}
             />
-          </div>
-          <TextField
-            label="Referencia del cliente"
-            value={customerReference}
-            onChange={setCustomerReference}
-            placeholder="Ej. número de pedido"
-            maxLength={proformaLimits.reference}
-          />
-          <TextareaField
-            label="Instrucciones de pago"
-            value={instructions}
-            onChange={setInstructions}
-            placeholder="Opcional. Ej. transferencia, indicando la referencia de la proforma."
-            maxLength={proformaLimits.instructions}
-          />
-          {tenant.iban ? (
-            <Button
-              size="sm"
-              variant="outline"
-              type="button"
-              isDisabled={busy}
-              onPress={() =>
-                setInstructions(
-                  `Transferencia a ${tenant.iban}. Indica el número de proforma como referencia.`,
-                )
-              }
-            >
-              Usar cuenta de la empresa
-            </Button>
-          ) : null}
+            {tenant.iban ? (
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                isDisabled={busy || recovering}
+                onPress={() =>
+                  setInstructions(
+                    `Transferencia a ${tenant.iban}. Indica el número de proforma como referencia.`,
+                  )
+                }
+              >
+                Usar cuenta de la empresa
+              </Button>
+            ) : null}
+          </fieldset>
           <p className="text-muted-foreground text-sm">
             Al guardarla se asigna una referencia y se conserva esa versión. Si cambian los datos,
             puedes anularla y preparar otra.
@@ -199,14 +213,14 @@ function ProformaForm({
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" isDisabled={busy}>
-              {busy ? 'Guardando…' : 'Guardar proforma'}
+              {busy ? 'Guardando…' : recovering ? 'Comprobar guardado' : 'Guardar proforma'}
             </Button>
             <Link
               to="/facturas"
               search={{ tab: 'proformas' }}
               className={buttonVariants({ variant: 'outline' })}
             >
-              Cancelar
+              {recovering ? 'Volver a proformas' : 'Cancelar'}
             </Link>
           </div>
         </form>

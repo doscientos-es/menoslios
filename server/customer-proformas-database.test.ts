@@ -7,6 +7,13 @@ const migration = readFileSync(
   new URL('../supabase/migrations/20261214124213_customer_proformas.sql', import.meta.url),
   'utf8',
 )
+const replayMigration = readFileSync(
+  new URL(
+    '../supabase/migrations/20261214202400_customer_proforma_retry_intent.sql',
+    import.meta.url,
+  ),
+  'utf8',
+)
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const args = (tenant = 1, client = 3, quote: number | null = 4, operation = 5) => [
   id(tenant),
@@ -41,13 +48,25 @@ it('isolates proformas per tenant and preserves snapshots, references and existi
       create table public.invoices (id uuid);
       create table public.ledger_entries (id uuid);
       insert into public.tenants (id, name) values ('${id(1)}','Empresa A'),('${id(2)}','Empresa B');
-      insert into public.clients (id, tenant_id, name) values ('${id(3)}','${id(1)}','Cliente A'),('${id(9)}','${id(2)}','Cliente B');
+      insert into public.clients (id, tenant_id, name) values ('${id(3)}','${id(1)}','Cliente A'),('${id(9)}','${id(2)}','Cliente B'),('${id(13)}','${id(1)}','Cliente C');
       insert into public.estimates values ('${id(4)}','${id(1)}','${id(3)}','sent','P-10');
     `)
     await db.exec(migration)
     await db.exec(`set role authenticated; set test.actor = '${id(10)}'`)
+    // The first save was committed by the previous RPC but its response was lost.
     await db.query(prepare, args())
-    await db.query(prepare, args())
+    await db.exec('reset role')
+    await db.exec(replayMigration)
+    await db.exec('set role authenticated')
+    expect((await db.query(prepare, args())).rows).toEqual([{ prepare_customer_proforma: id(5) }])
+    await expect(db.query(prepare, args(1, 13))).rejects.toMatchObject({ code: 'P0001' })
+    await expect(db.query(prepare.replace('36300', '38400'), args())).rejects.toMatchObject({
+      code: 'P0001',
+    })
+    await expect(db.query(prepare, args(1, 3, null))).rejects.toMatchObject({ code: 'P0001' })
+    expect(
+      (await db.query('select number, total_cents from public.customer_proformas')).rows,
+    ).toEqual([{ number: 'PF-00001', total_cents: 36300 }])
     await db.query(prepare, args(1, 3, null, 6))
     await expect(db.query(prepare, args(1, 9, null, 8))).rejects.toMatchObject({ code: '22023' })
     await expect(
