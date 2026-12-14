@@ -5,15 +5,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from '@doscientos/ui'
-import {
-  CheckCircle,
-  Copy,
-  DotsThree,
-  Eye,
-  Files,
-  Printer,
-  Trash,
-} from '@phosphor-icons/react'
+import { CheckCircle, Copy, DotsThree, Eye, Files, Printer, Trash } from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
 
 import { deleteEstimate, duplicateEstimate } from '../application/estimate-actions'

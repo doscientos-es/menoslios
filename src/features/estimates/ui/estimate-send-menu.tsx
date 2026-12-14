@@ -1,9 +1,4 @@
-import {
-  Button,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@doscientos/ui'
+import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@doscientos/ui'
 import { CaretDown, EnvelopeSimple, ShareNetwork, WhatsappLogo } from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
 

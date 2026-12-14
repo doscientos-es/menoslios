@@ -15,8 +15,8 @@ export function canShareEstimate(token: string): boolean {
   const url = getShareUrl(token)
   return Boolean(
     url &&
-      typeof navigator.share === 'function' &&
-      (typeof navigator.canShare !== 'function' || navigator.canShare({ url })),
+    typeof navigator.share === 'function' &&
+    (typeof navigator.canShare !== 'function' || navigator.canShare({ url })),
   )
 }
 

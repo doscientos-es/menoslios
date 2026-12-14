@@ -62,7 +62,11 @@ vi.mock('@doscientos/ui', async (original) => {
       children,
       className,
       'aria-label': label,
-    }: { children: ReactNode; className?: string; 'aria-label'?: string }) => (
+    }: {
+      children: ReactNode
+      className?: string
+      'aria-label'?: string
+    }) => (
       <div className={className} data-menu-content={label ?? 'opciones'}>
         {children}
       </div>
