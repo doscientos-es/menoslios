@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   countWorkOrdersPendingScheduling,
   listWorkOrders,
+  loadWorkTargetOptions,
   updateWorkOrderPlan,
   type WorkOrder,
 } from './work-order-repository'
@@ -12,6 +13,7 @@ const { rpc, query, from } = vi.hoisted(() => {
     select: vi.fn(),
     eq: vi.fn(),
     is: vi.fn(),
+    in: vi.fn(),
     order: vi.fn(),
     range: vi.fn(),
   }
@@ -25,7 +27,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   from.mockReturnValue(query)
-  for (const method of ['select', 'eq', 'is', 'order'] as const)
+  for (const method of ['select', 'eq', 'is', 'in', 'order'] as const)
     query[method].mockReturnValue(query)
   query.range.mockResolvedValue({ data: [], count: 37, error: null })
   rpc.mockResolvedValue({ error: null })
@@ -89,6 +91,36 @@ describe('work filters at the database boundary', () => {
     query.range.mockResolvedValue({ error: { message: 'Offline' } })
 
     await expect(countWorkOrdersPendingScheduling('tenant')).rejects.toThrow('Offline')
+  })
+})
+
+describe('read-only locations for a visit', () => {
+  it('does not read the client address or create a centre when no location exists', async () => {
+    query.order.mockResolvedValue({ data: [], error: null })
+    await expect(
+      loadWorkTargetOptions('tenant', 'client', { createPrimaryLocation: false }),
+    ).resolves.toEqual({ locations: [] })
+    expect(from).toHaveBeenCalledExactlyOnceWith('service_locations')
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['client_id', 'client'],
+      ['active', true],
+    ])
+    expect(query.in).toHaveBeenCalledWith('kind', ['service', 'both'])
+  })
+
+  it('offers active service locations by their own name and address', async () => {
+    const location = {
+      id: 'existing',
+      name: 'Almacén',
+      address: 'Calle del Almacén',
+      timezone: 'Europe/Madrid',
+    }
+    query.order.mockResolvedValue({ data: [location], error: null })
+    await expect(
+      loadWorkTargetOptions('tenant', 'client', { createPrimaryLocation: false }),
+    ).resolves.toEqual({ locations: [location] })
+    expect(from).toHaveBeenCalledExactlyOnceWith('service_locations')
   })
 })
 
