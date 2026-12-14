@@ -31,6 +31,33 @@ it('recognizes only allowed fiscal field names without echoing unexpected server
   expect(result).toMatchObject({ ok: true, data: { fiscalRequirements: ['postalCode', 'city'] } })
 })
 
+it('exposes only invoices with a positive balance and tells apart "none owed" from "unknown"', async () => {
+  const base = { estimate: {}, tenant: {}, client: null, publicationSource: 'publication' }
+  invoke.mockResolvedValueOnce({
+    data: {
+      ...base,
+      pending_invoices: [
+        { number: 'F-1', outstanding_cents: 18000, due_date: '2026-12-20' },
+        { number: 'F-2', outstanding_cents: 0, due_date: '2026-12-20' },
+        { number: 7, outstanding_cents: 100, due_date: '2026-12-20' },
+        { outstanding_cents: 100 },
+      ],
+    },
+    error: null,
+  })
+  expect(await callPublicEstimate('token', 'view')).toMatchObject({
+    ok: true,
+    data: { pendingInvoices: [{ number: 'F-1', outstandingCents: 18000, dueDate: '2026-12-20' }] },
+  })
+  invoke.mockResolvedValueOnce({ data: { ...base, pending_invoices: [] }, error: null })
+  expect(await callPublicEstimate('token', 'view')).toMatchObject({
+    data: { pendingInvoices: [] },
+  })
+  invoke.mockResolvedValueOnce({ data: base, error: null })
+  const unknown = await callPublicEstimate('token', 'view')
+  expect(unknown.ok && 'pendingInvoices' in unknown.data).toBe(false)
+})
+
 it('submits fiscal data with the signature and exposes missing-field errors without losing their keys', async () => {
   invoke.mockResolvedValue({
     data: null,

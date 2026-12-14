@@ -64,7 +64,7 @@ import { BatchVisitReplan } from './batch-visit-replan'
 import { BatchWorkSheets } from './batch-work-sheets'
 import { PaperVisitPanel } from './paper-visit-panel'
 import { PlanningToolbar } from './planning-toolbar'
-import { groupVisitsByContractDay } from './visit-calendar-groups'
+import { groupVisitsByContractDay, visibleGroupMembers } from './visit-calendar-groups'
 import { VisitOccurrenceReference } from './visit-occurrence-scope'
 import { VisitOccurrenceSkipForm } from './visit-occurrence-skip-form'
 import { VisitReplanForm } from './visit-replan-form'
@@ -232,6 +232,7 @@ export function AgendaPage() {
     const pending = pendingChanges[group.id]
     const multiple = group.visits.length > 1
     const warning = calendarWarning(group.visits)
+    const members = visibleGroupMembers(group, visibleIds)
     return {
       id: group.id,
       revision: multiple
@@ -240,7 +241,11 @@ export function AgendaPage() {
       title: group.title,
       start: pending?.start ?? group.start,
       end: pending?.end ?? group.end,
-      editable: canReplan && group.visits.every((item) => item.status === 'scheduled') && !pending,
+      editable:
+        canReplan &&
+        !members.partial &&
+        group.visits.every((item) => item.status === 'scheduled') &&
+        !pending,
       resizable: !multiple && period !== 'month',
       tone:
         visit.priority === 'urgent' && visit.status === 'scheduled'
@@ -248,7 +253,7 @@ export function AgendaPage() {
           : warning
             ? 'warning'
             : statusTones[visit.status],
-      description: `${visit.client_name} · ${multiple ? `${group.visits.length} trabajos` : statusLabels[visit.status]}${pending ? ' · Guardando' : warning ? ` · ${warning}` : ''}`,
+      description: `${visit.client_name} · ${multiple ? (members.partial ? `${members.visible} de ${members.total} trabajos · filtro activo, quita el filtro para moverlos` : `${group.visits.length} trabajos`) : statusLabels[visit.status]}${pending ? ' · Guardando' : warning ? ` · ${warning}` : ''}`,
     }
   })
   const selectedCalendarGroup = selectedCalendarVisitId
@@ -413,6 +418,7 @@ export function AgendaPage() {
     if (group.visits.length > 1) {
       if (
         !canReplan ||
+        visibleGroupMembers(group, visibleIds).partial ||
         change.kind !== 'move' ||
         moving.current.has(group.id) ||
         group.visits.some((item) => item.status !== 'scheduled') ||

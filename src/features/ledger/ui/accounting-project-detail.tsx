@@ -28,7 +28,7 @@ export function AccountingProjectDetail({
     <section className="space-y-5" aria-label={`Proyecto ${project.title}`}>
       <Link
         to="/contabilidad"
-        search={{ tab: 'proyectos' }}
+        search={{ tab: 'apuntes', project: project.id }}
         className="text-primary text-sm underline underline-offset-4"
       >
         ← Volver a proyectos

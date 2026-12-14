@@ -1,5 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
 
+import { checklistStatusLabel } from '../../src/features/visits/domain/pending-reasons'
 import type { ReportProjection } from './projection'
 
 const styles = StyleSheet.create({
@@ -127,7 +128,7 @@ export async function renderVisitReport(
           <Section title="Comprobaciones">
             {report.report.checklist.map((item, i) => (
               <Text style={styles.paragraph} key={i}>
-                {item.done ? 'Hecha' : 'Pendiente'} · {item.label}
+                {checklistStatusLabel(item)} · {item.label}
               </Text>
             ))}
           </Section>

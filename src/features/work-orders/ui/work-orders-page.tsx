@@ -67,7 +67,7 @@ export function WorkOrdersPage() {
         <TabsContent id={tab} key={tab}>
           {tab === 'planificacion' ? <AgendaPage /> : null}
           {tab === 'revision' && session?.role === 'admin' ? (
-            <ReportReviewInbox tenantId={tenant.id} />
+            <ReportReviewInbox tenantId={tenant.id} focusVisitId={search.visita} />
           ) : null}
           {tab === 'anteriores' ? <LegacyWorkOrdersPage /> : null}
         </TabsContent>

@@ -12,6 +12,7 @@ export {
   type EstimateFiscalField,
 } from '../infrastructure/estimate-manual-acceptance-repository'
 export {
+  listEstimateIdsWithPendingChange,
   listPendingEstimateChangeRequests,
   resolveEstimateChangeRequest,
   type EstimateChangeRequest,
