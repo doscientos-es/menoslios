@@ -33,6 +33,7 @@ it('loads the transpiled AI endpoint in Node without a bundler or application cr
       'src/features/ai/domain/chat-tools.ts',
       'src/features/ai/domain/chat-attachment-limits.ts',
       'src/features/ai/domain/chat-transcript.ts',
+      'src/features/supplier-invoices/domain/supplier-ocr.ts',
       'src/shared/domain/form-limits.ts',
       'src/shared/domain/ledger-vat.ts',
       'src/shared/domain/money.ts',

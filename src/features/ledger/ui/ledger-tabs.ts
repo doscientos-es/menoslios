@@ -22,7 +22,8 @@ export function validateLedgerSearch(search: Record<string, unknown>): {
   const q = typeof search.q === 'string' ? search.q.trim().slice(0, 120) : ''
   return {
     ...(tab ? { tab } : {}),
-    ...((tab === 'apuntes' || (tab === 'recibidas' && search.nuevo === 'supplier')) && project.success
+    ...((tab === 'apuntes' || (tab === 'recibidas' && search.nuevo === 'supplier')) &&
+    project.success
       ? { project: project.data }
       : {}),
     ...(q ? { q } : {}),
