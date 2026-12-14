@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.141",
+      "date": "2026-12-14",
+      "title": "v0.0.141",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Añade la ficha fiscal de proveedores (DEV-201)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Conserva justificantes al editar apuntes"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "48c49b7c6adedda357335eafbfeafd1640a99335",
+          "type": "fix",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Conserva justificantes al editar apuntes"
+        },
+        {
+          "sha": "5faf606a7c41db78ab68f3e3ee6940bb37b4b59b",
+          "type": "feat",
+          "scope": "suppliers",
+          "breaking": false,
+          "description": "Añade la ficha fiscal de proveedores (DEV-201)"
+        }
+      ]
+    },
+    {
       "version": "0.0.140",
       "date": "2026-12-14",
       "title": "v0.0.140",
@@ -113,7 +148,9 @@
         {
           "title": "Nuevas funciones",
           "items": [
-            "Edita los borradores de presupuesto en una sola página (#217)"
+            "Edita los borradores de presupuesto en una sola página (#217)",
+            "Mejorar el filtrado por tipo con botones interactivos",
+            "Replace buttons with icon buttons for better UI"
           ]
         }
       ],
@@ -124,6 +161,20 @@
           "scope": null,
           "breaking": false,
           "description": "Edita los borradores de presupuesto en una sola página (#217)"
+        },
+        {
+          "sha": "fefa5f01f6a130cc2dcaf3cd7476a14f156a1e1a",
+          "type": "feat",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Mejorar el filtrado por tipo con botones interactivos"
+        },
+        {
+          "sha": "95149c5bc0e63b44de962074874cc333d43d3c64",
+          "type": "feat",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Replace buttons with icon buttons for better UI"
         }
       ]
     },
@@ -241,6 +292,12 @@
       "title": "v0.0.134",
       "sections": [
         {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mostrar el motivo pendiente en la comparacion de versiones del parte"
+          ]
+        },
+        {
           "title": "Correcciones",
           "items": [
             "Integra el botón para limpiar fechas de vacaciones (#206)"
@@ -254,6 +311,51 @@
           "scope": "ui",
           "breaking": false,
           "description": "Integra el botón para limpiar fechas de vacaciones (#206)"
+        },
+        {
+          "sha": "a4a1abef1d3c31b3fae951b1706f8e1658445da3",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Mostrar el motivo pendiente en la comparacion de versiones del parte"
+        }
+      ]
+    },
+    {
+      "version": "0.0.133",
+      "date": "2026-12-13",
+      "title": "v0.0.133",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Motivo opcional con sugerencias en comprobaciones pendientes del parte",
+            "Implementar recuperación de borradores de presupuesto",
+            "Añadir rol de usuario y actualizar políticas de acceso"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6b02aab1c8936c6f835f772ee0b26e64273709c6",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Motivo opcional con sugerencias en comprobaciones pendientes del parte"
+        },
+        {
+          "sha": "2f60a1abcd98518072b36560eeae799679900ee0",
+          "type": "feat",
+          "scope": "estimates",
+          "breaking": false,
+          "description": "Implementar recuperación de borradores de presupuesto"
+        },
+        {
+          "sha": "8415e361f35afd843b67761b4fbf7e28609046cf",
+          "type": "feat",
+          "scope": "roles",
+          "breaking": false,
+          "description": "Añadir rol de usuario y actualizar políticas de acceso"
         }
       ]
     },
@@ -265,7 +367,9 @@
         {
           "title": "Nuevas funciones",
           "items": [
-            "Muestra altas y puesta en marcha de empresas (#204)"
+            "Muestra altas y puesta en marcha de empresas (#204)",
+            "Añadir orden y resumen a la cola de facturación",
+            "Primer presupuesto como primer paso y enlace de visita aparte a su borrador"
           ]
         },
         {
@@ -289,6 +393,20 @@
           "scope": "crm",
           "breaking": false,
           "description": "Retire the automatic Menos Lios sender (#203)"
+        },
+        {
+          "sha": "e84a05df3ad6b9f7a3181101ba476842d88bee85",
+          "type": "feat",
+          "scope": "invoices",
+          "breaking": false,
+          "description": "Añadir orden y resumen a la cola de facturación"
+        },
+        {
+          "sha": "1df4f780dc8823154905e0b83fda6b8a60a96505",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Primer presupuesto como primer paso y enlace de visita aparte a su borrador"
         }
       ]
     },
@@ -297,6 +415,12 @@
       "date": "2026-12-13",
       "title": "v0.0.131",
       "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Conservar cliente y estado de facturas en la URL; corregir tipos de la lista de presupuestos"
+          ]
+        },
         {
           "title": "Correcciones",
           "items": [
@@ -311,6 +435,104 @@
           "scope": "crm",
           "breaking": false,
           "description": "Isolate the Menos Lios scheduler credentials (#202)"
+        },
+        {
+          "sha": "b49ddd3ff571ab9d1d23de6f1f38478548564d8c",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Conservar cliente y estado de facturas en la URL; corregir tipos de la lista de presupuestos"
+        }
+      ]
+    },
+    {
+      "version": "0.0.130",
+      "date": "2026-12-13",
+      "title": "v0.0.130",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Nombrar cada cierre pendiente del tecnico",
+            "No preseleccionar cliente y proponer la siguiente accion en presupuestos enviados",
+            "Ordenar la cola de facturacion por prioridad con resumen global",
+            "Abrir directamente el parte de la visita desde facturacion"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mostrar solo facturas pendientes en las instrucciones de transferencia",
+            "Separar por facturar de por cobrar en el inicio y ordenar recientes",
+            "Conservar la solicitud de cambios como estado del presupuesto publicado",
+            "Usar el dia de Madrid para caducidad de presupuestos y vencidas",
+            "Filtrar cobros con saldo y estado derivados en base de datos"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "bb3558bc288ae26e702d5aaf2b47b88792730761",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Nombrar cada cierre pendiente del tecnico"
+        },
+        {
+          "sha": "e8d430729f4209ff7d0f602c8653da16a6f86d6e",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "No preseleccionar cliente y proponer la siguiente accion en presupuestos enviados"
+        },
+        {
+          "sha": "6537a70ecaf4137bbd32a8fedda6895dc5cb532b",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Ordenar la cola de facturacion por prioridad con resumen global"
+        },
+        {
+          "sha": "d479bfb1eda226fe9f3ee31a672aa68fe3e5098e",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Mostrar solo facturas pendientes en las instrucciones de transferencia"
+        },
+        {
+          "sha": "63933e550c7bb5d533f02ce44bbd4bd02db7d046",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Abrir directamente el parte de la visita desde facturacion"
+        },
+        {
+          "sha": "37fd42f41c41e505149c6cc62e44b48fdc8f3c66",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Separar por facturar de por cobrar en el inicio y ordenar recientes"
+        },
+        {
+          "sha": "0e4efd82e10dfd1852d0c3727371a1fecfcf2284",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Conservar la solicitud de cambios como estado del presupuesto publicado"
+        },
+        {
+          "sha": "dba6464c7560ef39cfa8a763c274d15f1d84a2b5",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Usar el dia de Madrid para caducidad de presupuestos y vencidas"
+        },
+        {
+          "sha": "536c69b01d56fc35a11d387d4e3ee87252ad2148",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Filtrar cobros con saldo y estado derivados en base de datos"
         }
       ]
     },

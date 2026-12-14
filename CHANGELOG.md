@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.141
+
+### Nuevas funciones
+
+- Añade la ficha fiscal de proveedores (DEV-201)
+
+### Correcciones
+
+- Conserva justificantes al editar apuntes
+
 ## 2026-12-14 — v0.0.140
 
 ### Correcciones
@@ -29,6 +39,8 @@
 ### Nuevas funciones
 
 - Edita los borradores de presupuesto en una sola página (#217)
+- Mejorar el filtrado por tipo con botones interactivos
+- Replace buttons with icon buttons for better UI
 
 ## 2026-12-14 — v0.0.136
 
@@ -52,15 +64,29 @@
 
 ## 2026-12-14 — v0.0.134
 
+### Nuevas funciones
+
+- Mostrar el motivo pendiente en la comparacion de versiones del parte
+
 ### Correcciones
 
 - Integra el botón para limpiar fechas de vacaciones (#206)
+
+## 2026-12-13 — v0.0.133
+
+### Nuevas funciones
+
+- Motivo opcional con sugerencias en comprobaciones pendientes del parte
+- Implementar recuperación de borradores de presupuesto
+- Añadir rol de usuario y actualizar políticas de acceso
 
 ## 2026-12-13 — v0.0.132
 
 ### Nuevas funciones
 
 - Muestra altas y puesta en marcha de empresas (#204)
+- Añadir orden y resumen a la cola de facturación
+- Primer presupuesto como primer paso y enlace de visita aparte a su borrador
 
 ### Correcciones
 
@@ -68,9 +94,30 @@
 
 ## 2026-12-13 — v0.0.131
 
+### Nuevas funciones
+
+- Conservar cliente y estado de facturas en la URL; corregir tipos de la lista de presupuestos
+
 ### Correcciones
 
 - Isolate the Menos Lios scheduler credentials (#202)
+
+## 2026-12-13 — v0.0.130
+
+### Nuevas funciones
+
+- Nombrar cada cierre pendiente del tecnico
+- No preseleccionar cliente y proponer la siguiente accion en presupuestos enviados
+- Ordenar la cola de facturacion por prioridad con resumen global
+- Abrir directamente el parte de la visita desde facturacion
+
+### Correcciones
+
+- Mostrar solo facturas pendientes en las instrucciones de transferencia
+- Separar por facturar de por cobrar en el inicio y ordenar recientes
+- Conservar la solicitud de cambios como estado del presupuesto publicado
+- Usar el dia de Madrid para caducidad de presupuestos y vencidas
+- Filtrar cobros con saldo y estado derivados en base de datos
 
 ## 2026-12-13 — v0.0.129
 
