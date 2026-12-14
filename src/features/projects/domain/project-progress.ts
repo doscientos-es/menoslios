@@ -77,3 +77,14 @@ export function projectStatusFromDestination(
       return 'pending'
   }
 }
+
+export function projectStatusPresentation(project: {
+  status: ProjectStatus
+  workOrderId: string | null
+  plannedStartAt: string | null
+}): { status: ProjectStatus; label: string } {
+  if (project.status === 'pending' && project.workOrderId && project.plannedStartAt) {
+    return { status: 'planned', label: 'Fechas previstas' }
+  }
+  return { status: project.status, label: projectStatusLabel(project.status) }
+}

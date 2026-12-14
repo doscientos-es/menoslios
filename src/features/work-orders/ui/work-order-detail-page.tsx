@@ -28,10 +28,10 @@ import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-p
 
 import {
   loadWorkMemberOptions,
-  loadWorkOrder,
   transitionWorkOrder,
   type WorkOrderStatus,
 } from '../application/work-order-actions'
+import { refreshWorkPlanningQueries, workOrderQuery } from '../application/work-planning-queries'
 import type { WorkOrderTab } from '../domain/work-order-navigation'
 import { WorkCostsPanel } from './work-costs-panel'
 import { WorkDaysPlanner } from './work-days-planner'
@@ -86,8 +86,9 @@ export function WorkOrderDetailPage({
     focusPlanning || mcpPlanning ? 'planificacion' : (search.seccion ?? 'resumen')
   const tab: WorkOrderTab = requestedTab === 'costes' && !showCosts ? 'resumen' : requestedTab
   const teams = useQuery(workTeamsQuery(tenant.id))
-  const queryKey = ['work-order', tenant.id, workOrderId]
-  const work = useQuery({ queryKey, queryFn: () => loadWorkOrder(tenant.id, workOrderId) })
+  const orderQuery = workOrderQuery(tenant.id, workOrderId)
+  const { queryKey } = orderQuery
+  const work = useQuery(orderQuery)
   const members = useQuery({
     queryKey: ['work-member-options', tenant.id],
     queryFn: () => loadWorkMemberOptions(tenant.id),
@@ -111,6 +112,10 @@ export function WorkOrderDetailPage({
     planning.current?.scrollIntoView()
   }, [focusPlanning, planningLoaded, tab])
 
+  function refreshPlanViews(originEstimateId: string | null) {
+    return refreshWorkPlanningQueries(queryClient, tenant.id, workOrderId, originEstimateId)
+  }
+
   async function changeStatus(status: WorkOrderStatus) {
     if (!work.data || changing) return
     const operation =
@@ -124,9 +129,7 @@ export function WorkOrderDetailPage({
       await transitionWorkOrder(tenant.id, work.data, status, operation.id)
       setCancelOpen(false)
       pendingOperation.current = null
-      await queryClient.invalidateQueries({ queryKey })
-      await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-      await queryClient.invalidateQueries({ queryKey: ['work-plans-all-day', tenant.id] })
+      await refreshPlanViews(work.data.origin_estimate_id)
       toast.success('Estado del trabajo actualizado')
     } catch (error) {
       toast.error('No se pudo cambiar el estado', {
@@ -197,7 +200,10 @@ export function WorkOrderDetailPage({
         title={order.title}
         actions={
           <>
-            <WorkStatusBadge status={order.status} />
+            <WorkStatusBadge
+              status={order.status}
+              hasPlannedDate={Boolean(order.planned_start_at)}
+            />
             {order.status === 'completed' &&
             session?.tenantId === tenant.id &&
             session.role === 'admin' ? (
@@ -461,11 +467,7 @@ export function WorkOrderDetailPage({
               tenantId={tenant.id}
               order={order}
               {...(mcpHints && { mcpHints })}
-              onSaved={async () => {
-                await queryClient.invalidateQueries({ queryKey })
-                await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-                await queryClient.invalidateQueries({ queryKey: ['work-plans-all-day', tenant.id] })
-              }}
+              onSaved={() => refreshPlanViews(order.origin_estimate_id)}
             />
           ) : null}
           {order.origin_estimate_id &&
@@ -479,10 +481,7 @@ export function WorkOrderDetailPage({
                   order={order}
                   clientAddress={order.customerAddress ?? ''}
                   embedded
-                  onOrderChanged={async () => {
-                    await queryClient.invalidateQueries({ queryKey })
-                    await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-                  }}
+                  onOrderChanged={() => refreshPlanViews(order.origin_estimate_id)}
                 />
               </div>
             </details>
