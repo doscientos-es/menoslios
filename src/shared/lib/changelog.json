@@ -1,6 +1,85 @@
 {
   "releases": [
     {
+      "version": "0.0.134",
+      "date": "2026-12-14",
+      "title": "v0.0.134",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Integra el botón para limpiar fechas de vacaciones (#206)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0310dbd3aa9e872a6dd9d8fb7bc8889dd8b85b90",
+          "type": "fix",
+          "scope": "ui",
+          "breaking": false,
+          "description": "Integra el botón para limpiar fechas de vacaciones (#206)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.132",
+      "date": "2026-12-13",
+      "title": "v0.0.132",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Muestra altas y puesta en marcha de empresas (#204)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Retire the automatic Menos Lios sender (#203)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6afb04fea2771fc1918a2022f9a2d9d12d4ac3fe",
+          "type": "feat",
+          "scope": "superadmin",
+          "breaking": false,
+          "description": "Muestra altas y puesta en marcha de empresas (#204)"
+        },
+        {
+          "sha": "ae4daf3b95684a0ce048c0844e69f3e26e2969c2",
+          "type": "fix",
+          "scope": "crm",
+          "breaking": false,
+          "description": "Retire the automatic Menos Lios sender (#203)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.131",
+      "date": "2026-12-13",
+      "title": "v0.0.131",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Isolate the Menos Lios scheduler credentials (#202)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "81993fa7eb742c94c78af06f893aafbeba5a21e1",
+          "type": "fix",
+          "scope": "crm",
+          "breaking": false,
+          "description": "Isolate the Menos Lios scheduler credentials (#202)"
+        }
+      ]
+    },
+    {
       "version": "0.0.129",
       "date": "2026-12-13",
       "title": "v0.0.129",

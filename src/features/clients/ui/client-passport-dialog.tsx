@@ -52,17 +52,16 @@ export function CreatePassportItem({
   const isContact = item.kind === 'contact' || item.kind === 'editContact'
   const isLocation = item.kind === 'location' || item.kind === 'editLocation'
   const editing = item.kind.startsWith('edit')
-  const [name, setName] = useState(contact?.name ?? location?.name ?? '')
+  const [contactName, setContactName] = useState(contact?.name ?? '')
   const [role, setRole] = useState(contact?.role ?? 'other')
   const [email, setEmail] = useState(contact?.email ?? '')
   const [phone, setPhone] = useState(contact?.phone ?? '')
   const [locationForm, setLocationForm] = useState(() => locationInput(location))
   const [saving, setSaving] = useState(false)
   const label = isContact ? 'contacto' : 'centro'
-  const invalid =
-    !name.trim() ||
-    name.trim().length > 160 ||
-    (isLocation && !validLocationInput({ ...locationForm, name }))
+  const invalid = isLocation
+    ? !validLocationInput(locationForm)
+    : !contactName.trim() || contactName.trim().length > 160
 
   async function save() {
     if (invalid || saving || submitBlocked) return
@@ -71,21 +70,18 @@ export function CreatePassportItem({
       let createdId: string | undefined
       if (item.kind === 'editContact') {
         await updateContact(tenantId, item.contact, {
-          name,
+          name: contactName,
           role: role as ClientPassport['contacts'][number]['role'],
           email,
           phone,
         })
       } else if (item.kind === 'editLocation') {
-        await updateLocation(tenantId, item.location, {
-          ...locationForm,
-          name,
-        })
+        await updateLocation(tenantId, item.location, locationForm)
       } else if (item.kind === 'contact') {
         await createContact({
           tenantId,
           clientId,
-          name,
+          name: contactName,
           role: role as 'primary' | 'administrative' | 'technical' | 'other',
           email,
           phone,
@@ -94,13 +90,14 @@ export function CreatePassportItem({
         createdId = await createLocation({
           tenantId,
           clientId,
-          name,
+          name: locationForm.name,
           kind: locationForm.kind,
           address: locationForm.address,
           city: locationForm.city,
           postalCode: locationForm.postal_code,
           coordinates: locationForm.coordinates,
           openingHours: locationForm.opening_hours,
+          openingSchedule: locationForm.opening_schedule,
           operationalContact: locationForm.operational_contact,
           accessNotes: locationForm.access_notes,
           notes: locationForm.notes,
@@ -133,16 +130,15 @@ export function CreatePassportItem({
       onSubmit={() => void save()}
     >
       {status}
-      <TextField
-        label="Nombre"
-        value={name}
-        onChange={setName}
-        placeholder="Nombre"
-        maxLength={160}
-        className="sm:col-span-2"
-      />
       {isContact ? (
         <>
+          <TextField
+            label="Nombre"
+            value={contactName}
+            onChange={setContactName}
+            placeholder="Nombre"
+            maxLength={160}
+          />
           <SelectField
             label="Función"
             value={role}
@@ -168,9 +164,9 @@ export function CreatePassportItem({
       ) : null}
       {isLocation ? (
         <LocationFields
-          value={{ ...locationForm, name }}
+          value={locationForm}
           onChange={setLocationForm}
-          includeName={false}
+          nameLabel="Nombre"
           serviceLocationOnly={serviceLocationOnly}
           showUsage={editing}
         />

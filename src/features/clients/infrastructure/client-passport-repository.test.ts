@@ -60,7 +60,7 @@ describe('client contacts and centres', () => {
     },
   )
 
-  it('persists opening hours when creating a centre', async () => {
+  it('persists text and weekly opening hours when creating a centre', async () => {
     const single = vi.fn().mockResolvedValue({ data: { id: 'centre-1' }, error: null })
     const insert = vi.fn().mockReturnValue({ select: () => ({ single }) })
     mocks.from.mockReturnValue({ insert })
@@ -74,11 +74,13 @@ describe('client contacts and centres', () => {
       city: '',
       coordinates: '35.292345678, -2.9381',
       openingHours: '  Lunes a viernes, 8:00–18:00  ',
+      openingSchedule: [{ weekday: 1, start: '08:00', end: '18:00' }],
     })
 
     expect(insert).toHaveBeenCalledWith(
       expect.objectContaining({
         opening_hours: 'Lunes a viernes, 8:00–18:00',
+        opening_schedule: [{ weekday: 1, start: '08:00', end: '18:00' }],
         latitude: 35.2923457,
         longitude: -2.9381,
       }),
