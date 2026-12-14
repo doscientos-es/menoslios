@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.137",
+      "date": "2026-12-14",
+      "title": "v0.0.137",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Edita los borradores de presupuesto en una sola página (#217)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "55ef1c7619a935208cafba87b2f770bb6827e671",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Edita los borradores de presupuesto en una sola página (#217)"
+        }
+      ]
+    },
+    {
       "version": "0.0.136",
       "date": "2026-12-14",
       "title": "v0.0.136",

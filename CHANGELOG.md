@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.137
+
+### Nuevas funciones
+
+- Edita los borradores de presupuesto en una sola página (#217)
+
 ## 2026-12-14 — v0.0.136
 
 ### Nuevas funciones
