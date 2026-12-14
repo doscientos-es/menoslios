@@ -19,6 +19,11 @@ código o migraciones no garantiza que la función esté disponible en el entorn
   marca la revisión cuando corresponda.
 - **Facturas:** revisa borradores antes de emitir. El registro de cobros puede ser parcial;
   comprueba primero si el cobro ya se registró en otro sistema.
+- **Proformas:** en Facturas → Proformas puedes preparar un documento para compras o para
+  tramitar un anticipo, sin emitir una factura. También puedes partir de un presupuesto
+  enviado o aceptado, o de uno de sus plazos. Guarda el PDF y compártelo desde tu correo.
+  La proforma tiene su propia referencia y no registra el cobro. Si recibes un anticipo,
+  sigue el flujo fiscal de facturación y registro del cobro cuando corresponda.
 - **Contabilidad:** registra ingresos y gastos. Imputa gastos a trabajos o contratos
   para incluirlos en su rentabilidad; un coste desconocido no equivale a cero.
 - **Ajustes → Equipo:** gestiona personas, permisos, invitaciones y equipos de trabajo.
