@@ -44,7 +44,7 @@ describe('editable quote prices', () => {
     const html = renderToStaticMarkup(<PriceInput cents={0} label="Importe" onCommit={vi.fn()} />)
     expect(html).toContain('value=""')
     expect(html).toContain('placeholder="0"')
-    expect(html).not.toContain('aria-invalid')
+    expect(html).not.toContain('aria-invalid="true"')
   })
 
   it('replaces a leading zero and allows up to two decimals with either separator', () => {
