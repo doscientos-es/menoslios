@@ -28,6 +28,7 @@ import { EstimateNavigation } from './estimate-navigation'
 import { EstimateOptionsMenu } from './estimate-options-menu'
 import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimateReminderDialog } from './estimate-reminder-dialog'
+import { EstimateSendMenu } from './estimate-send-menu'
 import type { EstimateDocumentActions } from './use-estimate-document-actions'
 import { useEstimatePrint } from './use-estimate-print'
 
@@ -44,7 +45,7 @@ export function PublishedEstimatePage({
   client: Client | undefined
   tenantId: string
   ledger: TenantData['ledger']
-  actions: Pick<EstimateDocumentActions, 'copyPublicLink' | 'sendByEmail' | 'sendByWhatsapp'>
+  actions: Pick<EstimateDocumentActions, 'copyPublicLink' | 'sendByWhatsapp' | 'whatsappAvailable'>
   approval?: { pending: boolean; run: () => Promise<void> } | undefined
   section?: EstimateSectionId
 }) {
@@ -167,6 +168,26 @@ export function PublishedEstimatePage({
         }
         actions={
           <>
+            <Link
+              to="/presupuestos/$estimateId"
+              params={{ estimateId }}
+              search={{ seccion: 'documento' }}
+              className={buttonVariants({
+                variant: canPlanWork || workId || contractId ? 'outline' : 'default',
+                className: 'min-h-11 shrink-0 sm:min-h-10',
+              })}
+            >
+              Ver
+            </Link>
+            {canEdit ? (
+              <EstimateSendMenu
+                estimateId={estimateId}
+                estimateNumber={estimate.number}
+                hasEmail={Boolean(client?.email?.trim())}
+                onSendWhatsapp={actions.whatsappAvailable ? actions.sendByWhatsapp : undefined}
+                shareToken={estimate.publicToken}
+              />
+            ) : null}
             {canRemind ? (
               <EstimateReminderDialog
                 key={`${tenantId}:${estimateId}`}
@@ -204,13 +225,7 @@ export function PublishedEstimatePage({
               draft={false}
               canEdit={canEdit}
               approval={approval}
-              {...(canEdit
-                ? {
-                    onCopyLink: actions.copyPublicLink,
-                    onSendWhatsapp: actions.sendByWhatsapp,
-                    ...(client?.email?.trim() ? { onSendEmail: actions.sendByEmail } : {}),
-                  }
-                : {})}
+              {...(canEdit ? { onCopyLink: actions.copyPublicLink } : {})}
               onPrint={print}
             />
           </>

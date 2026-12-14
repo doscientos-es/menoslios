@@ -30,6 +30,7 @@ import { EstimateOptionsMenu } from './estimate-options-menu'
 import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimatePricingEditor } from './estimate-pricing-editor'
 import { EstimateSectionsEditor } from './estimate-sections-editor'
+import { EstimateSendMenu } from './estimate-send-menu'
 import { EstimateTemplateField } from './estimate-template-field'
 import { ManualAcceptanceFiscalDialog } from './manual-acceptance-fiscal-dialog'
 import { PublishedEstimatePage } from './published-estimate-page'
@@ -94,7 +95,7 @@ function EstimateEditor({
   const canApprove =
     !creation && canEdit && (estimate.status === 'draft' || estimate.status === 'sent')
   const actions = useEstimateDocumentActions({ estimate, client, tenantId: tenant.id, canApprove })
-  const { copyPublicLink, sendByEmail, sendByWhatsapp, approve, acceptingManually } = actions
+  const { copyPublicLink, sendByWhatsapp, whatsappAvailable, approve, acceptingManually } = actions
 
   useEffect(() => {
     if (
@@ -215,15 +216,21 @@ function EstimateEditor({
               Ver
             </Button>
             {!creation && canEdit ? (
-              <EstimateOptionsMenu
-                estimateId={estimate.id}
-                draft
-                canEdit
-                approval={approval}
-                onCopyLink={copyPublicLink}
-                {...(client?.email?.trim() ? { onSendEmail: sendByEmail } : {})}
-                onSendWhatsapp={sendByWhatsapp}
-              />
+              <>
+                <EstimateSendMenu
+                  estimateId={estimate.id}
+                  estimateNumber={estimate.number}
+                  hasEmail={Boolean(client?.email?.trim())}
+                  onSendWhatsapp={whatsappAvailable ? sendByWhatsapp : undefined}
+                />
+                <EstimateOptionsMenu
+                  estimateId={estimate.id}
+                  draft
+                  canEdit
+                  approval={approval}
+                  onCopyLink={copyPublicLink}
+                />
+              </>
             ) : null}
           </>
         }
