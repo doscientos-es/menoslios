@@ -1,8 +1,15 @@
-export const projectSections = ['resumen', 'partes', 'economia', 'historial'] as const
+export const projectSections = [
+  'resumen',
+  'planificacion',
+  'partes',
+  'economia',
+  'historial',
+] as const
 export type ProjectSection = (typeof projectSections)[number]
 
 export const projectSectionLabels: Record<ProjectSection, string> = {
   resumen: 'Resumen',
+  planificacion: 'Planificación',
   partes: 'Partes de trabajo',
   economia: 'Economía',
   historial: 'Historial',
