@@ -2,6 +2,7 @@ import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } fr
 import { CaretDown, EnvelopeSimple, ShareNetwork, WhatsappLogo } from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
 
+import { validateEstimateSearch } from '../domain/estimate-navigation'
 import { canShareEstimate, shareEstimate } from './estimate-native-share'
 
 export function EstimateSendMenu({
@@ -44,7 +45,7 @@ export function EstimateSendMenu({
               void navigate({
                 to: '/presupuestos/$estimateId',
                 params: { estimateId },
-                search: (previous) => ({ ...previous, revisarEnvio: true }),
+                search: (previous) => ({ ...validateEstimateSearch(previous), revisarEnvio: true }),
                 replace: true,
                 resetScroll: false,
               })
