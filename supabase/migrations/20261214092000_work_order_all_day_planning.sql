@@ -17,7 +17,7 @@ create function public.plan_work_order_v2(
   p_tenant_id uuid, p_work_order_id uuid, p_expected_updated_at timestamptz,
   p_responsible_user_id uuid, p_planned_start_at timestamptz,
   p_planned_end_at timestamptz, p_description text, p_operation_id uuid, p_work_team_id uuid,
-  p_planned_all_day boolean
+  p_planned_all_day boolean, p_legacy_plan boolean default false
 ) returns timestamptz
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -66,6 +66,10 @@ begin
   if target.updated_at <> p_expected_updated_at then
     raise exception 'El trabajo cambió en otra sesión; recarga la ficha' using errcode = 'P0409';
   end if;
+  if p_legacy_plan and target.planned_all_day then
+    raise exception 'Esta planificación de día completo requiere recargar la app'
+      using errcode = 'P0409';
+  end if;
   if target.status in ('completed', 'canceled') then
     raise exception 'No se puede planificar un trabajo cerrado' using errcode = 'P0409';
   end if;
@@ -101,12 +105,12 @@ begin
   return result_version;
 end;
 $$;
-revoke all on function public.plan_work_order_v2(uuid, uuid, timestamptz, uuid, timestamptz, timestamptz, text, uuid, uuid, boolean)
+revoke all on function public.plan_work_order_v2(uuid, uuid, timestamptz, uuid, timestamptz, timestamptz, text, uuid, uuid, boolean, boolean)
   from public, anon, authenticated;
-grant execute on function public.plan_work_order_v2(uuid, uuid, timestamptz, uuid, timestamptz, timestamptz, text, uuid, uuid, boolean)
+grant execute on function public.plan_work_order_v2(uuid, uuid, timestamptz, uuid, timestamptz, timestamptz, text, uuid, uuid, boolean, boolean)
   to authenticated;
 
--- Keep the existing RPC for old tabs and deployed clients. Legacy requests never stored all-day plans.
+-- Keep the existing RPC for old tabs and deployed clients. Legacy edits cannot replace an all-day plan.
 create or replace function public.plan_work_order(
   p_tenant_id uuid, p_work_order_id uuid, p_expected_updated_at timestamptz,
   p_responsible_user_id uuid, p_planned_start_at timestamptz,
@@ -115,6 +119,6 @@ create or replace function public.plan_work_order(
 language sql security invoker set search_path = '' as $$
   select public.plan_work_order_v2(
     p_tenant_id, p_work_order_id, p_expected_updated_at, p_responsible_user_id,
-    p_planned_start_at, p_planned_end_at, p_description, p_operation_id, p_work_team_id, false
+    p_planned_start_at, p_planned_end_at, p_description, p_operation_id, p_work_team_id, false, true
   );
 $$;
