@@ -1,5 +1,5 @@
 import { Button, toast } from '@doscientos/ui'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { SelectField, TextField } from '@/shared/ui/form'
 
@@ -33,6 +33,7 @@ export function VisitReplanForm({
   onCancel,
   onPendingChange,
   showAvailabilitySuggestions = false,
+  focusOnOpen = false,
 }: {
   tenantId: string
   visit: VisitSummary
@@ -41,6 +42,7 @@ export function VisitReplanForm({
   onCancel: () => void
   onPendingChange?: (pending: boolean) => void
   showAvailabilitySuggestions?: boolean
+  focusOnOpen?: boolean
 }) {
   const [localStart, setLocalStart] = useState(() =>
     localDateTime(visit.scheduled_start_at, visit.timezone),
@@ -57,6 +59,10 @@ export function VisitReplanForm({
   const [busy, setBusy] = useState(false)
   const operationIds = useRef(new Map<string, string>())
   const inFlight = useRef(false)
+  const headingRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (focusOnOpen) headingRef.current?.focus()
+  }, [focusOnOpen])
   const durationMinutes = Number(duration)
   const proposedDate = new Date(`${localStart}:00Z`)
   const validSchedule =
@@ -106,7 +112,9 @@ export function VisitReplanForm({
 
   return (
     <div className="bg-muted/40 mt-3 w-full space-y-3 rounded-lg border p-4">
-      <p className="font-medium">Reprogramar «{visit.title}»</p>
+      <p ref={headingRef} tabIndex={focusOnOpen ? -1 : undefined} className="font-medium">
+        Reprogramar «{visit.title}»
+      </p>
       <VisitOccurrenceScope
         visit={visit}
         action="move"
@@ -176,7 +184,7 @@ export function VisitReplanForm({
               : 'Guardar cambio'}
         </Button>
         <Button variant="ghost" isDisabled={busy} onPress={onCancel}>
-          Cerrar
+          Cancelar
         </Button>
       </div>
     </div>

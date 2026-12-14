@@ -129,6 +129,7 @@ export function AgendaPage() {
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [replanning, setReplanning] = useState<VisitSummary | null>(null)
+  const replanTrigger = useRef<HTMLElement | null>(null)
   const [openReportId, setOpenReportId] = useState<string | null>(null)
   const operations = useRef(new Map<string, string>())
   const [pendingChanges, setPendingChanges] = useState<Record<string, CalendarEventChange>>({})
@@ -645,7 +646,12 @@ export function AgendaPage() {
             <Button
               variant="outline"
               isDisabled={savingOccurrence || Boolean(pendingChanges[visit.id])}
-              onPress={() => {
+              aria-expanded={replanning?.id === visit.id}
+              onPress={({ target }) => {
+                replanTrigger.current =
+                  typeof HTMLElement !== 'undefined' && target instanceof HTMLElement
+                    ? target
+                    : null
                 setSkipVisitId(null)
                 setReplanning(visit)
               }}
@@ -707,18 +713,23 @@ export function AgendaPage() {
             onClose={() => setAppointmentVisitId(null)}
           />
         ) : null}
-        {replanning?.id === visit.id ? (
+        {replanning?.id === visit.id && canReplan && visit.status === 'scheduled' ? (
           <VisitReplanForm
             key={`${visit.id}:${visit.updated_at}`}
             tenantId={tenant.id}
             visit={visit}
             technicians={technicians.data ?? []}
             showAvailabilitySuggestions
+            focusOnOpen
             onDone={async () => {
               setReplanning(null)
               await refreshReplannedVisits()
             }}
-            onCancel={() => setReplanning(null)}
+            onCancel={() => {
+              setReplanning(null)
+              replanTrigger.current?.focus()
+              replanTrigger.current = null
+            }}
             onPendingChange={setSavingOccurrence}
           />
         ) : null}
@@ -1043,7 +1054,8 @@ export function AgendaPage() {
                   setReviewingVisit(null)
                   setSelectedCalendarVisitId(item.id)
                   setOpenReportId(null)
-                  setReplanning(item.editable && group.visits.length === 1 ? group.visits[0] : null)
+                  setAppointmentVisitId(null)
+                  setReplanning(null)
                 }}
                 onItemChange={canReplan ? (change) => void saveCalendarChange(change) : undefined}
                 renderItem={(item) => {
@@ -1160,6 +1172,7 @@ export function AgendaPage() {
               setReviewingVisit(null)
               setReplanning(null)
               setOpenReportId(null)
+              setAppointmentVisitId(null)
             }}
           >
             <div className="space-y-4">

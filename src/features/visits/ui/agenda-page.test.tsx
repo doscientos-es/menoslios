@@ -46,6 +46,8 @@ const mocks = vi.hoisted(() => ({
   visitsFetching: false,
   setSelected: vi.fn(),
   setReplanning: vi.fn(),
+  replanning: null as VisitSummary | null,
+  cancelReplan: undefined as (() => void) | undefined,
   setPending: vi.fn(),
   change: undefined as undefined | ((change: CalendarEventChange) => void),
   click: undefined as undefined | ((item: CalendarEvent) => void),
@@ -72,7 +74,14 @@ vi.mock('react', async (importOriginal) => {
       if (index === 1) return [mocks.open, mocks.setOpen]
       if (index === 3 && mocks.valid) return ['client-1', vi.fn()]
       if (index === 5 && mocks.valid) return ['Revisión', vi.fn()]
-      if (index === 12) return [null, mocks.setReplanning]
+      if (index === 12)
+        return [
+          mocks.replanning,
+          (visit: VisitSummary | null) => {
+            mocks.replanning = visit
+            mocks.setReplanning(visit)
+          },
+        ]
       if (index === 14) return [{}, mocks.setPending]
       return actual.useState(initial)
     },
@@ -88,12 +97,13 @@ vi.mock('@doscientos/ui', () => {
       'aria-label': ariaLabel,
     }: {
       children: ReactNode
-      onPress?: () => void
+      onPress?: (event: { target: HTMLElement }) => void
       'aria-label'?: string
     }) => {
-      if (ariaLabel && onPress) mocks.buttons.set(ariaLabel, onPress)
-      if (typeof children === 'string' && onPress) mocks.buttons.set(children, onPress)
-      if (Array.isArray(children) && onPress) mocks.buttons.set(String(children[1]), onPress)
+      const press = () => onPress?.({ target: { focus: vi.fn() } as unknown as HTMLElement })
+      if (ariaLabel && onPress) mocks.buttons.set(ariaLabel, press)
+      if (typeof children === 'string' && onPress) mocks.buttons.set(children, press)
+      if (Array.isArray(children) && onPress) mocks.buttons.set(String(children[1]), press)
       return <button aria-label={ariaLabel}>{children}</button>
     },
     DropdownMenuTrigger: Container,
@@ -247,7 +257,12 @@ vi.mock('@/shared/ui/form-drawer', () => ({
     return props.open ? <dialog open>{props.children}</dialog> : null
   },
 }))
-vi.mock('./visit-replan-form', () => ({ VisitReplanForm: () => null }))
+vi.mock('./visit-replan-form', () => ({
+  VisitReplanForm: ({ onCancel, focusOnOpen }: { onCancel: () => void; focusOnOpen: boolean }) => {
+    mocks.cancelReplan = onCancel
+    return <p data-focus-on-open={focusOnOpen}>Editar fecha y hora de la visita</p>
+  },
+}))
 vi.mock('./visit-report-editor', () => ({ VisitReportEditor: () => null }))
 vi.mock('./batch-work-sheets', () => ({ BatchWorkSheets: () => null }))
 vi.mock('./agenda-travel-review', () => ({
@@ -282,6 +297,8 @@ describe('AgendaPage: nueva visita', () => {
     mocks.visits = []
     mocks.plans = []
     mocks.selectedVisitId = null
+    mocks.replanning = null
+    mocks.cancelReplan = undefined
     mocks.role = 'admin'
     mocks.activeTenantId = 'tenant-1'
     mocks.knownClients = []
@@ -712,7 +729,7 @@ describe('AgendaPage: nueva visita', () => {
     if (!event) throw new Error('Missing visit event')
     mocks.click?.(event)
     expect(mocks.setSelected).toHaveBeenCalledWith('visible')
-    expect(mocks.setReplanning).toHaveBeenCalledWith(mocks.visits[0])
+    expect(mocks.setReplanning).toHaveBeenCalledWith(null)
     expect(mocks.replan).not.toHaveBeenCalled()
     mocks.selectedVisitId = 'visible'
     mocks.queryKeys = []
@@ -724,6 +741,16 @@ describe('AgendaPage: nueva visita', () => {
     expect(calendar).toContain('Ver parte')
     expect(calendar).toContain('destination=Calle+%C3%81vila+%26+4')
     expect(calendar).toContain('La dirección puede estar incompleta. Comprueba la localidad')
+    expect(calendar).not.toContain('Editar fecha y hora de la visita')
+
+    mocks.buttons.get('Reprogramar')?.()
+    expect(mocks.setReplanning).toHaveBeenLastCalledWith(mocks.visits[0])
+    expect(render()).toContain('data-focus-on-open="true">Editar fecha y hora de la visita')
+
+    mocks.cancelReplan?.()
+    expect(mocks.setReplanning).toHaveBeenLastCalledWith(null)
+    expect(render()).not.toContain('Editar fecha y hora de la visita')
+    expect(mocks.replan).not.toHaveBeenCalled()
   })
 
   it('keeps the default month when switching views and moves one day in daily planning', () => {
