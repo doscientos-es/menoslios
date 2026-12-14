@@ -259,7 +259,7 @@ export function PaymentCalendar({
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="border-border bg-muted/30 rounded-xl border p-4">
               <p className="text-muted-foreground text-xs font-medium">Cobros pendientes del mes</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums text-success">
+              <p className="text-success mt-1 text-xl font-semibold tabular-nums">
                 {formatEuros(summary.income)}
               </p>
             </div>
@@ -271,13 +271,19 @@ export function PaymentCalendar({
             </div>
             <div className="border-border bg-muted/30 rounded-xl border p-4">
               <p className="text-muted-foreground text-xs font-medium">Saldo previsto del mes</p>
-              <p className={`mt-1 text-xl font-semibold tabular-nums ${net < 0 ? 'text-destructive' : 'text-success'}`}>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${net < 0 ? 'text-destructive' : 'text-success'}`}
+              >
                 {formatEuros(net)}
               </p>
             </div>
-            <div className={`rounded-xl border p-4 ${summary.overdue.length ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/30'}`}>
+            <div
+              className={`rounded-xl border p-4 ${summary.overdue.length ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/30'}`}
+            >
               <p className="text-muted-foreground text-xs font-medium">Vencimientos pendientes</p>
-              <p className={`mt-1 text-xl font-semibold tabular-nums ${summary.overdue.length ? 'text-destructive' : ''}`}>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${summary.overdue.length ? 'text-destructive' : ''}`}
+              >
                 {summary.overdue.length}
               </p>
             </div>

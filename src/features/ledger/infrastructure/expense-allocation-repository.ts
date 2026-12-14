@@ -96,7 +96,10 @@ export async function hasProtectedLedgerHistory(
   return (payments.data?.length ?? 0) > 0 || (refunds.data?.length ?? 0) > 0
 }
 
-export async function listProtectedIncomeLedgerEntryIds(tenantId: string, ledgerEntryIds: string[]) {
+export async function listProtectedIncomeLedgerEntryIds(
+  tenantId: string,
+  ledgerEntryIds: string[],
+) {
   if (ledgerEntryIds.length === 0) return new Set<string>()
   const db = createBrowserSupabaseClient()
   const [payments, refunds] = await Promise.all([
@@ -112,7 +115,9 @@ export async function listProtectedIncomeLedgerEntryIds(tenantId: string, ledger
       .in('ledger_entry_id', ledgerEntryIds),
   ])
   if (payments.error || refunds.error)
-    throw new Error(payments.error?.message ?? refunds.error?.message ?? 'No se pudieron cargar las facturas')
+    throw new Error(
+      payments.error?.message ?? refunds.error?.message ?? 'No se pudieron cargar las facturas',
+    )
   return new Set([
     ...(payments.data ?? []).map((row) => row.ledger_entry_id),
     ...(refunds.data ?? []).map((row) => row.ledger_entry_id),

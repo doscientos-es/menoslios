@@ -50,7 +50,9 @@ export function UploadFileField({
           if (!disabled) accept(event.dataTransfer.files[0])
         }}
       >
-        <p className="text-muted-foreground mb-2 text-center text-xs">Arrastra un archivo o selecciónalo</p>
+        <p className="text-muted-foreground mb-2 text-center text-xs">
+          Arrastra un archivo o selecciónalo
+        </p>
         <input
           id={id}
           type="file"

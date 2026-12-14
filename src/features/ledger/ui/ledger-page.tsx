@@ -61,6 +61,7 @@ import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-foo
 import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
+import { accountingProjectsQuery } from '../application/accounting-project-queries'
 import {
   hasProtectedLedgerHistory,
   listProtectedIncomeLedgerEntryIds,
@@ -82,7 +83,6 @@ import { ledgerTabs, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
 import { PaymentCalendar } from './payment-calendar'
 import { useLedgerExports } from './use-ledger-exports'
-import { accountingProjectsQuery } from '../application/accounting-project-queries'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const receiptDefaults = (kind: LedgerKind, defaultVatRate: number): ReceiptFields => ({
@@ -1266,8 +1266,8 @@ function LedgerContent({
           />
         ) : null}
         <p className="text-muted-foreground text-xs">
-          Este formulario no desglosa retenciones ni otros cargos. Si la factura los incluye,
-          el cálculo del IVA puede ser incorrecto.
+          Este formulario no desglosa retenciones ni otros cargos. Si la factura los incluye, el
+          cálculo del IVA puede ser incorrecto.
         </p>
         {form.vatLines.length ? (
           <>
@@ -1585,7 +1585,8 @@ function LedgerContent({
                       ) : null}{' '}
                       {isAdmin &&
                       (entry.kind !== 'income' ||
-                        (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))) ? (
+                        (protectedIncomeIdsQuery.isSuccess &&
+                          !protectedIncomeIds.has(entry.id))) ? (
                         <Button size="sm" variant="outline" onPress={() => void openEdit(entry)}>
                           Modificar
                         </Button>
