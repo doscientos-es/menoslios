@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.134
+
+### Correcciones
+
+- Integra el botón para limpiar fechas de vacaciones (#206)
+
 ## 2026-12-13 — v0.0.132
 
 ### Nuevas funciones

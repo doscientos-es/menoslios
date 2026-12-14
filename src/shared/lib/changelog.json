@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.134",
+      "date": "2026-12-14",
+      "title": "v0.0.134",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Integra el botón para limpiar fechas de vacaciones (#206)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "0310dbd3aa9e872a6dd9d8fb7bc8889dd8b85b90",
+          "type": "fix",
+          "scope": "ui",
+          "breaking": false,
+          "description": "Integra el botón para limpiar fechas de vacaciones (#206)"
+        }
+      ]
+    },
+    {
       "version": "0.0.132",
       "date": "2026-12-13",
       "title": "v0.0.132",
