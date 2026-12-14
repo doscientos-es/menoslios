@@ -101,7 +101,11 @@ describe('payment calendar interactions', () => {
     mocks.calendar = null
   })
   it('edits a pending payment on click, but selects invoices and paid payments for viewing', () => {
-    renderToStaticMarkup(<PaymentCalendar tenantId="tenant" defaultVatRate={21} />)
+    const markup = renderToStaticMarkup(
+      <PaymentCalendar tenantId="tenant" defaultVatRate={21} />,
+    )
+    expect(markup).toContain('Calendario contable')
+    expect(markup).toContain('Saldo previsto del mes')
     const event = (id: string) => {
       const item = mocks.calendar?.items.find((item) => item.id === id)
       if (!item) throw new Error(`Missing event ${id}`)

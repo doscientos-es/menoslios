@@ -103,7 +103,7 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
   ingresos: 'Ingresos',
   gastos: 'Gastos',
   iva: 'IVA trimestral',
-  calendario: 'Cobros y pagos',
+  calendario: 'Calendario contable',
 }
 
 const ledgerColumns = [
