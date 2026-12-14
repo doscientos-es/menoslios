@@ -90,7 +90,13 @@ const draftOrigin = {
   contract_period: 'contract_id',
 } as const
 
-export async function listProjectDraftInvoices(scope: ProjectInvoiceScope, signal: AbortSignal) {
+export type ProjectDraftOffsets = Record<InvoiceDraftSource, number>
+
+export async function listProjectDraftInvoices(
+  scope: ProjectInvoiceScope,
+  offsets: ProjectDraftOffsets,
+  signal: AbortSignal,
+) {
   const sources: [InvoiceDraftSource, string | null][] = [
     ['milestone', scope.estimateId],
     ['work_extra', scope.workOrderId],
@@ -102,8 +108,12 @@ export async function listProjectDraftInvoices(scope: ProjectInvoiceScope, signa
   )
   const rows = records
     .flat()
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id))
-  return { items: rows.slice(0, pageSize), hasMore: rows.length > pageSize }
+    .sort((a, b) => descending(a.created_at, b.created_at) || descending(a.id, b.id))
+  const items = rows.slice(0, pageSize)
+  const nextOffsets = { ...offsets }
+  // Each source only advances by rows actually displayed in the merged page.
+  for (const row of items) nextOffsets[row.source] += 1
+  return { items, nextOffsets: rows.length > pageSize ? nextOffsets : null }
 
   async function loadDrafts(source: InvoiceDraftSource, id: string) {
     const { data, error } = await db
@@ -114,10 +124,16 @@ export async function listProjectDraftInvoices(scope: ProjectInvoiceScope, signa
       .eq('status', 'draft')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
-      .range(0, pageSize)
+      .range(offsets[source], offsets[source] + pageSize)
       .abortSignal(signal)
       .overrideTypes<DraftInvoiceRow[], { merge: false }>()
     if (error) throw new Error(error.message)
     return (data ?? []).map((row) => ({ ...row, source }))
   }
+}
+
+function descending(a: string, b: string) {
+  // PostgREST returns these timestamps with a consistent timezone and full precision.
+  // Match each source's SQL order instead of truncating fractions to milliseconds.
+  return a === b ? 0 : a > b ? -1 : 1
 }

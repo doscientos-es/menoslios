@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type * as ReactModule from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,22 +12,22 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('react', async (importOriginal) => {
-  const react = await importOriginal<typeof import('react')>()
+  const react = await importOriginal<typeof ReactModule>()
   return {
     ...react,
     useState: (initial: unknown) => react.useState(initial === 'issued' ? state.tab : initial),
   }
 })
 vi.mock('@/features/auth', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/auth')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useSession: () => state.session,
 }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useQuery: state.query,
 }))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({
     to,
     params,
@@ -58,60 +59,67 @@ beforeEach(() => {
   state.query.mockReset()
   state.query.mockImplementation(({ queryKey }) => ({
     data: {
-      items:
-        queryKey.at(-1) === 'draft'
-          ? [
-              {
-                id: 'm',
-                source: 'milestone',
-                concept: 'Anticipo',
-                created_at: '2026-12-14T08:00:00Z',
-                total_cents: 500,
-                due_date: '2026-12-20',
-              },
-              {
-                id: 'e',
-                source: 'work_extra',
-                concept: 'Revisión',
-                created_at: '2026-12-14T08:00:00Z',
-                total_cents: 500,
-                due_date: null,
-              },
-              {
-                id: 'p',
-                source: 'contract_period',
-                concept: 'Cuota',
-                created_at: '2026-12-14T08:00:00Z',
-                total_cents: 800,
-                due_date: '2026-12-20',
-              },
-            ]
-          : [
-              {
-                id: 'unpaid',
-                number: 'F-1',
-                issued_at: '2026-12-14',
-                settlement_status: 'issued',
-                total_cents: 500,
-                outstanding_cents: 500,
-              },
-              {
-                id: 'paid',
-                number: 'F-2',
-                issued_at: '2026-12-14',
-                settlement_status: 'paid',
-                total_cents: 700,
-                outstanding_cents: 0,
-              },
-              {
-                id: 'credit',
-                number: 'F-3',
-                issued_at: '2026-12-14',
-                settlement_status: 'issued',
-                total_cents: -100,
-                outstanding_cents: 0,
-              },
-            ],
+      items: queryKey.includes('draft')
+        ? [
+            {
+              id: 'm',
+              source: 'milestone',
+              concept: 'Anticipo',
+              created_at: '2026-12-14T08:00:00Z',
+              total_cents: 500,
+              due_date: '2026-12-20',
+            },
+            {
+              id: 'e',
+              source: 'work_extra',
+              concept: 'Revisión',
+              created_at: '2026-12-14T08:00:00Z',
+              total_cents: 500,
+              due_date: null,
+            },
+            {
+              id: 'p',
+              source: 'contract_period',
+              concept: 'Cuota',
+              created_at: '2026-12-14T08:00:00Z',
+              total_cents: 800,
+              due_date: '2026-12-20',
+            },
+          ]
+        : [
+            {
+              id: 'unpaid',
+              number: 'F-1',
+              issued_at: '2026-12-14',
+              settlement_status: 'issued',
+              total_cents: 500,
+              outstanding_cents: 500,
+            },
+            {
+              id: 'partial',
+              number: 'F-4',
+              issued_at: '2026-12-14',
+              settlement_status: 'issued',
+              total_cents: 500,
+              outstanding_cents: 200,
+            },
+            {
+              id: 'paid',
+              number: 'F-2',
+              issued_at: '2026-12-14',
+              settlement_status: 'paid',
+              total_cents: 700,
+              outstanding_cents: 0,
+            },
+            {
+              id: 'credit',
+              number: 'F-3',
+              issued_at: '2026-12-14',
+              settlement_status: 'issued',
+              total_cents: -100,
+              outstanding_cents: 0,
+            },
+          ],
       hasMore: false,
     },
   }))
@@ -134,6 +142,8 @@ describe('ProjectInvoicesPanel', () => {
     const html = render()
     expect(html).toContain('href="/facturas/unpaid"')
     expect(html).toContain('href="/facturas/unpaid?seccion=cobros"')
+    expect(html).toContain('Cobro parcial')
+    expect(html).toContain('/facturas/partial?seccion=cobros')
     expect(html).not.toContain('/facturas/paid?seccion=cobros')
     expect(html).not.toContain('/facturas/credit?seccion=cobros')
   })

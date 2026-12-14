@@ -21,7 +21,8 @@ import {
   listProjectDraftInvoices,
   listProjectIssuedInvoices,
   type ProjectInvoiceScope,
-} from '../infrastructure/project-invoice-repository'
+  type ProjectDraftOffsets,
+} from '../application/project-actions'
 
 const statuses = { issued: 'Emitida', sent: 'Enviada', paid: 'Cobrada' }
 const formatter = new Intl.DateTimeFormat('es-ES', {
@@ -47,6 +48,11 @@ export function ProjectInvoicesPanel({ scope }: { scope: ProjectInvoiceScope }) 
 function ProjectInvoices({ scope, canWrite }: { scope: ProjectInvoiceScope; canWrite: boolean }) {
   const [tab, setTab] = useState<'issued' | 'draft'>('issued')
   const [page, setPage] = useState(0)
+  const [draftPage, setDraftPage] = useState(0)
+  const [draftOffsets, setDraftOffsets] = useState<ProjectDraftOffsets[]>([
+    { milestone: 0, work_extra: 0, contract_period: 0 },
+  ])
+  const offsets = draftOffsets[draftPage] ?? { milestone: 0, work_extra: 0, contract_period: 0 }
   const key = [
     'invoice-list',
     scope.tenantId,
@@ -59,11 +65,13 @@ function ProjectInvoices({ scope, canWrite }: { scope: ProjectInvoiceScope; canW
     queryKey: [...key, 'issued', page],
     queryFn: ({ signal }) => listProjectIssuedInvoices(scope, page, signal),
     enabled: tab === 'issued',
+    staleTime: 0,
   })
   const drafts = useQuery({
-    queryKey: [...key, 'draft'],
-    queryFn: ({ signal }) => listProjectDraftInvoices(scope, signal),
+    queryKey: [...key, 'draft', offsets],
+    queryFn: ({ signal }) => listProjectDraftInvoices(scope, offsets, signal),
     enabled: tab === 'draft',
+    staleTime: 0,
   })
   const current = tab === 'issued' ? issued : drafts
   return (
@@ -117,9 +125,11 @@ function ProjectInvoices({ scope, canWrite }: { scope: ProjectInvoiceScope; canW
                     </div>
                     <Badge
                       className="justify-self-end sm:justify-self-start"
-                      variant={statusVariant(row.settlement_status)}
+                      variant={statusVariant(
+                        hasPartialPayment(row) ? 'pending' : row.settlement_status,
+                      )}
                     >
-                      {statuses[row.settlement_status]}
+                      {hasPartialPayment(row) ? 'Cobro parcial' : statuses[row.settlement_status]}
                     </Badge>
                     <span className="font-medium tabular-nums sm:justify-self-end">
                       {formatEuros(row.total_cents)}
@@ -146,30 +156,12 @@ function ProjectInvoices({ scope, canWrite }: { scope: ProjectInvoiceScope; canW
                 {page ? 'No hay más facturas.' : 'Todavía no hay facturas emitidas.'}
               </p>
             )}
-            {page > 0 || issued.data?.hasMore ? (
-              <nav
-                aria-label="Paginación de facturas"
-                className="flex flex-wrap items-center justify-end gap-2"
-              >
-                <Button
-                  size="sm"
-                  variant="outline"
-                  isDisabled={page === 0}
-                  onPress={() => setPage((value) => value - 1)}
-                >
-                  Anterior
-                </Button>
-                <span className="text-muted-foreground text-sm">Página {page + 1}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  isDisabled={!issued.data?.hasMore}
-                  onPress={() => setPage((value) => value + 1)}
-                >
-                  Siguiente
-                </Button>
-              </nav>
-            ) : null}
+            <InvoicePagination
+              page={page}
+              hasNext={Boolean(issued.data?.hasMore)}
+              prev={() => setPage(page - 1)}
+              next={() => setPage(page + 1)}
+            />
           </>
         ) : (
           <>
@@ -219,19 +211,51 @@ function ProjectInvoices({ scope, canWrite }: { scope: ProjectInvoiceScope; canW
             ) : (
               <p className="text-muted-foreground text-sm">No hay borradores de factura.</p>
             )}
-            {drafts.data?.hasMore ? (
-              <Link
-                to="/proyectos/$estimateId"
-                params={{ estimateId: scope.estimateId }}
-                search={{ seccion: 'economia' }}
-                className="text-primary text-sm font-medium underline"
-              >
-                Ver todos los borradores del proyecto
-              </Link>
-            ) : null}
+            <InvoicePagination
+              page={draftPage}
+              hasNext={Boolean(drafts.data?.nextOffsets)}
+              prev={() => setDraftPage(draftPage - 1)}
+              next={() => {
+                if (!drafts.data?.nextOffsets) return
+                setDraftOffsets([...draftOffsets.slice(0, draftPage + 1), drafts.data.nextOffsets])
+                setDraftPage(draftPage + 1)
+              }}
+            />
           </>
         )}
       </CardContent>
     </Card>
+  )
+}
+
+function hasPartialPayment(row: { outstanding_cents: number; total_cents: number }) {
+  return row.outstanding_cents > 0 && row.outstanding_cents < row.total_cents
+}
+
+function InvoicePagination({
+  page,
+  hasNext,
+  prev,
+  next,
+}: {
+  page: number
+  hasNext: boolean
+  prev: () => void
+  next: () => void
+}) {
+  if (page === 0 && !hasNext) return null
+  return (
+    <nav
+      aria-label="Paginación de facturas"
+      className="flex flex-wrap items-center justify-end gap-2"
+    >
+      <Button size="sm" variant="outline" isDisabled={page === 0} onPress={prev}>
+        Anterior
+      </Button>
+      <span className="text-muted-foreground text-sm">Página {page + 1}</span>
+      <Button size="sm" variant="outline" isDisabled={!hasNext} onPress={next}>
+        Siguiente
+      </Button>
+    </nav>
   )
 }

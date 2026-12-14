@@ -96,7 +96,8 @@ describe('project invoice scope', () => {
         ),
       )
     })
-    const result = await listProjectDraftInvoices(scope, signal)
+    const offsets = { milestone: 2, work_extra: 4, contract_period: 6 }
+    const result = await listProjectDraftInvoices(scope, offsets, signal)
     expect(stub.fetch).toHaveBeenCalledTimes(3)
     const filters = [
       ['estimate_id', scope.estimateId],
@@ -108,12 +109,13 @@ describe('project invoice scope', () => {
       expect(args(i).get('status')).toBe('eq.draft')
       expect(args(i).get(String(key))).toBe('eq.' + value)
       expect(args(i).get('limit')).toBe('11')
+      expect(args(i).get('offset')).toBe(String(Object.values(offsets)[i]))
     }
     expect(result.items).toHaveLength(10)
     expect(result.items.map((x) => x.source)).toEqual([
       ...Array.from({ length: 5 }, () => 'contract_period'),
       ...Array.from({ length: 5 }, () => 'work_extra'),
     ])
-    expect(result.hasMore).toBe(true)
+    expect(result.nextOffsets).toEqual({ milestone: 2, work_extra: 9, contract_period: 11 })
   })
 })
