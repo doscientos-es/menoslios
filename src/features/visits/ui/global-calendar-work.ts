@@ -1,6 +1,6 @@
 import { toCalendarWallTime } from '@/shared/lib/calendar-wall-time'
 import { calendarDate, moveDays } from '@/shared/lib/date-range'
-import type { CalendarEvent } from '@/shared/lib/event-calendar'
+import { atCalendarMinutes, type CalendarEvent } from '@/shared/lib/event-calendar'
 
 import type { VisitSummary } from '../application/visit-actions'
 
@@ -37,7 +37,9 @@ export function timedPlanEvent(plan: TimedPlan, from: string, to: string): Calen
   // A point needs one visual minute to place it on the grid, not a scheduled end.
   // These events cannot be moved, resized, saved or considered in visit conflict checks.
   const end = hasDuration ? knownEnd : new Date(start.valueOf() + 60_000)
-  if (end <= calendarDate(from) || start >= calendarDate(moveDays(to, 1))) return null
+  const rangeStart = atCalendarMinutes(calendarDate(from), 0)
+  const rangeEnd = atCalendarMinutes(calendarDate(moveDays(to, 1)), 0)
+  if (end <= rangeStart || start >= rangeEnd) return null
   const atInstant = !hasDuration
   return {
     id: 'work-plan:' + plan.id,
