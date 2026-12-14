@@ -96,10 +96,12 @@ jobs:
           if [ -n "$PREVIOUS_SHA" ] && git cat-file -e "$PREVIOUS_SHA:package.json" 2>/dev/null; then
             previous_version="$(git show "$PREVIOUS_SHA:package.json" | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")"
           fi
-          node scripts/release-decision.mjs "$previous_version" "$current_version" >> "$GITHUB_OUTPUT"
+          node scripts/release-decision.mjs "$previous_version" "$current_version" "$(git tag --list 'v*')" >> "$GITHUB_OUTPUT"
       - name: Bump patch version
         if: steps.decision.outputs.bump_patch == 'true'
-        run: npm version patch --no-git-tag-version --ignore-scripts
+        env:
+          RELEASE_VERSION: ${{ steps.decision.outputs.release_version }}
+        run: npm version "$RELEASE_VERSION" --no-git-tag-version --ignore-scripts
       - name: Generate release changelog
         run: |
           VERSION="$(node -p "require('./package.json').version")"
@@ -122,4 +124,4 @@ jobs:
             git commit -m "chore(release): v$VERSION [skip ci]"
           fi
           git tag --annotate "v$VERSION" --message "v$VERSION"
-          git push origin HEAD:main --follow-tags
+          git push --atomic origin HEAD:main "refs/tags/v$VERSION"
