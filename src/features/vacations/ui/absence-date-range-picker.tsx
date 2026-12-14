@@ -35,7 +35,7 @@ export function AbsenceDateRangePicker({
     <DateRangeCalendar {...props} />
   ) : (
     <div className="min-w-0 sm:col-span-2">
-      <DateRangePicker {...props} />
+      <DateRangePicker {...props} clearable />
     </div>
   )
 }

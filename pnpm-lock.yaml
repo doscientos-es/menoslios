@@ -36,8 +36,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(@supabase/supabase-js@2.116.0)
       '@doscientos/ui':
-        specifier: 0.3.14
-        version: 0.3.14(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: 0.3.15
+        version: 0.3.15(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@3.25.76)
@@ -464,8 +464,8 @@ packages:
     peerDependencies:
       '@supabase/supabase-js': ^2.116.0
 
-  '@doscientos/ui@0.3.14':
-    resolution: {integrity: sha512-D8gGzDFgVz5r38B4JOAzMcxm+7bZR/0gUFS8LEw8xTqRTw/x71TVDrAqplvN9xzJOc2rz8HBKSs6reS8uXE+0w==}
+  '@doscientos/ui@0.3.15':
+    resolution: {integrity: sha512-ioHyUXmfjKoGVhMemESe4XfrqPH84eXNrl2Ku2DIhqpv1Ypuhkj+9Wvyo9EiSHAl2XVe2m4XWQA6rFJAs28VmQ==}
     peerDependencies:
       react: '>=19.0.0'
       react-dom: '>=19.0.0'
@@ -4650,7 +4650,7 @@ snapshots:
       '@doscientos/files-core': 0.2.0
       '@supabase/supabase-js': 2.116.0
 
-  '@doscientos/ui@0.3.14(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@doscientos/ui@0.3.15(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@tanstack/react-table': 9.3.1(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       class-variance-authority: 0.7.1

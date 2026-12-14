@@ -27,6 +27,7 @@ describe('selector compartido para ausencias', () => {
       presetKeys: ['today', 'yesterday', 'thisWeek', 'nextWeek', 'thisMonth'],
       onChange,
     })
+    expect(result.props).not.toHaveProperty('clearable')
   })
 
   it.each([false, true])('respeta si el fin de la ausencia es opcional: %s', (endOptional) => {
@@ -49,6 +50,7 @@ describe('selector compartido para ausencias', () => {
       label: 'Fechas de la ausencia',
       allowOpenStart: false,
       allowOpenEnd: endOptional,
+      clearable: true,
       onChange,
     })
   })
