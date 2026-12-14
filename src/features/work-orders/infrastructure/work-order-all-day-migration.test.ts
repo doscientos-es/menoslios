@@ -55,7 +55,7 @@ beforeAll(async () => {
 afterAll(() => db.close())
 
 function plan(start: string, end: string | null, id = operation) {
-  return db.query(
+  return db.query<{ version: Date }>(
     "select public.plan_work_order_v2($1,$2,$3,null,$4,$5,'Notas',$6,null,true) as version",
     [tenant, work, unchanged, start, end, id],
   )
@@ -72,9 +72,26 @@ it('records inclusive dates without a team, preserves the audit and replays idem
   await expect(plan('2026-12-30T00:00:00Z', '2027-01-03T00:00:00Z')).rejects.toMatchObject({
     code: '23505',
   })
+  const version = first.rows[0]?.version
+  const legacySql = `select public.plan_work_order($1,$2,$3,null,$4,$5,'Notas antiguas',$6,null)
+    as version`
+  const finish = '2027-01-02T00:00:00Z'
+  const legacyOperation = '30000000-0000-4000-8000-000000000002'
+  const legacyParams = [tenant, work, version, '2026-12-30T00:00:00Z', finish, legacyOperation]
+  await expect(db.query(legacySql, legacyParams)).rejects.toMatchObject({ code: 'P0409' })
   const { rows } = await db.query(
     `select w.planned_all_day, w.work_team_id, e.payload->'after'->'planned_all_day' as audited
       from public.work_orders w join public.work_order_events e on e.work_order_id = w.id`,
   )
   expect(rows).toEqual([{ planned_all_day: true, work_team_id: null, audited: true }])
+  const conversion = await db.query<{ version: Date }>(
+    `select public.plan_work_order_v2($1,$2,$3,null,$4,null,'Con horario',$5,null,false) as version`,
+    [tenant, work, version, '2026-12-30T09:00:00Z', '30000000-0000-4000-8000-000000000003'],
+  )
+  const timedVersion = conversion.rows[0]?.version
+  const timedParams = [tenant, work, timedVersion, '2026-12-30T09:00:00Z', null, legacyOperation]
+  const legacy = await db.query(legacySql, timedParams)
+  expect((await db.query(legacySql, timedParams)).rows).toEqual(legacy.rows)
+  const timed = await db.query('select planned_all_day from public.work_orders')
+  expect(timed.rows).toEqual([{ planned_all_day: false }])
 })
