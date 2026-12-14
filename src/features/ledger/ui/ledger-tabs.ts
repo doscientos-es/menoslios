@@ -5,7 +5,6 @@ export const ledgerTabs = [
   'apuntes',
   'iva',
   'calendario',
-  'proyectos',
 ] as const
 
 // Keep old links from search and dashboards working.
@@ -20,13 +19,15 @@ export function validateLedgerSearch(search: Record<string, unknown>): {
 } {
   const project = z.string().uuid().safeParse(search.project)
   const tab =
-    search.tab === 'ingresos' || search.tab === 'gastos'
+    search.tab === 'proyectos'
+      ? 'apuntes'
+      : search.tab === 'ingresos' || search.tab === 'gastos'
       ? search.tab
       : ledgerTabs.find((candidate) => candidate === search.tab)
   const q = typeof search.q === 'string' ? search.q.trim().slice(0, 120) : ''
   return {
     ...(tab ? { tab } : {}),
-    ...(tab === 'proyectos' && project.success ? { project: project.data } : {}),
+    ...(tab === 'apuntes' && project.success ? { project: project.data } : {}),
     ...(q ? { q } : {}),
     ...(search.purchase === true ? { purchase: true as const } : {}),
     ...(tab === 'apuntes' &&

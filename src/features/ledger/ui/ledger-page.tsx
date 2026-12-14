@@ -75,7 +75,6 @@ import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
 import { listLedgerEntries, listLedgerEntriesForExport } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
-import { AccountingProjects } from './accounting-projects'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
@@ -83,6 +82,7 @@ import { ledgerTabs, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
 import { PaymentCalendar } from './payment-calendar'
 import { useLedgerExports } from './use-ledger-exports'
+import { accountingProjectsQuery } from '../application/accounting-project-queries'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const receiptDefaults = (kind: LedgerKind, defaultVatRate: number): ReceiptFields => ({
@@ -104,7 +104,6 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
   gastos: 'Gastos',
   iva: 'IVA trimestral',
   calendario: 'Cobros y pagos',
-  proyectos: 'Proyectos',
 }
 
 const ledgerColumns = [
@@ -180,6 +179,12 @@ function LedgerContent({
   const [toDate, setToDate] = useState('')
   const [category, setCategory] = useState('')
   const [counterparty, setCounterparty] = useState('')
+  const [projectFilter, setProjectFilter] = useState(search.project ?? '')
+  useEffect(() => setProjectFilter(search.project ?? ''), [search.project])
+  const projectsQuery = useQuery({
+    ...accountingProjectsQuery(tenant.id),
+    enabled: isList,
+  })
   const [quarterKey, setQuarterKey] = useState('')
   const query = search.q ?? ''
   const setQuery = (q: string) =>
@@ -285,6 +290,7 @@ function LedgerContent({
     toDate,
     category,
     counterparty,
+    projectFilter,
     effectiveKindFilter,
     query.trim(),
   ])
@@ -301,6 +307,7 @@ function LedgerContent({
         toDate,
         category,
         counterparty,
+        projectId: projectFilter || undefined,
         kind: effectiveKindFilter,
         query,
       }),
@@ -330,6 +337,7 @@ function LedgerContent({
         toDate,
         category,
         counterparty,
+        projectId: projectFilter || undefined,
         kind: effectiveKindFilter,
         query,
       }),
@@ -802,14 +810,6 @@ function LedgerContent({
         </Tabs>
       </WorkspacePageTabs>
 
-      {tab === 'proyectos' ? (
-        <AccountingProjects
-          key={tenant.id}
-          tenantId={tenant.id}
-          selectedProjectId={search.project}
-        />
-      ) : null}
-
       {tab === 'calendario' ? (
         <PaymentCalendar
           key={tenant.id}
@@ -958,6 +958,31 @@ function LedgerContent({
                 onChange={(value) => setKindFilter(value as 'all' | LedgerKind)}
               />
             ) : null}
+            <SelectField
+              label="Filtrar por proyecto"
+              hideLabel
+              className="sm:w-64"
+              value={projectFilter}
+              options={[
+                { value: '', label: 'Todos los proyectos' },
+                ...(projectsQuery.data ?? []).map((project) => ({
+                  value: project.id,
+                  label: `${project.number} · ${project.title}`,
+                })),
+              ]}
+              onChange={(value) => {
+                setProjectFilter(value)
+                void navigate({
+                  to: '/contabilidad',
+                  search: {
+                    tab: 'apuntes',
+                    ...(search.q ? { q: search.q } : {}),
+                    ...(value ? { project: value } : {}),
+                  },
+                  replace: true,
+                })
+              }}
+            />
             <FilterDisclosure
               context={
                 tab === 'gastos' ? 'gastos' : tab === 'ingresos' ? 'ingresos' : 'movimientos'
@@ -965,7 +990,8 @@ function LedgerContent({
               activeCount={
                 Number(Boolean(fromDate || toDate)) +
                 Number(Boolean(category)) +
-                Number(Boolean(counterparty))
+                Number(Boolean(counterparty)) +
+                Number(Boolean(projectFilter))
               }
             >
               <SelectField
@@ -1039,6 +1065,7 @@ function LedgerContent({
             toDate ||
             category ||
             counterparty ||
+            projectFilter ||
             (tab === 'apuntes' && kindFilter !== 'all') ? (
               <Button
                 variant="ghost"
@@ -1050,6 +1077,7 @@ function LedgerContent({
                   setToDate('')
                   setCategory('')
                   setCounterparty('')
+                  setProjectFilter('')
                 }}
               >
                 Limpiar filtros
