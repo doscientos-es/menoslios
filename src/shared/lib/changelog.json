@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.138",
+      "date": "2026-12-14",
+      "title": "v0.0.138",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mejora Nuevo gasto y conserva su fecha de pago (#218)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "3db28d35e82525ebbe9e0a4d0b1b66fef5ac5973",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora Nuevo gasto y conserva su fecha de pago (#218)"
+        }
+      ]
+    },
+    {
       "version": "0.0.137",
       "date": "2026-12-14",
       "title": "v0.0.137",

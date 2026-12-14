@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.138
+
+### Nuevas funciones
+
+- Mejora Nuevo gasto y conserva su fecha de pago (#218)
+
 ## 2026-12-14 — v0.0.137
 
 ### Nuevas funciones
