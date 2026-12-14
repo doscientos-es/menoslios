@@ -100,7 +100,13 @@ describe('WorkOrdersList', () => {
     ['completed', 'Completado'],
     ['canceled', 'Cancelado'],
   ] as const)('keeps status %s understandable without relying on color', (status, label) => {
-    expect(render({ status })).toContain(label)
+    expect(render({ status, planned_start_at: null })).toContain(label)
+  })
+
+  it('reflects saved dates without changing the execution status', () => {
+    expect(render({ status: 'ready', planned_start_at: order.planned_start_at })).toContain(
+      'Fechas previstas',
+    )
   })
 
   it('escapes customer content and clearly identifies missing customers', () => {
