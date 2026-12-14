@@ -1,0 +1,44 @@
+@media (width < 48rem) {
+  .my-visits-calendar-month .event-calendar__month {
+    min-width: 0;
+  }
+  .my-visits-calendar-month :is(.event-calendar__weekday, .event-calendar__month-day) {
+    padding: 0;
+  }
+  .my-visits-calendar-month .event-calendar__weekday-short {
+    display: block;
+    padding-block: 0.4rem;
+  }
+  .my-visits-calendar-month .event-calendar__weekday-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .my-visits-calendar-month .event-calendar__month-day {
+    min-height: 3.75rem;
+  }
+  .my-visits-calendar-month .event-calendar__day-header {
+    padding: 0;
+    gap: 0;
+  }
+  .my-visits-calendar-month .event-calendar__day-header button {
+    min-height: 2rem;
+  }
+  .my-visits-calendar-month .event-calendar__event {
+    display: none;
+  }
+  .my-visits-calendar-month__count {
+    justify-self: center;
+    border-radius: 999px;
+    padding-inline: 0.35rem;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--background));
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+  }
+}
