@@ -19,6 +19,7 @@ import { projectProgressPercent, projectStatusPresentation } from '../domain/pro
 import { ProjectBillingPanel } from './project-billing-panel'
 import { ProjectExpensesPanel } from './project-expenses-panel'
 import { ProjectHistoryPanel } from './project-history-panel'
+import { ProjectInvoicesPanel } from './project-invoices-panel'
 import { ProjectNavigation } from './project-navigation'
 import { ProjectPlanningPanel } from './project-planning-panel'
 import { ProjectProgressReportForm } from './project-progress-report-form'
@@ -362,6 +363,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
               </CardContent>
             </Card>
           </div>
+          <ProjectInvoicesPanel scope={overview} />
         </section>
       ) : null}
 
