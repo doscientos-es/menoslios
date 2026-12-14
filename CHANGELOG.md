@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.140
+
+### Correcciones
+
+- Add client projects breadcrumb
+
 ## 2026-12-14 — v0.0.139
 
 ### Nuevas funciones

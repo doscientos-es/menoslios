@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.140",
+      "date": "2026-12-14",
+      "title": "v0.0.140",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Add client projects breadcrumb"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9b25aff39f7b5239b95aba55a0b0fdfa140decc7",
+          "type": "fix",
+          "scope": "projects",
+          "breaking": false,
+          "description": "Add client projects breadcrumb"
+        }
+      ]
+    },
+    {
       "version": "0.0.139",
       "date": "2026-12-14",
       "title": "v0.0.139",
