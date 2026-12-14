@@ -185,7 +185,7 @@ export function MyVisitsCalendar({
         </p>
       ) : null}
       {summary && compactWeek ? (
-        <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Días de la semana">
+        <fieldset className="grid min-w-0 grid-cols-7 gap-0.5" aria-label="Días de la semana">
           {summary.days.map(({ date: day, completed, planned }) => {
             const localDay = calendarDate(day)
             const selectedDay = day === date
@@ -199,7 +199,7 @@ export function MyVisitsCalendar({
                 variant={selectedDay ? 'secondary' : 'ghost'}
                 className="h-auto min-h-11 min-w-0 flex-col gap-0 px-0 py-1"
                 aria-pressed={selectedDay}
-                aria-current={day === today ? 'date' : undefined}
+                aria-current={day === today ? 'date' : false}
                 aria-label={`${dateLabel.format(localDay)}: ${counts}`}
                 onPress={() => changeDate(day)}
               >
@@ -214,7 +214,7 @@ export function MyVisitsCalendar({
               </Button>
             )
           })}
-        </div>
+        </fieldset>
       ) : null}
       {visits.data && compactWeek && !dayItems.length ? (
         <p className="text-muted-foreground rounded-lg border px-3 py-5 text-center text-sm">
