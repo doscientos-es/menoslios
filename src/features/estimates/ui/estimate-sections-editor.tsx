@@ -24,6 +24,7 @@ import {
 } from '../domain/estimate-sections'
 import {
   estimateFieldAnchor,
+  useEstimateDraft,
   useEstimateFieldError,
   usePatchEstimate,
 } from './estimate-draft-context'
@@ -34,14 +35,17 @@ import { LinesEditor } from './lines-editor'
 export function EstimateSectionsEditor({
   estimate,
   catalog = [],
+  canRepair = false,
 }: {
   estimate: Estimate
   catalog?: CatalogItem[]
+  canRepair?: boolean
 }) {
   const patchEstimate = usePatchEstimate()
   const sections = estimate.sections ?? []
   const [removing, setRemoving] = useState<EstimateSection | null>(null)
   const atLimit = sections.length >= estimateSectionLimits.sections
+  const creating = Boolean(useEstimateDraft())
   const sectionsError = useEstimateFieldError('sections')
   const linesError = useEstimateFieldError('lines')
   const setSections = (value: EstimateSection[]) => patchEstimate(estimate.id, { sections: value })
@@ -49,13 +53,14 @@ export function EstimateSectionsEditor({
     setSections(sections.map((section) => (section.id === value.id ? value : section)))
 
   useEffect(() => {
-    if (estimate.status !== 'draft') return
+    if (!creating || estimate.status !== 'draft') return
     const current = estimate.sections ?? []
     const required = ensureRequiredEstimateSections(current, newId)
     if (required !== current) patchEstimate(estimate.id, { sections: required })
-  }, [estimate, patchEstimate])
+  }, [creating, estimate, patchEstimate])
 
-  const requirementsError = requiredEstimateSectionsError(estimate)
+  const requirementsError =
+    !creating || sectionsError ? requiredEstimateSectionsError(estimate) : null
 
   return (
     <section aria-label="Secciones del presupuesto" className="space-y-4">
@@ -67,9 +72,21 @@ export function EstimateSectionsEditor({
         </p>
       </div>
       {requirementsError ? (
-        <p role="alert" className="text-destructive text-sm">
-          {requirementsError}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-destructive text-sm">
+            {requirementsError}
+          </p>
+          {!creating && canRepair && estimate.status === 'draft' ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onPress={() => setSections(ensureRequiredEstimateSections(sections, newId))}
+            >
+              Completar secciones obligatorias
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {sections.length === 0 ? (
         <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">

@@ -14,7 +14,7 @@ import {
 } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearch } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { workTeamLabel, workTeamsQuery } from '@/features/work-teams'
@@ -28,10 +28,10 @@ import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-p
 
 import {
   loadWorkMemberOptions,
-  loadWorkOrder,
   transitionWorkOrder,
   type WorkOrderStatus,
 } from '../application/work-order-actions'
+import { refreshWorkPlanningQueries, workOrderQuery } from '../application/work-planning-queries'
 import type { WorkOrderTab } from '../domain/work-order-navigation'
 import { WorkCostsPanel } from './work-costs-panel'
 import { WorkDaysPlanner } from './work-days-planner'
@@ -86,8 +86,9 @@ export function WorkOrderDetailPage({
     focusPlanning || mcpPlanning ? 'planificacion' : (search.seccion ?? 'resumen')
   const tab: WorkOrderTab = requestedTab === 'costes' && !showCosts ? 'resumen' : requestedTab
   const teams = useQuery(workTeamsQuery(tenant.id))
-  const queryKey = ['work-order', tenant.id, workOrderId]
-  const work = useQuery({ queryKey, queryFn: () => loadWorkOrder(tenant.id, workOrderId) })
+  const orderQuery = workOrderQuery(tenant.id, workOrderId)
+  const { queryKey } = orderQuery
+  const work = useQuery(orderQuery)
   const members = useQuery({
     queryKey: ['work-member-options', tenant.id],
     queryFn: () => loadWorkMemberOptions(tenant.id),
@@ -101,9 +102,19 @@ export function WorkOrderDetailPage({
     mcpPlanning.userId === session?.userId
       ? mcpPlanning.hints
       : undefined
-  const [planOpened, setPlanOpened] = useState(Boolean(mcpHints))
-  const [planVisible, setPlanVisible] = useState(Boolean(mcpHints))
   const pendingOperation = useRef<{ status: WorkOrderStatus; id: string } | null>(null)
+
+  const planning = useRef<HTMLElement>(null)
+  const planningLoaded = Boolean(work.data)
+  useEffect(() => {
+    if (!focusPlanning || !planningLoaded || tab !== 'planificacion') return
+    planning.current?.focus({ preventScroll: true })
+    planning.current?.scrollIntoView()
+  }, [focusPlanning, planningLoaded, tab])
+
+  function refreshPlanViews(originEstimateId: string | null) {
+    return refreshWorkPlanningQueries(queryClient, tenant.id, workOrderId, originEstimateId)
+  }
 
   async function changeStatus(status: WorkOrderStatus) {
     if (!work.data || changing) return
@@ -118,8 +129,7 @@ export function WorkOrderDetailPage({
       await transitionWorkOrder(tenant.id, work.data, status, operation.id)
       setCancelOpen(false)
       pendingOperation.current = null
-      await queryClient.invalidateQueries({ queryKey })
-      await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
+      await refreshPlanViews(work.data.origin_estimate_id)
       toast.success('Estado del trabajo actualizado')
     } catch (error) {
       toast.error('No se pudo cambiar el estado', {
@@ -192,7 +202,7 @@ export function WorkOrderDetailPage({
           <>
             <WorkStatusBadge
               status={order.status}
-              hasPlannedStart={order.planned_start_at !== null}
+              hasPlannedDate={Boolean(order.planned_start_at)}
             />
             {order.status === 'completed' &&
             session?.tenantId === tenant.id &&
@@ -383,10 +393,14 @@ export function WorkOrderDetailPage({
                   ? 'Periodo orientativo: '
                   : 'Previsto: '}
                 {order.planned_start_at
-                  ? new Date(order.planned_start_at).toLocaleString('es-ES')
+                  ? order.planned_all_day
+                    ? new Date(order.planned_start_at).toLocaleDateString('es-ES', {
+                        timeZone: 'UTC',
+                      })
+                    : new Date(order.planned_start_at).toLocaleString('es-ES')
                   : 'Sin fecha'}
                 {order.planned_end_at
-                  ? ` → ${new Date(order.planned_end_at).toLocaleString('es-ES')}`
+                  ? ` → ${order.planned_all_day ? new Date(order.planned_end_at).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : new Date(order.planned_end_at).toLocaleString('es-ES')}`
                   : ''}
               </p>
               {order.actual_start_at ? (
@@ -437,53 +451,43 @@ export function WorkOrderDetailPage({
         </section>
       ) : null}
 
-      <section aria-label="Planificación" hidden={tab !== 'planificacion'} className="space-y-4">
-        {order.origin_estimate_id &&
-        order.kind === 'installation' &&
-        can(session?.role, 'visits:write') ? (
-          <WorkDaysPlanner
-            tenantId={tenant.id}
-            order={order}
-            clientAddress={order.customerAddress ?? ''}
-            focusOnOpen={focusPlanning}
-            onOrderChanged={async () => {
-              await queryClient.invalidateQueries({ queryKey })
-              await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-            }}
-          />
-        ) : null}
-
-        {can(session?.role, 'work:write') &&
-        order.status !== 'completed' &&
-        order.status !== 'canceled' ? (
-          <div className="space-y-4">
-            <Button
-              variant="outline"
-              onPress={() => {
-                setPlanOpened(true)
-                setPlanVisible((visible) => !visible)
-              }}
-            >
-              {planVisible ? 'Ocultar planificación' : 'Editar planificación'}
-            </Button>
-            {planOpened ? (
-              <div hidden={!planVisible} id={mcpHints ? 'planificacion' : undefined}>
-                <WorkPlanForm
-                  key={order.updated_at}
+      {tab === 'planificacion' ? (
+        <section
+          id="planificacion"
+          ref={planning}
+          tabIndex={-1}
+          aria-label="Planificación"
+          className="scroll-mt-4 space-y-4"
+        >
+          {can(session?.role, 'work:write') &&
+          order.status !== 'completed' &&
+          order.status !== 'canceled' ? (
+            <WorkPlanForm
+              key={order.updated_at}
+              tenantId={tenant.id}
+              order={order}
+              {...(mcpHints && { mcpHints })}
+              onSaved={() => refreshPlanViews(order.origin_estimate_id)}
+            />
+          ) : null}
+          {order.origin_estimate_id &&
+          order.kind === 'installation' &&
+          can(session?.role, 'visits:write') ? (
+            <details className="rounded-lg border p-3">
+              <summary className="cursor-pointer text-sm font-medium">Visitas con horario</summary>
+              <div className="pt-3">
+                <WorkDaysPlanner
                   tenantId={tenant.id}
                   order={order}
-                  {...(mcpHints && { mcpHints })}
-                  onSaved={async () => {
-                    await queryClient.invalidateQueries({ queryKey })
-                    await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
-                    setPlanVisible(false)
-                  }}
+                  clientAddress={order.customerAddress ?? ''}
+                  embedded
+                  onOrderChanged={() => refreshPlanViews(order.origin_estimate_id)}
                 />
               </div>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
+            </details>
+          ) : null}
+        </section>
+      ) : null}
 
       {tab === 'estructura' ? (
         <section aria-label="Estructura">

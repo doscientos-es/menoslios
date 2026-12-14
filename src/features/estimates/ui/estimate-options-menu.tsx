@@ -5,17 +5,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from '@doscientos/ui'
-import {
-  CheckCircle,
-  Copy,
-  DotsThree,
-  EnvelopeSimple,
-  Eye,
-  Files,
-  Printer,
-  Trash,
-  WhatsappLogo,
-} from '@phosphor-icons/react'
+import { CheckCircle, Copy, DotsThree, Eye, Files, Printer, Trash } from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
 
 import { deleteEstimate, duplicateEstimate } from '../application/estimate-actions'
@@ -27,8 +17,6 @@ export function EstimateOptionsMenu({
   approval,
   onPreview,
   onCopyLink,
-  onSendWhatsapp,
-  onSendEmail,
   onPrint,
 }: {
   estimateId: string
@@ -37,8 +25,6 @@ export function EstimateOptionsMenu({
   approval?: { pending: boolean; run: () => Promise<void> } | undefined
   onPreview?: () => void
   onCopyLink?: () => Promise<void>
-  onSendWhatsapp?: () => Promise<void>
-  onSendEmail?: () => Promise<void>
   onPrint?: () => void
 }) {
   const navigate = useNavigate()
@@ -59,18 +45,6 @@ export function EstimateOptionsMenu({
             Diseño y vista previa
           </DropdownMenuItem>
         ) : null}
-        {onSendEmail ? (
-          <DropdownMenuItem onAction={() => void onSendEmail()}>
-            <EnvelopeSimple aria-hidden="true" className="size-4" />
-            Enviar por email
-          </DropdownMenuItem>
-        ) : null}
-        {onSendWhatsapp ? (
-          <DropdownMenuItem onAction={() => void onSendWhatsapp()}>
-            <WhatsappLogo aria-hidden="true" className="size-4" />
-            Enviar por WhatsApp
-          </DropdownMenuItem>
-        ) : null}
         {onCopyLink ? (
           <DropdownMenuItem onAction={() => void onCopyLink()}>
             <Copy aria-hidden="true" className="size-4" />
@@ -85,9 +59,7 @@ export function EstimateOptionsMenu({
         ) : null}
         {canEdit ? (
           <>
-            {onPreview || onSendEmail || onSendWhatsapp || onCopyLink || onPrint ? (
-              <DropdownMenuSeparator />
-            ) : null}
+            {onPreview || onCopyLink || onPrint ? <DropdownMenuSeparator /> : null}
             {approval ? (
               <DropdownMenuItem isDisabled={approval.pending} onAction={() => void approval.run()}>
                 <CheckCircle aria-hidden="true" className="size-4" />

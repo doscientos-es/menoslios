@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { generateSuggestion } from './provider'
 import { aiAppOrigin, aiConfig, type AiConfig } from './provider-config'
 import { parseAiRequest } from './request'
-import { maxCountedInputTokens } from './token-budget'
+import { maxCountedInputTokens, maxReceiptInputTokens } from './token-budget'
 
 const pdf = {
   mimeType: 'application/pdf' as const,
@@ -246,7 +246,11 @@ describe('direct SDK providers', () => {
       const fetcher = vi
         .fn()
         .mockResolvedValueOnce(
-          response(config.provider === 'google' ? { totalTokens: 100 } : { input_tokens: 100 }),
+          response(
+            config.provider === 'google'
+              ? { totalTokens: maxCountedInputTokens + 1_900 }
+              : { input_tokens: maxCountedInputTokens + 1_900 },
+          ),
         )
         .mockResolvedValueOnce(
           response(config.provider === 'google' ? googleOutput(receipt) : openaiOutput(receipt)),
@@ -319,8 +323,8 @@ describe('direct SDK providers', () => {
         .mockResolvedValue(
           response(
             config.provider === 'google'
-              ? { totalTokens: maxCountedInputTokens + 1 }
-              : { input_tokens: maxCountedInputTokens + 1 },
+              ? { totalTokens: maxReceiptInputTokens + 1 }
+              : { input_tokens: maxReceiptInputTokens + 1 },
           ),
         )
       await expect(
@@ -329,6 +333,18 @@ describe('direct SDK providers', () => {
       expect(fetcher).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('does not expand the budget of estimate requests', async () => {
+    const fetcher = vi.fn().mockResolvedValue(response({ totalTokens: maxCountedInputTokens + 1 }))
+    await expect(
+      generateSuggestion(
+        { task: 'estimate', messages: [{ role: 'user', text: 'Presupuesto' }] },
+        google,
+        fetcher,
+      ),
+    ).rejects.toThrow('ai_input_too_large')
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
 
   it.each([google, openai])('fails closed if $provider token counting fails', async (config) => {
     const fetcher = vi.fn().mockResolvedValue(response({ message: 'private' }, 402))

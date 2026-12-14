@@ -19,11 +19,6 @@ vi.mock('@/features/auth', () => ({
   can: () => false,
   useSession: () => (lookup.self ? { tenantId: 'tenant-1', userId: 'admin-1' } : null),
 }))
-vi.mock('@/features/work-teams', () => ({
-  workTeamsQuery: () => ({ queryKey: ['work-teams'] }),
-  assignableWorkTeams: () => [],
-  workTeamLabel: () => '',
-}))
 vi.mock('../application/work-order-actions', () => ({
   loadWorkMemberOptions: vi.fn(),
   updateWorkOrderPlan: vi.fn(),
@@ -36,6 +31,9 @@ vi.mock('@doscientos/ui', () => {
     CardHeader: Container,
     CardTitle: Container,
     CardDescription: Container,
+    SegmentedControl: Container,
+    SegmentedControlItem: Container,
+    DateRangePicker: ({ label }: { label: string }) => <button>{label}</button>,
     Button: ({
       children,
       isDisabled,
@@ -104,6 +102,15 @@ describe('WorkPlanForm feedback', () => {
     expect(html).not.toContain('Restablecer')
   })
 
+  it('defaults an unplanned work order to one civil day with no hour required', () => {
+    const html = render({ planned_start_at: null, planned_end_at: null })
+    expect(html).toContain('Fecha de inicio')
+    expect(html).toContain('Rango de fechas')
+    expect(html).toContain('Indicar horario')
+    expect(html).toContain('día completo en el calendario')
+    expect(html).not.toContain('Hora de inicio')
+  })
+
   it('offers the signed-in member a shortcut to coordinate the work', () => {
     lookup.self = true
     expect(render()).toContain('Asignarme como responsable')
@@ -115,22 +122,21 @@ describe('WorkPlanForm feedback', () => {
     expect(html).toContain('role="alert"')
     expect(html).toContain('El fin previsto no puede ser anterior al inicio.')
     expect(html).toContain('<button disabled="" type="submit">')
-    expect(html).toMatch(/min="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"/)
+    expect(html).toContain('Hora de fin')
   })
 
-  it('disables assignment controls and explains pending lookups', () => {
+  it('disables only the responsible selector while loading people', () => {
     lookup.pending = true
     const html = render()
     expect(html).toContain('Cargando personas y equipos…')
     expect(html).toContain('<select aria-label="Responsable" disabled=""')
-    expect(html).toContain('<select aria-label="Equipo de trabajo" disabled=""')
+    expect(render({ work_team_id: 'existing-team' })).not.toContain('Equipo de trabajo')
   })
 
-  it('offers separate retries for failed people and team lookups', () => {
+  it('offers to retry a failed people lookup', () => {
     lookup.failed = true
     const html = render()
     expect(html).toContain('Reintentar personas')
-    expect(html).toContain('Reintentar equipos')
     expect(html).toContain('Sin conexión')
     expect(html).toContain('<select aria-label="Responsable" disabled=""')
     expect(html).not.toContain('Cargando personas y equipos…')

@@ -2,7 +2,7 @@ import { receiptUpload, uploadExtension } from '@/shared/domain/upload-file'
 import { withSupportReference } from '@/shared/lib/public-error-feedback'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
-import type { AiDocument, AiRequest } from '../domain/requests'
+import { maxAiDocumentBytes, type AiDocument, type AiRequest } from '../domain/requests'
 import {
   estimateSuggestionSchema,
   receiptSuggestionSchema,
@@ -23,7 +23,8 @@ const aiUpload = { ...receiptUpload, maxMiB: 2 }
 /** Files remain in memory and are sent only when the user requests analysis. */
 export async function aiDocument(file: File): Promise<AiDocument> {
   uploadExtension(file, aiUpload)
-  if (file.size > 2_000_000) throw new Error('El archivo supera los 2 MB permitidos para IA.')
+  if (file.size > maxAiDocumentBytes)
+    throw new Error('El archivo supera los 2 MB permitidos para IA.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   let binary = ''
   for (let offset = 0; offset < bytes.length; offset += 8192) {
@@ -72,7 +73,11 @@ export async function requestSuggestion(
     if (response.status === 429)
       throw new Error('Has alcanzado el límite de uso de IA de este periodo.')
     if (response.status === 413)
-      throw new Error('El documento o la conversación son demasiado largos.')
+      throw new Error(
+        request.task === 'receipt'
+          ? 'No se pudo analizar la factura completa. Prueba con un PDF con menos páginas o guárdala como adjunto y completa los datos.'
+          : 'El documento o la conversación son demasiado largos.',
+      )
     if (response.status === 503) {
       const body: unknown = await response.json().catch(() => null)
       if (body && typeof body === 'object' && 'error' in body && body.error === 'provider_limit')

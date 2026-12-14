@@ -3,14 +3,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 
-import { useSession } from '@/features/auth'
+import { can, useSession } from '@/features/auth'
 import {
   RelatedCreateButton,
   useRelatedRecordCreation,
 } from '@/features/clients/ui/related-record-creation'
 import { staffAbsencesQuery } from '@/features/staff-schedules/application/staff-schedule-actions'
 import { visitOverlapsVacation } from '@/features/vacations/application/vacation-actions'
-import { loadWorkTargetOptions } from '@/features/work-orders/application/work-order-actions'
+import {
+  listAllDayWorkPlans,
+  loadWorkTargetOptions,
+} from '@/features/work-orders/application/work-order-actions'
+import { plannedWorkCalendarEvent } from '@/features/work-orders/domain/work-plan-dates'
 import { workTeamsQuery } from '@/features/work-teams/application/work-team-actions'
 import type { WorkPlanningSearch } from '@/shared/domain/work-planning-search'
 import {
@@ -125,6 +129,7 @@ export function AgendaPage() {
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [replanning, setReplanning] = useState<VisitSummary | null>(null)
+  const replanTrigger = useRef<HTMLElement | null>(null)
   const [openReportId, setOpenReportId] = useState<string | null>(null)
   const operations = useRef(new Map<string, string>())
   const [pendingChanges, setPendingChanges] = useState<Record<string, CalendarEventChange>>({})
@@ -160,6 +165,24 @@ export function AgendaPage() {
     // Include boundary days for overnight conflicts; visible rows still respect the selected period.
     queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), moveDays(to, 1), null),
   })
+  const allDayPlans = useQuery({
+    queryKey: ['work-plans-all-day', tenant.id, from, to],
+    queryFn: () => listAllDayWorkPlans(tenant.id, from, to),
+    enabled: can(session?.role, 'work:read'),
+  })
+  const plans = (allDayPlans.data ?? []).filter(
+    (plan) =>
+      (!statusFilter || statusFilter === 'scheduled') &&
+      (!filterTechnicianId || plan.responsible_user_id === filterTechnicianId) &&
+      (!teamFilter ||
+        (teamFilter === 'unassigned' ? !plan.work_team_id : plan.work_team_id === teamFilter)) &&
+      plan.title.toLocaleLowerCase('es').includes(textFilter.trim().toLocaleLowerCase('es')),
+  )
+  const plannedItems = plans.flatMap((plan) => {
+    const item = plannedWorkCalendarEvent(plan)
+    return item ? [item] : []
+  })
+  const plansByEventId = new Map(plans.map((plan) => ['work-plan:' + plan.id, plan.id]))
   const teams = useQuery(workTeamsQuery(tenant.id))
   const visibleVisits = (visits.data ?? [])
     .filter(
@@ -203,11 +226,15 @@ export function AgendaPage() {
     queryFn: () => listTechnicians(tenant.id),
   })
   const targets = useQuery({
-    queryKey: ['work-target-options', tenant.id, clientId],
+    queryKey: ['work-target-options', tenant.id, clientId, 'existing-only'],
     enabled: Boolean(clientId) && !related.pending,
-    queryFn: () => loadWorkTargetOptions(tenant.id, clientId),
+    queryFn: () => loadWorkTargetOptions(tenant.id, clientId, { createPrimaryLocation: false }),
   })
   const selectedLocation = targets.data?.locations.find((location) => location.id === locationId)
+  const selectedClient = clients.find((client) => client.id === clientId)
+  const clientAddress = selectedClient?.address.trim() ?? ''
+  const noLocationLabel = clientAddress ? 'Dirección principal' : 'Sin ubicación'
+  const plannedAddress = locationId ? (selectedLocation?.address ?? '') : clientAddress
   const visibleIds = new Set(visibleVisits.map((visit) => visit.id))
   const calendarGroups = groupVisitsByContractDay(visits.data ?? []).filter((group) =>
     group.visits.some((visit) => visibleIds.has(visit.id)),
@@ -285,9 +312,9 @@ export function AgendaPage() {
   const availabilityDraft: VisitSummary = {
     id: `new-visit:${tenant.id}`,
     title: title.trim() || 'Nueva visita',
-    client_name: clients.find((client) => client.id === clientId)?.name ?? '',
+    client_name: selectedClient?.name ?? '',
     location_name: selectedLocation?.name ?? '',
-    address: selectedLocation?.address ?? '',
+    address: plannedAddress,
     timezone,
     assigned_user_id: assignedUserId || null,
     scheduled_start_at: '2000-01-01T00:00:00Z',
@@ -619,7 +646,12 @@ export function AgendaPage() {
             <Button
               variant="outline"
               isDisabled={savingOccurrence || Boolean(pendingChanges[visit.id])}
-              onPress={() => {
+              aria-expanded={replanning?.id === visit.id}
+              onPress={({ target }) => {
+                replanTrigger.current =
+                  typeof HTMLElement !== 'undefined' && target instanceof HTMLElement
+                    ? target
+                    : null
                 setSkipVisitId(null)
                 setReplanning(visit)
               }}
@@ -681,18 +713,23 @@ export function AgendaPage() {
             onClose={() => setAppointmentVisitId(null)}
           />
         ) : null}
-        {replanning?.id === visit.id ? (
+        {replanning?.id === visit.id && canReplan && visit.status === 'scheduled' ? (
           <VisitReplanForm
             key={`${visit.id}:${visit.updated_at}`}
             tenantId={tenant.id}
             visit={visit}
             technicians={technicians.data ?? []}
             showAvailabilitySuggestions
+            focusOnOpen
             onDone={async () => {
               setReplanning(null)
               await refreshReplannedVisits()
             }}
-            onCancel={() => setReplanning(null)}
+            onCancel={() => {
+              setReplanning(null)
+              replanTrigger.current?.focus()
+              replanTrigger.current = null
+            }}
             onPendingChange={setSavingOccurrence}
           />
         ) : null}
@@ -781,10 +818,10 @@ export function AgendaPage() {
             {technicianField}
             {repeatLocationUnavailable ? (
               targets.isPending ? (
-                <output>Comprobando el centro…</output>
+                <output>Comprobando la ubicación…</output>
               ) : (
                 <p role="alert" className="text-destructive text-sm">
-                  El centro original no está disponible. Selecciona otro centro o «Sin ubicación».
+                  La ubicación original ya no está disponible. Elige otra o «{noLocationLabel}».
                 </p>
               )
             ) : null}
@@ -809,10 +846,10 @@ export function AgendaPage() {
         </div>
         <div className="flex flex-col gap-1.5">
           <SelectField
-            label="Centro"
+            label="Ubicación"
             value={locationId}
             options={[
-              { value: '', label: 'Sin ubicación' },
+              { value: '', label: noLocationLabel },
               ...(targets.data?.locations ?? []).map((location) => ({
                 value: location.id,
                 label: location.name,
@@ -820,9 +857,16 @@ export function AgendaPage() {
             ]}
             onChange={setLocationId}
           />
+          {plannedAddress ? (
+            <p className="text-muted-foreground text-xs break-words">{plannedAddress}</p>
+          ) : !locationId && selectedClient ? (
+            <p className="text-muted-foreground text-xs">
+              El cliente no tiene dirección principal. Puedes planificar sin ubicación.
+            </p>
+          ) : null}
           {related.allowed && clientId ? (
             <RelatedCreateButton
-              label="Crear centro"
+              label="Crear ubicación"
               disabled={related.pending}
               onPress={() => related.start('location')}
             />
@@ -848,7 +892,7 @@ export function AgendaPage() {
           label="Asunto"
           value={title}
           onChange={setTitle}
-          placeholder="Ejemplo: cristales del centro"
+          placeholder="Ejemplo: limpieza de cristales"
           maxLength={200}
         />
         {!repeating ? dateField : null}
@@ -943,6 +987,33 @@ export function AgendaPage() {
           </p>
         ) : null}
 
+        {allDayPlans.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            No se pudieron cargar los trabajos de día completo.
+          </p>
+        ) : null}
+        {view === 'list' && plannedItems.length ? (
+          <section
+            aria-label="Trabajos de día completo"
+            className="space-y-2 rounded-lg border p-3"
+          >
+            <h2 className="text-sm font-semibold">Trabajos de día completo</h2>
+            <ul className="space-y-1">
+              {plans.map((plan) => (
+                <li key={plan.id}>
+                  <Link
+                    to="/trabajos/$workOrderId"
+                    params={{ workOrderId: plan.id }}
+                    search={{ seccion: 'planificacion' }}
+                    className="text-primary text-sm underline"
+                  >
+                    {plan.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {view === 'calendar' ? (
           <>
             <div className="planning-calendar" data-period={period}>
@@ -957,10 +1028,10 @@ export function AgendaPage() {
                 }
                 view={period}
                 value={calendarAnchor}
-                items={calendarItems}
+                items={[...plannedItems, ...calendarItems]}
                 minuteStep={15}
                 showInstructions={false}
-                showAllDay={false}
+                showAllDay={plannedItems.length > 0}
                 dayMoveTargets={canReplan}
                 compactEmptyHours
                 renderDayLabel={(day) =>
@@ -968,16 +1039,27 @@ export function AgendaPage() {
                 }
                 onDayClick={(day) => updateSearch({ date: dateValue(day), period: 'day' })}
                 onItemClick={(item) => {
+                  const workOrderId = plansByEventId.get(item.id)
+                  if (workOrderId) {
+                    void navigate({
+                      to: '/trabajos/$workOrderId',
+                      params: { workOrderId },
+                      search: { seccion: 'planificacion' },
+                    })
+                    return
+                  }
                   const group = calendarGroupById.get(item.id)
                   if (!group) return
                   setSkipVisitId(null)
                   setReviewingVisit(null)
                   setSelectedCalendarVisitId(item.id)
                   setOpenReportId(null)
-                  setReplanning(item.editable && group.visits.length === 1 ? group.visits[0] : null)
+                  setAppointmentVisitId(null)
+                  setReplanning(null)
                 }}
                 onItemChange={canReplan ? (change) => void saveCalendarChange(change) : undefined}
                 renderItem={(item) => {
+                  if (item.allDay) return <span className="truncate font-medium">{item.title}</span>
                   const group = calendarGroupById.get(item.id)
                   const visit = group?.visits[0]
                   const warning = group ? calendarWarning(group.visits) : null
@@ -1090,6 +1172,7 @@ export function AgendaPage() {
               setReviewingVisit(null)
               setReplanning(null)
               setOpenReportId(null)
+              setAppointmentVisitId(null)
             }}
           >
             <div className="space-y-4">

@@ -1,6 +1,136 @@
 {
   "releases": [
     {
+      "version": "0.0.137",
+      "date": "2026-12-14",
+      "title": "v0.0.137",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Edita los borradores de presupuesto en una sola página (#217)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "55ef1c7619a935208cafba87b2f770bb6827e671",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Edita los borradores de presupuesto en una sola página (#217)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.136",
+      "date": "2026-12-14",
+      "title": "v0.0.136",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Usa la dirección principal al planificar una visita sin ubicación (#215)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "4285e68f8dad700dcda2ae54ede4203b2d22681e",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Usa la dirección principal al planificar una visita sin ubicación (#215)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.135",
+      "date": "2026-12-14",
+      "title": "v0.0.135",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Simplifica la creación de presupuestos en un solo formulario (#208)",
+            "Mejora la planificación de operaciones con días completos (#214)",
+            "Simplifica Añadir centro y conserva el horario semanal (#216)",
+            "Calendario semanal y mensual visual en Mi jornada (#213)",
+            "Mejora la ficha y añade la planificación del proyecto (#212)",
+            "Ordena Mi Jornada y corrige el aviso de indicaciones de llegada (#211)",
+            "Refuerza la jerarquía del área de trabajo y del listado de proyectos (#210)",
+            "Prioriza Ver en los presupuestos en borrador (#207)",
+            "Compras y contabilidad unificada (#209)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2d3075122bc2496ddc08d9d11b10a4dea38ca1f0",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplifica la creación de presupuestos en un solo formulario (#208)"
+        },
+        {
+          "sha": "35d7f16f8e08fa99fc79ce64ccc475fa1edb2f0d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora la planificación de operaciones con días completos (#214)"
+        },
+        {
+          "sha": "af20073b102463a813ab158c7793fc2c0751be67",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplifica Añadir centro y conserva el horario semanal (#216)"
+        },
+        {
+          "sha": "ae1ca3b631cf886caeb646c67f8362d6351a990a",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Calendario semanal y mensual visual en Mi jornada (#213)"
+        },
+        {
+          "sha": "5a0eb41818f44896a5755f5a83c5c7aa1e75f837",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora la ficha y añade la planificación del proyecto (#212)"
+        },
+        {
+          "sha": "4474886a8c5bcb331e6333ba30e62b5114d3f9a6",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Ordena Mi Jornada y corrige el aviso de indicaciones de llegada (#211)"
+        },
+        {
+          "sha": "571b6fb77ad873eda2216bc9f364d2154389de6d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Refuerza la jerarquía del área de trabajo y del listado de proyectos (#210)"
+        },
+        {
+          "sha": "ccf65a61b8c4c879917714eb99d158a46d8677c3",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prioriza Ver en los presupuestos en borrador (#207)"
+        },
+        {
+          "sha": "d50b06c242439bdfc4e259851ecbd593c1882880",
+          "type": "feat",
+          "scope": "DEV-199",
+          "breaking": false,
+          "description": "Compras y contabilidad unificada (#209)"
+        }
+      ]
+    },
+    {
       "version": "0.0.134",
       "date": "2026-12-14",
       "title": "v0.0.134",

@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   listVisits: vi.fn(),
   visits: [] as Array<Record<string, unknown>>,
   arrivals: [] as Array<Record<string, unknown>>,
+  arrivalsEnabled: false,
+  arrivalsError: false,
+  role: 'user' as 'admin' | 'user',
   dayQueryError: false,
   noDayData: false,
 }))
@@ -60,15 +63,17 @@ vi.mock('@doscientos/ui', () => ({
 vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
-  useQuery: (options: { queryKey: string[]; queryFn: () => unknown }) => {
+  useQuery: (options: { queryKey: string[]; queryFn: () => unknown; enabled?: boolean }) => {
     const isDay =
       options.queryKey[0] === 'my-visits' &&
       options.queryKey[2] !== 'next' &&
       options.queryKey[2] !== 'drafts'
+    const isArrival = options.queryKey[0] === 'assigned-visit-arrivals'
     if (isDay) mocks.visitsQuery = options
+    if (isArrival) mocks.arrivalsEnabled = Boolean(options.enabled)
     return {
       isSuccess: !(isDay && mocks.dayQueryError),
-      isError: isDay && mocks.dayQueryError,
+      isError: (isDay && mocks.dayQueryError) || (isArrival && mocks.arrivalsError),
       isFetchedAfterMount: true,
       data: isDay
         ? mocks.noDayData
@@ -84,7 +89,7 @@ vi.mock('@/features/auth', () => ({
   useSession: () => ({
     tenantId: 'tenant',
     userId: 'worker',
-    role: 'user',
+    role: mocks.role,
     companies: [{ id: 'tenant', collectVisitStartLocation: false }],
   }),
 }))
@@ -134,6 +139,9 @@ beforeEach(() => {
   mocks.visitsQuery = null
   mocks.visits = [visit]
   mocks.arrivals = []
+  mocks.arrivalsEnabled = false
+  mocks.arrivalsError = false
+  mocks.role = 'user'
   mocks.dayQueryError = false
   mocks.noDayData = false
   mocks.transition.mockResolvedValue(undefined)
@@ -145,6 +153,19 @@ afterEach(() => {
 })
 
 describe('navegación por días', () => {
+  it('solo consulta y avisa sobre llegadas en una jornada de personal de campo', () => {
+    mocks.arrivalsError = true
+    mocks.role = 'admin'
+    const officeHtml = renderToStaticMarkup(<MyDayPage />)
+    expect(mocks.arrivalsEnabled).toBe(false)
+    expect(officeHtml).not.toContain('Reintentar indicaciones')
+
+    mocks.role = 'user'
+    const fieldHtml = renderToStaticMarkup(<MyDayPage />)
+    expect(mocks.arrivalsEnabled).toBe(true)
+    expect(fieldHtml).toContain('Reintentar indicaciones')
+  })
+
   it('uses the workspace title and a single selected view separate from the date controls', () => {
     const html = renderToStaticMarkup(<MyDayPage />)
     expect(html).toContain('<div class="workspace-page-heading"><h1>Mi jornada</h1></div>')

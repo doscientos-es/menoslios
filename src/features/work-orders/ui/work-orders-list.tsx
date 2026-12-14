@@ -53,7 +53,7 @@ export function WorkOrdersList({
               <div>
                 <WorkStatusBadge
                   status={order.status}
-                  hasPlannedStart={order.planned_start_at !== null}
+                  hasPlannedDate={Boolean(order.planned_start_at)}
                 />
               </div>
               <div className="text-muted-foreground col-span-2 flex min-w-0 items-center gap-2 text-xs lg:col-span-1">
@@ -74,7 +74,11 @@ export function WorkOrdersList({
                 <span className="flex flex-wrap gap-x-2 gap-y-1 lg:block lg:space-y-1">
                   {order.planned_start_at ? (
                     <time dateTime={order.planned_start_at} className="block">
-                      {dateFormat.format(new Date(order.planned_start_at))}
+                      {order.planned_all_day
+                        ? new Date(order.planned_start_at).toLocaleDateString('es-ES', {
+                            timeZone: 'UTC',
+                          }) + ' · Día completo'
+                        : dateFormat.format(new Date(order.planned_start_at))}
                     </time>
                   ) : (
                     <span className="block">Sin fecha de inicio</span>

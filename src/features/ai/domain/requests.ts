@@ -1,5 +1,7 @@
 import type { SupplierCatalogSource } from './supplier-catalog-suggestion'
 
+export const maxAiDocumentBytes = 2_000_000
+
 export type AiDocument = {
   mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp'
   data: string

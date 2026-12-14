@@ -3,7 +3,11 @@ import { z } from 'zod'
 import type { AiConfig } from './provider-config.js'
 
 // Leave headroom for provider overhead; this is not a hard monetary cap.
-export const maxCountedInputTokens = 3000
+export const maxCountedInputTokens = 3_000
+
+// A normal scanned PDF includes visual tokens plus receipt instructions and output schema.
+// This ceiling is receipt-only; other suggestions use their existing budget.
+export const maxReceiptInputTokens = 12_000
 
 // Lía's system instructions and tool schemas already use more than the small
 // budget intended for one-shot document suggestions.

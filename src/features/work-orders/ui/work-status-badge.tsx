@@ -22,12 +22,13 @@ const variants = {
 
 export function WorkStatusBadge({
   status,
-  hasPlannedStart = false,
+  hasPlannedDate = false,
 }: {
   status: WorkOrderStatus
-  hasPlannedStart?: boolean
+  hasPlannedDate?: boolean
 }) {
-  const label =
-    status === 'ready' && hasPlannedStart ? 'Pendiente de iniciar' : workStatusLabels[status]
-  return <Badge variant={variants[status]}>{label}</Badge>
+  if (status === 'ready' && hasPlannedDate) {
+    return <Badge variant={variants.scheduled}>Pendiente de iniciar</Badge>
+  }
+  return <Badge variant={variants[status]}>{workStatusLabels[status]}</Badge>
 }

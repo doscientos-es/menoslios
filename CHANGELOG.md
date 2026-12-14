@@ -2,6 +2,32 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.137
+
+### Nuevas funciones
+
+- Edita los borradores de presupuesto en una sola página (#217)
+
+## 2026-12-14 — v0.0.136
+
+### Nuevas funciones
+
+- Usa la dirección principal al planificar una visita sin ubicación (#215)
+
+## 2026-12-14 — v0.0.135
+
+### Nuevas funciones
+
+- Simplifica la creación de presupuestos en un solo formulario (#208)
+- Mejora la planificación de operaciones con días completos (#214)
+- Simplifica Añadir centro y conserva el horario semanal (#216)
+- Calendario semanal y mensual visual en Mi jornada (#213)
+- Mejora la ficha y añade la planificación del proyecto (#212)
+- Ordena Mi Jornada y corrige el aviso de indicaciones de llegada (#211)
+- Refuerza la jerarquía del área de trabajo y del listado de proyectos (#210)
+- Prioriza Ver en los presupuestos en borrador (#207)
+- Compras y contabilidad unificada (#209)
+
 ## 2026-12-14 — v0.0.134
 
 ### Correcciones

@@ -40,6 +40,7 @@ import { formLimits } from '@/shared/domain/form-limits'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { CatalogItem, LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import {
   currentTenantData,
   newId,
@@ -75,9 +76,11 @@ import { saveLedgerEntry } from '../application/ledger-entry-actions'
 import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
 import { listLedgerEntries, listLedgerEntriesForExport } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
+import { validLedgerPaidOn } from '../domain/ledger-payment-date'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
+import { LedgerEntryDates } from './ledger-entry-dates'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
 import { ledgerTabs, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
@@ -221,6 +224,8 @@ function LedgerContent({
     return start === fromDate && end === toDate
   })?.value
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [paidOn, setPaidOn] = useState('')
+  const paymentDateLimit = todayInMadrid()
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
@@ -275,6 +280,7 @@ function LedgerContent({
       return
     }
     const suggestion: ReceiptSuggestion = handoff.suggestion
+    setPaidOn('')
     setForm(applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion))
     setReceipt(handoff.file)
     setReceiptMaterials(suggestion.materials ?? [])
@@ -401,6 +407,7 @@ function LedgerContent({
   const openAdd = useCallback(
     (kind: LedgerKind) => {
       setEditing(null)
+      setPaidOn('')
       editedReceiptFields.current.clear()
       setReceipt(null)
       setReceiptMaterials([])
@@ -452,6 +459,7 @@ function LedgerContent({
       return
     }
     setEditing(entry)
+    setPaidOn(entry.paidOn ?? '')
     setReceipt(null)
     setReceiptMaterials([])
     setForm({
@@ -492,6 +500,7 @@ function LedgerContent({
       amountCents <= 0 ||
       amountCents > formLimits.monetaryAmount * 100 ||
       !validVat ||
+      (form.kind === 'expense' && !validLedgerPaidOn(paidOn, todayInMadrid())) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(form.date)
     )
       return
@@ -500,6 +509,7 @@ function LedgerContent({
       tenantId: tenant.id,
       kind: form.kind,
       date: form.date,
+      ...(form.kind === 'expense' && (paidOn || editing?.paidOn) ? { paidOn: paidOn || null } : {}),
       concept: form.concept.trim(),
       category: form.category.trim(),
       amountCents,
@@ -694,6 +704,7 @@ function LedgerContent({
     setReceiptSelections({})
     setReceiptCreateChoices(new Set())
     setForm(receiptDefaults(form.kind, tenant.defaultVatRate))
+    setPaidOn('')
     setReceipt(null)
     setDialogOpen(false)
   }
@@ -1121,6 +1132,7 @@ function LedgerContent({
         onOpenChange={(open) => {
           setDialogOpen(open)
           if (!open) {
+            setPaidOn('')
             setReceipt(null)
             setAnalyzingReceipt(false)
             resetAutofill()
@@ -1140,7 +1152,7 @@ function LedgerContent({
                   : 'Añadir ingreso'
         }
         isSubmitting={adding}
-        isDirty={!!receipt}
+        isDirty={!!receipt || (form.kind === 'expense' && paidOn !== (editing?.paidOn ?? ''))}
         submitDisabled={
           analyzingReceipt ||
           !form.concept.trim() ||
@@ -1148,42 +1160,48 @@ function LedgerContent({
           form.category.trim().length > formLimits.ledgerCategory ||
           parseEuros(form.amount) <= 0 ||
           parseEuros(form.amount) > formLimits.monetaryAmount * 100 ||
-          !validVat
+          !validVat ||
+          (form.kind === 'expense' && !validLedgerPaidOn(paidOn, paymentDateLimit))
         }
         onSubmit={() => void add()}
       >
         {isAdmin && dialogOpen && !editing ? (
-          <div className="border-border bg-muted/20 rounded-xl border p-4">
-            <ReceiptAiReview
-              tenantId={tenant.id}
-              file={receipt}
-              canAnalyze={aiAccess.data === true}
-              checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
-              onBusyChange={setAnalyzingReceipt}
-              onAnalysisStart={resetAutofill}
-              onFileChange={(file) => {
-                setReceipt(file)
-                resetAutofill()
-              }}
-              onApply={(suggestion) => {
-                const edited = new Set(editedReceiptFields.current)
-                setReceiptMaterials(suggestion.materials ?? [])
-                setReceiptSelections({})
-                setReceiptCreateChoices(new Set())
-                setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
-              }}
-            />
-          </div>
+          <ReceiptAiReview
+            tenantId={tenant.id}
+            file={receipt}
+            canAnalyze={aiAccess.data === true}
+            checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
+            onBusyChange={setAnalyzingReceipt}
+            onAnalysisStart={resetAutofill}
+            onFileChange={(file) => {
+              setReceipt(file)
+              resetAutofill()
+            }}
+            onApply={(suggestion) => {
+              const edited = new Set(editedReceiptFields.current)
+              setReceiptMaterials(suggestion.materials ?? [])
+              setReceiptSelections({})
+              setReceiptCreateChoices(new Set())
+              setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
+            }}
+          />
         ) : null}
-        <TextField
-          label="Fecha"
-          type="date"
-          placeholder="dd/mm/aaaa"
-          value={form.date}
-          onChange={(date) => {
+        <LedgerEntryDates
+          date={form.date}
+          onDateChange={(date) => {
             editedReceiptFields.current.add('date')
             setForm((current) => ({ ...current, date }))
           }}
+          payment={
+            form.kind === 'expense'
+              ? {
+                  value: paidOn,
+                  onChange: setPaidOn,
+                  max: paymentDateLimit,
+                  invalid: !validLedgerPaidOn(paidOn, paymentDateLimit),
+                }
+              : undefined
+          }
         />
         <TextField
           label="Importe con IVA (€)"

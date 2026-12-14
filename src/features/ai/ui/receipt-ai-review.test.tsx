@@ -46,8 +46,14 @@ vi.mock('@tanstack/react-query', () => ({
 
 import { ReceiptAiReview } from './receipt-ai-review'
 
-const file = { name: 'factura.pdf' } as File
-const suggestion = { date: null, concept: 'Cable', category: null, grossCents: 1210, vatRate: null }
+const file = new File(['%PDF-factura'], 'factura.pdf', { type: 'application/pdf' })
+const suggestion = {
+  date: null,
+  concept: 'Cable',
+  category: null,
+  grossCents: 1210,
+  vatRate: null,
+}
 const props = {
   tenantId: 'tenant',
   file: null as File | null,
@@ -79,7 +85,7 @@ beforeEach(() => {
 
 describe('receipt autofill', () => {
   it('automatically analyzes a selected file and asks the user to review missing VAT', async () => {
-    expect(render()).toContain('Máximo 2 MB para el análisis')
+    expect(render()).toContain('hasta 2 MB')
     mocks.select?.(file)
     expect(props.onFileChange).toHaveBeenCalledWith(file)
     expect(mocks.analyze).toHaveBeenCalledWith(file)
@@ -97,13 +103,26 @@ describe('receipt autofill', () => {
     expect(mocks.analyze).not.toHaveBeenCalled()
   })
 
+  it('keeps a file over the analysis limit attached without consuming a request', () => {
+    const largeFile = new File([new Uint8Array(2_000_001)], 'escaneo.pdf', {
+      type: 'application/pdf',
+    })
+    render()
+    mocks.select?.(largeFile)
+    expect(props.onFileChange).toHaveBeenCalledWith(largeFile)
+    expect(mocks.analyze).not.toHaveBeenCalled()
+    const html = render({ file: largeFile })
+    expect(html).toContain('Se adjuntará sin analizar')
+    expect(html).not.toContain('Completar con IA')
+  })
+
   it('shows errors and allows retry without applying a failed result', async () => {
     mocks.analyze.mockResolvedValueOnce({ status: 'error', message: 'Sin créditos' })
     render()
     mocks.select?.(file)
     await vi.waitFor(() => expect(render({ file })).toContain('Sin créditos'))
     expect(props.onApply).not.toHaveBeenCalled()
-    expect(render({ file })).toContain('Analizar de nuevo')
+    expect(render({ file })).toContain('Volver a analizar')
     mocks.retry?.()
     await vi.waitFor(() => expect(props.onApply).toHaveBeenCalledWith(suggestion))
     expect(mocks.analyze).toHaveBeenCalledTimes(2)
