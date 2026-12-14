@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.136
+
+### Nuevas funciones
+
+- Usa la dirección principal al planificar una visita sin ubicación (#215)
+
 ## 2026-12-14 — v0.0.135
 
 ### Nuevas funciones
