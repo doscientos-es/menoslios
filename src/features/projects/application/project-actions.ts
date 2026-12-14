@@ -30,3 +30,10 @@ export type {
   ProjectVisitOption,
   ProjectWorkReport,
 } from '../infrastructure/project-repository'
+
+export {
+  listProjectDraftInvoices,
+  listProjectIssuedInvoices,
+  type ProjectDraftOffsets,
+  type ProjectInvoiceScope,
+} from '../infrastructure/project-invoice-repository'
