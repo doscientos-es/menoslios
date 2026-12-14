@@ -15,7 +15,7 @@ import {
   TabsTrigger,
   toast,
 } from '@doscientos/ui'
-import { ArrowsSplit, DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -38,7 +38,6 @@ import { useModuleEnabled } from '@/features/product-modules'
 import { quarterlyVat } from '@/shared/domain/csv'
 import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
-import { receiptUpload } from '@/shared/domain/upload-file'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { CatalogItem, LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
@@ -69,9 +68,7 @@ import {
   listProtectedIncomeLedgerEntryIds,
 } from '../application/expense-allocation-actions'
 import {
-  downloadLedgerAttachment,
   listLedgerAttachments,
-  removeLedgerAttachment,
   uploadLedgerAttachment,
   type PendingLedgerAttachment,
 } from '../application/ledger-attachment-actions'
@@ -648,15 +645,12 @@ function LedgerContent({
             await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
           }
           if (pending && session?.userId && !upload.signal.aborted) {
-            // Editing replaces the current invoice: remember it, upload, then drop it.
-            const previous = editing ? await listLedgerAttachments(entry) : []
             await uploadLedgerAttachment(entry, pending, {
               userId: session.userId,
               signal: upload.signal,
               onProgress: (sent, total) =>
                 setReceiptProgress(Math.min(99, Math.floor((100 * sent) / total))),
             })
-            await Promise.allSettled(previous.map((file) => removeLedgerAttachment(entry, file)))
           }
           if (unitSkipped) {
             toast.success('Gasto guardado y stock compatible actualizado', {
@@ -764,32 +758,15 @@ function LedgerContent({
     setToDelete(entry)
   }
 
-  async function downloadInvoice(entry: LedgerEntry) {
-    try {
-      const [file] = await listLedgerAttachments(entry)
-      if (!file) {
-        toast.error('Este apunte no tiene factura', {
-          description: 'Puedes subirla desde Modificar.',
-        })
-        return
-      }
-      await downloadLedgerAttachment(entry, file)
-    } catch (error) {
-      toast.error('No se pudo descargar la factura', {
-        description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
-      })
-    }
-  }
-
-  function downloadButton(entry: LedgerEntry) {
+  function attachmentButton(entry: LedgerEntry) {
     if (!isAdmin) return null
     return (
       <IconButton
-        label="Descargar factura"
+        label="Justificantes"
         variant="outline"
-        onPress={() => void downloadInvoice(entry)}
+        onPress={() => setAttachments({ entry, pending: null })}
       >
-        <DownloadSimple aria-hidden="true" className="size-4" />
+        <Paperclip aria-hidden="true" className="size-4" />
       </IconButton>
     )
   }
@@ -1569,7 +1546,7 @@ function LedgerContent({
                           : 'Ingreso'
                         : 'Gasto'}
                     </Badge>
-                    {downloadButton(entry)}
+                    {attachmentButton(entry)}
                     {allocateButton(entry)}
                     {editButton(entry)}
                     {deleteButton(entry)}
@@ -1600,12 +1577,15 @@ function LedgerContent({
                       cells={{
                         date: <TableCell className="tabular-nums">{entry.date}</TableCell>,
                         document: (
-                          <TableCell className="tabular-nums">{entry.documentNumber ?? '—'}</TableCell>
+                          <TableCell className="tabular-nums">
+                            {entry.documentNumber ?? '—'}
+                          </TableCell>
                         ),
                         concept: (
                           <TableCell>
                             {entry.concept}
                             <div className="text-muted-foreground text-xs">{entry.category}</div>
+                            <FiscalDetails entry={entry} />
                           </TableCell>
                         ),
                         kind: (
@@ -1644,7 +1624,7 @@ function LedgerContent({
                     />
                     <TableCell className="text-right">
                       <div className="inline-flex items-center gap-1">
-                        {downloadButton(entry)}
+                        {attachmentButton(entry)}
                         {allocateButton(entry)}
                         {editButton(entry)}
                         {deleteButton(entry)}
