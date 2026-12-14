@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { dateValue } from '@/shared/lib/date-range'
-import { calendarTime } from '@/shared/lib/event-calendar'
+import { calendarDate, dateValue } from '@/shared/lib/date-range'
+import { calendarTime, eventIntersectsDay } from '@/shared/lib/event-calendar'
 
 import {
   projectPlannedPeriod,
@@ -30,6 +30,8 @@ describe('project planning', () => {
     expect(plan).toMatchObject({ title: 'Periodo previsto', allDay: true })
     expect(dateValue(plan.start)).toBe('2026-03-29')
     expect(dateValue(plan.end)).toBe('2026-03-31')
+    expect(eventIntersectsDay(plan, calendarDate('2026-03-30'))).toBe(true)
+    expect(eventIntersectsDay(plan, calendarDate('2026-03-31'))).toBe(false)
     expect(projectPlannedPeriod(null, null)).toBeNull()
     expect(projectPlannedPeriod(null, '2026-03-30T00:00:00Z')?.title).toBe('Fin previsto')
   })
