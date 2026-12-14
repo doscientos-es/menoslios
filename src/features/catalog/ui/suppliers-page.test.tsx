@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     name: string
     email: string
     phone: string
+    legal_name?: string
+    tax_id?: string
   }>,
   refetch: vi.fn(),
   save: vi.fn(),
@@ -137,13 +139,8 @@ vi.mock('@/shared/ui/workspace-page-chrome', () => ({
   ),
 }))
 vi.mock('@/shared/ui/table-columns', () => ({
-  useTableColumns: () => ({
-    visible: [
-      { id: 'name', label: 'Proveedor' },
-      { id: 'email', label: 'Correo' },
-      { id: 'phone', label: 'Teléfono' },
-      { id: 'status', label: 'Estado' },
-    ],
+  useTableColumns: (_key: string, definitions: ReadonlyArray<{ id: string; label: string }>) => ({
+    visible: definitions,
   }),
   TableColumnsHeader: ({
     columns,
@@ -216,6 +213,8 @@ describe('suppliers page', () => {
         id: 'one',
         tenant_id: 'tenant',
         name: 'Suministros Norte',
+        legal_name: 'Áridos del Norte SL',
+        tax_id: 'B12345678',
         email: 'compras@example.com',
         phone: '+34 612 345 678',
       },
@@ -237,9 +236,11 @@ describe('suppliers page', () => {
 
     const html = renderToStaticMarkup(<SuppliersPage />)
 
-    expect(html).toContain('3')
-    expect(html).toContain('2')
     expect(html).toContain('Suministros Norte')
+    expect(html).toContain('Áridos del Norte SL')
+    expect(html).toContain('<th>NIF / IVA</th>')
+    expect(html).toContain('<td>B12345678</td>')
+    expect(html).toContain('NIF / IVA: B12345678')
     expect(html).toContain('Materiales Centro')
     expect(html).toContain('Materiales Sur')
     expect(html).toContain('<table>')
