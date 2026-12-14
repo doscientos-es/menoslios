@@ -1,6 +1,6 @@
 import { toCalendarWallTime } from '@/shared/lib/calendar-wall-time'
 import { calendarDate, dateValue, moveDays } from '@/shared/lib/date-range'
-import type { CalendarEvent } from '@/shared/lib/event-calendar'
+import { atCalendarMinutes, type CalendarEvent } from '@/shared/lib/event-calendar'
 
 export type ProjectPlanningScope = { kind: 'work'; id: string } | { kind: 'contract'; id: string }
 
@@ -32,8 +32,8 @@ export function projectPlannedPeriod(
   return {
     id: 'project-plan',
     title: startAt ? 'Periodo previsto' : 'Fin previsto',
-    start: calendarDate(start),
-    end: calendarDate(moveDays(end, 1)),
+    start: atCalendarMinutes(calendarDate(start), 0),
+    end: atCalendarMinutes(calendarDate(moveDays(end, 1)), 0),
     allDay: true,
     tone: 'muted',
   }
