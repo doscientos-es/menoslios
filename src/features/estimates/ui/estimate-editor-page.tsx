@@ -265,7 +265,7 @@ function EstimateEditor({
                 estimate={estimate}
                 blocks={tenant.documentLibrary?.blocks ?? []}
               />
-              <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
+              <EstimateSectionsEditor estimate={estimate} catalog={catalog} canRepair={canEdit} />
             </>
           ) : (
             <Card className="@container">
