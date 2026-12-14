@@ -10,6 +10,8 @@ export type WorkTab = (typeof workTabs)[number]
 
 const workSearch = z.object({
   mcpReview: z.string().uuid().optional().catch(undefined),
+  /** Opens the closed report of this visit in "Partes por revisar", wherever it is paginated. */
+  visita: z.string().uuid().optional().catch(undefined),
   equipo: z
     .union([z.literal('unassigned'), z.string().uuid()])
     .optional()

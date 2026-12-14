@@ -13,6 +13,7 @@ export type LedgerListFilters = {
   toDate?: string
   category?: string
   counterparty?: string
+  projectId?: string
 }
 
 function filteredQuery(
@@ -29,6 +30,7 @@ function filteredQuery(
   if (filters.toDate) query = query.lte('entry_date', filters.toDate)
   if (filters.category) query = query.eq('category', filters.category)
   if (filters.counterparty) query = query.eq('counterparty_name', filters.counterparty)
+  if (filters.projectId) query = query.eq('estimate_id', filters.projectId)
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(filters.month)) {
     const year = Number(filters.month.slice(0, 4))
     const month = Number(filters.month.slice(5, 7))

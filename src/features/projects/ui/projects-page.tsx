@@ -2,7 +2,7 @@ import { Badge, Button, Card, CardContent, Input } from '@doscientos/ui'
 import { FolderOpenIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import { ProjectFinancialSummary, projectSummaryQuery } from '@/features/ledger/project-accounting'
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
@@ -51,7 +51,11 @@ function ProgressBar({ value }: { value: number }) {
 }
 
 function ProjectCard({ tenantId, project }: { tenantId: string; project: ProjectOverview }) {
-  const financials = useQuery(projectSummaryQuery(tenantId, project.estimateId))
+  const [showFinancials, setShowFinancials] = useState(false)
+  const financials = useQuery({
+    ...projectSummaryQuery(tenantId, project.estimateId),
+    enabled: showFinancials,
+  })
   const start =
     project.destination === 'contract' ? project.contractStartsOn : project.plannedStartAt
   const end = project.destination === 'contract' ? project.contractEndsOn : project.plannedEndAt
@@ -67,8 +71,8 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
       : undefined
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-4 sm:p-5">
+    <Card className="h-full">
+      <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <Link
@@ -76,7 +80,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
               params={{ estimateId: project.estimateId }}
               className="focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-2"
             >
-              <h2 className="text-primary font-semibold break-words hover:underline">
+              <h2 className="text-foreground text-lg leading-tight font-semibold break-words hover:underline">
                 {project.title}
               </h2>
               <p className="text-muted-foreground mt-1 text-sm break-words">
@@ -90,14 +94,10 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
         </div>
 
         {project.destination === 'contract' ? (
-          <p className="border-border bg-muted/30 rounded-lg border p-3 text-sm">
-            Servicio recurrente · cumplimiento por periodo o visita. No se calcula un avance global.
-          </p>
-        ) : project.progressPercent === null ? (
-          <p className="text-muted-foreground text-sm">Este presupuesto no tiene partidas.</p>
-        ) : (
+          <span className="text-muted-foreground text-sm">Servicio recurrente</span>
+        ) : project.progressPercent !== null ? (
           <ProgressBar value={project.progressPercent} />
-        )}
+        ) : null}
 
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
@@ -114,17 +114,27 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
           </div>
         </div>
 
-        <div className="border-border border-t pt-4">
-          {financials.isPending ? (
-            <output className="text-muted-foreground text-sm">Cargando rentabilidad…</output>
-          ) : financials.isError ? (
-            <p role="alert" className="text-warning text-sm">
-              Rentabilidad no disponible. Revisa los permisos o abre la ficha del proyecto.
-            </p>
-          ) : (
-            <ProjectFinancialSummary amounts={financials.data} />
-          )}
-        </div>
+        <details
+          className="border-border mt-auto border-t pt-2"
+          onToggle={(event) => setShowFinancials(event.currentTarget.open)}
+        >
+          <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:ring-2 sm:min-h-9 sm:py-2">
+            Rentabilidad
+          </summary>
+          {showFinancials ? (
+            <div className="pb-2">
+              {financials.isPending ? (
+                <output className="text-muted-foreground text-sm">Cargando rentabilidad…</output>
+              ) : financials.isError ? (
+                <p role="alert" className="text-warning text-sm">
+                  Rentabilidad no disponible. Abre la ficha para consultar el detalle.
+                </p>
+              ) : (
+                <ProjectFinancialSummary amounts={financials.data} />
+              )}
+            </div>
+          ) : null}
+        </details>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted-foreground text-xs">
@@ -177,9 +187,6 @@ export function ProjectsPage() {
   return (
     <div className="min-w-0 space-y-4">
       <WorkspacePageHeading title="Proyectos" />
-      <p className="text-muted-foreground text-sm">
-        Presupuestos aceptados, su ejecución y los partes de trabajo asociados.
-      </p>
 
       <section
         aria-label="Filtros de proyectos"

@@ -162,6 +162,53 @@ describe('Supabase repository', () => {
     expect(insert).toHaveBeenCalledOnce()
   })
 
+  it('can repeat an interrupted save: the line deleted before the failure is written again', async () => {
+    const line = {
+      id: 'line-1',
+      catalogItemId: null,
+      description: 'Trabajo',
+      kind: 'labor' as const,
+      unit: 'ud',
+      quantity: 1,
+      unitPriceCents: 1000,
+      discountPercent: 0,
+    }
+    const before: AppState = {
+      activeTenantId: 'tenant-1',
+      tenants: { 'tenant-1': { ...data, estimates: [{ ...estimate, lines: [line] }] } },
+    }
+    const after: AppState = {
+      activeTenantId: 'tenant-1',
+      tenants: {
+        'tenant-1': {
+          ...data,
+          estimates: [{ ...estimate, lines: [{ ...line, description: 'Trabajo corregido' }] }],
+        },
+      },
+    }
+    const writes: string[] = []
+    let failNext = true
+    const from = vi.fn((table: string) => ({
+      update: (values: Record<string, unknown>) => ({
+        eq: () => ({
+          select: async () => {
+            if (table === 'estimate_lines' && failNext) {
+              failNext = false
+              return { data: null, error: { message: 'connection lost' } }
+            }
+            writes.push(`${table}:${String(values.description ?? values.title ?? '')}`)
+            return { data: [{ id: 'x' }], error: null }
+          },
+        }),
+      }),
+    }))
+    const repository = createSupabaseRepository({ from } as unknown as SupabaseClient)
+
+    await expect(repository.save(before, after)).rejects.toThrow('connection lost')
+    await expect(repository.save(before, after)).resolves.toBeUndefined()
+    expect(writes).toContain('estimate_lines:Trabajo corregido')
+  })
+
   it('rejects physical client removal before writing other changes', async () => {
     const client = {
       id: 'client-1',

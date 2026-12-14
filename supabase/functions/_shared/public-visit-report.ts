@@ -57,6 +57,9 @@ export function publicVisitReportSnapshot(
       checklist: rows(data.checklist).map((item) => ({
         label: string(item.label),
         done: item.done === true,
+        ...(item.done !== true && string(item.note)
+          ? { note: string(item.note).slice(0, 200) }
+          : {}),
       })),
       recommendations: string(data.recommendations),
       nextActions: string(data.next_actions),

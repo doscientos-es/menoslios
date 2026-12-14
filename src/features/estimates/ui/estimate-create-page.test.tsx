@@ -26,6 +26,7 @@ vi.mock('@tanstack/react-router', () => ({
   useBlocker: mocks.blocker,
   useNavigate: () => mocks.navigate,
 }))
+vi.mock('@/features/auth', () => ({ useSession: () => ({ userId: 'user' }) }))
 vi.mock('@/shared/store/store', () => ({
   synchronizeStoreSaves: mocks.synchronize,
   newId: () => crypto.randomUUID(),

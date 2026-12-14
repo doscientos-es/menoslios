@@ -29,9 +29,9 @@ export function OfficeTodayPanel({
   const reports = useQuery(pendingReportReviewsQuery(tenantId))
   const scheduling = useQuery(pendingWorkSchedulingQuery(tenantId))
   const billing = useQuery(workBillingQueueQuery(tenantId, userId))
-  const billingActions = billing.data?.items.filter((work) =>
-    work.items.some(({ action }) => action.kind === 'prepare' || action.kind === 'review'),
-  ).length
+  // The summary covers every analysed completed work, not just the first page of the list.
+  const billingSummary = billing.data?.summary
+  const billingActions = billingSummary ? billingSummary.ready + billingSummary.inReview : undefined
   let schedulingDetail = 'Abre los trabajos pendientes de programar.'
   if (scheduling.fetchStatus === 'paused') {
     schedulingDetail = 'Conéctate para comprobar los trabajos.'
@@ -53,10 +53,13 @@ export function OfficeTodayPanel({
     billingDetail = 'Comprobando partes listos para facturar…'
   } else if (billing.isError) {
     billingDetail = 'No se pudo comprobar. Puedes abrir la bandeja.'
-  } else if (billingActions === 0 && !billing.data.hasNext) {
-    billingDetail = 'No hay borradores pendientes de preparar o revisar.'
+  } else if (billingActions === 0) {
+    billingDetail = billingSummary?.truncated
+      ? `No hay borradores pendientes entre los ${billingSummary.analysed} últimos trabajos terminados.`
+      : 'No hay borradores pendientes de preparar o revisar.'
   } else if (billingActions !== undefined && billingActions > 0) {
-    billingDetail = `${billingActions} ${billingActions === 1 ? 'trabajo con acciones' : 'trabajos con acciones'} en los resultados recientes${billing.data.hasNext ? '; puede haber más' : ''} · Preparar borradores.`
+    const oldest = billingSummary?.oldestActionableAt
+    billingDetail = `${billingActions} ${billingActions === 1 ? 'trabajo con acciones' : 'trabajos con acciones'}${oldest ? ` · el más antiguo terminó el ${oldest.slice(0, 10)}` : ''} · Preparar borradores.`
   }
   let reviewDetail = 'Consulta la cola de partes cerrados.'
   if (reports.fetchStatus === 'paused') {

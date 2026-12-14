@@ -19,7 +19,10 @@ export function WorkerPendingVisitCompletions({
   onOpen,
   onRetry,
   onDiscard,
+  describeVisit,
 }: {
+  /** Names a pending close ("Centro Norte · 10:30") so several closes of one day are distinguishable. */
+  describeVisit?: (visitId: string) => string | undefined
   pending: readonly PendingWorkerVisitCompletion[]
   delivery: WorkerVisitCompletionDelivery | null
   online: boolean
@@ -47,7 +50,9 @@ export function WorkerPendingVisitCompletions({
         {pending.map((item) => (
           <li key={item.visitId} className="space-y-2 py-3 first:pt-0 last:pb-0">
             <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
-              <p className="min-w-0 font-medium wrap-break-word">Visita pendiente de cierre</p>
+              <p className="min-w-0 font-medium wrap-break-word">
+                {describeVisit?.(item.visitId) ?? 'Visita pendiente de cierre'}
+              </p>
               <time className="text-muted-foreground text-sm" dateTime={item.visitDay}>
                 {dateLabel.format(calendarDate(item.visitDay))}
               </time>

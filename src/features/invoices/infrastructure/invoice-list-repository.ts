@@ -37,9 +37,11 @@ function filteredQuery(
     .select(select, withCount ? { count: 'exact' } : undefined)
     .eq('tenant_id', tenantId)
 
-  if (filters.collection !== 'todas') query = query.neq('status', 'paid')
+  // `status` only stores the document state; settlement is derived in the database so that
+  // every surface (list, count, CSV, totals) filters on the same projection.
+  if (filters.collection !== 'todas') query = query.gt('outstanding_cents', 0)
   if (filters.collection === 'vencidas') query = query.lt('due_date', filters.today)
-  if (filters.status !== 'all') query = query.eq('status', filters.status)
+  if (filters.status !== 'all') query = query.eq('settlement_status', filters.status)
   if (filters.clientId !== 'all') query = query.eq('client_id', filters.clientId)
   if (filters.issuePeriod?.desde) query = query.gte('issued_at', filters.issuePeriod.desde)
   if (filters.issuePeriod?.hasta) query = query.lte('issued_at', filters.issuePeriod.hasta)
@@ -148,7 +150,7 @@ export async function loadInvoiceCollectionTotals(tenantId: string, today: strin
         .from('invoices')
         .select('total_cents,paid_cents,due_date')
         .eq('tenant_id', tenantId)
-        .neq('status', 'paid')
+        .gt('outstanding_cents', 0)
         .order('id', { ascending: true })
         .range(from, to),
     'No se pudieron calcular los saldos de facturas.',

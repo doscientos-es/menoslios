@@ -36,6 +36,21 @@ describe('pending worker visit completions', () => {
     expect(html).toContain('Abrir visita')
   })
 
+  it('names each pending close so two visits of the same day can be told apart', () => {
+    const html = renderToStaticMarkup(
+      <WorkerPendingVisitCompletions
+        pending={[item, { ...item, visitId: 'other' }]}
+        delivery={null}
+        online
+        describeVisit={(id) => (id === 'visit' ? 'Centro Norte · Revisión' : undefined)}
+        {...handlers}
+      />,
+    )
+
+    expect(html).toContain('Centro Norte · Revisión')
+    expect(html).toContain('Visita pendiente de cierre')
+  })
+
   it('stops a conflicting close for review and gives an explicit discard action', () => {
     const html = renderToStaticMarkup(
       <WorkerPendingVisitCompletions

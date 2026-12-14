@@ -25,7 +25,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Account
       <CardContent className="space-y-4 p-4 sm:p-5">
         <Link
           to="/contabilidad"
-          search={{ tab: 'proyectos', project: project.id }}
+          search={{ tab: 'apuntes', project: project.id }}
           className="focus-visible:ring-ring block min-w-0 rounded-md outline-none focus-visible:ring-2"
         >
           <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
@@ -97,7 +97,7 @@ export function AccountingProjects({
         title="Proyecto no disponible"
         description="Este presupuesto no está aceptado o no pertenece a la empresa activa."
       >
-        <Link to="/contabilidad" search={{ tab: 'proyectos' }} className="text-primary underline">
+        <Link to="/contabilidad" search={{ tab: 'apuntes' }} className="text-primary underline">
           Volver a proyectos
         </Link>
       </EmptyPanel>

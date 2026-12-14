@@ -6,6 +6,7 @@ import {
   loadClosedVisitReportVersion,
 } from '../application/visit-report-actions'
 import { closedVisitDurations, formatVisitDuration } from '../domain/closed-visit-timing'
+import { checklistStatusLabel } from '../domain/pending-reasons'
 
 const activityLabels: Record<string, string> = {
   labor: 'Tiempo',
@@ -116,7 +117,7 @@ export function ClosedVisitReport({
           <ul className="list-inside list-disc">
             {snapshot.report.data.checklist.map((item) => (
               <li key={item.id}>
-                {item.done ? 'Hecha' : 'Pendiente'}: {item.label}
+                {checklistStatusLabel(item)}: {item.label}
               </li>
             ))}
           </ul>

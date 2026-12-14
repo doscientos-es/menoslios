@@ -69,6 +69,7 @@ export function PaymentCalendar({
   const items = calendarItems(query.data?.invoices ?? [], query.data?.payments ?? [])
   const itemsByEventId = new Map(items.map((item) => [`${item.kind}:${item.id}`, item]))
   const summary = calendarSummary(items, month, today)
+  const net = summary.income - summary.expense
   const monthly = items.filter((item) => item.date.startsWith(month))
   const earlierOverdue = summary.overdue.filter((item) => !item.date.startsWith(month))
   const events: CalendarEvent[] = Array.from(itemsByEventId, ([id, item]) => ({
@@ -236,9 +237,9 @@ export function PaymentCalendar({
     <section className="border-border bg-card space-y-4 rounded-xl border p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">Calendario de cobros y pagos</h2>
+          <h2 className="text-base font-semibold">Calendario contable</h2>
           <p className="text-muted-foreground text-sm">
-            Vencimientos previstos; no son movimientos bancarios confirmados.
+            Facturas por cobrar y pagos previstos, ordenados por fecha de vencimiento.
           </p>
         </div>
         <Button onPress={() => edit()}>Prever pago</Button>
@@ -255,16 +256,37 @@ export function PaymentCalendar({
         </div>
       ) : (
         <>
-          <div className="grid gap-2 text-sm sm:grid-cols-3">
-            <p>
-              Cobros pendientes del mes: <strong>{formatEuros(summary.income)}</strong>
-            </p>
-            <p>
-              Pagos pendientes del mes: <strong>{formatEuros(summary.expense)}</strong>
-            </p>
-            <p>
-              Vencidos en total: <strong>{summary.overdue.length}</strong>
-            </p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="border-border bg-muted/30 rounded-xl border p-4">
+              <p className="text-muted-foreground text-xs font-medium">Cobros pendientes del mes</p>
+              <p className="text-success mt-1 text-xl font-semibold tabular-nums">
+                {formatEuros(summary.income)}
+              </p>
+            </div>
+            <div className="border-border bg-muted/30 rounded-xl border p-4">
+              <p className="text-muted-foreground text-xs font-medium">Pagos previstos del mes</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">
+                {formatEuros(summary.expense)}
+              </p>
+            </div>
+            <div className="border-border bg-muted/30 rounded-xl border p-4">
+              <p className="text-muted-foreground text-xs font-medium">Saldo previsto del mes</p>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${net < 0 ? 'text-destructive' : 'text-success'}`}
+              >
+                {formatEuros(net)}
+              </p>
+            </div>
+            <div
+              className={`rounded-xl border p-4 ${summary.overdue.length ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/30'}`}
+            >
+              <p className="text-muted-foreground text-xs font-medium">Vencimientos pendientes</p>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${summary.overdue.length ? 'text-destructive' : ''}`}
+              >
+                {summary.overdue.length}
+              </p>
+            </div>
           </div>
           <p className="text-muted-foreground text-xs">
             Solo se puede cambiar la fecha de los pagos pendientes.
@@ -275,7 +297,7 @@ export function PaymentCalendar({
             value={date}
             view={view}
             items={events}
-            aria-label="Calendario de cobros y pagos"
+            aria-label="Calendario contable"
             onItemClick={(event) => {
               const item = itemsByEventId.get(event.id)
               if (item?.payment && event.editable) edit(item.payment)
@@ -300,19 +322,22 @@ export function PaymentCalendar({
             </CalendarDetailsDialog>
           ) : null}
           {earlierOverdue.length ? (
-            <div>
-              <h3 className="font-semibold">Otros vencidos</h3>
+            <section className="border-destructive/20 bg-destructive/5 rounded-xl border px-4">
+              <h3 className="py-3 font-semibold">Vencidos de meses anteriores</h3>
               <ul className="divide-border divide-y">{earlierOverdue.map(renderItem)}</ul>
-            </div>
+            </section>
           ) : null}
-          <div>
-            <h3 className="font-semibold">Vencimientos del mes</h3>
+          <section className="border-border rounded-xl border px-4">
+            <div className="flex items-center justify-between gap-3 py-3">
+              <h3 className="font-semibold">Movimientos del mes</h3>
+              <span className="text-muted-foreground text-xs">{monthly.length} vencimientos</span>
+            </div>
             {monthly.length ? (
               <ul className="divide-border divide-y">{monthly.map(renderItem)}</ul>
             ) : (
               <p className="text-muted-foreground py-3 text-sm">No hay vencimientos este mes.</p>
             )}
-          </div>
+          </section>
         </>
       )}
       <FormDrawer

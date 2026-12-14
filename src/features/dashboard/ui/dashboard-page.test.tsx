@@ -130,7 +130,7 @@ describe('dashboard customization', () => {
       ['product-modules', 'staff', 'office'],
       ['pending-report-reviews', 'office', 0],
       ['work-orders-pending-scheduling', 'office'],
-      ['work-billing-queue', 'office', 'user', 0, null],
+      ['work-billing-queue', 'office', 'user', 0, null, 'prioridad'],
     ])
 
     mocks.queryKeys = []
@@ -171,13 +171,22 @@ describe('dashboard customization', () => {
           { items: [{ action: { kind: 'blocked' } }] },
         ],
         hasNext: false,
+        summary: {
+          total: 2,
+          ready: 1,
+          inReview: 0,
+          blocked: 1,
+          oldestActionableAt: '2026-11-02',
+          analysed: 2,
+          truncated: false,
+        },
       },
     }
 
     const html = renderToStaticMarkup(<DashboardPage />)
     expect(html).toContain('1 presupuesto pendiente')
     expect(html).toContain('2 trabajos pendientes')
-    expect(html).toContain('1 trabajo con acciones')
+    expect(html).toContain('1 trabajo con acciones · el más antiguo terminó el 2026-11-02')
   })
 
   it('distinguishes queue loading, error/offline, a known empty queue and partial counts', () => {
@@ -276,7 +285,7 @@ describe('dashboard customization', () => {
     expect(html).toMatch(/href="\/contabilidad"[^>]*title="Cobrado este mes/)
     expect(html).toContain('aceptados entre presupuestos aceptados o rechazados')
     expect(html).toContain('0 presupuestos enviados')
-    expect(html).toContain('De presupuestos aceptados')
+    expect(html).toContain('Aceptado y aún sin facturar')
     expect(html).toContain('Gastos')
   })
 

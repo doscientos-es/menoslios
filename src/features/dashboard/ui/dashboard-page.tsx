@@ -7,7 +7,7 @@ import { can, useSession } from '@/features/auth'
 import { saveDashboardConfig } from '@/features/dashboard/application/dashboard-actions'
 import { isCollectionOverdue } from '@/features/invoices'
 import { FirstWorkGuide } from '@/features/onboarding'
-import { estimateTotalCents, paidForEstimate } from '@/shared/domain/estimate'
+import { estimateTotalCents } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import { monthlySeries } from '@/shared/domain/stats'
 import type { DashboardConfig, TenantData } from '@/shared/domain/types'
@@ -29,6 +29,7 @@ import {
   type DashboardCharts,
   type DashboardWidgetId,
 } from '../domain/dashboard-config'
+import { latestEstimates, acceptedPendingInvoicing } from '../domain/receivables'
 import {
   DashboardExpenseChart,
   DashboardIncomeChart,
@@ -75,11 +76,7 @@ function DashboardContent({
   )
   const open = estimates.filter((estimate) => estimate.status === 'sent')
   const accepted = estimates.filter((estimate) => estimate.status === 'accepted')
-  const pendingCollection = accepted.reduce(
-    (sum, estimate) =>
-      sum + Math.max(0, estimateTotalCents(estimate) - paidForEstimate(estimate.id, ledger)),
-    0,
-  )
+  const pendingInvoicing = acceptedPendingInvoicing(estimates, invoices, ledger)
   const sentTotal = open.reduce((sum, estimate) => sum + estimateTotalCents(estimate), 0)
   const decided = estimates.filter(
     (estimate) => estimate.status === 'accepted' || estimate.status === 'rejected',
@@ -94,7 +91,7 @@ function DashboardContent({
     overdueTotal,
     sentTotal,
     open,
-    pendingCollection,
+    pendingInvoicing,
     winRate,
     decided,
   }
@@ -181,7 +178,7 @@ type DashboardData = {
   overdueTotal: number
   sentTotal: number
   open: TenantData['estimates']
-  pendingCollection: number
+  pendingInvoicing: number
   winRate: number
   decided: TenantData['estimates']
 }
@@ -245,12 +242,12 @@ function DashboardWidget({
           <DashboardMetric
             to="/presupuestos"
             editing={editing}
-            detail="Pendiente de cobro: importe restante de presupuestos aceptados. Ver presupuestos"
+            detail="Por facturar: importe de presupuestos aceptados que aún no se ha facturado. Ver presupuestos"
           >
             <StatCard
-              label="Pendiente de cobro"
-              value={formatEuros(data.pendingCollection)}
-              hint="De presupuestos aceptados"
+              label="Por facturar"
+              value={formatEuros(data.pendingInvoicing)}
+              hint="Aceptado y aún sin facturar"
               tone="warning"
               icon={fieldIcons.euro}
               variant="dashboard"
@@ -318,7 +315,7 @@ function DashboardWidget({
           <CardContent className="p-0">
             {data.owed.length ? (
               data.owed.slice(0, 5).map((invoice) => {
-                const late = invoice.dueDate < new Date().toISOString().slice(0, 10)
+                const late = invoice.dueDate < todayInMadrid()
                 return (
                   <Link
                     key={invoice.id}
@@ -376,7 +373,7 @@ function DashboardWidget({
             </Link>
           </CardHeader>
           <CardContent className="p-0">
-            {data.estimates.slice(0, 5).map((estimate) => (
+            {latestEstimates(data.estimates, 5).map((estimate) => (
               <Link
                 key={estimate.id}
                 to="/presupuestos/$estimateId"

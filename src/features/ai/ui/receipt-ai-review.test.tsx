@@ -79,7 +79,7 @@ beforeEach(() => {
 
 describe('receipt autofill', () => {
   it('automatically analyzes a selected file and asks the user to review missing VAT', async () => {
-    expect(render()).toContain('se consumirá una solicitud')
+    expect(render()).toContain('Máximo 2 MB para el análisis')
     mocks.select?.(file)
     expect(props.onFileChange).toHaveBeenCalledWith(file)
     expect(mocks.analyze).toHaveBeenCalledWith(file)

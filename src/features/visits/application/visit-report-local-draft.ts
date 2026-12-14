@@ -77,7 +77,13 @@ export function equalVisitReportData(left: VisitReportData, right: VisitReportDa
     left.checklist.length === right.checklist.length &&
     left.checklist.every((item, index) => {
       const other = right.checklist[index]
-      return other && item.id === other.id && item.label === other.label && item.done === other.done
+      return (
+        other &&
+        item.id === other.id &&
+        item.label === other.label &&
+        item.done === other.done &&
+        (item.note ?? '') === (other.note ?? '')
+      )
     })
   )
 }
@@ -124,7 +130,8 @@ export function readVisitReportLocalDraft(key: string): LocalVisitReportDraft | 
           !item ||
           typeof item.id !== 'string' ||
           typeof item.label !== 'string' ||
-          typeof item.done !== 'boolean',
+          typeof item.done !== 'boolean' ||
+          (item.note !== undefined && typeof item.note !== 'string'),
       )
     )
       return null
@@ -144,7 +151,12 @@ export function readVisitReportLocalDraft(key: string): LocalVisitReportDraft | 
           ? { recommendations: draft.data.recommendations }
           : {}),
         ...(draft.data.next_actions !== undefined ? { next_actions: draft.data.next_actions } : {}),
-        checklist: draft.data.checklist.map(({ id, label, done }) => ({ id, label, done })),
+        checklist: draft.data.checklist.map(({ id, label, done, note }) => ({
+          id,
+          label,
+          done,
+          ...(note ? { note } : {}),
+        })),
       },
     }
   } catch {

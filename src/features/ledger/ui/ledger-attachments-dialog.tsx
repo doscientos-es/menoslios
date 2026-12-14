@@ -80,7 +80,7 @@ export function LedgerAttachmentsDialog({
               ? 'Procesando…'
               : hasCheckpoint
                 ? 'Reanudar subida'
-                : 'Subir justificante'
+                : 'Subir factura'
         }
         submitDisabled={!pending || !online}
         submitHelp={!online ? 'Sin conexión. Podrás continuar cuando vuelva.' : undefined}
@@ -111,17 +111,17 @@ export function LedgerAttachmentsDialog({
         }}
       >
         <div className="space-y-4 sm:col-span-2">
-          {files.isPending ? <output>Cargando justificantes…</output> : null}
+          {files.isPending ? <output>Cargando facturas…</output> : null}
           {files.isError ? (
             <div className="flex flex-wrap items-center gap-2">
-              <p role="alert">No se pudieron cargar los justificantes.</p>
+              <p role="alert">No se pudieron cargar las facturas.</p>
               <Button size="sm" variant="outline" onPress={() => void files.refetch()}>
                 Volver a cargar
               </Button>
             </div>
           ) : null}
           {files.data?.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aún no hay justificantes.</p>
+            <p className="text-muted-foreground text-sm">Aún no hay facturas.</p>
           ) : null}
           {files.data?.length ? (
             <ul className="divide-border divide-y">
@@ -175,7 +175,7 @@ export function LedgerAttachmentsDialog({
           {progress !== null ? (
             <progress
               className="w-full"
-              aria-label="Progreso de subida del justificante"
+              aria-label="Progreso de subida de la factura"
               max={100}
               value={progress}
             />
@@ -202,7 +202,7 @@ export function LedgerAttachmentsDialog({
         onOpenChange={(open) => {
           if (!open) setToRemove(null)
         }}
-        title="¿Eliminar justificante?"
+        title="¿Eliminar factura?"
         description={toRemove ? `«${toRemove.name}» se eliminará definitivamente.` : null}
         confirmLabel="Eliminar"
         destructive

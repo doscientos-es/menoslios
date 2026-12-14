@@ -1,5 +1,5 @@
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
-import { Eye, Sparkle, WhatsappLogo } from '@phosphor-icons/react'
+import { Eye, Sparkle } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -9,7 +9,6 @@ import { IncidentQuoteDraftContext } from '@/features/incidents'
 import { formLimits } from '@/shared/domain/form-limits'
 import type { Estimate, TenantData } from '@/shared/domain/types'
 import { useTenantData } from '@/shared/store/store'
-import { fieldIcons } from '@/shared/ui/field-icons'
 import { TextareaField } from '@/shared/ui/form'
 import { PageNotFound } from '@/shared/ui/page-states'
 import { StatusBadge } from '@/shared/ui/status-badge'
@@ -130,8 +129,6 @@ function EstimateEditor({
   const fiscalDialog = actions.fiscalDialog ? (
     <ManualAcceptanceFiscalDialog {...actions.fiscalDialog} />
   ) : null
-  const primaryEmail = !creation && canEdit && Boolean(client?.email?.trim())
-  const primaryWhatsapp = !creation && canEdit && !primaryEmail && Boolean(client?.phone?.trim())
   const showConditions = estimate.documentFormat !== 'sections'
   const draftSection = resolveEstimateSection(section, 'draft', showConditions)
 
@@ -211,35 +208,23 @@ function EstimateEditor({
                 <Sparkle aria-hidden="true" className="size-4" /> Preparar con fotos
               </Button>
             ) : null}
-            {primaryEmail ? (
-              <Button className="min-h-10" onPress={() => void sendByEmail()}>
-                {fieldIcons.mail}
-                Enviar por email
-              </Button>
-            ) : primaryWhatsapp ? (
-              <Button className="min-h-10" onPress={() => void sendByWhatsapp()}>
-                <WhatsappLogo aria-hidden="true" className="size-4 shrink-0" />
-                Preparar por WhatsApp
-              </Button>
-            ) : (
-              <Button
-                variant={creation ? 'outline' : 'default'}
-                className="min-h-10"
-                onPress={() => setPreview(true)}
-              >
-                <Eye aria-hidden="true" className="size-4 shrink-0" />
-                Diseño y vista previa
-              </Button>
-            )}
+            <Button
+              variant={creation ? 'outline' : 'default'}
+              className="min-h-10"
+              onPress={() => setPreview(true)}
+            >
+              <Eye aria-hidden="true" className="size-4 shrink-0" />
+              Ver
+            </Button>
             {!creation && canEdit ? (
               <EstimateOptionsMenu
                 estimateId={estimate.id}
                 draft
                 canEdit
                 approval={approval}
-                {...(primaryEmail || primaryWhatsapp ? { onPreview: () => setPreview(true) } : {})}
                 onCopyLink={copyPublicLink}
-                {...(!primaryWhatsapp ? { onSendWhatsapp: sendByWhatsapp } : {})}
+                {...(client?.email?.trim() ? { onSendEmail: sendByEmail } : {})}
+                onSendWhatsapp={sendByWhatsapp}
               />
             ) : null}
           </>
