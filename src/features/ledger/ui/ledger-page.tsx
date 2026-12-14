@@ -61,7 +61,10 @@ import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-foo
 import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
-import { hasProtectedLedgerHistory } from '../application/expense-allocation-actions'
+import {
+  hasProtectedLedgerHistory,
+  listProtectedIncomeLedgerEntryIds,
+} from '../application/expense-allocation-actions'
 import {
   listLedgerAttachments,
   uploadLedgerAttachment,
@@ -307,6 +310,16 @@ function LedgerContent({
     if (entriesQuery.data) setPageTotal(entriesQuery.data.count)
   }, [entriesQuery.data, setPageTotal])
   const visible = entriesQuery.data?.items ?? []
+  const protectedIncomeIdsQuery = useQuery({
+    queryKey: ['protected-income-ledger', tenant.id, visible.map((entry) => entry.id)],
+    enabled: isList && isAdmin && visible.some((entry) => entry.kind === 'income'),
+    queryFn: () =>
+      listProtectedIncomeLedgerEntryIds(
+        tenant.id,
+        visible.filter((entry) => entry.kind === 'income').map((entry) => entry.id),
+      ),
+  })
+  const protectedIncomeIds = protectedIncomeIdsQuery.data ?? new Set<string>()
   const allEntriesQuery = useQuery({
     queryKey: ['ledger-list', tenant.id, 'filtered-total', filterKey],
     enabled: isList && !reversedDates && (entriesQuery.data?.count ?? 0) > 0,
@@ -418,7 +431,9 @@ function LedgerContent({
         (await hasProtectedLedgerHistory(tenant.id, entry.id, entry.kind))
       ) {
         toast.error(
-          'Este movimiento está vinculado a un historial financiero y no se puede modificar aquí.',
+          entry.kind === 'income'
+            ? 'No se puede modificar un ingreso ya facturado.'
+            : 'Este gasto está vinculado a un historial financiero y no se puede modificar.',
         )
         return
       }
@@ -1452,7 +1467,9 @@ function LedgerContent({
                         Imputar
                       </Button>
                     ) : null}
-                    {isAdmin ? (
+                    {isAdmin &&
+                    (entry.kind !== 'income' ||
+                      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))) ? (
                       <Button variant="outline" size="sm" onPress={() => void openEdit(entry)}>
                         Modificar
                       </Button>
@@ -1538,7 +1555,9 @@ function LedgerContent({
                           Imputar
                         </Button>
                       ) : null}{' '}
-                      {isAdmin ? (
+                      {isAdmin &&
+                      (entry.kind !== 'income' ||
+                        (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))) ? (
                         <Button size="sm" variant="outline" onPress={() => void openEdit(entry)}>
                           Modificar
                         </Button>
