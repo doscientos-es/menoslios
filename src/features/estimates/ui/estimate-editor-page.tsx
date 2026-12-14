@@ -14,13 +14,22 @@ import { PageNotFound } from '@/shared/ui/page-states'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
-import { resolveEstimateSection, type EstimateSectionId } from '../domain/estimate-navigation'
+import {
+  estimateSectionLabels,
+  resolveEstimateSection,
+  type EstimateSection,
+  type EstimateSectionId,
+} from '../domain/estimate-navigation'
 import { EstimateAutoSaveStatus } from './estimate-auto-save-status'
 import { EstimateBlockPicker } from './estimate-block-picker'
 import { useEstimateDraft, usePatchEstimate } from './estimate-draft-context'
 import { EstimateDraftDetails } from './estimate-draft-details'
 import { EstimateDraftPreview } from './estimate-draft-preview'
-import { EstimateNavigation } from './estimate-navigation'
+import {
+  EstimateCreationNavigation,
+  focusEstimateCreationSection,
+  EstimateNavigation,
+} from './estimate-navigation'
 import { EstimateOptionsMenu } from './estimate-options-menu'
 import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimatePricingEditor } from './estimate-pricing-editor'
@@ -123,6 +132,11 @@ function EstimateEditor({
   const showConditions = estimate.documentFormat !== 'sections'
   const draftSection = resolveEstimateSection(section, 'draft', showConditions)
 
+  useEffect(() => {
+    if (isNewEstimate && section && draftSection !== 'datos')
+      focusEstimateCreationSection(draftSection)
+  }, [isNewEstimate, section, draftSection])
+
   if (estimate.status !== 'draft') {
     return (
       <>
@@ -217,12 +231,19 @@ function EstimateEditor({
         }
       />
       <WorkspacePageTabs>
-        <EstimateNavigation
-          estimateId={estimate.id}
-          section={draftSection}
-          mode="draft"
-          showConditions={showConditions}
-        />
+        {creation ? (
+          <EstimateCreationNavigation
+            showConditions={showConditions}
+            showPayment={estimate.conversionDestination !== 'contract'}
+          />
+        ) : (
+          <EstimateNavigation
+            estimateId={estimate.id}
+            section={draftSection}
+            mode="draft"
+            showConditions={showConditions}
+          />
+        )}
       </WorkspacePageTabs>
       <p className="max-w-2xl text-sm">
         <span className="font-medium">{client?.name ?? 'Sin cliente'}</span>
@@ -232,8 +253,8 @@ function EstimateEditor({
       </p>
 
       <fieldset disabled={creation?.submitted} className="min-w-0 space-y-5">
-        {draftSection === 'datos' ? (
-          <>
+        {creation || draftSection === 'datos' ? (
+          <DraftSection section="datos" continuous={isNewEstimate}>
             {!creation && canEdit ? (
               <IncidentQuoteDraftContext
                 tenantId={tenant.id}
@@ -250,59 +271,69 @@ function EstimateEditor({
               design={estimate.documentDesign}
               onChange={(documentDesign) => patchEstimate(estimate.id, { documentDesign })}
             />
-          </>
+          </DraftSection>
         ) : null}
 
-        {draftSection === 'partidas' ? (
-          estimate.documentFormat === 'sections' ? (
-            <>
-              <EstimateBlockPicker
-                estimate={estimate}
-                blocks={tenant.documentLibrary?.blocks ?? []}
-              />
-              <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
-            </>
-          ) : (
-            <Card className="@container">
-              <CardHeader>
-                <CardTitle>Partidas</CardTitle>
-              </CardHeader>
+        {creation || draftSection === 'partidas' ? (
+          <DraftSection section="partidas" continuous={isNewEstimate}>
+            {estimate.documentFormat === 'sections' ? (
+              <>
+                <EstimateBlockPicker
+                  estimate={estimate}
+                  blocks={tenant.documentLibrary?.blocks ?? []}
+                />
+                <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
+              </>
+            ) : (
+              <Card className="@container">
+                {creation ? null : (
+                  <CardHeader>
+                    <CardTitle>Partidas</CardTitle>
+                  </CardHeader>
+                )}
+                <CardContent className="space-y-4">
+                  <EstimatePricingEditor estimate={estimate} catalog={catalog} />
+                </CardContent>
+              </Card>
+            )}
+          </DraftSection>
+        ) : null}
+
+        {(creation ? estimate.conversionDestination !== 'contract' : draftSection === 'cobro') ? (
+          <DraftSection section="cobro" continuous={isNewEstimate}>
+            <EstimatePaymentMilestones estimate={estimate} ledger={ledger} />
+          </DraftSection>
+        ) : null}
+
+        {(creation || draftSection === 'condiciones') && showConditions ? (
+          <DraftSection section="condiciones" continuous={isNewEstimate}>
+            <Card>
+              {creation ? null : (
+                <CardHeader>
+                  <CardTitle>Descripción y condiciones</CardTitle>
+                </CardHeader>
+              )}
               <CardContent className="space-y-4">
-                <EstimatePricingEditor estimate={estimate} catalog={catalog} />
+                <ServiceProposalAssistant
+                  clauses={estimate.clauses}
+                  onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
+                />
+                <EstimateBlockPicker
+                  estimate={estimate}
+                  blocks={tenant.documentLibrary?.blocks ?? []}
+                />
+                <TextareaField
+                  label="Condiciones"
+                  hideLabel
+                  placeholder="Forma de pago, plazos, garantía, qué incluye y qué no…"
+                  value={estimate.clauses}
+                  maxLength={formLimits.estimateClauses}
+                  helper={`Máximo ${formLimits.estimateClauses} caracteres.`}
+                  onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
+                />
               </CardContent>
             </Card>
-          )
-        ) : null}
-
-        {draftSection === 'cobro' ? (
-          <EstimatePaymentMilestones estimate={estimate} ledger={ledger} />
-        ) : null}
-
-        {draftSection === 'condiciones' && estimate.documentFormat !== 'sections' ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Descripción y condiciones</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <ServiceProposalAssistant
-                clauses={estimate.clauses}
-                onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
-              />
-              <EstimateBlockPicker
-                estimate={estimate}
-                blocks={tenant.documentLibrary?.blocks ?? []}
-              />
-              <TextareaField
-                label="Condiciones"
-                hideLabel
-                placeholder="Forma de pago, plazos, garantía, qué incluye y qué no…"
-                value={estimate.clauses}
-                maxLength={formLimits.estimateClauses}
-                helper={`Máximo ${formLimits.estimateClauses} caracteres.`}
-                onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
-              />
-            </CardContent>
-          </Card>
+          </DraftSection>
         ) : null}
       </fieldset>
 
@@ -339,5 +370,32 @@ function EstimateEditor({
         <EstimateAutoSaveStatus />
       )}
     </div>
+  )
+}
+
+/** Saved estimates keep their existing tab layout; creation gets actual scroll targets. */
+function DraftSection({
+  section,
+  continuous,
+  children,
+}: {
+  section: EstimateSection
+  continuous: boolean
+  children: ReactNode
+}) {
+  if (!continuous) return <>{children}</>
+  const id = `presupuesto-${section}`
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-heading`}
+      tabIndex={-1}
+      className="scroll-mt-32 space-y-3 border-t pt-5 focus:outline-none"
+    >
+      <h2 id={`${id}-heading`} className="text-xl font-semibold">
+        {estimateSectionLabels[section]}
+      </h2>
+      {children}
+    </section>
   )
 }

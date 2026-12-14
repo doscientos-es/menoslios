@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EstimateSection } from '@/shared/domain/estimate-document'
 import type { Estimate } from '@/shared/domain/types'
 
+import { EstimateDraftProvider } from './estimate-draft-context'
 import { EstimateSectionsEditor } from './estimate-sections-editor'
 
 const mocks = vi.hoisted(() => ({
@@ -94,6 +95,28 @@ beforeEach(() => {
 })
 
 describe('estimate sections editor', () => {
+  it('only shows creation structure warnings after a save attempt', () => {
+    const markup = (sections?: string) => {
+      mocks.state.mockReturnValueOnce([null, vi.fn()])
+      return renderToStaticMarkup(
+        <EstimateDraftProvider
+          value={{
+            estimate,
+            patch: mocks.patch,
+            busy: false,
+            submitted: false,
+            error: null,
+            issues: sections ? { sections } : {},
+          }}
+        >
+          <EstimateSectionsEditor estimate={estimate} />
+        </EstimateDraftProvider>,
+      )
+    }
+    expect(markup()).not.toContain('role="alert"')
+    expect(markup('Revisa las secciones.')).toContain('role="alert"')
+  })
+
   it('does not offer a page-break option even for sections saved with one', () => {
     const html = render({
       ...estimate,
