@@ -9,7 +9,7 @@ import {
   calendarDays,
   calendarVisibleRange,
   eventIntersectsDay,
-  type CalendarEventView,
+  type EventCalendarView,
 } from '@/shared/lib/event-calendar'
 import { useWidePlanningViewport } from '@/shared/lib/planning-viewport'
 import { CalendarDetailsDialog } from '@/shared/ui/calendar-details-dialog'

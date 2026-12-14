@@ -192,16 +192,12 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                   <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums md:text-3xl">
                     {progress.toLocaleString('es-ES')} %
                   </p>
-                  <div
-                    role="progressbar"
+                  <progress
                     aria-label="Avance confirmado del proyecto"
-                    aria-valuenow={progress}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="bg-muted h-2 overflow-hidden rounded-full"
-                  >
-                    <div className="bg-primary h-full" style={{ width: progress + '%' }} />
-                  </div>
+                    max={100}
+                    value={progress}
+                    className="bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary block h-2 w-full appearance-none overflow-hidden rounded-full"
+                  />
                 </>
               )}
             </section>
