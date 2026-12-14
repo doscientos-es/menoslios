@@ -1,4 +1,4 @@
-export const firstWorkStepIds = ['clients', 'team', 'visit'] as const
+export const firstWorkStepIds = ['estimate', 'clients', 'team', 'visit'] as const
 
 export type FirstWorkStepId = (typeof firstWorkStepIds)[number]
 

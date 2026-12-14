@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   countInvoices,
@@ -12,6 +12,7 @@ const { query, from } = vi.hoisted(() => {
     select: vi.fn(),
     eq: vi.fn(),
     neq: vi.fn(),
+    gt: vi.fn(),
     lt: vi.fn(),
     gte: vi.fn(),
     lte: vi.fn(),
@@ -30,7 +31,18 @@ vi.mock('@/shared/lib/supabase/client', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   from.mockReturnValue(query)
-  for (const method of ['select', 'eq', 'neq', 'lt', 'gte', 'lte', 'ilike', 'or', 'order'] as const)
+  for (const method of [
+    'select',
+    'eq',
+    'neq',
+    'gt',
+    'lt',
+    'gte',
+    'lte',
+    'ilike',
+    'or',
+    'order',
+  ] as const)
     query[method].mockReturnValue(query)
   query.range.mockResolvedValue({ data: [], count: 27, error: null })
 })
@@ -52,7 +64,7 @@ describe('invoice list repository', () => {
       ['tenant_id', 'tenant'],
       ['client_id', 'client-1'],
     ])
-    expect(query.neq).toHaveBeenCalledWith('status', 'paid')
+    expect(query.gt).toHaveBeenCalledWith('outstanding_cents', 0)
     expect(query.lt).toHaveBeenCalledWith('due_date', '2026-11-29')
     expect(query.gte).toHaveBeenCalledWith('issued_at', '2026-01-01')
     expect(query.lte).toHaveBeenCalledWith('issued_at', '2026-03-31')
@@ -132,7 +144,7 @@ describe('invoice list repository', () => {
       [1, 500],
       [2, 501],
     ])
-    for (const method of ['eq', 'neq', 'gte', 'lte', 'ilike', 'or'] as const) {
+    for (const method of ['eq', 'gt', 'gte', 'lte', 'ilike', 'or'] as const) {
       const calls = query[method].mock.calls
       expect(calls.length).toBeGreaterThan(0)
       expect(calls.slice(0, calls.length / 2)).toEqual(calls.slice(calls.length / 2))

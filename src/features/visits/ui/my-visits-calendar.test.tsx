@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   selectedId: null as string | null,
   view: 'week' as 'week' | 'month',
+  calendarView: null as null | 'day' | 'week' | 'month',
+  wide: true,
   actions: new Map<string, () => void>(),
   queryKey: [] as readonly unknown[],
   query: null as null | (() => Promise<unknown>),
@@ -75,18 +77,22 @@ vi.mock('@tanstack/react-query', () => ({
     return { data: mocks.data }
   },
 }))
+vi.mock('./agenda-viewport', () => ({ useWidePlanningViewport: () => mocks.wide }))
 vi.mock('../application/visit-actions', () => ({ listMyVisits: mocks.list }))
 vi.mock('@/shared/ui/event-calendar', () => ({
   EventCalendar: ({
     items,
     onItemClick,
     onDayClick,
+    view,
   }: {
     items: CalendarEvent[]
     onItemClick: (item: CalendarEvent) => void
     onDayClick: (day: Date) => void
+    view: 'day' | 'week' | 'month'
   }) => {
     mocks.items = items
+    mocks.calendarView = view
     mocks.click = onItemClick
     mocks.selectDay = onDayClick
     return <div>Calendario</div>
@@ -98,6 +104,8 @@ describe('calendario de trabajos del usuario', () => {
     vi.clearAllMocks()
     mocks.selectedId = null
     mocks.view = 'week'
+    mocks.calendarView = null
+    mocks.wide = true
     mocks.actions.clear()
     mocks.data = []
     mocks.query = null
@@ -109,7 +117,7 @@ describe('calendario de trabajos del usuario', () => {
     mocks.list.mockResolvedValue([])
   })
 
-  it('defaults to a readable weekly agenda and gives a useful empty state', async () => {
+  it('shows the timed week by default and gives a useful empty state', async () => {
     const html = renderToStaticMarkup(
       <MyVisitsCalendar
         tenantId="tenant"
@@ -121,7 +129,8 @@ describe('calendario de trabajos del usuario', () => {
         onOpenVisit={vi.fn()}
       />,
     )
-    expect(html).toContain('No tienes visitas esta semana')
+    expect(html).toContain('No tienes visitas previstas ni hechas esta semana.')
+    expect(mocks.calendarView).toBe('week')
     expect(html).toContain('Semana')
     expect(mocks.actions.has('Mes')).toBe(true)
     await mocks.query?.()
@@ -130,7 +139,8 @@ describe('calendario de trabajos del usuario', () => {
     expect(mocks.view).toBe('month')
   })
 
-  it('summarizes all seven dates and opens their exact local day using one scoped query', () => {
+  it('uses a compact week selector and a one-day time grid on a narrow screen', () => {
+    mocks.wide = false
     const completed = {
       id: 'done',
       title: 'Completada',
@@ -146,22 +156,27 @@ describe('calendario de trabajos del usuario', () => {
       { ...completed, id: 'canceled', status: 'canceled' },
     ]
     const selectDay = vi.fn()
+    const navigateDay = vi.fn()
     const html = renderToStaticMarkup(
       <MyVisitsCalendar
         tenantId="tenant"
         userId="another-user"
         online
-        date="2026-11-13"
-        onDateChange={vi.fn()}
+        date="2026-11-09"
+        onDateChange={navigateDay}
         onSelectDay={selectDay}
         onOpenVisit={vi.fn()}
       />,
     )
     expect(html).toContain('1 visita hecha · 2 visitas previstas')
+    expect(mocks.calendarView).toBe('day')
     expect(html).toContain('lunes, 9 de noviembre de 2026: 1 hecha · 2 previstas')
     expect(html).toContain('domingo, 15 de noviembre de 2026: Sin visitas')
-    mocks.actions.get('Abrir jornada del domingo, 15 de noviembre de 2026: Sin visitas')?.()
-    expect(selectDay).toHaveBeenCalledExactlyOnceWith('2026-11-15')
+    mocks.actions.get('domingo, 15 de noviembre de 2026: Sin visitas')?.()
+    expect(navigateDay).toHaveBeenCalledExactlyOnceWith('2026-11-15')
+    expect(selectDay).not.toHaveBeenCalled()
+    mocks.selectDay?.(new Date(2026, 10, 9, 12))
+    expect(selectDay).toHaveBeenCalledExactlyOnceWith('2026-11-09')
     expect(mocks.queryKey).toEqual([
       'my-visits',
       'tenant',
@@ -169,6 +184,48 @@ describe('calendario de trabajos del usuario', () => {
       'another-user',
       '2026-11-09',
       '2026-11-15',
+    ])
+  })
+
+  it('keeps individual times for visits belonging to the same contract in the week grid', () => {
+    const visit = {
+      id: 'one',
+      title: 'Fregar',
+      client_name: 'Cliente',
+      timezone: 'Europe/Madrid',
+      scheduled_start_at: '2026-11-13T08:00:00Z',
+      scheduled_end_at: '2026-11-13T09:00:00Z',
+      status: 'scheduled',
+      contract_id: 'contract',
+      contract_title: 'Oficina',
+    }
+    mocks.data = [
+      visit,
+      {
+        ...visit,
+        id: 'two',
+        title: 'Cristales',
+        scheduled_start_at: '2026-11-13T10:00:00Z',
+        scheduled_end_at: '2026-11-13T12:00:00Z',
+      },
+    ]
+    renderToStaticMarkup(
+      <MyVisitsCalendar
+        tenantId="tenant"
+        userId="technician"
+        online
+        date="2026-11-13"
+        onDateChange={vi.fn()}
+        onSelectDay={vi.fn()}
+        onOpenVisit={vi.fn()}
+      />,
+    )
+    expect(mocks.calendarView).toBe('week')
+    expect(
+      mocks.items.map(({ title, start, end }) => [title, start.getHours(), end.getHours()]),
+    ).toEqual([
+      ['Fregar', 9, 10],
+      ['Cristales', 11, 13],
     ])
   })
 

@@ -66,14 +66,15 @@ export function ReceiptAiReview({
     )
 
   return (
-    <section className="space-y-2" aria-label="Justificante y análisis con IA">
+    <section className="space-y-2" aria-label="Factura y análisis con IA">
+      <h3 className="text-sm font-semibold">Importar factura</h3>
       <p className="text-muted-foreground text-xs">
         {canAnalyze
-          ? 'Al adjuntar un justificante se enviará al proveedor de IA para completar el apunte y se consumirá una solicitud. Máximo 2 MB para el análisis.'
-          : 'Puedes adjuntar el justificante y completar el apunte manualmente.'}
+          ? 'Arrastra la factura aquí o selecciónala. La IA la analizará para completar el gasto; podrás revisar y editar cada dato antes de guardarlo. Máximo 2 MB para el análisis.'
+          : 'Puedes adjuntar la factura y completar el gasto manualmente.'}
       </p>
       <UploadFileField
-        label="Justificante (opcional)"
+        label="Factura (opcional)"
         rules={receiptUpload}
         file={file}
         disabled={checkingAccess}
@@ -93,7 +94,7 @@ export function ReceiptAiReview({
       ) : null}
       {busy ? (
         <output className="text-muted-foreground block text-sm" aria-live="polite">
-          Analizando el justificante y completando el apunte…
+          Analizando la factura y completando el gasto…
         </output>
       ) : null}
       {error ? (

@@ -8,6 +8,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+import { todayInMadrid } from '../_shared/business-date.ts'
 import { publicEstimateDocument } from '../_shared/public-estimate-document.ts'
 import { sendEmail } from '../_shared/resend.ts'
 
@@ -173,12 +174,23 @@ Deno.serve(async (request) => {
   if (!publishedEstimate || !publishedTenant || !publishedClient)
     return reply(500, { error: 'publication_invalid' })
 
+  // The review state belongs to the published estimate, not to the screen that created it.
+  async function hasPendingChangeRequest(): Promise<boolean | null> {
+    const { data, error } = await admin
+      .from('estimate_change_requests')
+      .select('id')
+      .eq('estimate_id', estimate.id)
+      .eq('tenant_id', estimate.tenant_id)
+      .is('reviewed_at', null)
+      .limit(1)
+    return error ? null : Boolean(data?.length)
+  }
+
   let changeRequestCreated = false
   if (action === 'request_changes') {
     if (estimate.status !== 'sent')
       return reply(409, { error: 'already_responded', status: estimate.status })
-    if (String(estimate.valid_until) < new Date().toISOString().slice(0, 10))
-      return reply(409, { error: 'expired' })
+    if (String(estimate.valid_until) < todayInMadrid()) return reply(409, { error: 'expired' })
     const { data: result, error: requestError } = await admin.rpc(
       'create_public_estimate_change_request',
       {
@@ -199,8 +211,10 @@ Deno.serve(async (request) => {
   } else if (action !== 'view') {
     if (estimate.status !== 'sent')
       return reply(409, { error: 'already_responded', status: estimate.status })
-    if (String(estimate.valid_until) < new Date().toISOString().slice(0, 10))
-      return reply(409, { error: 'expired' })
+    if (String(estimate.valid_until) < todayInMadrid()) return reply(409, { error: 'expired' })
+    const pending = await hasPendingChangeRequest()
+    if (pending === null) return reply(500, { error: 'lookup_failed' })
+    if (pending) return reply(409, { error: 'change_request_pending' })
     if (action === 'accept' && name.length < 2) return reply(422, { error: 'name_required' })
     if (name.length > 120) return reply(422, { error: 'name_too_long' })
     if (action === 'accept' && !isValidSignature(signature))
@@ -253,6 +267,32 @@ Deno.serve(async (request) => {
       estimate.responded_by = name || null
       estimate.responded_signature = null
     }
+  }
+
+  let changeRequestPending = false
+  if (estimate.status === 'sent') {
+    const pending = await hasPendingChangeRequest()
+    if (pending === null) return reply(500, { error: 'lookup_failed' })
+    changeRequestPending = pending
+  }
+
+  // What the client owes is decided by the issued invoices, never inferred from the agreed schedule.
+  let pendingInvoices: Record<string, unknown>[] | undefined
+  if (estimate.status === 'accepted') {
+    const { data, error } = await admin
+      .from('invoices')
+      .select('number, outstanding_cents, due_date')
+      .eq('tenant_id', estimate.tenant_id)
+      .eq('estimate_id', estimate.id)
+      .gt('outstanding_cents', 0)
+      .order('due_date', { ascending: true })
+      .limit(10)
+    if (error) return reply(500, { error: 'lookup_failed' })
+    pendingInvoices = (data ?? []).map((invoice) => ({
+      number: invoice.number,
+      outstanding_cents: invoice.outstanding_cents,
+      due_date: invoice.due_date,
+    }))
   }
 
   let fiscalRequirements: string[] | undefined
@@ -342,7 +382,8 @@ Deno.serve(async (request) => {
     client: publicClient,
     publicationSource: publication.source,
     ...(fiscalRequirements?.length ? { fiscal_requirements: fiscalRequirements } : {}),
-    ...(action === 'request_changes' ? { changeRequest: 'received' } : {}),
+    ...(changeRequestPending ? { changeRequest: 'received' } : {}),
+    ...(pendingInvoices ? { pending_invoices: pendingInvoices } : {}),
   })
 })
 

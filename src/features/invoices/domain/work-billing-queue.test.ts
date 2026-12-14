@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   classifyWorkBilling,
+  orderWorkBilling,
   publishedEstimateLineItems,
+  summarizeWorkBilling,
   summarizeWorkFieldEntries,
+  type WorkBillingItem,
 } from './work-billing-queue'
 
 const fixture = {
@@ -167,6 +170,54 @@ describe('evidencia del cierre para facturación', () => {
       laborMinutes: 45,
       materialsPendingReview: 1,
       materials: [{ description: 'Junta', quantity: 3, unit: 'ud' }],
+    })
+  })
+})
+
+describe('cola global de facturación', () => {
+  const prepare: WorkBillingItem = {
+    key: 'p',
+    label: 'Hito',
+    action: { kind: 'prepare', target: { source: 'milestone', estimateId: 'e', milestoneId: 'm' } },
+  }
+  const review: WorkBillingItem = {
+    key: 'r',
+    label: 'Hito',
+    action: { kind: 'review', draftId: 'd', totalCents: 100, source: 'milestone' },
+  }
+  const blocked: WorkBillingItem = {
+    key: 'b',
+    label: 'Hito',
+    action: { kind: 'blocked', reason: 'Falta el importe' },
+  }
+  const works = [
+    { id: 'reciente-listo', completedAt: '2026-12-10', items: [prepare] },
+    { id: 'antiguo-bloqueado', completedAt: '2026-01-05', items: [blocked] },
+    { id: 'antiguo-listo', completedAt: '2026-02-01', items: [prepare, blocked] },
+    { id: 'borrador', completedAt: '2026-03-01', items: [review] },
+  ]
+
+  it('puts what can be billed first and the longest wait first inside each group', () => {
+    expect(orderWorkBilling(works, 'prioridad').map(({ id }) => id)).toEqual([
+      'antiguo-listo',
+      'reciente-listo',
+      'borrador',
+      'antiguo-bloqueado',
+    ])
+    expect(orderWorkBilling(works, 'recientes').map(({ id }) => id)).toEqual(
+      works.map(({ id }) => id),
+    )
+  })
+
+  it('counts the whole analysed queue, not only the visible page', () => {
+    expect(summarizeWorkBilling(works, { analysed: 200, truncated: true })).toEqual({
+      total: 4,
+      ready: 2,
+      inReview: 1,
+      blocked: 1,
+      oldestActionableAt: '2026-02-01',
+      analysed: 200,
+      truncated: true,
     })
   })
 })

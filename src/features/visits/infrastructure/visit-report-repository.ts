@@ -1,6 +1,6 @@
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
-export type VisitChecklistItem = { id: string; label: string; done: boolean }
+export type VisitChecklistItem = { id: string; label: string; done: boolean; note?: string }
 export type VisitReportData = {
   notes: string
   checklist: VisitChecklistItem[]

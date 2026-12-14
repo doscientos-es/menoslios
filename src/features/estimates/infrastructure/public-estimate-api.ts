@@ -15,6 +15,26 @@ function readFiscalRequirements(value: unknown): PublicFiscalField[] | undefined
   return Array.isArray(value) ? fiscalFields.filter((field) => value.includes(field)) : undefined
 }
 
+/** An issued invoice of this estimate that still has a balance to pay. */
+export type PublicPendingInvoice = { number: string; outstandingCents: number; dueDate: string }
+
+function readPendingInvoices(value: unknown): PublicPendingInvoice[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((item) => {
+    const row = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+    const outstanding = Number(row.outstanding_cents)
+    return typeof row.number === 'string' && Number.isSafeInteger(outstanding) && outstanding > 0
+      ? [
+          {
+            number: row.number,
+            outstandingCents: outstanding,
+            dueDate: typeof row.due_date === 'string' ? row.due_date : '',
+          },
+        ]
+      : []
+  })
+}
+
 export type PublicEstimate = {
   estimate: Estimate
   tenant: Tenant
@@ -22,6 +42,8 @@ export type PublicEstimate = {
   publicationSource: 'publication' | 'migration'
   changeRequest?: 'received'
   fiscalRequirements?: PublicFiscalField[]
+  /** Present on accepted estimates: what is actually owed, according to the issued invoices. */
+  pendingInvoices?: PublicPendingInvoice[]
 }
 export type PublicAction = 'view' | 'accept' | 'reject' | 'request_changes'
 export type PublicResult =
@@ -38,6 +60,7 @@ type Payload = {
   publicationSource: 'publication' | 'migration'
   changeRequest?: 'received'
   fiscal_requirements?: unknown
+  pending_invoices?: unknown
 }
 
 /** Calls the public-estimate Edge Function: the link token is the only credential. */
@@ -75,6 +98,7 @@ export async function callPublicEstimate(
     }
   }
   const fiscalRequirements = readFiscalRequirements(data.fiscal_requirements)
+  const pendingInvoices = readPendingInvoices(data.pending_invoices)
   return {
     ok: true,
     data: {
@@ -84,6 +108,7 @@ export async function callPublicEstimate(
       publicationSource: data.publicationSource,
       ...(data.changeRequest ? { changeRequest: data.changeRequest } : {}),
       ...(fiscalRequirements ? { fiscalRequirements } : {}),
+      ...(pendingInvoices ? { pendingInvoices } : {}),
     },
   }
 }

@@ -6,6 +6,7 @@ import {
   getPublicVisitReportPdfUrl,
   loadPublicVisitReport,
 } from '../application/public-visit-report-actions'
+import { checklistStatusLabel } from '../domain/pending-reasons'
 
 const phaseLabels: Record<string, string> = {
   before: 'Antes',
@@ -131,7 +132,7 @@ export function PublicVisitReportPage({ token }: { token: string }) {
             <ul className="space-y-1">
               {value.report.checklist.map((item, index) => (
                 <li key={`${item.label}-${index}`}>
-                  {item.done ? '✓ Hecha' : 'Pendiente'} · {item.label}
+                  {item.done ? '✓ Hecha' : checklistStatusLabel(item)} · {item.label}
                 </li>
               ))}
             </ul>

@@ -289,6 +289,33 @@ Esa frase solo vale si se emitirá la señal. En mantenimiento usar, por ejemplo
 - Estados mínimos: cargando sin cifras falsas; vacío inicial con creación; sin coincidencias con limpiar filtros; error con reintento; parcial con alcance; copia local con hora; conflicto con acción de recuperación. Los avisos importantes persisten hasta resolverse, no solo en notificaciones fugaces.
 - Referencias de criterio, no plantillas: [Vercel Web Interface Guidelines](https://vercel.com/design/guidelines) para navegación y recuperación de contexto; [Stripe Apps UI](https://docs.stripe.com/stripe-apps/design) para decisiones dentro de un flujo financiero; [Apple HIG: Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) para jerarquía y acción táctil; [WCAG 2.2](https://www.w3.org/TR/WCAG22/) para foco, contraste, ampliación y alternativas de interacción. No constituyen certificación de la app.
 
+## Estado de implementación (13 de diciembre de 2026)
+
+Rama `feat/DEV-195-mejoras-producto`. Verificado: `tsc` sin errores y 678 pruebas correctas en las áreas tocadas (invoices, estimates, visits, dashboard, work-orders), más una prueba de base de datos con PGlite. No se ha ejecutado la suite completa ni se ha comprobado nada en navegador ni en dispositivo.
+
+| Nº  | Estado     | Qué se hizo / qué falta                                                                                                                                                                                  |
+| --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | Hecha      | Columnas generadas `outstanding_cents` y `settlement_status` en `invoices` (migración aplicada en producción). Listado, recuento, CSV y totales filtran por ellas. Prueba PGlite con las facturas A/B/C. |
+| 02  | Hecha      | Las instrucciones de transferencia salen de las facturas con saldo (`pending_invoices`), no del primer plazo. Función `public-estimate` desplegada (v23).                                                |
+| 03  | Hecha      | Un contrato con visitas ocultas por el filtro ya no se puede mover como grupo. El calendario indica «1 de 2 trabajos».                                                                                   |
+| 04  | Hecha      | Caducidad con el día de Madrid en oficina, portal, recordatorio y función. Quedan fuera otras comparaciones UTC no relacionadas.                                                                         |
+| 05  | Hecha      | El estado «cambios solicitados» se calcula en servidor en cada lectura; firmar y rechazar quedan pausados mientras hay petición pendiente.                                                               |
+| 06  | Verificada | El reintento de un guardado interrumpido es idempotente; fijado con prueba. No se cambió el almacén. No se ha probado el fallo real con dos editores.                                                    |
+| 07  | Hecha      | «Por facturar» sustituye a «Pendiente de cobro» y excluye lo ya facturado. Recientes ordenados por fecha. No se rediseñó el panel entero.                                                                |
+| 08  | Hecha      | `/trabajos?tab=revision&visita=…` abre el parte exacto aunque esté en otra página.                                                                                                                       |
+| 09  | Parcial    | Decisión tomada: no se crea un origen nuevo; la visita aparte enlaza con la cola de facturación de su trabajo, que ya conoce plazos y extras. No hay borrador automático para visitas sin trabajo.       |
+| 10  | Hecha      | Orden por prioridad sobre los últimos 200 trabajos terminados, con resumen global y antigüedad. Más allá de 200 no se analiza (se indica).                                                               |
+| 11  | Parcial    | «Envía tu primer presupuesto» es el primer paso de la guía. Falta derivar el avance de datos reales (hoy es una casilla local).                                                                          |
+| 12  | Parcial    | Ya no se preselecciona cliente. El texto explica que el tipo decide qué pasa al aceptar. Falta la pregunta por modalidad.                                                                                |
+| 13  | Hecha      | Copia local del borrador (7 días, por empresa y usuario) con aviso para recuperar o descartar. No se guarda en la empresa ni se numera.                                                                  |
+| 14  | Hecha      | Cada presupuesto enviado muestra una sola «Siguiente acción»; la petición del cliente va primero.                                                                                                        |
+| 15  | Parcial    | Resumen sobre el documento con total, validez, consecuencia de aceptar y botón «Revisar y firmar». No verificado en móvil real.                                                                          |
+| 16  | Parcial    | Cliente y estado de facturas, y estado y tipo de presupuestos, viven en la URL. Faltan página y fila.                                                                                                    |
+| 17  | Parcial    | Cada cierre pendiente se nombra con cliente y visita. Falta el estado por fases (guardado, enviando, recibido).                                                                                          |
+| 18  | Pendiente  | Cambia el modelo del parte; validar antes con empresas de mantenimiento.                                                                                                                                 |
+| 19  | Parcial    | Factura pública con «Quedan X», total, recibido y vencimiento. No se amplió el portal ni el acceso a datos.                                                                                              |
+| 20  | Medida     | Prueba que fija el coste de arranque: filas descargadas = todo el histórico. Sin cambio de arquitectura, a propósito.                                                                                    |
+
 ## Pruebas realizadas y límites
 
 - **Vitest local: 800 de 800 correctas, 157 archivos, cero omitidas, salida 0.** Selección: onboarding, dashboard, global-search, invoices, visits/application, visits/domain, work-orders, estimates, clients, ledger, rutas y `server/customer-portal-api.test.ts`. No equivale a toda la suite ni a cobertura de los 20 casos. En concreto, 01 explica por qué una prueba verde puede proteger un filtro incorrecto.

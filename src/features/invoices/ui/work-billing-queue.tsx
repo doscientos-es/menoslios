@@ -17,7 +17,7 @@ import {
   workBillingQueueQuery,
   workBillingReason,
 } from '../application/work-billing-queue-actions'
-import type { WorkDraftTarget } from '../domain/work-billing-queue'
+import type { WorkBillingOrder, WorkDraftTarget } from '../domain/work-billing-queue'
 
 const quantityFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 })
 
@@ -40,10 +40,11 @@ export function WorkBillingQueue({
   workId?: string
 }) {
   const [page, setPage] = useState(0)
+  const [order, setOrder] = useState<WorkBillingOrder>('prioridad')
   const [busy, setBusy] = useState<string | null>(null)
   const inFlight = useRef(false)
   const active = useRef(true)
-  const query = useQuery(workBillingQueueQuery(tenantId, userId, page, workId))
+  const query = useQuery(workBillingQueueQuery(tenantId, userId, page, workId, order))
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   useEffect(() => {
@@ -114,11 +115,43 @@ export function WorkBillingQueue({
           </Button>
         </div>
       ) : null}
+      {query.isSuccess && !workId ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-muted-foreground text-sm tabular-nums">
+            {query.data.summary.ready} listos para preparar · {query.data.summary.inReview} con
+            borrador por revisar · {query.data.summary.blocked} bloqueados
+            {query.data.summary.truncated
+              ? ` · analizados los ${query.data.summary.analysed} últimos trabajos terminados`
+              : ''}
+          </p>
+          <div role="group" aria-label="Orden de la lista" className="flex gap-1">
+            {(
+              [
+                ['prioridad', 'Lo más urgente primero'],
+                ['recientes', 'Más recientes'],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={order === value ? 'default' : 'outline'}
+                aria-pressed={order === value}
+                onPress={() => {
+                  setOrder(value)
+                  setPage(0)
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {query.isSuccess && !query.data.items.length ? (
         <p className="border-border text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
           {workId
             ? 'Este trabajo ya no tiene pendientes visibles o no está terminado.'
-            : 'No hay pendientes de facturación en esta página de trabajos terminados.'}
+            : 'No hay pendientes de facturación entre los trabajos terminados analizados.'}
         </p>
       ) : null}
       {query.isSuccess && query.data.items.length > 0 ? (

@@ -5,6 +5,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DateRangePicker,
+  SegmentedControl,
+  SegmentedControlItem,
   toast,
 } from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
@@ -21,20 +24,7 @@ import {
   updateWorkOrderPlan,
   type WorkOrder,
 } from '../application/work-order-actions'
-
-function toLocalInput(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  const pad = (number: number) => String(number).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function toUtc(value: string): string | null {
-  if (!value) return null
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) throw new Error('Comprueba la fecha y hora previstas.')
-  return parsed.toISOString()
-}
+import { workPlanDates, type WorkPlanDates, writeWorkPlanDates } from '../domain/work-plan-dates'
 
 export function WorkPlanForm({
   tenantId,
@@ -55,8 +45,8 @@ export function WorkPlanForm({
   })
   const [responsibleId, setResponsibleId] = useState(order.responsible_user_id ?? '')
   const [workTeamId, setWorkTeamId] = useState(order.work_team_id ?? '')
-  const [startAt, setStartAt] = useState(toLocalInput(order.planned_start_at))
-  const [endAt, setEndAt] = useState(toLocalInput(order.planned_end_at))
+  const initialDates = workPlanDates(order)
+  const [dates, setDates] = useState(initialDates)
   const [description, setDescription] = useState(order.description)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -64,19 +54,19 @@ export function WorkPlanForm({
   const dirty =
     responsibleId !== (order.responsible_user_id ?? '') ||
     workTeamId !== (order.work_team_id ?? '') ||
-    startAt !== toLocalInput(order.planned_start_at) ||
-    endAt !== toLocalInput(order.planned_end_at) ||
+    JSON.stringify(dates) !== JSON.stringify(initialDates) ||
     description !== order.description
-  const dateError =
-    startAt && endAt && endAt < startAt ? 'El fin previsto no puede ser anterior al inicio.' : ''
-  const optionsReady = members.isSuccess && teams.isSuccess
+  const schedule = writeWorkPlanDates(dates)
+  const dateError = typeof schedule === 'string' ? schedule : ''
+  const optionsReady =
+    (responsibleId === (order.responsible_user_id ?? '') || members.isSuccess) &&
+    (workTeamId === (order.work_team_id ?? '') || teams.isSuccess)
   const reviewHint = formatWorkPlanningHints(mcpHints)
 
   function reset() {
     setResponsibleId(order.responsible_user_id ?? '')
     setWorkTeamId(order.work_team_id ?? '')
-    setStartAt(toLocalInput(order.planned_start_at))
-    setEndAt(toLocalInput(order.planned_end_at))
+    setDates(initialDates)
     setDescription(order.description)
     setError('')
     changed()
@@ -86,22 +76,22 @@ export function WorkPlanForm({
     operationId.current = crypto.randomUUID()
   }
 
+  function changeDates(patch: Partial<WorkPlanDates>) {
+    setDates((previous) => ({ ...previous, ...patch }))
+    changed()
+  }
+
   async function save() {
-    if (saving || !dirty || !optionsReady || dateError) return
+    if (saving || !dirty || !optionsReady || typeof schedule === 'string') return
     setSaving(true)
     setError('')
     try {
-      const plannedStartAt = toUtc(startAt)
-      const plannedEndAt = toUtc(endAt)
-      if (plannedStartAt && plannedEndAt && plannedEndAt < plannedStartAt)
-        throw new Error('El fin previsto no puede ser anterior al inicio.')
       await updateWorkOrderPlan({
         tenantId,
         workOrder: order,
         responsibleUserId: responsibleId || null,
         workTeamId: workTeamId || null,
-        plannedStartAt,
-        plannedEndAt,
+        ...schedule,
         description,
         operationId: operationId.current,
       })
@@ -117,10 +107,9 @@ export function WorkPlanForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Planificación</CardTitle>
+        <CardTitle>Fechas y asignación</CardTitle>
         <CardDescription>
-          Asigna quién coordina el trabajo y cuándo está previsto. Las fechas no crean visitas
-          automáticamente.
+          Reserva fechas aunque todavía no tengas equipo ni horario.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -138,7 +127,70 @@ export function WorkPlanForm({
           aria-busy={saving}
         >
           <fieldset disabled={saving} className="grid min-w-0 gap-4 sm:grid-cols-2">
-            {!optionsReady && !members.isError && !teams.isError ? (
+            <div className="space-y-3 sm:col-span-2">
+              <SegmentedControl
+                aria-label="Tipo de planificación"
+                value={dates.mode}
+                onChange={(mode) => {
+                  if (mode === 'day' || mode === 'range')
+                    changeDates({ mode, end: mode === 'day' ? '' : dates.end })
+                }}
+                isDisabled={saving}
+              >
+                <SegmentedControlItem value="day">Fecha de inicio</SegmentedControlItem>
+                <SegmentedControlItem value="range">Rango de fechas</SegmentedControlItem>
+              </SegmentedControl>
+              <DateRangePicker
+                label={dates.mode === 'day' ? 'Fecha de inicio' : 'Fechas previstas'}
+                start={dates.start}
+                end={dates.mode === 'day' ? dates.start : dates.end}
+                onChange={(start, end) =>
+                  changeDates({ start, end: dates.mode === 'range' ? end : '' })
+                }
+                locale="es-ES"
+                selectionMode={dates.mode}
+                monthYearSelect
+                presetKeys={dates.mode === 'day' ? ['today'] : ['today', 'thisWeek', 'nextWeek']}
+                clearable
+                isDisabled={saving}
+                labels={{
+                  empty: dates.mode === 'day' ? 'Selecciona un día' : 'Selecciona un rango',
+                }}
+              />
+              <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={!dates.allDay}
+                  onChange={(event) => changeDates({ allDay: !event.target.checked })}
+                />
+                Indicar horario
+              </label>
+              {dates.allDay ? (
+                <p className="text-muted-foreground text-sm">
+                  Aparecerá como día completo en el calendario, sin crear visitas.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <TextField
+                    label="Hora de inicio"
+                    type="time"
+                    value={dates.startTime}
+                    onChange={(startTime) => changeDates({ startTime })}
+                    placeholder="Hora de inicio"
+                  />
+                  {dates.mode === 'range' ? (
+                    <TextField
+                      label="Hora de fin"
+                      type="time"
+                      value={dates.endTime}
+                      onChange={(endTime) => changeDates({ endTime })}
+                      placeholder="Hora de fin"
+                    />
+                  ) : null}
+                </div>
+              )}
+            </div>
+            {(!members.isSuccess || !teams.isSuccess) && !members.isError && !teams.isError ? (
               <output className="text-muted-foreground text-sm sm:col-span-2">
                 Cargando personas y equipos…
               </output>
@@ -226,27 +278,6 @@ export function WorkPlanForm({
                 </Link>
               ) : null}
             </div>
-            <TextField
-              label="Inicio previsto"
-              type="datetime-local"
-              value={startAt}
-              onChange={(value) => {
-                setStartAt(value)
-                changed()
-              }}
-              placeholder="Inicio previsto"
-            />
-            <TextField
-              label="Fin previsto"
-              type="datetime-local"
-              value={endAt}
-              {...(startAt ? { min: startAt } : {})}
-              onChange={(value) => {
-                setEndAt(value)
-                changed()
-              }}
-              placeholder="Fin previsto"
-            />
             {dateError ? (
               <p role="alert" className="text-destructive text-sm sm:col-span-2">
                 {dateError}

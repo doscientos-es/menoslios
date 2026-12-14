@@ -112,9 +112,21 @@ function ReviewItem({
         <Link
           className="text-primary inline-flex min-h-11 items-center text-sm font-medium underline"
           to="/trabajos"
-          search={{ tab: 'revision' }}
+          search={{ tab: 'revision', visita: review.visitId }}
         >
-          Ir a partes por revisar
+          Revisar el parte de esta visita
+        </Link>
+      ) : null}
+      {review.status === 'bill_separately' &&
+      !review.coverageInvoiceId &&
+      review.reportGate === 'reviewed' &&
+      review.workOrderId ? (
+        <Link
+          className="text-primary inline-flex min-h-11 items-center text-sm font-medium underline"
+          to="/facturas"
+          search={{ tab: 'trabajos', trabajo: review.workOrderId }}
+        >
+          Preparar el borrador de este trabajo
         </Link>
       ) : null}
       {review.status === 'bill_separately' && !review.coverageInvoiceId ? (

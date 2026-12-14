@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { EstimateStatus } from '@/shared/domain/types'
 
@@ -18,6 +18,18 @@ describe('recordatorio de presupuesto', () => {
     expect(estimateCanBeReminded({ ...pending, validUntil: '2026-11-27' }, today)).toBe(false)
     expect(estimateCanBeReminded({ ...pending, validUntil: '' }, today)).toBe(false)
     expect(estimateCanBeReminded({ ...pending, respondedAt: '2026-11-27' }, today)).toBe(false)
+  })
+
+  it('usa el día de Madrid y no el de UTC para decidir si la oferta sigue vigente', () => {
+    vi.useFakeTimers()
+    try {
+      // 00:30 del 16 de julio en Madrid, todavía 15 de julio en UTC.
+      vi.setSystemTime(new Date('2026-07-15T22:30:00Z'))
+      expect(estimateCanBeReminded({ ...pending, validUntil: '2026-07-15' })).toBe(false)
+      expect(estimateCanBeReminded({ ...pending, validUntil: '2026-07-16' })).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each<EstimateStatus>(['draft', 'accepted', 'rejected'])('excluye el estado %s', (status) => {

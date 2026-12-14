@@ -82,6 +82,7 @@ export async function createLocation(input: {
   postalCode?: string
   coordinates?: string
   openingHours?: string
+  openingSchedule?: LocationInput['opening_schedule']
   operationalContact?: string
   accessNotes?: string
   notes?: string
@@ -96,6 +97,7 @@ export async function createLocation(input: {
     postal_code: input.postalCode ?? '',
     coordinates: input.coordinates ?? '',
     opening_hours: input.openingHours ?? '',
+    opening_schedule: input.openingSchedule ?? null,
     operational_contact: input.operationalContact ?? '',
     access_notes: input.accessNotes ?? '',
     notes: input.notes ?? '',

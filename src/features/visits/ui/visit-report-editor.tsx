@@ -49,6 +49,11 @@ import {
 } from '../application/visit-report-local-draft'
 import type { OfflineReportBase } from '../application/worker-offline-day'
 import { localVisitDay } from '../domain/next-assigned-visit'
+import {
+  checklistStatusLabel,
+  pendingNoteMaxLength,
+  pendingReasonSuggestions,
+} from '../domain/pending-reasons'
 import { visitReportFollowupLimit, visitReportNotesLimit } from '../domain/visit-report-ai-draft'
 import { visitReportReviewAnchor } from '../domain/visit-report-close-review'
 import { ClosedVisitReport } from './closed-visit-report'
@@ -427,7 +432,7 @@ export function VisitReportEditor({
                 <ul className="list-inside list-disc">
                   {report.data?.data.checklist.map((item) => (
                     <li key={item.id}>
-                      {item.done ? 'Hecha' : 'Pendiente'}: {item.label}
+                      {checklistStatusLabel(item)}: {item.label}
                     </li>
                   ))}
                 </ul>
@@ -440,7 +445,7 @@ export function VisitReportEditor({
                 <ul className="list-inside list-disc">
                   {data.checklist.map((item) => (
                     <li key={item.id}>
-                      {item.done ? 'Hecha' : 'Pendiente'}: {item.label}
+                      {checklistStatusLabel(item)}: {item.label}
                     </li>
                   ))}
                 </ul>
@@ -518,52 +523,102 @@ export function VisitReportEditor({
                 </p>
               ) : null}
               {data.checklist.map((item) => (
-                <div key={item.id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="accent-primary size-5 shrink-0"
-                    checked={item.done}
-                    disabled={closed}
-                    aria-label={`Completar ${item.label}`}
-                    onChange={(event) =>
-                      change({
-                        ...data,
-                        checklist: data.checklist.map((row) =>
-                          row.id === item.id ? { ...row, done: event.target.checked } : row,
-                        ),
-                      })
-                    }
-                  />
-                  <input
-                    type="text"
-                    value={item.label}
-                    disabled={closed}
-                    maxLength={160}
-                    aria-label={`Editar comprobación: ${item.label || 'sin nombre'}`}
-                    className="border-input bg-background min-h-11 min-w-0 flex-1 rounded-lg border px-2 py-1"
-                    onChange={(event) =>
-                      change({
-                        ...data,
-                        checklist: data.checklist.map((row) =>
-                          row.id === item.id ? { ...row, label: event.target.value } : row,
-                        ),
-                      })
-                    }
-                  />
-                  {!closed ? (
-                    <Button
-                      variant="outline"
-                      className="min-h-11"
-                      aria-label={`Quitar comprobación: ${item.label || 'sin nombre'}`}
-                      onPress={() =>
+                <div key={item.id} className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="accent-primary size-5 shrink-0"
+                      checked={item.done}
+                      disabled={closed}
+                      aria-label={`Completar ${item.label}`}
+                      onChange={(event) =>
                         change({
                           ...data,
-                          checklist: data.checklist.filter((row) => row.id !== item.id),
+                          checklist: data.checklist.map((row) => {
+                            if (row.id !== item.id) return row
+                            // A reason only makes sense while the task is still undone.
+                            const { note: _note, ...rest } = row
+                            return event.target.checked
+                              ? { ...rest, done: true }
+                              : { ...row, done: false }
+                          }),
                         })
                       }
-                    >
-                      Quitar
-                    </Button>
+                    />
+                    <input
+                      type="text"
+                      value={item.label}
+                      disabled={closed}
+                      maxLength={160}
+                      aria-label={`Editar comprobación: ${item.label || 'sin nombre'}`}
+                      className="border-input bg-background min-h-11 min-w-0 flex-1 rounded-lg border px-2 py-1"
+                      onChange={(event) =>
+                        change({
+                          ...data,
+                          checklist: data.checklist.map((row) =>
+                            row.id === item.id ? { ...row, label: event.target.value } : row,
+                          ),
+                        })
+                      }
+                    />
+                    {!closed ? (
+                      <Button
+                        variant="outline"
+                        className="min-h-11"
+                        aria-label={`Quitar comprobación: ${item.label || 'sin nombre'}`}
+                        onPress={() =>
+                          change({
+                            ...data,
+                            checklist: data.checklist.filter((row) => row.id !== item.id),
+                          })
+                        }
+                      >
+                        Quitar
+                      </Button>
+                    ) : null}
+                  </div>
+                  {!item.done && !closed ? (
+                    <div className="space-y-1.5 pl-7">
+                      <input
+                        type="text"
+                        value={item.note ?? ''}
+                        maxLength={pendingNoteMaxLength}
+                        placeholder="¿Por qué no se hizo? (opcional)"
+                        aria-label={`Motivo por el que no se hizo: ${item.label || 'sin nombre'}`}
+                        className="border-input bg-background min-h-11 w-full rounded-lg border px-2 py-1 text-sm"
+                        onChange={(event) =>
+                          change({
+                            ...data,
+                            checklist: data.checklist.map((row) => {
+                              if (row.id !== item.id) return row
+                              const { note: _note, ...rest } = row
+                              // Keep inner spaces while typing; an empty reason is simply absent.
+                              const value = event.target.value.slice(0, pendingNoteMaxLength)
+                              return value.trim() ? { ...rest, note: value } : rest
+                            }),
+                          })
+                        }
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {pendingReasonSuggestions.map((reason) => (
+                          <button
+                            key={reason}
+                            type="button"
+                            className="border-border hover:bg-muted min-h-9 rounded-full border px-3 text-xs"
+                            onClick={() =>
+                              change({
+                                ...data,
+                                checklist: data.checklist.map((row) =>
+                                  row.id === item.id ? { ...row, note: reason } : row,
+                                ),
+                              })
+                            }
+                          >
+                            {reason}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   ) : null}
                 </div>
               ))}
