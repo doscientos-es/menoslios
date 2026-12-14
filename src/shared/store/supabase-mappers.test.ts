@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Estimate, EstimateLine } from '../domain/types'
-import { estimateFromRow, lineToRow, milestoneToRow } from './supabase-mappers'
+import type { Estimate, EstimateLine, LedgerEntry } from '../domain/types'
+import {
+  estimateFromRow,
+  ledgerFromRow,
+  ledgerToRow,
+  lineToRow,
+  milestoneToRow,
+} from './supabase-mappers'
 
 const estimate = { id: 'estimate-1', tenantId: 'tenant-1' } as Estimate
 const line: EstimateLine = {
@@ -76,4 +82,26 @@ it('keeps the legacy factory acceptance trigger when its label is renamed', () =
   expect(milestoneToRow(mapped, { ...milestone, label: 'Anticipo' }, 0).invoice_on_acceptance).toBe(
     true,
   )
+})
+
+it('persists expense payment dates separately and explicitly clears them', () => {
+  const expense: LedgerEntry = {
+    id: 'expense-1',
+    tenantId: 'tenant-1',
+    kind: 'expense',
+    date: '2026-12-01',
+    paidOn: '2026-12-03',
+    concept: 'Factura',
+    category: 'Materiales',
+    amountCents: 1210,
+    vatRate: 21,
+    estimateId: null,
+    milestoneId: null,
+  }
+  const row = ledgerToRow(expense)
+  expect(row).toMatchObject({ entry_date: '2026-12-01', paid_on: '2026-12-03' })
+  expect(ledgerFromRow(row)).toEqual(expense)
+  const cleared = ledgerToRow({ ...expense, paidOn: null })
+  expect(cleared.paid_on).toBeNull()
+  expect(ledgerFromRow(cleared)).not.toHaveProperty('paidOn')
 })
