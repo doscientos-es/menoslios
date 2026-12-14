@@ -8,23 +8,47 @@
         {
           "title": "Nuevas funciones",
           "items": [
+            "Add optional proforma workflows (DEV-202)",
+            "Add isolated customer proformas (DEV-202)",
             "Añade la ficha fiscal de proveedores (DEV-201)"
           ]
         },
         {
           "title": "Correcciones",
           "items": [
+            "Recover only the original save intent",
             "Conserva justificantes al editar apuntes"
           ]
         }
       ],
       "changes": [
         {
+          "sha": "ad692d0d84ec4992f0c6122d7531e2f0353e0934",
+          "type": "fix",
+          "scope": "proformas",
+          "breaking": false,
+          "description": "Recover only the original save intent"
+        },
+        {
           "sha": "48c49b7c6adedda357335eafbfeafd1640a99335",
           "type": "fix",
           "scope": "ledger",
           "breaking": false,
           "description": "Conserva justificantes al editar apuntes"
+        },
+        {
+          "sha": "bd0613783c72c35d0b39ac21e876cfff31cab6b9",
+          "type": "feat",
+          "scope": "invoices",
+          "breaking": false,
+          "description": "Add optional proforma workflows (DEV-202)"
+        },
+        {
+          "sha": "e7795ed1c61183a245cecc7c1fc9c28341eab45b",
+          "type": "feat",
+          "scope": "db",
+          "breaking": false,
+          "description": "Add isolated customer proformas (DEV-202)"
         },
         {
           "sha": "5faf606a7c41db78ab68f3e3ee6940bb37b4b59b",

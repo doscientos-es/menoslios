@@ -6,10 +6,13 @@
 
 ### Nuevas funciones
 
+- Add optional proforma workflows (DEV-202)
+- Add isolated customer proformas (DEV-202)
 - Añade la ficha fiscal de proveedores (DEV-201)
 
 ### Correcciones
 
+- Recover only the original save intent
 - Conserva justificantes al editar apuntes
 
 ## 2026-12-14 — v0.0.140
