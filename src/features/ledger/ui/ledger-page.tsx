@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  IconButton,
   Input,
   Table,
   TableBody,
@@ -14,7 +15,7 @@ import {
   TabsTrigger,
   toast,
 } from '@doscientos/ui'
-import { Paperclip, Plus } from '@phosphor-icons/react'
+import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -749,10 +750,52 @@ function LedgerContent({
   function attachmentButton(entry: LedgerEntry) {
     if (!isAdmin) return null
     return (
-      <Button size="sm" variant="outline" onPress={() => setAttachments({ entry, pending: null })}>
+      <IconButton
+        label="Justificantes"
+        variant="outline"
+        onPress={() => setAttachments({ entry, pending: null })}
+      >
         <Paperclip aria-hidden="true" className="size-4" />
-        Justificantes
-      </Button>
+      </IconButton>
+    )
+  }
+
+  function allocateButton(entry: LedgerEntry) {
+    if (entry.kind !== 'expense' || !isAdmin) return null
+    return (
+      <IconButton
+        label="Imputar"
+        variant="outline"
+        isDisabled={saveStatus.state !== 'saved'}
+        onPress={() => setToAllocate(entry)}
+      >
+        <ArrowsSplit aria-hidden="true" className="size-4" />
+      </IconButton>
+    )
+  }
+
+  function editButton(entry: LedgerEntry) {
+    const editable =
+      entry.kind !== 'income' ||
+      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))
+    if (!isAdmin || !editable) return null
+    return (
+      <IconButton label="Modificar" variant="outline" onPress={() => void openEdit(entry)}>
+        <PencilSimple aria-hidden="true" className="size-4" />
+      </IconButton>
+    )
+  }
+
+  function deleteButton(entry: LedgerEntry) {
+    return (
+      <IconButton
+        label="Eliminar"
+        variant="ghost"
+        className="text-destructive"
+        onPress={() => void confirmDeletion(entry)}
+      >
+        <Trash aria-hidden="true" className="size-4" />
+      </IconButton>
     )
   }
 
@@ -1485,30 +1528,9 @@ function LedgerContent({
                         : 'Gasto'}
                     </Badge>
                     {attachmentButton(entry)}
-                    {entry.kind === 'expense' && isAdmin ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        isDisabled={saveStatus.state !== 'saved'}
-                        onPress={() => setToAllocate(entry)}
-                      >
-                        Imputar
-                      </Button>
-                    ) : null}
-                    {isAdmin &&
-                    (entry.kind !== 'income' ||
-                      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))) ? (
-                      <Button variant="outline" size="sm" onPress={() => void openEdit(entry)}>
-                        Modificar
-                      </Button>
-                    ) : null}
-                    <Button
-                      className="text-destructive"
-                      variant="ghost"
-                      onPress={() => void confirmDeletion(entry)}
-                    >
-                      Eliminar
-                    </Button>
+                    {allocateButton(entry)}
+                    {editButton(entry)}
+                    {deleteButton(entry)}
                   </div>
                 </li>
               ))}
@@ -1572,32 +1594,12 @@ function LedgerContent({
                       }}
                     />
                     <TableCell className="text-right">
-                      {attachmentButton(entry)}{' '}
-                      {entry.kind === 'expense' && isAdmin ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          isDisabled={saveStatus.state !== 'saved'}
-                          onPress={() => setToAllocate(entry)}
-                        >
-                          Imputar
-                        </Button>
-                      ) : null}{' '}
-                      {isAdmin &&
-                      (entry.kind !== 'income' ||
-                        (protectedIncomeIdsQuery.isSuccess &&
-                          !protectedIncomeIds.has(entry.id))) ? (
-                        <Button size="sm" variant="outline" onPress={() => void openEdit(entry)}>
-                          Modificar
-                        </Button>
-                      ) : null}{' '}
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onPress={() => void confirmDeletion(entry)}
-                      >
-                        Eliminar
-                      </Button>
+                      <div className="inline-flex items-center gap-1">
+                        {attachmentButton(entry)}
+                        {allocateButton(entry)}
+                        {editButton(entry)}
+                        {deleteButton(entry)}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
