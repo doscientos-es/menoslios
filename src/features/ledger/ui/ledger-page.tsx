@@ -169,7 +169,7 @@ function LedgerContent({
   const navigate = useNavigate()
   const search = useSearch({ from: '/contabilidad' })
   const requestedTab = search.tab
-  const tab = requestedTab ?? 'resumen'
+  const tab = requestedTab ?? 'apuntes'
   const isList = tab === 'apuntes' || tab === 'ingresos' || tab === 'gastos'
   const saveStatus = useSaveStatus()
   const queryClient = useQueryClient()
@@ -185,10 +185,11 @@ function LedgerContent({
       search: { ...(requestedTab ? { tab: requestedTab } : {}), ...(q ? { q } : {}) },
       replace: true,
     })
-  const [legacyKindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
-  const kindFilter = tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : legacyKindFilter
+  const [kindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
+  const effectiveKindFilter =
+    tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : kindFilter
   const relevantEntries = ledger.filter(
-    (entry) => kindFilter === 'all' || entry.kind === kindFilter,
+    (entry) => effectiveKindFilter === 'all' || entry.kind === effectiveKindFilter,
   )
   const categories = [
     ...new Set(relevantEntries.map((entry) => entry.category).filter(Boolean)),
@@ -281,7 +282,7 @@ function LedgerContent({
     toDate,
     category,
     counterparty,
-    kindFilter,
+    effectiveKindFilter,
     query.trim(),
   ])
   const pager = useServerPagination(filterKey)
@@ -297,7 +298,7 @@ function LedgerContent({
         toDate,
         category,
         counterparty,
-        kind: kindFilter,
+        kind: effectiveKindFilter,
         query,
       }),
   })
@@ -316,7 +317,7 @@ function LedgerContent({
         toDate,
         category,
         counterparty,
-        kind: kindFilter,
+        kind: effectiveKindFilter,
         query,
       }),
   })
@@ -625,7 +626,7 @@ function LedgerContent({
               receive.length
                 ? 'Gasto guardado y stock actualizado'
                 : pending
-                  ? 'Apunte y justificante guardados'
+                  ? 'Apunte y factura guardados'
                   : 'Gasto guardado',
             )
           }
@@ -645,7 +646,7 @@ function LedgerContent({
         if (expenseSaved && pending && currentTenantData()?.tenant.id === entry.tenantId) {
           setAttachments({ entry, pending })
           if (stockComplete || !stockStarted)
-            toast.error('El gasto se guardó, pero no se adjuntó el justificante')
+            toast.error('El gasto se guardó, pero no se adjuntó la factura')
         }
       } finally {
         receiptUploadController.current = null
@@ -709,7 +710,7 @@ function LedgerContent({
         return
       }
       if (isAdmin && (await listLedgerAttachments(entry)).length > 0) {
-        toast.error('Quita los justificantes antes de eliminar el apunte')
+        toast.error('Quita las facturas antes de eliminar el apunte')
         setAttachments({ entry, pending: null })
         return
       }
@@ -777,7 +778,7 @@ function LedgerContent({
           }}
         >
           <TabsList aria-label="Secciones de contabilidad">
-            {(tab === 'apuntes' ? [...ledgerTabs, 'apuntes' as const] : ledgerTabs).map((id) => (
+            {ledgerTabs.map((id) => (
               <TabsTrigger key={id} id={id}>
                 {ledgerTabLabels[id]}
               </TabsTrigger>
@@ -911,7 +912,7 @@ function LedgerContent({
                 {tab === 'ingresos' ? 'Ingresos' : tab === 'gastos' ? 'Gastos' : 'Movimientos'}
               </h2>
               <p className="text-muted-foreground text-sm">
-                Consulta y filtra los movimientos registrados.
+                Consulta ingresos y gastos en el mismo libro y filtra por tipo.
               </p>
             </div>
             <p className="text-muted-foreground text-sm tabular-nums">
@@ -1083,10 +1084,10 @@ function LedgerContent({
           }
         }}
         title={`${editing ? 'Modificar' : 'Añadir'} ${form.kind === 'expense' ? 'gasto' : 'ingreso'}`}
-        description="Registra la operación y revisa los datos del justificante."
+        description="Registra la operación y revisa los datos de la factura."
         submitLabel={
           receiptProgress !== null
-            ? `Subiendo justificante… ${receiptProgress} %`
+            ? `Subiendo factura… ${receiptProgress} %`
             : adding
               ? 'Guardando…'
               : editing
@@ -1108,6 +1109,29 @@ function LedgerContent({
         }
         onSubmit={() => void add()}
       >
+        {isAdmin && dialogOpen && !editing ? (
+          <div className="border-border bg-muted/20 rounded-xl border p-4">
+            <ReceiptAiReview
+              tenantId={tenant.id}
+              file={receipt}
+              canAnalyze={aiAccess.data === true}
+              checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
+              onBusyChange={setAnalyzingReceipt}
+              onAnalysisStart={resetAutofill}
+              onFileChange={(file) => {
+                setReceipt(file)
+                resetAutofill()
+              }}
+              onApply={(suggestion) => {
+                const edited = new Set(editedReceiptFields.current)
+                setReceiptMaterials(suggestion.materials ?? [])
+                setReceiptSelections({})
+                setReceiptCreateChoices(new Set())
+                setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
+              }}
+            />
+          </div>
+        ) : null}
         <TextField
           label="Fecha"
           type="date"
@@ -1172,7 +1196,7 @@ function LedgerContent({
           }}
         />
         <TextField
-          label="Número de factura o justificante"
+          label="Número de factura"
           placeholder="Número del documento"
           maxLength={100}
           value={form.documentNumber}
@@ -1199,7 +1223,7 @@ function LedgerContent({
           />
         ) : null}
         <p className="text-muted-foreground text-xs">
-          Este formulario no desglosa retenciones ni otros cargos. Si el justificante los incluye,
+          Este formulario no desglosa retenciones ni otros cargos. Si la factura los incluye,
           el cálculo del IVA puede ser incorrecto.
         </p>
         {form.vatLines.length ? (
@@ -1334,29 +1358,6 @@ function LedgerContent({
               </p>
             ) : null}
           </section>
-        ) : null}
-        {isAdmin && dialogOpen && !editing ? (
-          <div>
-            <ReceiptAiReview
-              tenantId={tenant.id}
-              file={receipt}
-              canAnalyze={aiAccess.data === true}
-              checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
-              onBusyChange={setAnalyzingReceipt}
-              onAnalysisStart={resetAutofill}
-              onFileChange={(file) => {
-                setReceipt(file)
-                resetAutofill()
-              }}
-              onApply={(suggestion) => {
-                const edited = new Set(editedReceiptFields.current)
-                setReceiptMaterials(suggestion.materials ?? [])
-                setReceiptSelections({})
-                setReceiptCreateChoices(new Set())
-                setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
-              }}
-            />
-          </div>
         ) : null}
       </FormDrawer>
 
