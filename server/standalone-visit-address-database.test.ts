@@ -83,6 +83,18 @@ beforeAll(async () => {
   await db.exec(
     teamMigration.slice(0, teamMigration.indexOf('drop function public.transition_service_visit')),
   )
+  // Reproduce the role added by 20261119173058_admin_personal_work for Mi Jornada.
+  await db.exec(`
+    do $migration$
+    begin
+      execute replace(
+        pg_get_functiondef('public.my_assigned_visits(uuid,date,date)'::regprocedure),
+        'array[''technician'', ''user'']::public.app_role[]',
+        'array[''technician'', ''user'', ''admin'']::public.app_role[]'
+      );
+    end
+    $migration$;
+  `)
   await db.query(
     `insert into public.clients values
       ($1,$2,'Cliente',' Calle Principal 10 ','Domicilio fiscal privado',null),
@@ -134,10 +146,18 @@ it('keeps new no-centre addresses stable, uses real locations, and only exposes 
     { id: missing, address: '', location_name: '' },
   ]
   expect((await readOffice()).rows).toEqual(visible)
+  expect((await readWorker()).rows).toEqual([])
   await identity(assigned)
   expect((await readWorker()).rows).toEqual(visible)
   await expect(readOffice()).rejects.toMatchObject({ code: '42501' })
   await expect(readWorker(otherTenant)).rejects.toMatchObject({ code: '42501' })
   await identity(unassigned)
   expect((await readWorker()).rows).toEqual([])
+  await db.exec('reset role')
+  await db.query('update public.service_visits set assigned_user_id=$1 where id=$2', [office, solo])
+  await db.exec('set role authenticated')
+  await identity(office)
+  expect((await readWorker()).rows).toEqual([
+    { id: solo, address: 'Calle Principal 10', location_name: '' },
+  ])
 })
