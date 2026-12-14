@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  IconButton,
   Input,
   Table,
   TableBody,
@@ -14,7 +15,7 @@ import {
   TabsTrigger,
   toast,
 } from '@doscientos/ui'
-import { Paperclip, Plus } from '@phosphor-icons/react'
+import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -35,7 +36,7 @@ import { prepareCatalogImports } from '@/features/catalog/application/catalog-im
 import { listInventory, receiveInventory } from '@/features/catalog/application/inventory-actions'
 import { useModuleEnabled } from '@/features/product-modules'
 import { quarterlyVat } from '@/shared/domain/csv'
-import { ledgerNetCents } from '@/shared/domain/estimate'
+import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
@@ -111,9 +112,11 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
 
 const ledgerColumns = [
   { id: 'date', label: 'Fecha' },
+  { id: 'document', label: 'Nº factura' },
   { id: 'concept', label: 'Concepto', required: true },
   { id: 'kind', label: 'Tipo' },
   { id: 'net', label: 'Base', headClassName: 'text-right' },
+  { id: 'vat', label: 'IVA', headClassName: 'text-right' },
   { id: 'total', label: 'Total', headClassName: 'text-right' },
 ] as const
 
@@ -196,7 +199,9 @@ function LedgerContent({
       search: { ...(requestedTab ? { tab: requestedTab } : {}), ...(q ? { q } : {}) },
       replace: true,
     })
+  // Both kinds active = 'all'. Turning one off leaves the other; at least one stays on.
   const [kindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
+  const otherKind = (kind: LedgerKind): LedgerKind => (kind === 'income' ? 'expense' : 'income')
   const effectiveKindFilter =
     tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : kindFilter
   const relevantEntries = ledger.filter(
@@ -352,16 +357,23 @@ function LedgerContent({
     const entries = allEntriesQuery.data ?? []
     return {
       net: entries.reduce((sum, entry) => sum + ledgerNetCents(entry), 0),
+      vat: entries.reduce((sum, entry) => sum + ledgerVatCents(entry), 0),
       total: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
     }
   }, [allEntriesQuery.data])
   const ledgerTotalValues =
     allEntriesQuery.isError || allEntriesQuery.data === undefined
-      ? {
-          net: allEntriesQuery.isError ? 'No se pudo calcular el total' : 'Calculando total…',
-          total: allEntriesQuery.isError ? 'No se pudo calcular el total' : 'Calculando total…',
+      ? (() => {
+          const message = allEntriesQuery.isError
+            ? 'No se pudo calcular el total'
+            : 'Calculando total…'
+          return { net: message, vat: message, total: message }
+        })()
+      : {
+          net: formatEuros(ledgerTotals.net),
+          vat: formatEuros(ledgerTotals.vat),
+          total: formatEuros(ledgerTotals.total),
         }
-      : { net: formatEuros(ledgerTotals.net), total: formatEuros(ledgerTotals.total) }
   const orderedEntries = useMemo(
     () => [...ledger].sort((a, b) => b.date.localeCompare(a.date)),
     [ledger],
@@ -760,10 +772,52 @@ function LedgerContent({
   function attachmentButton(entry: LedgerEntry) {
     if (!isAdmin) return null
     return (
-      <Button size="sm" variant="outline" onPress={() => setAttachments({ entry, pending: null })}>
+      <IconButton
+        label="Justificantes"
+        variant="outline"
+        onPress={() => setAttachments({ entry, pending: null })}
+      >
         <Paperclip aria-hidden="true" className="size-4" />
-        Justificantes
-      </Button>
+      </IconButton>
+    )
+  }
+
+  function allocateButton(entry: LedgerEntry) {
+    if (entry.kind !== 'expense' || !isAdmin) return null
+    return (
+      <IconButton
+        label="Imputar"
+        variant="outline"
+        isDisabled={saveStatus.state !== 'saved'}
+        onPress={() => setToAllocate(entry)}
+      >
+        <ArrowsSplit aria-hidden="true" className="size-4" />
+      </IconButton>
+    )
+  }
+
+  function editButton(entry: LedgerEntry) {
+    const editable =
+      entry.kind !== 'income' ||
+      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))
+    if (!isAdmin || !editable) return null
+    return (
+      <IconButton label="Modificar" variant="outline" onPress={() => void openEdit(entry)}>
+        <PencilSimple aria-hidden="true" className="size-4" />
+      </IconButton>
+    )
+  }
+
+  function deleteButton(entry: LedgerEntry) {
+    return (
+      <IconButton
+        label="Eliminar"
+        variant="ghost"
+        className="text-destructive"
+        onPress={() => void confirmDeletion(entry)}
+      >
+        <Trash aria-hidden="true" className="size-4" />
+      </IconButton>
     )
   }
 
@@ -956,18 +1010,26 @@ function LedgerContent({
               onChange={(event) => setQuery(event.target.value)}
             />
             {tab === 'apuntes' ? (
-              <SelectField
-                label="Filtrar por tipo"
-                hideLabel
-                className="sm:w-44"
-                value={kindFilter}
-                options={[
-                  { value: 'all', label: 'Todos los tipos' },
-                  { value: 'income', label: 'Ingresos' },
-                  { value: 'expense', label: 'Gastos' },
-                ]}
-                onChange={(value) => setKindFilter(value as 'all' | LedgerKind)}
-              />
+              <div role="group" aria-label="Filtrar por tipo" className="flex gap-1">
+                {(
+                  [
+                    ['income', 'Ingresos'],
+                    ['expense', 'Gastos'],
+                  ] as const
+                ).map(([kind, label]) => {
+                  const active = kindFilter === 'all' || kindFilter === kind
+                  return (
+                    <Button
+                      key={kind}
+                      aria-pressed={active}
+                      variant={active ? 'secondary' : 'outline'}
+                      onPress={() => setKindFilter(kindFilter === 'all' ? otherKind(kind) : 'all')}
+                    >
+                      {label}
+                    </Button>
+                  )
+                })}
+              </div>
             ) : null}
             <SelectField
               label="Filtrar por proyecto"
@@ -1503,30 +1565,9 @@ function LedgerContent({
                         : 'Gasto'}
                     </Badge>
                     {attachmentButton(entry)}
-                    {entry.kind === 'expense' && isAdmin ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        isDisabled={saveStatus.state !== 'saved'}
-                        onPress={() => setToAllocate(entry)}
-                      >
-                        Imputar
-                      </Button>
-                    ) : null}
-                    {isAdmin &&
-                    (entry.kind !== 'income' ||
-                      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))) ? (
-                      <Button variant="outline" size="sm" onPress={() => void openEdit(entry)}>
-                        Modificar
-                      </Button>
-                    ) : null}
-                    <Button
-                      className="text-destructive"
-                      variant="ghost"
-                      onPress={() => void confirmDeletion(entry)}
-                    >
-                      Eliminar
-                    </Button>
+                    {allocateButton(entry)}
+                    {editButton(entry)}
+                    {deleteButton(entry)}
                   </div>
                 </li>
               ))}
@@ -1553,6 +1594,11 @@ function LedgerContent({
                       columns={columns}
                       cells={{
                         date: <TableCell className="tabular-nums">{entry.date}</TableCell>,
+                        document: (
+                          <TableCell className="tabular-nums">
+                            {entry.documentNumber ?? '—'}
+                          </TableCell>
+                        ),
                         concept: (
                           <TableCell>
                             {entry.concept}
@@ -1582,6 +1628,11 @@ function LedgerContent({
                             {formatEuros(ledgerNetCents(entry))}
                           </TableCell>
                         ),
+                        vat: (
+                          <TableCell className="text-right tabular-nums">
+                            {formatEuros(ledgerVatCents(entry))}
+                          </TableCell>
+                        ),
                         total: (
                           <TableCell className="text-right font-medium tabular-nums">
                             {formatEuros(entry.amountCents)}
@@ -1590,32 +1641,12 @@ function LedgerContent({
                       }}
                     />
                     <TableCell className="text-right">
-                      {attachmentButton(entry)}{' '}
-                      {entry.kind === 'expense' && isAdmin ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          isDisabled={saveStatus.state !== 'saved'}
-                          onPress={() => setToAllocate(entry)}
-                        >
-                          Imputar
-                        </Button>
-                      ) : null}{' '}
-                      {isAdmin &&
-                      (entry.kind !== 'income' ||
-                        (protectedIncomeIdsQuery.isSuccess &&
-                          !protectedIncomeIds.has(entry.id))) ? (
-                        <Button size="sm" variant="outline" onPress={() => void openEdit(entry)}>
-                          Modificar
-                        </Button>
-                      ) : null}{' '}
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onPress={() => void confirmDeletion(entry)}
-                      >
-                        Eliminar
-                      </Button>
+                      <div className="inline-flex items-center gap-1">
+                        {attachmentButton(entry)}
+                        {allocateButton(entry)}
+                        {editButton(entry)}
+                        {deleteButton(entry)}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -1625,6 +1656,7 @@ function LedgerContent({
                 label="Total"
                 totals={[
                   { columnId: 'net', value: ledgerTotalValues.net },
+                  { columnId: 'vat', value: ledgerTotalValues.vat },
                   { columnId: 'total', value: ledgerTotalValues.total },
                 ]}
               />
