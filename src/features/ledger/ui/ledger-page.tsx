@@ -15,7 +15,7 @@ import {
   TabsTrigger,
   toast,
 } from '@doscientos/ui'
-import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { ArrowsSplit, DownloadSimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -36,8 +36,9 @@ import { prepareCatalogImports } from '@/features/catalog/application/catalog-im
 import { listInventory, receiveInventory } from '@/features/catalog/application/inventory-actions'
 import { useModuleEnabled } from '@/features/product-modules'
 import { quarterlyVat } from '@/shared/domain/csv'
-import { ledgerNetCents } from '@/shared/domain/estimate'
+import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
+import { receiptUpload } from '@/shared/domain/upload-file'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { CatalogItem, LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
@@ -68,7 +69,9 @@ import {
   listProtectedIncomeLedgerEntryIds,
 } from '../application/expense-allocation-actions'
 import {
+  downloadLedgerAttachment,
   listLedgerAttachments,
+  removeLedgerAttachment,
   uploadLedgerAttachment,
   type PendingLedgerAttachment,
 } from '../application/ledger-attachment-actions'
@@ -109,9 +112,11 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
 
 const ledgerColumns = [
   { id: 'date', label: 'Fecha' },
+  { id: 'document', label: 'Nº factura' },
   { id: 'concept', label: 'Concepto', required: true },
   { id: 'kind', label: 'Tipo' },
   { id: 'net', label: 'Base', headClassName: 'text-right' },
+  { id: 'vat', label: 'IVA', headClassName: 'text-right' },
   { id: 'total', label: 'Total', headClassName: 'text-right' },
 ] as const
 
@@ -194,7 +199,9 @@ function LedgerContent({
       search: { ...(requestedTab ? { tab: requestedTab } : {}), ...(q ? { q } : {}) },
       replace: true,
     })
+  // Both kinds active = 'all'. Turning one off leaves the other; at least one stays on.
   const [kindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
+  const otherKind = (kind: LedgerKind): LedgerKind => (kind === 'income' ? 'expense' : 'income')
   const effectiveKindFilter =
     tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : kindFilter
   const relevantEntries = ledger.filter(
@@ -347,16 +354,23 @@ function LedgerContent({
     const entries = allEntriesQuery.data ?? []
     return {
       net: entries.reduce((sum, entry) => sum + ledgerNetCents(entry), 0),
+      vat: entries.reduce((sum, entry) => sum + ledgerVatCents(entry), 0),
       total: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
     }
   }, [allEntriesQuery.data])
   const ledgerTotalValues =
     allEntriesQuery.isError || allEntriesQuery.data === undefined
-      ? {
-          net: allEntriesQuery.isError ? 'No se pudo calcular el total' : 'Calculando total…',
-          total: allEntriesQuery.isError ? 'No se pudo calcular el total' : 'Calculando total…',
+      ? (() => {
+          const message = allEntriesQuery.isError
+            ? 'No se pudo calcular el total'
+            : 'Calculando total…'
+          return { net: message, vat: message, total: message }
+        })()
+      : {
+          net: formatEuros(ledgerTotals.net),
+          vat: formatEuros(ledgerTotals.vat),
+          total: formatEuros(ledgerTotals.total),
         }
-      : { net: formatEuros(ledgerTotals.net), total: formatEuros(ledgerTotals.total) }
   const orderedEntries = useMemo(
     () => [...ledger].sort((a, b) => b.date.localeCompare(a.date)),
     [ledger],
@@ -634,12 +648,15 @@ function LedgerContent({
             await queryClient.invalidateQueries({ queryKey: ['inventory', tenant.id] })
           }
           if (pending && session?.userId && !upload.signal.aborted) {
+            // Editing replaces the current invoice: remember it, upload, then drop it.
+            const previous = editing ? await listLedgerAttachments(entry) : []
             await uploadLedgerAttachment(entry, pending, {
               userId: session.userId,
               signal: upload.signal,
               onProgress: (sent, total) =>
                 setReceiptProgress(Math.min(99, Math.floor((100 * sent) / total))),
             })
+            await Promise.allSettled(previous.map((file) => removeLedgerAttachment(entry, file)))
           }
           if (unitSkipped) {
             toast.success('Gasto guardado y stock compatible actualizado', {
@@ -747,15 +764,32 @@ function LedgerContent({
     setToDelete(entry)
   }
 
-  function attachmentButton(entry: LedgerEntry) {
+  async function downloadInvoice(entry: LedgerEntry) {
+    try {
+      const [file] = await listLedgerAttachments(entry)
+      if (!file) {
+        toast.error('Este apunte no tiene factura', {
+          description: 'Puedes subirla desde Modificar.',
+        })
+        return
+      }
+      await downloadLedgerAttachment(entry, file)
+    } catch (error) {
+      toast.error('No se pudo descargar la factura', {
+        description: error instanceof Error ? error.message : 'Inténtalo de nuevo.',
+      })
+    }
+  }
+
+  function downloadButton(entry: LedgerEntry) {
     if (!isAdmin) return null
     return (
       <IconButton
-        label="Justificantes"
+        label="Descargar factura"
         variant="outline"
-        onPress={() => setAttachments({ entry, pending: null })}
+        onPress={() => void downloadInvoice(entry)}
       >
-        <Paperclip aria-hidden="true" className="size-4" />
+        <DownloadSimple aria-hidden="true" className="size-4" />
       </IconButton>
     )
   }
@@ -988,18 +1022,26 @@ function LedgerContent({
               onChange={(event) => setQuery(event.target.value)}
             />
             {tab === 'apuntes' ? (
-              <SelectField
-                label="Filtrar por tipo"
-                hideLabel
-                className="sm:w-44"
-                value={kindFilter}
-                options={[
-                  { value: 'all', label: 'Todos los tipos' },
-                  { value: 'income', label: 'Ingresos' },
-                  { value: 'expense', label: 'Gastos' },
-                ]}
-                onChange={(value) => setKindFilter(value as 'all' | LedgerKind)}
-              />
+              <div role="group" aria-label="Filtrar por tipo" className="flex gap-1">
+                {(
+                  [
+                    ['income', 'Ingresos'],
+                    ['expense', 'Gastos'],
+                  ] as const
+                ).map(([kind, label]) => {
+                  const active = kindFilter === 'all' || kindFilter === kind
+                  return (
+                    <Button
+                      key={kind}
+                      aria-pressed={active}
+                      variant={active ? 'secondary' : 'outline'}
+                      onPress={() => setKindFilter(kindFilter === 'all' ? otherKind(kind) : 'all')}
+                    >
+                      {label}
+                    </Button>
+                  )
+                })}
+              </div>
             ) : null}
             <SelectField
               label="Filtrar por proyecto"
@@ -1527,7 +1569,7 @@ function LedgerContent({
                           : 'Ingreso'
                         : 'Gasto'}
                     </Badge>
-                    {attachmentButton(entry)}
+                    {downloadButton(entry)}
                     {allocateButton(entry)}
                     {editButton(entry)}
                     {deleteButton(entry)}
@@ -1557,11 +1599,13 @@ function LedgerContent({
                       columns={columns}
                       cells={{
                         date: <TableCell className="tabular-nums">{entry.date}</TableCell>,
+                        document: (
+                          <TableCell className="tabular-nums">{entry.documentNumber ?? '—'}</TableCell>
+                        ),
                         concept: (
                           <TableCell>
                             {entry.concept}
                             <div className="text-muted-foreground text-xs">{entry.category}</div>
-                            <FiscalDetails entry={entry} />
                           </TableCell>
                         ),
                         kind: (
@@ -1586,6 +1630,11 @@ function LedgerContent({
                             {formatEuros(ledgerNetCents(entry))}
                           </TableCell>
                         ),
+                        vat: (
+                          <TableCell className="text-right tabular-nums">
+                            {formatEuros(ledgerVatCents(entry))}
+                          </TableCell>
+                        ),
                         total: (
                           <TableCell className="text-right font-medium tabular-nums">
                             {formatEuros(entry.amountCents)}
@@ -1595,7 +1644,7 @@ function LedgerContent({
                     />
                     <TableCell className="text-right">
                       <div className="inline-flex items-center gap-1">
-                        {attachmentButton(entry)}
+                        {downloadButton(entry)}
                         {allocateButton(entry)}
                         {editButton(entry)}
                         {deleteButton(entry)}
@@ -1609,6 +1658,7 @@ function LedgerContent({
                 label="Total"
                 totals={[
                   { columnId: 'net', value: ledgerTotalValues.net },
+                  { columnId: 'vat', value: ledgerTotalValues.vat },
                   { columnId: 'total', value: ledgerTotalValues.total },
                 ]}
               />
