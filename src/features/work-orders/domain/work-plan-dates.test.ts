@@ -21,7 +21,8 @@ describe('work planning dates', () => {
       plannedEndAt: jan,
       plannedAllDay: true,
     })
-    const event = plannedWorkCalendarEvent(allDay)!
+    const event = plannedWorkCalendarEvent(allDay)
+    if (!event) throw new Error('Missing all-day event')
     expect(event.allDay).toBe(true)
     expect(dateValue(event.start)).toBe('2026-12-31')
     expect(dateValue(event.end)).toBe('2027-01-03')
@@ -32,7 +33,9 @@ describe('work planning dates', () => {
   it('does not add an end date to a start-only plan', () => {
     const oneDay = { ...order, planned_end_at: null, planned_all_day: true }
     expect(writeWorkPlanDates(workPlanDates(oneDay))).toMatchObject({ plannedEndAt: null })
-    expect(dateValue(plannedWorkCalendarEvent(oneDay)!.end)).toBe('2027-01-01')
+    const event = plannedWorkCalendarEvent(oneDay)
+    if (!event) throw new Error('Missing single-day event')
+    expect(dateValue(event.end)).toBe('2027-01-01')
   })
 
   it('keeps absent planning empty and requires valid range bounds', () => {
