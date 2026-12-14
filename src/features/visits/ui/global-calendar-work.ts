@@ -1,6 +1,6 @@
 import { toCalendarWallTime } from '@/shared/lib/calendar-wall-time'
 import { calendarDate, moveDays } from '@/shared/lib/date-range'
-import { type CalendarEvent } from '@/shared/lib/event-calendar'
+import type { CalendarEvent } from '@/shared/lib/event-calendar'
 
 import type { VisitSummary } from '../application/visit-actions'
 
@@ -46,6 +46,7 @@ export function timedPlanEvent(plan: TimedPlan, from: string, to: string): Calen
       : plan.title,
     start,
     end,
+    startOnly: atInstant,
     editable: false,
     resizable: false,
     tone: 'muted',

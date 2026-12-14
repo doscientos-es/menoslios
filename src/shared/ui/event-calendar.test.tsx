@@ -16,6 +16,20 @@ const item: CalendarEvent = {
 describe('event calendar presentation', () => {
   afterEach(() => vi.useRealTimers())
 
+  it('never presents the visual boundary of a start-only event as a real end time', () => {
+    const html = renderToStaticMarkup(
+      <EventCalendar
+        value={value}
+        view="day"
+        items={[{ ...item, end: new Date(2026, 10, 13, 9, 1), startOnly: true, editable: false }]}
+        onItemClick={vi.fn()}
+      />,
+    )
+    expect(html).toContain('Limpieza, Inicio 09:00')
+    expect(html).not.toContain('09:01')
+    expect(html).not.toContain('Cambiar duración de Limpieza')
+  })
+
   it('renders explicit start/end hours, a resize handle and keyboard help in the day view', () => {
     const html = renderToStaticMarkup(
       <EventCalendar

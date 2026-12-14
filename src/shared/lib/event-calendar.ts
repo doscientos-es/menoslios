@@ -11,6 +11,8 @@ export type CalendarEvent = {
   /** Exclusive end, including for all-day events. */
   end: Date
   allDay?: boolean
+  /** A point on the grid, not a time range. Its end is only a layout boundary. */
+  startOnly?: boolean
   editable?: boolean
   resizable?: boolean
   tone?: 'primary' | 'success' | 'warning' | 'muted' | 'danger'
