@@ -203,9 +203,9 @@ export function AgendaPage() {
     queryFn: () => listTechnicians(tenant.id),
   })
   const targets = useQuery({
-    queryKey: ['work-target-options', tenant.id, clientId],
+    queryKey: ['work-target-options', tenant.id, clientId, 'existing-only'],
     enabled: Boolean(clientId) && !related.pending,
-    queryFn: () => loadWorkTargetOptions(tenant.id, clientId),
+    queryFn: () => loadWorkTargetOptions(tenant.id, clientId, { createPrimaryLocation: false }),
   })
   const selectedLocation = targets.data?.locations.find((location) => location.id === locationId)
   const selectedClient = clients.find((client) => client.id === clientId)
