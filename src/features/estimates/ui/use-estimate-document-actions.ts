@@ -62,7 +62,7 @@ export function useEstimateDocumentActions({
   const whatsappPhone = estimateReminderPhone(client?.phone ?? '')
 
   async function sendByWhatsapp() {
-    if (!whatsappPhone) return
+    if (!whatsappPhone || !client || client.id !== estimate.clientId) return
     let popup: Window | null = null
     try {
       if (getSaveStatus().state !== 'saved') {
@@ -74,6 +74,14 @@ export function useEstimateDocumentActions({
       popup = window.open('', '_blank')
       if (popup) popup.opener = null
       const { link, snapshot } = await publishWithLink()
+      if (snapshot.client.id !== client.id) {
+        popup?.close()
+        toast.error('El destinatario del presupuesto ha cambiado', {
+          description: 'No se abrió WhatsApp. Revisa la ficha del cliente y vuelve a intentarlo.',
+        })
+        void refreshStore().catch(() => {})
+        return
+      }
       const message = [
         `Hola ${snapshot.client.name},`,
         `Te compartimos el presupuesto ${snapshot.estimate.number} para «${snapshot.estimate.title}».`,
