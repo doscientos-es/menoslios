@@ -17,11 +17,7 @@ import { newId, synchronizeStoreSaves, useSaveStatus, useTenantData } from '@/sh
 
 import { submitEstimateDraft } from '../application/estimate-actions'
 import { seedEstimateProposal } from '../domain/estimate-from-proposal'
-import {
-  estimateSectionForField,
-  resolveEstimateSection,
-  type EstimateSectionId,
-} from '../domain/estimate-navigation'
+import type { EstimateSectionId } from '../domain/estimate-navigation'
 import {
   buildEstimateDraft,
   newEstimateIssues,
@@ -41,7 +37,11 @@ function focusEstimateField(form: HTMLFormElement, field: string) {
       ? block
       : block.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, button')
     // Blocks may use `display: contents`, which has no box to scroll to: prefer the control.
-    ;(control ?? block).scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ;(control ?? block).scrollIntoView({
+      block: 'center',
+      behavior: reduceMotion ? 'instant' : 'smooth',
+    })
     control?.focus({ preventScroll: true })
   })
 }
@@ -92,7 +92,7 @@ export function EstimateCreatePage({
   const busy = synchronizing || (pending && status.state !== 'error')
 
   const blocker = useBlocker({
-    // Switching tabs keeps the draft on screen; only leaving the page discards it.
+    // Section jumps never call the router. Ignore other same-page changes too.
     // No details means the caller did not say where it goes: treat it as leaving.
     shouldBlockFn: (details?: { current: { pathname: string }; next: { pathname: string } }) =>
       !saved.current && (!details || details.current.pathname !== details.next.pathname),
@@ -122,16 +122,6 @@ export function EstimateCreatePage({
       | undefined
     if (firstIssue) {
       setAttempted(true)
-      // The field lives in another tab: go there first, or the focus would miss.
-      const targetSection = estimateSectionForField(firstIssue)
-      const currentSection = resolveEstimateSection(
-        section,
-        'draft',
-        draftRef.current.documentFormat !== 'sections',
-      )
-      if (targetSection !== currentSection) {
-        await navigate({ search: (previous) => ({ ...previous, seccion: targetSection }) })
-      }
       focusEstimateField(event.currentTarget, firstIssue)
       return
     }
@@ -187,6 +177,7 @@ export function EstimateCreatePage({
       }}
     >
       <form
+        noValidate
         onSubmit={(event) => {
           void submit(event)
         }}
