@@ -24,6 +24,15 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   search: {} as WorkPlanningSearch,
   visits: [] as VisitSummary[],
+  plans: [] as Array<{
+    id: string
+    title: string
+    planned_start_at: string
+    planned_end_at: string | null
+    planned_all_day: boolean
+    work_team_id: string | null
+    responsible_user_id: string | null
+  }>,
   listPlanning: vi.fn(),
   queryVisits: undefined as undefined | (() => unknown),
   selectedVisitId: null as string | null,
@@ -165,7 +174,9 @@ vi.mock('@tanstack/react-query', () => ({
           ? { locations: [] }
           : queryKey[0] === 'office-visits'
             ? mocks.visits
-            : [],
+            : queryKey[0] === 'work-plans-all-day'
+              ? mocks.plans
+              : [],
     }
   },
 }))
@@ -174,6 +185,7 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: () => mocks.search,
 }))
 vi.mock('@/features/auth', () => ({
+  can: () => true,
   useSession: () => ({ tenantId: mocks.activeTenantId, userId: 'user-1', role: mocks.role }),
 }))
 vi.mock('./report-review-inbox', () => ({ ReportReviewInbox: () => null }))
@@ -193,6 +205,7 @@ vi.mock('@/shared/store/store', () => ({
 }))
 vi.mock('@/features/work-orders/application/work-order-actions', () => ({
   loadWorkTargetOptions: vi.fn(),
+  listAllDayWorkPlans: vi.fn(),
 }))
 vi.mock('../application/visit-actions', () => ({
   createServiceVisit: mocks.create,
@@ -253,6 +266,7 @@ describe('AgendaPage: nueva visita', () => {
     mocks.calendarValue = undefined
     mocks.calendarShowInstructions = undefined
     mocks.visits = []
+    mocks.plans = []
     mocks.selectedVisitId = null
     mocks.role = 'admin'
     mocks.activeTenantId = 'tenant-1'
@@ -274,6 +288,31 @@ describe('AgendaPage: nueva visita', () => {
     mocks.replan.mockResolvedValue(undefined)
     mocks.replanContract.mockResolvedValue(undefined)
     mocks.invalidate.mockResolvedValue(undefined)
+  })
+
+  it('opens all-day operations as work details, not as a visit to replan', () => {
+    mocks.plans = [
+      {
+        id: 'work-1',
+        title: 'Obra sin horario',
+        planned_start_at: '2026-11-13T00:00:00.000Z',
+        planned_end_at: null,
+        planned_all_day: true,
+        work_team_id: null,
+        responsible_user_id: null,
+      },
+    ]
+    render()
+    const plan = mocks.events.find((event) => event.id === 'work-plan:work-1')
+    expect(plan).toMatchObject({ title: 'Obra sin horario', allDay: true })
+    if (!plan) throw new Error('Missing work plan')
+    mocks.click?.(plan)
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/trabajos/$workOrderId',
+      params: { workOrderId: 'work-1' },
+      search: { seccion: 'planificacion' },
+    })
+    expect(mocks.setReplanning).not.toHaveBeenCalled()
   })
 
   it('opens a daily list on narrow viewports and preserves an explicitly shared calendar or desktop default', () => {

@@ -14,6 +14,7 @@ export const pendingWorkSchedulingQuery = (tenantId: string) =>
 export {
   convertAcceptedEstimate,
   findWorkOrderForEstimate,
+  listAllDayWorkPlans,
   listWorkOrders,
   loadWorkMemberOptions,
   loadWorkTargetOptions,

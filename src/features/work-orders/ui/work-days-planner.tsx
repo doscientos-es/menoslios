@@ -39,12 +39,14 @@ export function WorkDaysPlanner({
   clientAddress = '',
   onOrderChanged,
   focusOnOpen = false,
+  embedded = false,
 }: {
   tenantId: string
   order: WorkOrder
   clientAddress?: string
   onOrderChanged?: () => Promise<void>
   focusOnOpen?: boolean
+  embedded?: boolean
 }) {
   const queryClient = useQueryClient()
   const planning = useRef<HTMLElement>(null)
@@ -158,20 +160,23 @@ export function WorkDaysPlanner({
 
   return (
     <section
-      id="planificacion"
+      id={embedded ? undefined : 'planificacion'}
       className="scroll-mt-4"
       ref={planning}
       tabIndex={-1}
-      aria-labelledby="work-planning-title"
+      aria-labelledby={embedded ? undefined : 'work-planning-title'}
+      aria-label={embedded ? 'Visitas con horario' : undefined}
     >
       <Card>
-        <CardHeader>
-          <CardTitle id="work-planning-title">Programar trabajo</CardTitle>
-          <CardDescription>
-            Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o quitar
-            días después.
-          </CardDescription>
-        </CardHeader>
+        {!embedded ? (
+          <CardHeader>
+            <CardTitle id="work-planning-title">Programar trabajo</CardTitle>
+            <CardDescription>
+              Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o
+              quitar días después.
+            </CardDescription>
+          </CardHeader>
+        ) : null}
         <CardContent className="space-y-4">
           {message ? (
             <p role="alert" className="text-destructive text-sm">

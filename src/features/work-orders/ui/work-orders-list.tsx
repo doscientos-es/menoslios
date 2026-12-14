@@ -71,7 +71,11 @@ export function WorkOrdersList({
                 <span className="flex flex-wrap gap-x-2 gap-y-1 lg:block lg:space-y-1">
                   {order.planned_start_at ? (
                     <time dateTime={order.planned_start_at} className="block">
-                      {dateFormat.format(new Date(order.planned_start_at))}
+                      {order.planned_all_day
+                        ? new Date(order.planned_start_at).toLocaleDateString('es-ES', {
+                            timeZone: 'UTC',
+                          }) + ' · Día completo'
+                        : dateFormat.format(new Date(order.planned_start_at))}
                     </time>
                   ) : (
                     <span className="block">Sin fecha de inicio</span>
