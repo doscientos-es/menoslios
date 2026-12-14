@@ -41,13 +41,38 @@ import {
   isValidSupplierContact,
   supplierPhoneHref,
 } from '../domain/supplier-order'
+import { supplierProfileLimits, supplierProfileSchema } from '../domain/supplier-profile'
 
 const supplierColumnDefinitions = [
   { id: 'name', label: 'Proveedor', required: true },
+  { id: 'taxId', label: 'NIF / IVA' },
   { id: 'email', label: 'Correo' },
   { id: 'phone', label: 'Teléfono' },
-  { id: 'status', label: 'Estado' },
+  { id: 'status', label: 'Estado del correo' },
 ] as const
+
+const fiscalFields = [
+  { key: 'legal_name', label: 'Razón social', className: 'sm:col-span-2' },
+  { key: 'tax_id', label: 'NIF / número de IVA', className: 'sm:col-span-2' },
+  { key: 'fiscal_address', label: 'Dirección fiscal', className: 'sm:col-span-2' },
+  { key: 'fiscal_postcode', label: 'Código postal' },
+  { key: 'fiscal_city', label: 'Localidad' },
+  { key: 'fiscal_region', label: 'Provincia o región' },
+  { key: 'fiscal_country', label: 'País' },
+] as const
+
+function SupplierIdentity({ supplier }: { supplier: Supplier }) {
+  return (
+    <>
+      <p className="font-medium [overflow-wrap:anywhere]">{supplier.name}</p>
+      {supplier.legal_name && supplier.legal_name !== supplier.name ? (
+        <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+          {supplier.legal_name}
+        </p>
+      ) : null}
+    </>
+  )
+}
 
 function SupplierEmail({ email }: { email: string }) {
   const trimmed = email.trim()
@@ -113,10 +138,15 @@ export function SuppliersPage() {
   const visible = filterSuppliers(items, { query, email: emailFilter, phone: phoneFilter, sort })
   const pager = usePagination(visible, `${query}|${emailFilter}|${phoneFilter}|${sort}`)
   const columns = useTableColumns('proveedores', supplierColumnDefinitions)
-  const editing = form !== null && items.some((supplier) => supplier.id === form.id)
-  const suppliersWithEmail = items.filter((supplier) => isSupplierEmail(supplier.email)).length
-  const suppliersWithPhone = items.filter((supplier) => Boolean(supplier.phone.trim())).length
+  const original = items.find((supplier) => supplier.id === form?.id)
+  const editing = Boolean(original)
   const filtersActive = Boolean(query.trim()) || emailFilter !== 'all' || phoneFilter !== 'all'
+  const isDirty = Boolean(
+    form &&
+    (original
+      ? (Object.keys(form) as (keyof Supplier)[]).some((key) => form[key] !== original[key])
+      : Object.values({ ...form, id: '', tenant_id: '' }).some(Boolean)),
+  )
 
   function clearFilters() {
     setQuery('')
@@ -133,7 +163,12 @@ export function SuppliersPage() {
       name: '',
       email: '',
       phone: '',
+      ...supplierProfileSchema.parse({}),
     })
+  }
+
+  function changeField(key: keyof Omit<Supplier, 'id' | 'tenant_id'>, value: string) {
+    setForm((current) => (current ? { ...current, [key]: value } : current))
   }
 
   async function save() {
@@ -182,34 +217,6 @@ export function SuppliersPage() {
           </Button>
         }
       />
-      <section className="border-primary/15 bg-primary/[0.025] flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 sm:px-5">
-        <p className="text-muted-foreground max-w-2xl text-sm">
-          Guarda los datos de contacto para asociar cada proveedor a tus materiales y preparar
-          solicitudes cuando falte stock. Los pedidos siempre los revisas y envías tú.
-        </p>
-        {suppliers.isSuccess ? (
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <span className="bg-background inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <Buildings aria-hidden="true" className="text-primary size-4" />
-              <output className="font-semibold tabular-nums">{items.length}</output>
-              <span className="text-muted-foreground">
-                {items.length === 1 ? 'proveedor' : 'proveedores'}
-              </span>
-            </span>
-            <span className="bg-background inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <EnvelopeSimple aria-hidden="true" className="text-primary size-4" />
-              <output className="font-semibold tabular-nums">{suppliersWithEmail}</output>
-              <span className="text-muted-foreground">con correo válido</span>
-            </span>
-            <span className="bg-background inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <Phone aria-hidden="true" className="text-primary size-4" />
-              <output className="font-semibold tabular-nums">{suppliersWithPhone}</output>
-              <span className="text-muted-foreground">con teléfono</span>
-            </span>
-          </div>
-        ) : null}
-      </section>
-
       {suppliers.isPending ? (
         <section aria-label="Cargando proveedores" className="space-y-3 rounded-xl border p-4">
           {[0, 1, 2].map((item) => (
@@ -246,17 +253,11 @@ export function SuppliersPage() {
       ) : null}
       {suppliers.isSuccess && items.length > 0 ? (
         <section aria-label="Directorio de proveedores" className="space-y-4">
-          <div>
-            <h2 className="font-semibold">Tus proveedores</h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {visible.length} de {items.length} contactos
-            </p>
-          </div>
           <FilterBar>
             <Input
               aria-label="Buscar proveedores"
               maxLength={formLimits.searchQuery}
-              placeholder="Nombre, correo o teléfono"
+              placeholder="Nombre, NIF, correo o teléfono"
               className="sm:min-w-64 sm:flex-1"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -327,7 +328,12 @@ export function SuppliersPage() {
                           className="text-primary mt-0.5 size-5 shrink-0"
                         />
                         <div className="min-w-0">
-                          <p className="font-medium break-words">{supplier.name}</p>
+                          <SupplierIdentity supplier={supplier} />
+                          {supplier.tax_id ? (
+                            <p className="text-muted-foreground mt-1 text-xs [overflow-wrap:anywhere]">
+                              NIF / IVA: {supplier.tax_id}
+                            </p>
+                          ) : null}
                           <div className="mt-1 text-sm">
                             <SupplierEmail email={supplier.email} />
                           </div>
@@ -360,7 +366,14 @@ export function SuppliersPage() {
                       <TableColumnsCells
                         columns={columns}
                         cells={{
-                          name: <TableCell className="font-medium">{supplier.name}</TableCell>,
+                          name: (
+                            <TableCell>
+                              <SupplierIdentity supplier={supplier} />
+                            </TableCell>
+                          ),
+                          taxId: (
+                            <TableCell className="tabular-nums">{supplier.tax_id || '—'}</TableCell>
+                          ),
                           email: (
                             <TableCell>
                               <SupplierEmail email={supplier.email} />
@@ -404,55 +417,77 @@ export function SuppliersPage() {
             setShowErrors(false)
           }
         }}
-        title={editing ? 'Editar proveedor' : 'Añadir proveedor'}
-        description="Completa los datos para tener a mano el contacto cuando necesites reponer material."
+        title={original?.name ?? 'Añadir proveedor'}
+        description="Solo el nombre comercial es obligatorio."
         submitLabel={editing ? 'Guardar cambios' : 'Añadir proveedor'}
         isSubmitting={saving}
+        isDirty={isDirty}
         onSubmit={() => void save()}
       >
-        <div className="border-border space-y-1 border-b pb-3">
-          <h3 className="text-sm font-medium">Datos del proveedor</h3>
-          <p className="text-muted-foreground text-xs">
-            El correo y el teléfono son opcionales. Menos Líos no envía pedidos automáticamente.
-          </p>
-        </div>
-        <TextField
-          label="Nombre"
-          name="supplier-name"
-          placeholder="Nombre del proveedor"
-          required
-          maxLength={160}
-          showCount
-          value={form?.name ?? ''}
-          error={showErrors ? nameError : undefined}
-          onChange={(name) => setForm((old) => (old ? { ...old, name } : old))}
-        />
-        <TextField
-          label="Correo electrónico"
-          name="supplier-email"
-          // Text input so our own message, not the browser bubble, explains the problem.
-          inputMode="email"
-          autoComplete="email"
-          placeholder="compras@proveedor.com"
-          maxLength={254}
-          icon={<EnvelopeSimple aria-hidden="true" className="size-4" />}
-          showCount
-          helper="Opcional. Se usará para preparar un borrador de correo."
-          error={showErrors ? emailError : undefined}
-          value={form?.email ?? ''}
-          onChange={(email) => setForm((old) => (old ? { ...old, email } : old))}
-        />
-        <TextField
-          label="Teléfono"
-          name="supplier-phone"
-          placeholder="Ej. +34 600 000 000"
-          maxLength={formLimits.phone}
-          icon={<Phone aria-hidden="true" className="size-4" />}
-          helper="Opcional. Si el número es válido, podrás llamar desde aquí."
-          error={showErrors ? phoneError : undefined}
-          value={form?.phone ?? ''}
-          onChange={(phone) => setForm((old) => (old ? { ...old, phone } : old))}
-        />
+        <section className="space-y-4" aria-label="Contacto">
+          <h3 className="text-sm font-semibold">Contacto</h3>
+          <TextField
+            label="Nombre comercial"
+            name="supplier-name"
+            placeholder="Ferretería Norte"
+            required
+            maxLength={formLimits.clientName}
+            value={form?.name ?? ''}
+            error={showErrors ? nameError : undefined}
+            onChange={(value) => changeField('name', value)}
+          />
+          <TextField
+            label="Persona de contacto"
+            placeholder=""
+            maxLength={supplierProfileLimits.contact_name}
+            value={form?.contact_name ?? ''}
+            onChange={(value) => changeField('contact_name', value)}
+          />
+          <TextField
+            label="Correo electrónico"
+            name="supplier-email"
+            inputMode="email"
+            placeholder="compras@proveedor.com"
+            maxLength={formLimits.email}
+            icon={<EnvelopeSimple aria-hidden="true" className="size-4" />}
+            helper="Se usa para preparar borradores de pedidos."
+            error={showErrors ? emailError : undefined}
+            value={form?.email ?? ''}
+            onChange={(value) => changeField('email', value)}
+          />
+          <TextField
+            label="Teléfono"
+            name="supplier-phone"
+            inputMode="tel"
+            placeholder="+34 600 000 000"
+            maxLength={formLimits.phone}
+            icon={<Phone aria-hidden="true" className="size-4" />}
+            error={showErrors ? phoneError : undefined}
+            value={form?.phone ?? ''}
+            onChange={(value) => changeField('phone', value)}
+          />
+        </section>
+        <section className="border-border space-y-4 border-t pt-4" aria-label="Datos fiscales">
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold">Datos fiscales</h3>
+            <p className="text-muted-foreground text-xs">
+              Guarda los datos tal como aparecen en las facturas del proveedor.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {fiscalFields.map((field) => (
+              <TextField
+                key={field.key}
+                label={field.label}
+                placeholder=""
+                {...('className' in field ? { className: field.className } : {})}
+                maxLength={supplierProfileLimits[field.key]}
+                value={form?.[field.key] ?? ''}
+                onChange={(value) => changeField(field.key, value)}
+              />
+            ))}
+          </div>
+        </section>
       </FormDrawer>
     </div>
   )
