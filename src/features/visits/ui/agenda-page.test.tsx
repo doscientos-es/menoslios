@@ -38,7 +38,9 @@ const mocks = vi.hoisted(() => ({
   selectedVisitId: null as string | null,
   role: 'admin',
   activeTenantId: 'tenant-1',
-  knownClients: [] as { id: string; name: string }[],
+  knownClients: [] as { id: string; name: string; address?: string }[],
+  locations: [] as { id: string; name: string; address: string; timezone: string }[],
+  locationChoices: [] as { value: string; label: string }[],
   visitsLoaded: false,
   wide: true,
   visitsFetching: false,
@@ -171,7 +173,7 @@ vi.mock('@tanstack/react-query', () => ({
       isFetching: queryKey[0] === 'office-visits' && mocks.visitsFetching,
       data:
         queryKey[0] === 'work-target-options'
-          ? { locations: [] }
+          ? { locations: mocks.locations }
           : queryKey[0] === 'office-visits'
             ? mocks.visits
             : queryKey[0] === 'work-plans-all-day'
@@ -201,7 +203,10 @@ vi.mock('@/features/clients/ui/related-record-creation', () => ({
   }),
 }))
 vi.mock('@/shared/store/store', () => ({
-  useTenantData: () => ({ tenant: { id: 'tenant-1' }, clients: mocks.knownClients }),
+  useTenantData: () => ({
+    tenant: { id: 'tenant-1' },
+    clients: mocks.knownClients.map((client) => ({ address: '', ...client })),
+  }),
 }))
 vi.mock('@/features/work-orders/application/work-order-actions', () => ({
   loadWorkTargetOptions: vi.fn(),
@@ -216,8 +221,17 @@ vi.mock('../application/visit-actions', () => ({
   transitionServiceVisit: vi.fn(),
 }))
 vi.mock('@/shared/ui/form', () => {
-  const Field = ({ label, onChange }: { label: string; onChange: (value: string) => void }) => {
+  const Field = ({
+    label,
+    onChange,
+    options,
+  }: {
+    label: string
+    onChange: (value: string) => void
+    options?: { value: string; label: string }[]
+  }) => {
     mocks.fields.set(label, onChange)
+    if (label === 'Ubicación') mocks.locationChoices = options ?? []
     return <span>{label}</span>
   }
   return { SelectField: Field, TextField: Field }
@@ -271,6 +285,8 @@ describe('AgendaPage: nueva visita', () => {
     mocks.role = 'admin'
     mocks.activeTenantId = 'tenant-1'
     mocks.knownClients = []
+    mocks.locations = []
+    mocks.locationChoices = []
     mocks.visitsLoaded = false
     mocks.wide = true
     mocks.queryVisits = undefined
@@ -588,11 +604,30 @@ describe('AgendaPage: nueva visita', () => {
     expect(mocks.calendarShowInstructions).toBe(false)
   })
 
-  it('permite elegir un centro sin ofrecer activos ni piscinas', () => {
+  it('propone la dirección principal y permite elegir otras ubicaciones sin ofrecer activos', () => {
     mocks.open = true
+    mocks.valid = true
+    mocks.knownClients = [{ id: 'client-1', name: 'Cliente', address: 'Calle del Cliente 10' }]
+    mocks.locations = [
+      { id: 'site', name: 'Almacén', address: 'Calle del Almacén', timezone: 'Europe/Madrid' },
+    ]
     const html = render()
-    expect(html).toContain('Centro')
+    expect(html).toContain('Ubicación')
+    expect(html).toContain('Calle del Cliente 10')
+    expect(mocks.locationChoices).toEqual([
+      { value: '', label: 'Dirección principal' },
+      { value: 'site', label: 'Almacén' },
+    ])
     expect(html).not.toMatch(/piscina|activo|mediciones/i)
+  })
+
+  it('permite planificar sin ubicación si el cliente no tiene dirección principal', () => {
+    mocks.open = true
+    mocks.valid = true
+    mocks.knownClients = [{ id: 'client-1', name: 'Cliente' }]
+    const html = render()
+    expect(html).toContain('Puedes planificar sin ubicación.')
+    expect(mocks.locationChoices).toEqual([{ value: '', label: 'Sin ubicación' }])
   })
 
   it('defaults the calendar to a month and supports a day view', () => {

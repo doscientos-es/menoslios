@@ -162,6 +162,7 @@ export type WorkTargetOptions = {
 export async function loadWorkTargetOptions(
   tenantId: string,
   clientId: string,
+  { createPrimaryLocation = true } = {},
 ): Promise<WorkTargetOptions> {
   const db = createBrowserSupabaseClient()
   const { data: existingLocations, error: locationError } = await db
@@ -173,7 +174,8 @@ export async function loadWorkTargetOptions(
     .in('kind', ['service', 'both'])
     .order('name')
   if (locationError) throw new Error(locationError.message)
-  if (existingLocations?.length) return { locations: existingLocations }
+  if (existingLocations?.length || !createPrimaryLocation)
+    return { locations: existingLocations ?? [] }
 
   // A client's primary service address is also its sole service centre until
   // the client has explicitly configured one or more centres.
