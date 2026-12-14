@@ -3,12 +3,36 @@ import { describe, expect, it } from 'vitest'
 import { validateInvoicesSearch } from './invoices-tabs'
 
 describe('facturas tabs', () => {
-  it.each(['emitidas', 'trabajos', 'borradores', 'visitas'])(
+  it.each(['emitidas', 'trabajos', 'borradores', 'visitas', 'proformas'])(
     'supports direct links to %s',
     (tab) => {
       expect(validateInvoicesSearch({ tab })).toEqual({ tab })
     },
   )
+
+  it('only carries a proforma origin into a new document and preserves its list page', () => {
+    const quote = '11111111-1111-4111-8111-111111111111'
+    const milestone = '22222222-2222-4222-8222-222222222222'
+    const search = {
+      tab: 'proformas',
+      proforma: 'nueva',
+      presupuestoProforma: quote,
+      plazoProforma: milestone,
+      paginaProformas: 2,
+    }
+    expect(validateInvoicesSearch(search)).toEqual(search)
+    expect(validateInvoicesSearch({ ...search, presupuestoProforma: 'invalid' })).toEqual({
+      tab: 'proformas',
+      proforma: 'nueva',
+      paginaProformas: 2,
+    })
+    expect(validateInvoicesSearch({ ...search, proforma: quote })).toEqual({
+      tab: 'proformas',
+      proforma: quote,
+      paginaProformas: 2,
+    })
+    expect(validateInvoicesSearch({ ...search, tab: 'emitidas' })).toEqual({ tab: 'emitidas' })
+  })
 
   it('keeps the client and status filters in the URL so a detail view can return to them', () => {
     const cliente = '11111111-1111-4111-8111-111111111111'

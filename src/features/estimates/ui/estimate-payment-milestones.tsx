@@ -15,11 +15,13 @@ export function EstimatePaymentMilestones({
   ledger,
   readOnly = false,
   accepted = false,
+  canCreateProforma = false,
 }: {
   estimate: Estimate
   ledger: LedgerEntry[]
   readOnly?: boolean
   accepted?: boolean
+  canCreateProforma?: boolean
 }) {
   if (estimate.conversionDestination === 'contract') return null
   const { totalCents } = estimateTotals(estimate)
@@ -39,6 +41,7 @@ export function EstimatePaymentMilestones({
           ledger={ledger}
           readOnly={readOnly}
           accepted={accepted}
+          canCreateProforma={canCreateProforma}
         />
       </CardContent>
     </Card>

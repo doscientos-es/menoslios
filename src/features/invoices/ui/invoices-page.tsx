@@ -21,6 +21,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
+import { ProformasWorkspace } from '@/features/proformas/ui/proformas-workspace'
 import { downloadTextFile } from '@/shared/domain/csv'
 import { formLimits } from '@/shared/domain/form-limits'
 import { formatEuros } from '@/shared/domain/money'
@@ -69,6 +70,7 @@ const invoiceTabLabels: Record<InvoiceTab, string> = {
   trabajos: 'Por facturar',
   borradores: 'Borradores',
   visitas: 'Visitas pendientes',
+  proformas: 'Proformas',
 }
 
 const statusConfig: Record<
@@ -744,6 +746,15 @@ export function InvoicesPage() {
           tenantId={tenantId}
           userId={session.userId}
           {...(search.visita ? { visitId: search.visita } : {})}
+        />
+      ) : null}
+      {tenantId && tab === 'proformas' ? (
+        <ProformasWorkspace
+          key={`${tenantId}:${session?.userId}`}
+          id={search.proforma}
+          estimateId={search.presupuestoProforma}
+          milestoneId={search.plazoProforma}
+          page={search.paginaProformas}
         />
       ) : null}
     </div>

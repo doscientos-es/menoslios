@@ -220,6 +220,15 @@ export function PublishedEstimatePage({
                 Abrir contrato
               </Link>
             ) : null}
+            {can(role, 'invoices:write') && (estimate.status === 'sent' || accepted) ? (
+              <Link
+                to="/facturas"
+                search={{ tab: 'proformas', proforma: 'nueva', presupuestoProforma: estimateId }}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Crear proforma
+              </Link>
+            ) : null}
             <EstimateOptionsMenu
               estimateId={estimateId}
               draft={false}
@@ -340,6 +349,7 @@ export function PublishedEstimatePage({
             ledger={ledger}
             readOnly
             accepted={accepted}
+            canCreateProforma={estimate.status === 'sent' || accepted}
           />
         </aside>
       ) : null}
