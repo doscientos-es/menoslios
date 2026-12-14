@@ -62,7 +62,11 @@ import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-foo
 import { TablePagination, useServerPagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
-import { hasProtectedLedgerHistory } from '../application/expense-allocation-actions'
+import { accountingProjectsQuery } from '../application/accounting-project-queries'
+import {
+  hasProtectedLedgerHistory,
+  listProtectedIncomeLedgerEntryIds,
+} from '../application/expense-allocation-actions'
 import {
   listLedgerAttachments,
   uploadLedgerAttachment,
@@ -73,7 +77,6 @@ import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
 import { listLedgerEntries, listLedgerEntriesForExport } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
-import { AccountingProjects } from './accounting-projects'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
@@ -101,8 +104,7 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
   ingresos: 'Ingresos',
   gastos: 'Gastos',
   iva: 'IVA trimestral',
-  calendario: 'Cobros y pagos',
-  proyectos: 'Proyectos',
+  calendario: 'Calendario contable',
   recibidas: 'Facturas recibidas',
 }
 
@@ -171,7 +173,7 @@ function LedgerContent({
   const navigate = useNavigate()
   const search = useSearch({ from: '/contabilidad' })
   const requestedTab = search.tab
-  const tab = requestedTab ?? 'resumen'
+  const tab = requestedTab ?? 'apuntes'
   const isList = tab === 'apuntes' || tab === 'ingresos' || tab === 'gastos'
   const saveStatus = useSaveStatus()
   const queryClient = useQueryClient()
@@ -179,6 +181,12 @@ function LedgerContent({
   const [toDate, setToDate] = useState('')
   const [category, setCategory] = useState('')
   const [counterparty, setCounterparty] = useState('')
+  const [projectFilter, setProjectFilter] = useState(search.project ?? '')
+  useEffect(() => setProjectFilter(search.project ?? ''), [search.project])
+  const projectsQuery = useQuery({
+    ...accountingProjectsQuery(tenant.id),
+    enabled: isList,
+  })
   const [quarterKey, setQuarterKey] = useState('')
   const query = search.q ?? ''
   const setQuery = (q: string) =>
@@ -187,10 +195,11 @@ function LedgerContent({
       search: { ...(requestedTab ? { tab: requestedTab } : {}), ...(q ? { q } : {}) },
       replace: true,
     })
-  const [legacyKindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
-  const kindFilter = tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : legacyKindFilter
+  const [kindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
+  const effectiveKindFilter =
+    tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : kindFilter
   const relevantEntries = ledger.filter(
-    (entry) => kindFilter === 'all' || entry.kind === kindFilter,
+    (entry) => effectiveKindFilter === 'all' || entry.kind === effectiveKindFilter,
   )
   const categories = [
     ...new Set(relevantEntries.map((entry) => entry.category).filter(Boolean)),
@@ -283,7 +292,8 @@ function LedgerContent({
     toDate,
     category,
     counterparty,
-    kindFilter,
+    projectFilter,
+    effectiveKindFilter,
     query.trim(),
   ])
   const pager = useServerPagination(filterKey)
@@ -299,7 +309,8 @@ function LedgerContent({
         toDate,
         category,
         counterparty,
-        kind: kindFilter,
+        ...(projectFilter ? { projectId: projectFilter } : {}),
+        kind: effectiveKindFilter,
         query,
       }),
   })
@@ -308,6 +319,16 @@ function LedgerContent({
     if (entriesQuery.data) setPageTotal(entriesQuery.data.count)
   }, [entriesQuery.data, setPageTotal])
   const visible = entriesQuery.data?.items ?? []
+  const protectedIncomeIdsQuery = useQuery({
+    queryKey: ['protected-income-ledger', tenant.id, visible.map((entry) => entry.id)],
+    enabled: isList && isAdmin && visible.some((entry) => entry.kind === 'income'),
+    queryFn: () =>
+      listProtectedIncomeLedgerEntryIds(
+        tenant.id,
+        visible.filter((entry) => entry.kind === 'income').map((entry) => entry.id),
+      ),
+  })
+  const protectedIncomeIds = protectedIncomeIdsQuery.data ?? new Set<string>()
   const allEntriesQuery = useQuery({
     queryKey: ['ledger-list', tenant.id, 'filtered-total', filterKey],
     enabled: isList && !reversedDates && (entriesQuery.data?.count ?? 0) > 0,
@@ -318,7 +339,8 @@ function LedgerContent({
         toDate,
         category,
         counterparty,
-        kind: kindFilter,
+        ...(projectFilter ? { projectId: projectFilter } : {}),
+        kind: effectiveKindFilter,
         query,
       }),
   })
@@ -419,7 +441,9 @@ function LedgerContent({
         (await hasProtectedLedgerHistory(tenant.id, entry.id, entry.kind))
       ) {
         toast.error(
-          'Este movimiento está vinculado a un historial financiero y no se puede modificar aquí.',
+          entry.kind === 'income'
+            ? 'No se puede modificar un ingreso ya facturado.'
+            : 'Este gasto está vinculado a un historial financiero y no se puede modificar.',
         )
         return
       }
@@ -627,7 +651,7 @@ function LedgerContent({
               receive.length
                 ? 'Gasto guardado y stock actualizado'
                 : pending
-                  ? 'Apunte y justificante guardados'
+                  ? 'Apunte y factura guardados'
                   : 'Gasto guardado',
             )
           }
@@ -647,7 +671,7 @@ function LedgerContent({
         if (expenseSaved && pending && currentTenantData()?.tenant.id === entry.tenantId) {
           setAttachments({ entry, pending })
           if (stockComplete || !stockStarted)
-            toast.error('El gasto se guardó, pero no se adjuntó el justificante')
+            toast.error('El gasto se guardó, pero no se adjuntó la factura')
         }
       } finally {
         receiptUploadController.current = null
@@ -711,7 +735,7 @@ function LedgerContent({
         return
       }
       if (isAdmin && (await listLedgerAttachments(entry)).length > 0) {
-        toast.error('Quita los justificantes antes de eliminar el apunte')
+        toast.error('Quita las facturas antes de eliminar el apunte')
         setAttachments({ entry, pending: null })
         return
       }
@@ -781,7 +805,7 @@ function LedgerContent({
           }}
         >
           <TabsList aria-label="Secciones de contabilidad">
-            {(tab === 'apuntes' ? [...ledgerTabs, 'apuntes' as const] : ledgerTabs).map((id) => (
+            {ledgerTabs.map((id) => (
               <TabsTrigger key={id} id={id}>
                 {ledgerTabLabels[id]}
               </TabsTrigger>
@@ -799,14 +823,6 @@ function LedgerContent({
           onClearCreation={() =>
             void navigate({ to: '/contabilidad', search: { tab: 'recibidas' } })
           }
-        />
-      ) : null}
-
-      {tab === 'proyectos' ? (
-        <AccountingProjects
-          key={tenant.id}
-          tenantId={tenant.id}
-          selectedProjectId={search.project}
         />
       ) : null}
 
@@ -927,7 +943,7 @@ function LedgerContent({
                 {tab === 'ingresos' ? 'Ingresos' : tab === 'gastos' ? 'Gastos' : 'Movimientos'}
               </h2>
               <p className="text-muted-foreground text-sm">
-                Consulta y filtra los movimientos registrados.
+                Consulta ingresos y gastos en el mismo libro y filtra por tipo.
               </p>
             </div>
             <p className="text-muted-foreground text-sm tabular-nums">
@@ -958,6 +974,31 @@ function LedgerContent({
                 onChange={(value) => setKindFilter(value as 'all' | LedgerKind)}
               />
             ) : null}
+            <SelectField
+              label="Filtrar por proyecto"
+              hideLabel
+              className="sm:w-64"
+              value={projectFilter}
+              options={[
+                { value: '', label: 'Todos los proyectos' },
+                ...(projectsQuery.data ?? []).map((project) => ({
+                  value: project.id,
+                  label: `${project.number} · ${project.title}`,
+                })),
+              ]}
+              onChange={(value) => {
+                setProjectFilter(value)
+                void navigate({
+                  to: '/contabilidad',
+                  search: {
+                    tab: 'apuntes',
+                    ...(search.q ? { q: search.q } : {}),
+                    ...(value ? { project: value } : {}),
+                  },
+                  replace: true,
+                })
+              }}
+            />
             <FilterDisclosure
               context={
                 tab === 'gastos' ? 'gastos' : tab === 'ingresos' ? 'ingresos' : 'movimientos'
@@ -965,7 +1006,8 @@ function LedgerContent({
               activeCount={
                 Number(Boolean(fromDate || toDate)) +
                 Number(Boolean(category)) +
-                Number(Boolean(counterparty))
+                Number(Boolean(counterparty)) +
+                Number(Boolean(projectFilter))
               }
             >
               <SelectField
@@ -1039,6 +1081,7 @@ function LedgerContent({
             toDate ||
             category ||
             counterparty ||
+            projectFilter ||
             (tab === 'apuntes' && kindFilter !== 'all') ? (
               <Button
                 variant="ghost"
@@ -1050,6 +1093,7 @@ function LedgerContent({
                   setToDate('')
                   setCategory('')
                   setCounterparty('')
+                  setProjectFilter('')
                 }}
               >
                 Limpiar filtros
@@ -1099,10 +1143,10 @@ function LedgerContent({
           }
         }}
         title={`${editing ? 'Modificar' : 'Añadir'} ${form.kind === 'expense' ? 'gasto' : 'ingreso'}`}
-        description="Registra la operación y revisa los datos del justificante."
+        description="Registra la operación y revisa los datos de la factura."
         submitLabel={
           receiptProgress !== null
-            ? `Subiendo justificante… ${receiptProgress} %`
+            ? `Subiendo factura… ${receiptProgress} %`
             : adding
               ? 'Guardando…'
               : editing
@@ -1124,6 +1168,29 @@ function LedgerContent({
         }
         onSubmit={() => void add()}
       >
+        {isAdmin && dialogOpen && !editing ? (
+          <div className="border-border bg-muted/20 rounded-xl border p-4">
+            <ReceiptAiReview
+              tenantId={tenant.id}
+              file={receipt}
+              canAnalyze={aiAccess.data === true}
+              checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
+              onBusyChange={setAnalyzingReceipt}
+              onAnalysisStart={resetAutofill}
+              onFileChange={(file) => {
+                setReceipt(file)
+                resetAutofill()
+              }}
+              onApply={(suggestion) => {
+                const edited = new Set(editedReceiptFields.current)
+                setReceiptMaterials(suggestion.materials ?? [])
+                setReceiptSelections({})
+                setReceiptCreateChoices(new Set())
+                setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
+              }}
+            />
+          </div>
+        ) : null}
         <TextField
           label="Fecha"
           type="date"
@@ -1188,7 +1255,7 @@ function LedgerContent({
           }}
         />
         <TextField
-          label="Número de factura o justificante"
+          label="Número de factura"
           placeholder="Número del documento"
           maxLength={100}
           value={form.documentNumber}
@@ -1215,8 +1282,8 @@ function LedgerContent({
           />
         ) : null}
         <p className="text-muted-foreground text-xs">
-          Este formulario no desglosa retenciones ni otros cargos. Si el justificante los incluye,
-          el cálculo del IVA puede ser incorrecto.
+          Este formulario no desglosa retenciones ni otros cargos. Si la factura los incluye, el
+          cálculo del IVA puede ser incorrecto.
         </p>
         {form.vatLines.length ? (
           <>
@@ -1351,29 +1418,6 @@ function LedgerContent({
             ) : null}
           </section>
         ) : null}
-        {isAdmin && dialogOpen && !editing ? (
-          <div>
-            <ReceiptAiReview
-              tenantId={tenant.id}
-              file={receipt}
-              canAnalyze={aiAccess.data === true}
-              checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
-              onBusyChange={setAnalyzingReceipt}
-              onAnalysisStart={resetAutofill}
-              onFileChange={(file) => {
-                setReceipt(file)
-                resetAutofill()
-              }}
-              onApply={(suggestion) => {
-                const edited = new Set(editedReceiptFields.current)
-                setReceiptMaterials(suggestion.materials ?? [])
-                setReceiptSelections({})
-                setReceiptCreateChoices(new Set())
-                setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
-              }}
-            />
-          </div>
-        ) : null}
       </FormDrawer>
 
       {isList && !reversedDates ? (
@@ -1471,7 +1515,9 @@ function LedgerContent({
                         Imputar
                       </Button>
                     ) : null}
-                    {isAdmin ? (
+                    {isAdmin &&
+                    (entry.kind !== 'income' ||
+                      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))) ? (
                       <Button variant="outline" size="sm" onPress={() => void openEdit(entry)}>
                         Modificar
                       </Button>
@@ -1559,7 +1605,10 @@ function LedgerContent({
                           Imputar
                         </Button>
                       ) : null}{' '}
-                      {isAdmin ? (
+                      {isAdmin &&
+                      (entry.kind !== 'income' ||
+                        (protectedIncomeIdsQuery.isSuccess &&
+                          !protectedIncomeIds.has(entry.id))) ? (
                         <Button size="sm" variant="outline" onPress={() => void openEdit(entry)}>
                           Modificar
                         </Button>

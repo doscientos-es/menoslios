@@ -21,6 +21,18 @@ export async function listPendingEstimateChangeRequests(tenantId: string, estima
   return (data ?? []) as EstimateChangeRequest[]
 }
 
+/** Ids of this company's estimates waiting for the office to answer a change request. */
+export async function listEstimateIdsWithPendingChange(tenantId: string): Promise<string[]> {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('estimate_change_requests')
+    .select('estimate_id')
+    .eq('tenant_id', tenantId)
+    .is('reviewed_at', null)
+    .limit(500)
+  if (error) throw new Error('No se pudieron cargar las solicitudes de cambios.')
+  return (data ?? []).map((row) => String(row.estimate_id))
+}
+
 export async function resolveEstimateChangeRequest(tenantId: string, requestId: string) {
   const { data, error } = await createBrowserSupabaseClient().rpc(
     'resolve_estimate_change_request',

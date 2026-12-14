@@ -3,32 +3,27 @@ import { describe, expect, it } from 'vitest'
 import { validateLedgerSearch } from './ledger-tabs'
 
 describe('contabilidad tabs', () => {
-  it.each([
-    'resumen',
-    'ingresos',
-    'gastos',
-    'apuntes',
-    'iva',
-    'calendario',
-    'proyectos',
-    'recibidas',
-  ])(
+  it.each(['resumen', 'ingresos', 'gastos', 'apuntes', 'iva', 'calendario', 'recibidas'])(
     'supports direct links to %s',
     (tab) => {
       expect(validateLedgerSearch({ tab })).toEqual({ tab })
     },
   )
 
-  it('keeps only a valid project ID on the projects tab', () => {
+  it('keeps a valid project filter on movements and migrates old project links', () => {
     const project = '00000000-0000-4000-8000-000000000001'
-    expect(validateLedgerSearch({ tab: 'proyectos', project })).toEqual({
-      tab: 'proyectos',
+    expect(validateLedgerSearch({ tab: 'apuntes', project })).toEqual({
+      tab: 'apuntes',
       project,
     })
-    expect(validateLedgerSearch({ tab: 'proyectos', project: 'invalid' })).toEqual({
-      tab: 'proyectos',
+    expect(validateLedgerSearch({ tab: 'proyectos', project })).toEqual({
+      tab: 'apuntes',
+      project,
     })
-    expect(validateLedgerSearch({ tab: 'apuntes', project })).toEqual({ tab: 'apuntes' })
+    expect(validateLedgerSearch({ tab: 'apuntes', project: 'invalid' })).toEqual({
+      tab: 'apuntes',
+    })
+    expect(validateLedgerSearch({ tab: 'apuntes' })).toEqual({ tab: 'apuntes' })
   })
 
   it('ignores unknown tab values', () => {
@@ -56,6 +51,7 @@ describe('ledger creation links', () => {
     })
     expect(validateLedgerSearch({ tab: 'apuntes', nuevo: 'supplier', project })).toEqual({
       tab: 'apuntes',
+      project,
     })
     expect(validateLedgerSearch({ tab: 'recibidas', project })).toEqual({ tab: 'recibidas' })
   })

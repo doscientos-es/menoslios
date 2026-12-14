@@ -24,6 +24,7 @@ import {
 } from '../domain/estimate-sections'
 import {
   estimateFieldAnchor,
+  useEstimateDraft,
   useEstimateFieldError,
   usePatchEstimate,
 } from './estimate-draft-context'
@@ -42,6 +43,7 @@ export function EstimateSectionsEditor({
   const sections = estimate.sections ?? []
   const [removing, setRemoving] = useState<EstimateSection | null>(null)
   const atLimit = sections.length >= estimateSectionLimits.sections
+  const creating = Boolean(useEstimateDraft())
   const sectionsError = useEstimateFieldError('sections')
   const linesError = useEstimateFieldError('lines')
   const setSections = (value: EstimateSection[]) => patchEstimate(estimate.id, { sections: value })
@@ -55,7 +57,8 @@ export function EstimateSectionsEditor({
     if (required !== current) patchEstimate(estimate.id, { sections: required })
   }, [estimate, patchEstimate])
 
-  const requirementsError = requiredEstimateSectionsError(estimate)
+  const requirementsError =
+    !creating || sectionsError ? requiredEstimateSectionsError(estimate) : null
 
   return (
     <section aria-label="Secciones del presupuesto" className="space-y-4">

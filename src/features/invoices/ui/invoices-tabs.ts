@@ -15,6 +15,8 @@ const id = z.string().uuid()
 export function validateInvoicesSearch(search: Record<string, unknown>): IssuePeriod & {
   q?: string
   cobro?: Exclude<InvoiceCollection, 'todas'>
+  cliente?: string
+  estado?: 'issued' | 'sent' | 'paid'
   tab?: InvoiceTab
   trabajo?: string
   visita?: string
@@ -30,6 +32,8 @@ export function validateInvoicesSearch(search: Record<string, unknown>): IssuePe
   const desde = invoiceIssueDate(search.desde)
   const hasta = invoiceIssueDate(search.hasta)
   const cobro = search.cobro
+  const cliente = id.safeParse(search.cliente)
+  const estado = search.estado
   const workId = tab === 'trabajos' ? id.safeParse(search.trabajo) : undefined
   const visitId = tab === 'visitas' ? id.safeParse(search.visita) : undefined
   const draftId = tab === 'borradores' ? id.safeParse(search.borrador) : undefined
@@ -42,6 +46,8 @@ export function validateInvoicesSearch(search: Record<string, unknown>): IssuePe
     ...(workId?.success ? { trabajo: workId.data } : {}),
     ...(visitId?.success ? { visita: visitId.data } : {}),
     ...(draftId?.success && fuente ? { borrador: draftId.data, fuente } : {}),
+    ...(cliente.success ? { cliente: cliente.data } : {}),
+    ...(estado === 'issued' || estado === 'sent' || estado === 'paid' ? { estado } : {}),
     ...(cobro === 'pendientes' || cobro === 'vencidas' ? { cobro } : {}),
   }
 }

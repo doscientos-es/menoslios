@@ -18,7 +18,7 @@ import { calendarDate, dateValue, todayInMadrid } from '@/shared/lib/date-range'
 import { SelectField, TextField } from '@/shared/ui/form'
 
 import 'react-day-picker/style.css'
-import '@/shared/ui/date-range-picker.css'
+import './work-days-calendar.css'
 
 import {
   listWorkDayVisits,
@@ -39,12 +39,14 @@ export function WorkDaysPlanner({
   clientAddress = '',
   onOrderChanged,
   focusOnOpen = false,
+  embedded = false,
 }: {
   tenantId: string
   order: WorkOrder
   clientAddress?: string
   onOrderChanged?: () => Promise<void>
   focusOnOpen?: boolean
+  embedded?: boolean
 }) {
   const queryClient = useQueryClient()
   const planning = useRef<HTMLElement>(null)
@@ -158,20 +160,23 @@ export function WorkDaysPlanner({
 
   return (
     <section
-      id="planificacion"
+      id={embedded ? undefined : 'planificacion'}
       className="scroll-mt-4"
       ref={planning}
       tabIndex={-1}
-      aria-labelledby="work-planning-title"
+      aria-labelledby={embedded ? undefined : 'work-planning-title'}
+      aria-label={embedded ? 'Visitas con horario' : undefined}
     >
       <Card>
-        <CardHeader>
-          <CardTitle id="work-planning-title">Programar trabajo</CardTitle>
-          <CardDescription>
-            Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o quitar
-            días después.
-          </CardDescription>
-        </CardHeader>
+        {!embedded ? (
+          <CardHeader>
+            <CardTitle id="work-planning-title">Programar trabajo</CardTitle>
+            <CardDescription>
+              Selecciona los días de esta obra. Cada día aparece en la agenda; puedes añadir o
+              quitar días después.
+            </CardDescription>
+          </CardHeader>
+        ) : null}
         <CardContent className="space-y-4">
           {message ? (
             <p role="alert" className="text-destructive text-sm">
@@ -301,7 +306,7 @@ function WorkDaysEditor({
           void onSave(baseVisits, days, time, minutes, technician)
       }}
     >
-      <fieldset className="date-range-picker" disabled={disabled}>
+      <fieldset className="work-days-calendar" disabled={disabled}>
         <legend className="sr-only">Días de la obra</legend>
         <DayPicker
           mode="multiple"

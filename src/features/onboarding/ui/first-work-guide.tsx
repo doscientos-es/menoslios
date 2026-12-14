@@ -15,6 +15,11 @@ import {
 
 const steps: { id: FirstWorkStepId; title: string; description: string }[] = [
   {
+    id: 'estimate',
+    title: 'Envía tu primer presupuesto',
+    description: 'Es lo que más rápido te da valor: prepáralo y compártelo con un enlace.',
+  },
+  {
     id: 'clients',
     title: 'Añade tus clientes',
     description: 'Importa tu Excel o crea el primer cliente y su dirección.',
@@ -82,7 +87,7 @@ export function FirstWorkGuide({ tenantId, userId }: { tenantId: string; userId:
           Omitir por ahora
         </Button>
       </div>
-      <ol className="grid gap-3 md:grid-cols-3">
+      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {steps.map((step, index) => {
           const done = progress.completedSteps.includes(step.id)
           return (
@@ -113,7 +118,14 @@ export function FirstWorkGuide({ tenantId, userId }: { tenantId: string; userId:
                   <p className="text-muted-foreground mt-1 text-sm">{step.description}</p>
                 </div>
               </div>
-              {step.id === 'clients' ? (
+              {step.id === 'estimate' ? (
+                <Link
+                  to="/presupuestos"
+                  className="text-primary mt-auto text-sm font-medium underline"
+                >
+                  Crear un presupuesto →
+                </Link>
+              ) : step.id === 'clients' ? (
                 <Link to="/clientes" className="text-primary mt-auto text-sm font-medium underline">
                   Importar o crear clientes →
                 </Link>

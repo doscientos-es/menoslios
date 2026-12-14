@@ -11,17 +11,21 @@ import { useBlocker, useNavigate } from '@tanstack/react-router'
 import { useRef, useState, type FormEvent } from 'react'
 
 import { appendEstimateSuggestion, type EstimateDraftProposal } from '@/features/ai'
+import { useSession } from '@/features/auth'
 import type { EstimateFormat } from '@/shared/domain/estimate-document'
 import type { Estimate } from '@/shared/domain/types'
 import { newId, synchronizeStoreSaves, useSaveStatus, useTenantData } from '@/shared/store/store'
 
 import { submitEstimateDraft } from '../application/estimate-actions'
-import { seedEstimateProposal } from '../domain/estimate-from-proposal'
 import {
-  estimateSectionForField,
-  resolveEstimateSection,
-  type EstimateSectionId,
-} from '../domain/estimate-navigation'
+  clearDraftRecovery,
+  draftHasContent,
+  draftRecoveryKey,
+  readDraftRecovery,
+  writeDraftRecovery,
+} from '../domain/estimate-draft-recovery'
+import { seedEstimateProposal } from '../domain/estimate-from-proposal'
+import type { EstimateSectionId } from '../domain/estimate-navigation'
 import {
   buildEstimateDraft,
   newEstimateIssues,
@@ -32,6 +36,14 @@ import { EstimateDraftProvider } from './estimate-draft-context'
 import { EstimateEditorPage } from './estimate-editor-page'
 import { EstimateProposalReview } from './estimate-proposal-review'
 
+function localStorageOrUndefined(): Storage | undefined {
+  try {
+    return typeof window === 'undefined' ? undefined : window.localStorage
+  } catch {
+    return undefined
+  }
+}
+
 /** Scrolls to the block of the field with a problem and focuses its first control. */
 function focusEstimateField(form: HTMLFormElement, field: string) {
   requestAnimationFrame(() => {
@@ -41,7 +53,11 @@ function focusEstimateField(form: HTMLFormElement, field: string) {
       ? block
       : block.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, button')
     // Blocks may use `display: contents`, which has no box to scroll to: prefer the control.
-    ;(control ?? block).scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ;(control ?? block).scrollIntoView({
+      block: 'center',
+      behavior: reduceMotion ? 'instant' : 'smooth',
+    })
     control?.focus({ preventScroll: true })
   })
 }
@@ -91,8 +107,17 @@ export function EstimateCreatePage({
   const status = useSaveStatus()
   const busy = synchronizing || (pending && status.state !== 'error')
 
+  const session = useSession()
+  const recoveryKey = session?.userId ? draftRecoveryKey(tenant.id, session.userId) : ''
+  // A proposal from the assistant already has its own source of truth.
+  const [recovered, setRecovered] = useState(() =>
+    recoveryKey && !proposal
+      ? readDraftRecovery(localStorageOrUndefined(), recoveryKey, tenant.id)
+      : null,
+  )
+
   const blocker = useBlocker({
-    // Switching tabs keeps the draft on screen; only leaving the page discards it.
+    // Section jumps never call the router. Ignore other same-page changes too.
     // No details means the caller did not say where it goes: treat it as leaving.
     shouldBlockFn: (details?: { current: { pathname: string }; next: { pathname: string } }) =>
       !saved.current && (!details || details.current.pathname !== details.next.pathname),
@@ -105,6 +130,21 @@ export function EstimateCreatePage({
     draftRef.current = { ...draftRef.current, ...changes }
     setDraft(draftRef.current)
     setError(null)
+    // Keep a local copy so a closed tab or a phone call does not lose the work.
+    if (recoveryKey && !saved.current && draftHasContent(draftRef.current))
+      writeDraftRecovery(localStorageOrUndefined(), recoveryKey, draftRef.current)
+  }
+
+  function restoreRecovered() {
+    if (!recovered) return
+    draftRef.current = recovered.draft
+    setDraft(recovered.draft)
+    setRecovered(null)
+  }
+
+  function discardRecovered() {
+    clearDraftRecovery(localStorageOrUndefined(), recoveryKey)
+    setRecovered(null)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -122,16 +162,6 @@ export function EstimateCreatePage({
       | undefined
     if (firstIssue) {
       setAttempted(true)
-      // The field lives in another tab: go there first, or the focus would miss.
-      const targetSection = estimateSectionForField(firstIssue)
-      const currentSection = resolveEstimateSection(
-        section,
-        'draft',
-        draftRef.current.documentFormat !== 'sections',
-      )
-      if (targetSection !== currentSection) {
-        await navigate({ search: (previous) => ({ ...previous, seccion: targetSection }) })
-      }
       focusEstimateField(event.currentTarget, firstIssue)
       return
     }
@@ -148,6 +178,7 @@ export function EstimateCreatePage({
       setPending(true)
       await synchronizeStoreSaves()
       saved.current = true
+      clearDraftRecovery(localStorageOrUndefined(), recoveryKey)
       await navigate({
         to: '/presupuestos/$estimateId',
         params: { estimateId: draftRef.current.id },
@@ -187,10 +218,36 @@ export function EstimateCreatePage({
       }}
     >
       <form
+        noValidate
         onSubmit={(event) => {
           void submit(event)
         }}
       >
+        {recovered ? (
+          <div
+            role="status"
+            className="border-border bg-muted/50 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+          >
+            <span>
+              Hay un borrador sin guardar de{' '}
+              {new Date(recovered.savedAt).toLocaleString('es-ES', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}{' '}
+              en este dispositivo. No está guardado en la empresa.
+            </span>
+            <span className="flex gap-2">
+              <Button type="button" size="sm" onPress={restoreRecovered}>
+                Recuperar
+              </Button>
+              <Button type="button" size="sm" variant="outline" onPress={discardRecovered}>
+                Descartar
+              </Button>
+            </span>
+          </div>
+        ) : null}
         {blocker.status === 'blocked' ? (
           <AlertDialog
             open

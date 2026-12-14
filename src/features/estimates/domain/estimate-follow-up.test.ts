@@ -4,6 +4,7 @@ import { todayInMadrid } from '@/shared/lib/date-range'
 
 import {
   compareEstimateValidity,
+  estimateNextAction,
   matchesEstimateFollowUp,
   validateEstimateFollowUpSearch,
 } from './estimate-follow-up'
@@ -34,6 +35,15 @@ describe('seguimiento de presupuestos', () => {
       today,
       '',
     ])
+  })
+
+  it('propone una sola acción: primero la petición del cliente, luego renovar o contactar', () => {
+    expect(estimateNextAction(sent, today, true)).toBe('responder-cambio')
+    expect(estimateNextAction(sent, today, false)).toBe('renovar')
+    expect(estimateNextAction({ ...sent, validUntil: today }, today, false)).toBe('contactar')
+    expect(estimateNextAction({ ...sent, validUntil: '' }, today, false)).toBe('esperar')
+    for (const status of ['draft', 'accepted', 'rejected'] as const)
+      expect(estimateNextAction({ ...sent, status }, today, true)).toBeNull()
   })
 
   it('valida enlaces de seguimiento sin aceptar filtros desconocidos', () => {

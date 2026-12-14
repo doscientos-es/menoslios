@@ -19,6 +19,7 @@ export type WorkOrder = {
   work_team_id: string | null
   planned_start_at: string | null
   planned_end_at: string | null
+  planned_all_day?: boolean
   actual_start_at: string | null
   actual_end_at: string | null
   kind: 'installation' | 'repair' | 'maintenance' | 'other'
@@ -60,7 +61,7 @@ export type WorkOrderDetail = WorkOrder & {
 }
 
 const workColumns =
-  'id,tenant_id,client_id,origin_estimate_id,location_id,asset_id,title,description,responsible_user_id,work_team_id,planned_start_at,planned_end_at,actual_start_at,actual_end_at,kind,status,created_at,updated_at'
+  'id,tenant_id,client_id,origin_estimate_id,location_id,asset_id,title,description,responsible_user_id,work_team_id,planned_start_at,planned_end_at,planned_all_day,actual_start_at,actual_end_at,kind,status,created_at,updated_at'
 
 export async function listWorkOrders(
   tenantId: string,
@@ -238,10 +239,11 @@ export async function updateWorkOrderPlan(input: {
   workTeamId: string | null
   plannedStartAt: string | null
   plannedEndAt: string | null
+  plannedAllDay?: boolean
   description: string
   operationId: string
 }): Promise<void> {
-  const { error } = await createBrowserSupabaseClient().rpc('plan_work_order', {
+  const { error } = await createBrowserSupabaseClient().rpc('plan_work_order_v2', {
     p_tenant_id: input.tenantId,
     p_work_order_id: input.workOrder.id,
     p_expected_updated_at: input.workOrder.updated_at,
@@ -249,10 +251,49 @@ export async function updateWorkOrderPlan(input: {
     p_work_team_id: input.workTeamId,
     p_planned_start_at: input.plannedStartAt,
     p_planned_end_at: input.plannedEndAt,
+    p_planned_all_day: input.plannedAllDay ?? false,
     p_description: input.description.trim(),
     p_operation_id: input.operationId,
   })
   if (error) throw new Error(error.message)
+}
+
+export async function listAllDayWorkPlans(tenantId: string, from: string, to: string) {
+  const fromInstant = from + 'T00:00:00.000Z'
+  const toInstant = to + 'T00:00:00.000Z'
+  const db = createBrowserSupabaseClient()
+  const plans: Pick<
+    WorkOrder,
+    | 'id'
+    | 'title'
+    | 'planned_start_at'
+    | 'planned_end_at'
+    | 'planned_all_day'
+    | 'work_team_id'
+    | 'responsible_user_id'
+    | 'client_id'
+  >[] = []
+  const pageSize = 100
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db
+      .from('work_orders')
+      .select(
+        'id,title,planned_start_at,planned_end_at,planned_all_day,work_team_id,responsible_user_id,client_id',
+      )
+      .eq('tenant_id', tenantId)
+      .eq('planned_all_day', true)
+      .not('status', 'in', '(canceled,completed)')
+      .lte('planned_start_at', toInstant)
+      .or(
+        `planned_end_at.gte.${fromInstant},and(planned_end_at.is.null,planned_start_at.gte.${fromInstant})`,
+      )
+      .order('planned_start_at')
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw new Error(error.message)
+    plans.push(...data)
+    if (data.length < pageSize) return plans
+  }
 }
 
 export async function setWorkOrderServiceLocation(input: {

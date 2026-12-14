@@ -6,10 +6,17 @@ import {
   type PublicEstimate,
   type PublicFiscalData,
   type PublicFiscalField,
+  type PublicPendingInvoice,
   type PublicResult,
 } from '../infrastructure/public-estimate-api'
 
-export type { PublicEstimate, PublicFiscalData, PublicFiscalField, PublicResult }
+export type {
+  PublicEstimate,
+  PublicFiscalData,
+  PublicFiscalField,
+  PublicPendingInvoice,
+  PublicResult,
+}
 
 /** Loads the estimate behind a public link. */
 export const loadPublicEstimate = (token: string): Promise<PublicResult> =>

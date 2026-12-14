@@ -103,9 +103,9 @@ export function InvoicesPage() {
   const tenantId = tenant.id
   const canReviewBilling = session?.role === 'admin' && session.tenantId === tenantId
   const tab = canReviewBilling ? (requestedTab ?? 'emitidas') : 'emitidas'
-  const [selectedStatus, setStatus] = useState<'all' | InvoiceStatus>('all')
+  const selectedStatus: 'all' | InvoiceStatus = search.estado ?? 'all'
   const status = collection === 'todas' ? selectedStatus : 'all'
-  const [clientId, setClientId] = useState('all')
+  const clientId = search.cliente ?? 'all'
   const [exporting, setExporting] = useState(false)
   const today = todayInMadrid()
   const queryClient = useQueryClient()
@@ -176,6 +176,40 @@ export function InvoicesPage() {
     return collection === 'todas' ? invoice.totalCents : invoiceOutstandingCents(invoice)
   }
 
+  /** Filters that survive navigation, so opening an invoice and coming back keeps the view. */
+  const kept = {
+    ...(clientId !== 'all' ? { cliente: clientId } : {}),
+    ...(selectedStatus !== 'all' ? { estado: selectedStatus } : {}),
+  }
+
+  function setStatus(next: 'all' | InvoiceStatus) {
+    void navigate({
+      to: '/facturas',
+      search: {
+        ...issuePeriod,
+        ...(query ? { q: query } : {}),
+        ...(search.cobro ? { cobro: search.cobro } : {}),
+        ...(clientId !== 'all' ? { cliente: clientId } : {}),
+        ...(next !== 'all' ? { estado: next } : {}),
+      },
+      replace: true,
+    })
+  }
+
+  function setClientId(next: string) {
+    void navigate({
+      to: '/facturas',
+      search: {
+        ...issuePeriod,
+        ...(query ? { q: query } : {}),
+        ...(search.cobro ? { cobro: search.cobro } : {}),
+        ...(next !== 'all' ? { cliente: next } : {}),
+        ...(selectedStatus !== 'all' ? { estado: selectedStatus } : {}),
+      },
+      replace: true,
+    })
+  }
+
   function setIssuePeriod(next: IssuePeriod) {
     void navigate({
       to: '/facturas',
@@ -183,6 +217,7 @@ export function InvoicesPage() {
         ...(tab === 'emitidas' ? {} : { tab }),
         ...(query ? { q: query } : {}),
         ...(search.cobro ? { cobro: search.cobro } : {}),
+        ...kept,
         ...next,
       },
       replace: true,
@@ -190,20 +225,18 @@ export function InvoicesPage() {
   }
 
   function selectCollection(next: InvoiceCollection) {
-    setStatus('all')
     void navigate({
       to: '/facturas',
       search: {
         ...issuePeriod,
         ...(query ? { q: query } : {}),
         ...(next === 'todas' ? {} : { cobro: next }),
+        ...(clientId !== 'all' ? { cliente: clientId } : {}),
       },
     })
   }
 
   function clearFilters() {
-    setStatus('all')
-    setClientId('all')
     void navigate({
       to: '/facturas',
       search: search.cobro ? { cobro: search.cobro } : {},
@@ -219,6 +252,7 @@ export function InvoicesPage() {
         ...(tab === 'emitidas' ? {} : { tab }),
         ...(value ? { q: value } : {}),
         ...(search.cobro ? { cobro: search.cobro } : {}),
+        ...kept,
       },
       replace: true,
     })
@@ -232,6 +266,7 @@ export function InvoicesPage() {
         ...(nextTab === 'emitidas' ? {} : { tab: nextTab }),
         ...(query ? { q: query } : {}),
         ...(search.cobro ? { cobro: search.cobro } : {}),
+        ...kept,
       },
     })
   }

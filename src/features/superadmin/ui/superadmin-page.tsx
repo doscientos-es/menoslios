@@ -14,6 +14,7 @@ import { PlatformActivity } from './platform-activity'
 import { PlatformCatalog } from './platform-catalog'
 import { PlatformIncidents } from './platform-incidents'
 import { PlatformInvoices } from './platform-invoices'
+import { PlatformOnboarding } from './platform-onboarding'
 import { PlatformOverviewPage } from './platform-overview'
 import { PlatformShell } from './platform-shell'
 import { PlatformMessage } from './platform-ui'
@@ -43,6 +44,8 @@ export function SuperadminPage({ search }: { search: PlatformSearch }) {
     <PlatformShell session={session} search={search}>
       {search.vista === 'resumen' && session ? (
         <PlatformOverviewPage userId={session.userId} />
+      ) : search.vista === 'altas' && session ? (
+        <PlatformOnboarding userId={session.userId} search={search} />
       ) : search.vista === 'actividad' && session ? (
         <PlatformActivity userId={session.userId} search={search} />
       ) : search.vista === 'incidencias' && session ? (

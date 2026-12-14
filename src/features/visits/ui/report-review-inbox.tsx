@@ -1,11 +1,15 @@
 import { Button, toast } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 
 import { VisitMaterialsForReview } from '@/features/field-entries'
 
 import { downloadClosedReportPdf, reviewClosedReport } from '../application/report-review-actions'
-import { pendingReportReviewsQuery } from '../application/report-review-queries'
+import {
+  pendingReportReviewsQuery,
+  visitReportReviewQuery,
+} from '../application/report-review-queries'
 import { loadClosedVisitReportVersion } from '../application/visit-report-actions'
 import { ClosedVisitReport } from './closed-visit-report'
 import { VisitQualityPanel } from './visit-quality-panel'
@@ -34,7 +38,14 @@ export function ReportReviewTabLabel({ tenantId }: { tenantId: string }) {
   )
 }
 
-export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
+export function ReportReviewInbox({
+  tenantId,
+  focusVisitId,
+}: {
+  tenantId: string
+  /** Visit whose closed report was linked from billing: shown first and opened. */
+  focusVisitId?: string | undefined
+}) {
   const client = useQueryClient()
   const [page, setPage] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -45,7 +56,24 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
     if (openId) reviewHeading.current?.focus()
   }, [openId])
   const query = usePendingReviews(tenantId, page)
-  const selected = query.data?.items.find((item) => item.report_version_id === openId)
+  const focused = useQuery({
+    ...visitReportReviewQuery(tenantId, focusVisitId ?? ''),
+    enabled: Boolean(focusVisitId),
+  })
+  const focusedPending = focused.data && !focused.data.reviewed ? focused.data.review : undefined
+  const focusedId = focusedPending?.report_version_id
+  const [autoOpened, setAutoOpened] = useState<string | null>(null)
+  useEffect(() => {
+    if (focusedId && autoOpened !== focusedId) {
+      setAutoOpened(focusedId)
+      setOpenId(focusedId)
+    }
+  }, [focusedId, autoOpened])
+  const items = [
+    ...(focusedPending ? [focusedPending] : []),
+    ...(query.data?.items.filter((item) => item.report_version_id !== focusedId) ?? []),
+  ]
+  const selected = items.find((item) => item.report_version_id === openId)
   const openedReport = useQuery({
     queryKey: [
       'closed-visit-report-version',
@@ -111,13 +139,33 @@ export function ReportReviewInbox({ tenantId }: { tenantId: string }) {
           Abre el parte cerrado y márcalo como revisado cuando termines.
         </p>
       </div>
+      {focusVisitId ? (
+        <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm">
+          <span>
+            {focused.isPending
+              ? 'Buscando el parte de la visita…'
+              : focused.isError
+                ? 'No se pudo cargar el parte de esta visita.'
+                : !focused.data
+                  ? 'Esta visita todavía no tiene un parte cerrado.'
+                  : focused.data.reviewed
+                    ? 'El parte de esta visita ya está revisado.'
+                    : 'Parte de la visita enlazada desde facturación.'}
+          </span>
+          <Link
+            to="/facturas"
+            search={{ tab: 'trabajos' }}
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            Volver a facturación
+          </Link>
+        </div>
+      ) : null}
       {query.isPending ? <p>Cargando partes…</p> : null}
       {query.isError ? <p role="alert">No se pudieron cargar los partes pendientes.</p> : null}
-      {query.isSuccess && !query.data.items.length ? (
-        <p>No hay partes pendientes en esta página.</p>
-      ) : null}
+      {query.isSuccess && !items.length ? <p>No hay partes pendientes en esta página.</p> : null}
       <ul className="space-y-3">
-        {query.data?.items.map((report) => (
+        {items.map((report) => (
           <li
             key={report.report_version_id}
             className="border-border space-y-3 rounded-lg border p-3"

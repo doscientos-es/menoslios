@@ -16,6 +16,7 @@ export type VisitBillingReview = {
   status: 'pending' | 'included' | 'bill_separately'
   createdAt: string
   visitTitle: string
+  workOrderId: string | null
   clientName: string
   clientId: string
   reportGate: VisitReportGate
@@ -53,7 +54,11 @@ export async function listVisitBillingReviews(
   )
   const visitIds = rows.map((row) => row.visit_id)
   const [visits, clients, versions, invoices] = await Promise.all([
-    db.from('service_visits').select('id,title').eq('tenant_id', tenantId).in('id', visitIds),
+    db
+      .from('service_visits')
+      .select('id,title,work_order_id')
+      .eq('tenant_id', tenantId)
+      .in('id', visitIds),
     db
       .from('clients')
       .select('id,name')
@@ -96,6 +101,7 @@ export async function listVisitBillingReviews(
   const reviewed = new Set((checked.data ?? []).map((row) => row.report_version_id))
   const gates = indexVisitReportGates(allVersions, reviewed)
   const visitNames = new Map((visits.data ?? []).map((visit) => [visit.id, visit.title]))
+  const visitWorks = new Map((visits.data ?? []).map((visit) => [visit.id, visit.work_order_id]))
   const clientNames = new Map((clients.data ?? []).map((client) => [client.id, client.name]))
   const invoiceNumbers = new Map(
     (invoices.data ?? []).map((invoice) => [invoice.id, invoice.number]),
@@ -108,6 +114,7 @@ export async function listVisitBillingReviews(
       status: row.status as VisitBillingReview['status'],
       createdAt: row.created_at,
       visitTitle: visitNames.get(row.visit_id) ?? 'Visita',
+      workOrderId: visitWorks.get(row.visit_id) ?? null,
       clientName: clientNames.get(row.client_id) ?? 'Cliente',
       clientId: row.client_id,
       reportGate: gates.get(row.visit_id) ?? 'missing',

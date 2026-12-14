@@ -3,9 +3,12 @@ import { fetchAllPages } from '@/shared/lib/supabase/fetch-all-pages'
 
 import {
   classifyWorkBilling,
+  orderWorkBilling,
   publishedEstimateLineItems,
+  summarizeWorkBilling,
   summarizeWorkFieldEntries,
   type WorkBillingCandidate,
+  type WorkBillingOrder,
   type WorkFieldEntryEvidence,
 } from '../domain/work-billing-queue'
 
@@ -38,25 +41,38 @@ function byParent<K extends string, T extends Record<K, string>>(rows: readonly 
   return groups
 }
 
-export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: string) {
+/** Most recent completed works that are analysed together so the queue can be ordered globally. */
+const scanLimit = 200
+
+export async function listWorkBillingQueue(
+  tenantId: string,
+  page = 0,
+  workId?: string,
+  order: WorkBillingOrder = 'prioridad',
+) {
   const db = createBrowserSupabaseClient()
   const scope = db
     .from('work_orders')
     .select('id,title,client_id,origin_estimate_id,actual_end_at')
     .eq('tenant_id', tenantId)
     .eq('status', 'completed')
-  // Pagination is over completed work. Filtered pages do not imply a company-wide total.
   if (workId) scope.eq('id', workId)
   const { data, error } = await scope
     .order('actual_end_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .range(page * pageSize, (page + 1) * pageSize)
+    .range(0, scanLimit)
   if (error) throw new Error(error.message)
   const raw = (data ?? []) as WorkRow[]
-  const work = raw.slice(0, pageSize)
-  const hasNext = raw.length > pageSize
-  if (!work.length) return { items: [] as WorkBillingCandidate[], hasNext }
+  const work = raw.slice(0, scanLimit)
+  const truncated = raw.length > scanLimit
+  if (!work.length) {
+    return {
+      items: [] as WorkBillingCandidate[],
+      hasNext: false,
+      summary: summarizeWorkBilling([], { analysed: 0, truncated }),
+    }
+  }
 
   const workIds = work.map(({ id }) => id)
   const estimates = [...new Set(work.flatMap(({ origin_estimate_id: id }) => (id ? [id] : [])))]
@@ -293,5 +309,11 @@ export async function listWorkBillingQueue(tenantId: string, page = 0, workId?: 
         ]
       : []
   })
-  return { items, hasNext }
+  const ordered = orderWorkBilling(items, order)
+  const start = workId ? 0 : page * pageSize
+  return {
+    items: ordered.slice(start, start + pageSize),
+    hasNext: ordered.length > start + pageSize,
+    summary: summarizeWorkBilling(items, { analysed: work.length, truncated }),
+  }
 }

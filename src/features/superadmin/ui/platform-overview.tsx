@@ -5,7 +5,7 @@ import {
   PageHeaderTitle,
   PageStack,
 } from '@doscientos/ui'
-import { ArrowUpRight, Buildings, Receipt, Wallet } from '@phosphor-icons/react'
+import { ArrowUpRight, Buildings, Receipt, UserPlus, Wallet } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
@@ -19,6 +19,12 @@ const number = new Intl.NumberFormat('es-ES')
 const month = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 const shortcuts = [
+  {
+    title: 'Altas de empresas',
+    description: 'Estado del alta y cita de puesta en marcha',
+    icon: UserPlus,
+    search: { vista: 'altas' },
+  },
   {
     title: 'Empresas y módulos',
     description: 'Acceso, planes y cuotas por empresa',
@@ -53,7 +59,7 @@ export function PlatformOverviewPage({ userId }: { userId: string }) {
         </PageHeaderHeading>
       </PageHeader>
       <nav aria-label="Accesos directos">
-        <ul className="grid gap-2 sm:grid-cols-3">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {shortcuts.map(({ icon: Icon, search, title, description }) => (
             <li key={title} className="min-w-0">
               <Link

@@ -25,6 +25,48 @@ export async function listPendingReportReviews(tenantId: string, page: number) {
   return { items: rows.slice(0, pageSize), hasMore: rows.length > pageSize }
 }
 
+export type VisitReportReview = { review: PendingReportReview; reviewed: boolean }
+
+/** Latest closed report of one visit, independent of the page it would occupy in the inbox. */
+export async function loadReportReviewForVisit(
+  tenantId: string,
+  visitId: string,
+): Promise<VisitReportReview | null> {
+  const db = createBrowserSupabaseClient()
+  const { data, error } = await db
+    .from('service_visit_report_versions')
+    .select('id,visit_id,version,closed_at,snapshot')
+    .eq('tenant_id', tenantId)
+    .eq('visit_id', visitId)
+    .order('version', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) return null
+  const reviews = await db
+    .from('service_visit_report_reviews')
+    .select('report_version_id')
+    .eq('tenant_id', tenantId)
+    .eq('report_version_id', data.id)
+    .limit(1)
+  if (reviews.error) throw new Error(reviews.error.message)
+  const snapshot = data.snapshot as {
+    visit?: { title?: string }
+    client?: { name?: string }
+  } | null
+  return {
+    reviewed: Boolean(reviews.data?.length),
+    review: {
+      report_version_id: data.id,
+      visit_id: data.visit_id,
+      version: data.version,
+      closed_at: data.closed_at,
+      visit_title: snapshot?.visit?.title ?? null,
+      client_name: snapshot?.client?.name ?? null,
+    },
+  }
+}
+
 export async function reviewClosedReport(tenantId: string, reportVersionId: string) {
   const { data, error } = await createBrowserSupabaseClient().rpc('review_closed_visit_report', {
     p_tenant_id: tenantId,

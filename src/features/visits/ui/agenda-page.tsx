@@ -3,14 +3,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 
-import { useSession } from '@/features/auth'
+import { can, useSession } from '@/features/auth'
 import {
   RelatedCreateButton,
   useRelatedRecordCreation,
 } from '@/features/clients/ui/related-record-creation'
 import { staffAbsencesQuery } from '@/features/staff-schedules/application/staff-schedule-actions'
 import { visitOverlapsVacation } from '@/features/vacations/application/vacation-actions'
-import { loadWorkTargetOptions } from '@/features/work-orders/application/work-order-actions'
+import {
+  listAllDayWorkPlans,
+  loadWorkTargetOptions,
+} from '@/features/work-orders/application/work-order-actions'
+import { plannedWorkCalendarEvent } from '@/features/work-orders/domain/work-plan-dates'
 import { workTeamsQuery } from '@/features/work-teams/application/work-team-actions'
 import type { WorkPlanningSearch } from '@/shared/domain/work-planning-search'
 import {
@@ -64,7 +68,7 @@ import { BatchVisitReplan } from './batch-visit-replan'
 import { BatchWorkSheets } from './batch-work-sheets'
 import { PaperVisitPanel } from './paper-visit-panel'
 import { PlanningToolbar } from './planning-toolbar'
-import { groupVisitsByContractDay } from './visit-calendar-groups'
+import { groupVisitsByContractDay, visibleGroupMembers } from './visit-calendar-groups'
 import { VisitOccurrenceReference } from './visit-occurrence-scope'
 import { VisitOccurrenceSkipForm } from './visit-occurrence-skip-form'
 import { VisitReplanForm } from './visit-replan-form'
@@ -160,6 +164,24 @@ export function AgendaPage() {
     // Include boundary days for overnight conflicts; visible rows still respect the selected period.
     queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), moveDays(to, 1), null),
   })
+  const allDayPlans = useQuery({
+    queryKey: ['work-plans-all-day', tenant.id, from, to],
+    queryFn: () => listAllDayWorkPlans(tenant.id, from, to),
+    enabled: can(session?.role, 'work:read'),
+  })
+  const plans = (allDayPlans.data ?? []).filter(
+    (plan) =>
+      (!statusFilter || statusFilter === 'scheduled') &&
+      (!filterTechnicianId || plan.responsible_user_id === filterTechnicianId) &&
+      (!teamFilter ||
+        (teamFilter === 'unassigned' ? !plan.work_team_id : plan.work_team_id === teamFilter)) &&
+      plan.title.toLocaleLowerCase('es').includes(textFilter.trim().toLocaleLowerCase('es')),
+  )
+  const plannedItems = plans.flatMap((plan) => {
+    const item = plannedWorkCalendarEvent(plan)
+    return item ? [item] : []
+  })
+  const plansByEventId = new Map(plans.map((plan) => ['work-plan:' + plan.id, plan.id]))
   const teams = useQuery(workTeamsQuery(tenant.id))
   const visibleVisits = (visits.data ?? [])
     .filter(
@@ -232,6 +254,7 @@ export function AgendaPage() {
     const pending = pendingChanges[group.id]
     const multiple = group.visits.length > 1
     const warning = calendarWarning(group.visits)
+    const members = visibleGroupMembers(group, visibleIds)
     return {
       id: group.id,
       revision: multiple
@@ -240,7 +263,11 @@ export function AgendaPage() {
       title: group.title,
       start: pending?.start ?? group.start,
       end: pending?.end ?? group.end,
-      editable: canReplan && group.visits.every((item) => item.status === 'scheduled') && !pending,
+      editable:
+        canReplan &&
+        !members.partial &&
+        group.visits.every((item) => item.status === 'scheduled') &&
+        !pending,
       resizable: !multiple && period !== 'month',
       tone:
         visit.priority === 'urgent' && visit.status === 'scheduled'
@@ -248,7 +275,7 @@ export function AgendaPage() {
           : warning
             ? 'warning'
             : statusTones[visit.status],
-      description: `${visit.client_name} · ${multiple ? `${group.visits.length} trabajos` : statusLabels[visit.status]}${pending ? ' · Guardando' : warning ? ` · ${warning}` : ''}`,
+      description: `${visit.client_name} · ${multiple ? (members.partial ? `${members.visible} de ${members.total} trabajos · filtro activo, quita el filtro para moverlos` : `${group.visits.length} trabajos`) : statusLabels[visit.status]}${pending ? ' · Guardando' : warning ? ` · ${warning}` : ''}`,
     }
   })
   const selectedCalendarGroup = selectedCalendarVisitId
@@ -413,6 +440,7 @@ export function AgendaPage() {
     if (group.visits.length > 1) {
       if (
         !canReplan ||
+        visibleGroupMembers(group, visibleIds).partial ||
         change.kind !== 'move' ||
         moving.current.has(group.id) ||
         group.visits.some((item) => item.status !== 'scheduled') ||
@@ -937,6 +965,33 @@ export function AgendaPage() {
           </p>
         ) : null}
 
+        {allDayPlans.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            No se pudieron cargar los trabajos de día completo.
+          </p>
+        ) : null}
+        {view === 'list' && plannedItems.length ? (
+          <section
+            aria-label="Trabajos de día completo"
+            className="space-y-2 rounded-lg border p-3"
+          >
+            <h2 className="text-sm font-semibold">Trabajos de día completo</h2>
+            <ul className="space-y-1">
+              {plans.map((plan) => (
+                <li key={plan.id}>
+                  <Link
+                    to="/trabajos/$workOrderId"
+                    params={{ workOrderId: plan.id }}
+                    search={{ seccion: 'planificacion' }}
+                    className="text-primary text-sm underline"
+                  >
+                    {plan.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {view === 'calendar' ? (
           <>
             <div className="planning-calendar" data-period={period}>
@@ -951,10 +1006,10 @@ export function AgendaPage() {
                 }
                 view={period}
                 value={calendarAnchor}
-                items={calendarItems}
+                items={[...plannedItems, ...calendarItems]}
                 minuteStep={15}
                 showInstructions={false}
-                showAllDay={false}
+                showAllDay={plannedItems.length > 0}
                 dayMoveTargets={canReplan}
                 compactEmptyHours
                 renderDayLabel={(day) =>
@@ -962,6 +1017,15 @@ export function AgendaPage() {
                 }
                 onDayClick={(day) => updateSearch({ date: dateValue(day), period: 'day' })}
                 onItemClick={(item) => {
+                  const workOrderId = plansByEventId.get(item.id)
+                  if (workOrderId) {
+                    void navigate({
+                      to: '/trabajos/$workOrderId',
+                      params: { workOrderId },
+                      search: { seccion: 'planificacion' },
+                    })
+                    return
+                  }
                   const group = calendarGroupById.get(item.id)
                   if (!group) return
                   setSkipVisitId(null)
@@ -972,6 +1036,7 @@ export function AgendaPage() {
                 }}
                 onItemChange={canReplan ? (change) => void saveCalendarChange(change) : undefined}
                 renderItem={(item) => {
+                  if (item.allDay) return <span className="truncate font-medium">{item.title}</span>
                   const group = calendarGroupById.get(item.id)
                   const visit = group?.visits[0]
                   const warning = group ? calendarWarning(group.visits) : null

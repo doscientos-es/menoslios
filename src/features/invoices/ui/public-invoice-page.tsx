@@ -1,6 +1,8 @@
 import { Button } from '@doscientos/ui'
 import { useEffect, useState } from 'react'
 
+import { formatEuros } from '@/shared/domain/money'
+
 import { loadPublicInvoice, type PublicInvoice } from '../application/public-invoice-actions'
 import { invoiceOutstandingCents } from '../domain/invoice-collection'
 import { InvoiceDocument } from './invoice-document'
@@ -51,10 +53,15 @@ export function PublicInvoicePage() {
       <header className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <h1 className="text-xl font-semibold">Factura {invoice.number}</h1>
-          <p className="text-muted-foreground text-sm">
-            {invoice.status === 'paid'
-              ? 'Factura cobrada'
-              : `Saldo pendiente: ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(outstanding / 100)}`}
+          <p className="text-lg font-semibold tabular-nums">
+            {invoice.status === 'paid' ? 'Factura cobrada' : `Quedan ${formatEuros(outstanding)}`}
+          </p>
+          <p className="text-muted-foreground text-sm tabular-nums">
+            Total {formatEuros(invoice.totalCents)}
+            {invoice.paidCents > 0 && invoice.status !== 'paid'
+              ? ` · Recibidos ${formatEuros(invoice.paidCents)}`
+              : ''}
+            {invoice.status !== 'paid' && invoice.dueDate ? ` · Vence el ${invoice.dueDate}` : ''}
           </p>
         </div>
         <Button variant="outline" onPress={() => window.print()}>

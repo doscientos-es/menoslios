@@ -217,21 +217,26 @@ describe('acceso a la aprobación del presupuesto', () => {
     approval.item.onAction()
   }
 
-  it('destaca el canal disponible en un borrador y deja la aprobación en más opciones', () => {
-    const main = () => renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
-    const email = main()
-    expect(
-      email.match(/<button[^>]*>[^<]*(?:<svg[\s\S]*?<\/svg>)?Enviar por email<\/button>/),
-    ).not.toBeNull()
-    expect(email).toContain('min-h-10')
-    expect(email).toContain('min-w-56')
-    expect(email).toContain('max-w-[calc(100vw-2rem)]')
-    expect(email).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
+  it('prioriza Ver y agrupa el envío y la aprobación en más opciones', () => {
+    const render = () => renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    const html = render()
+    const beforeMenu = html.split('data-menu-content')[0]
+    expect(beforeMenu).toMatch(/>Ver<\/button>/)
+    expect(beforeMenu).not.toContain('Enviar por email')
+    expect(beforeMenu).not.toContain('WhatsApp')
+    expect(html).toContain('min-h-10')
+    expect(html).toContain('min-w-56')
+    expect(html).toContain('max-w-[calc(100vw-2rem)]')
+    expect(html).toMatch(/data-menu-content[\s\S]*Enviar por email/)
+    expect(html).toMatch(/data-menu-content[\s\S]*Enviar por WhatsApp/)
+    expect(html).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
+
     state.clientEmail = ''
     state.clientPhone = '612345678'
-    expect(main()).toContain('Preparar por WhatsApp')
-    state.clientPhone = ''
-    expect(main()).toMatch(/<button[^>]*>[\s\S]*?Diseño y vista previa<\/button>/)
+    const whatsappOnly = render()
+    expect(whatsappOnly).toMatch(/>Ver<\/button>/)
+    expect(whatsappOnly).not.toContain('Enviar por email')
+    expect(whatsappOnly).toMatch(/data-menu-content[\s\S]*Enviar por WhatsApp/)
   })
 
   it('prioriza el recordatorio, y no reenviar, en un presupuesto vigente ya enviado', () => {

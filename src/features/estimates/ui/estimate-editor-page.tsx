@@ -1,5 +1,5 @@
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
-import { Eye, Sparkle, WhatsappLogo } from '@phosphor-icons/react'
+import { Eye, Sparkle } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -9,19 +9,27 @@ import { IncidentQuoteDraftContext } from '@/features/incidents'
 import { formLimits } from '@/shared/domain/form-limits'
 import type { Estimate, TenantData } from '@/shared/domain/types'
 import { useTenantData } from '@/shared/store/store'
-import { fieldIcons } from '@/shared/ui/field-icons'
 import { TextareaField } from '@/shared/ui/form'
 import { PageNotFound } from '@/shared/ui/page-states'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
 
-import { resolveEstimateSection, type EstimateSectionId } from '../domain/estimate-navigation'
+import {
+  estimateSectionLabels,
+  resolveEstimateSection,
+  type EstimateSection,
+  type EstimateSectionId,
+} from '../domain/estimate-navigation'
 import { EstimateAutoSaveStatus } from './estimate-auto-save-status'
 import { EstimateBlockPicker } from './estimate-block-picker'
 import { useEstimateDraft, usePatchEstimate } from './estimate-draft-context'
 import { EstimateDraftDetails } from './estimate-draft-details'
 import { EstimateDraftPreview } from './estimate-draft-preview'
-import { EstimateNavigation } from './estimate-navigation'
+import {
+  EstimateCreationNavigation,
+  focusEstimateCreationSection,
+  EstimateNavigation,
+} from './estimate-navigation'
 import { EstimateOptionsMenu } from './estimate-options-menu'
 import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimatePricingEditor } from './estimate-pricing-editor'
@@ -121,10 +129,13 @@ function EstimateEditor({
   const fiscalDialog = actions.fiscalDialog ? (
     <ManualAcceptanceFiscalDialog {...actions.fiscalDialog} />
   ) : null
-  const primaryEmail = !creation && canEdit && Boolean(client?.email?.trim())
-  const primaryWhatsapp = !creation && canEdit && !primaryEmail && Boolean(client?.phone?.trim())
   const showConditions = estimate.documentFormat !== 'sections'
   const draftSection = resolveEstimateSection(section, 'draft', showConditions)
+
+  useEffect(() => {
+    if (isNewEstimate && section && draftSection !== 'datos')
+      focusEstimateCreationSection(draftSection)
+  }, [isNewEstimate, section, draftSection])
 
   if (estimate.status !== 'draft') {
     return (
@@ -197,47 +208,42 @@ function EstimateEditor({
                 <Sparkle aria-hidden="true" className="size-4" /> Preparar con fotos
               </Button>
             ) : null}
-            {primaryEmail ? (
-              <Button className="min-h-10" onPress={() => void sendByEmail()}>
-                {fieldIcons.mail}
-                Enviar por email
-              </Button>
-            ) : primaryWhatsapp ? (
-              <Button className="min-h-10" onPress={() => void sendByWhatsapp()}>
-                <WhatsappLogo aria-hidden="true" className="size-4 shrink-0" />
-                Preparar por WhatsApp
-              </Button>
-            ) : (
-              <Button
-                variant={creation ? 'outline' : 'default'}
-                className="min-h-10"
-                onPress={() => setPreview(true)}
-              >
-                <Eye aria-hidden="true" className="size-4 shrink-0" />
-                Diseño y vista previa
-              </Button>
-            )}
+            <Button
+              variant={creation ? 'outline' : 'default'}
+              className="min-h-10"
+              onPress={() => setPreview(true)}
+            >
+              <Eye aria-hidden="true" className="size-4 shrink-0" />
+              Ver
+            </Button>
             {!creation && canEdit ? (
               <EstimateOptionsMenu
                 estimateId={estimate.id}
                 draft
                 canEdit
                 approval={approval}
-                {...(primaryEmail || primaryWhatsapp ? { onPreview: () => setPreview(true) } : {})}
                 onCopyLink={copyPublicLink}
-                {...(!primaryWhatsapp ? { onSendWhatsapp: sendByWhatsapp } : {})}
+                {...(client?.email?.trim() ? { onSendEmail: sendByEmail } : {})}
+                onSendWhatsapp={sendByWhatsapp}
               />
             ) : null}
           </>
         }
       />
       <WorkspacePageTabs>
-        <EstimateNavigation
-          estimateId={estimate.id}
-          section={draftSection}
-          mode="draft"
-          showConditions={showConditions}
-        />
+        {creation ? (
+          <EstimateCreationNavigation
+            showConditions={showConditions}
+            showPayment={estimate.conversionDestination !== 'contract'}
+          />
+        ) : (
+          <EstimateNavigation
+            estimateId={estimate.id}
+            section={draftSection}
+            mode="draft"
+            showConditions={showConditions}
+          />
+        )}
       </WorkspacePageTabs>
       <p className="max-w-2xl text-sm">
         <span className="font-medium">{client?.name ?? 'Sin cliente'}</span>
@@ -247,8 +253,8 @@ function EstimateEditor({
       </p>
 
       <fieldset disabled={creation?.submitted} className="min-w-0 space-y-5">
-        {draftSection === 'datos' ? (
-          <>
+        {creation || draftSection === 'datos' ? (
+          <DraftSection section="datos" continuous={isNewEstimate}>
             {!creation && canEdit ? (
               <IncidentQuoteDraftContext
                 tenantId={tenant.id}
@@ -265,59 +271,69 @@ function EstimateEditor({
               design={estimate.documentDesign}
               onChange={(documentDesign) => patchEstimate(estimate.id, { documentDesign })}
             />
-          </>
+          </DraftSection>
         ) : null}
 
-        {draftSection === 'partidas' ? (
-          estimate.documentFormat === 'sections' ? (
-            <>
-              <EstimateBlockPicker
-                estimate={estimate}
-                blocks={tenant.documentLibrary?.blocks ?? []}
-              />
-              <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
-            </>
-          ) : (
-            <Card className="@container">
-              <CardHeader>
-                <CardTitle>Partidas</CardTitle>
-              </CardHeader>
+        {creation || draftSection === 'partidas' ? (
+          <DraftSection section="partidas" continuous={isNewEstimate}>
+            {estimate.documentFormat === 'sections' ? (
+              <>
+                <EstimateBlockPicker
+                  estimate={estimate}
+                  blocks={tenant.documentLibrary?.blocks ?? []}
+                />
+                <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
+              </>
+            ) : (
+              <Card className="@container">
+                {creation ? null : (
+                  <CardHeader>
+                    <CardTitle>Partidas</CardTitle>
+                  </CardHeader>
+                )}
+                <CardContent className="space-y-4">
+                  <EstimatePricingEditor estimate={estimate} catalog={catalog} />
+                </CardContent>
+              </Card>
+            )}
+          </DraftSection>
+        ) : null}
+
+        {(creation ? estimate.conversionDestination !== 'contract' : draftSection === 'cobro') ? (
+          <DraftSection section="cobro" continuous={isNewEstimate}>
+            <EstimatePaymentMilestones estimate={estimate} ledger={ledger} />
+          </DraftSection>
+        ) : null}
+
+        {(creation || draftSection === 'condiciones') && showConditions ? (
+          <DraftSection section="condiciones" continuous={isNewEstimate}>
+            <Card>
+              {creation ? null : (
+                <CardHeader>
+                  <CardTitle>Descripción y condiciones</CardTitle>
+                </CardHeader>
+              )}
               <CardContent className="space-y-4">
-                <EstimatePricingEditor estimate={estimate} catalog={catalog} />
+                <ServiceProposalAssistant
+                  clauses={estimate.clauses}
+                  onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
+                />
+                <EstimateBlockPicker
+                  estimate={estimate}
+                  blocks={tenant.documentLibrary?.blocks ?? []}
+                />
+                <TextareaField
+                  label="Condiciones"
+                  hideLabel
+                  placeholder="Forma de pago, plazos, garantía, qué incluye y qué no…"
+                  value={estimate.clauses}
+                  maxLength={formLimits.estimateClauses}
+                  helper={`Máximo ${formLimits.estimateClauses} caracteres.`}
+                  onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
+                />
               </CardContent>
             </Card>
-          )
-        ) : null}
-
-        {draftSection === 'cobro' ? (
-          <EstimatePaymentMilestones estimate={estimate} ledger={ledger} />
-        ) : null}
-
-        {draftSection === 'condiciones' && estimate.documentFormat !== 'sections' ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Descripción y condiciones</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <ServiceProposalAssistant
-                clauses={estimate.clauses}
-                onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
-              />
-              <EstimateBlockPicker
-                estimate={estimate}
-                blocks={tenant.documentLibrary?.blocks ?? []}
-              />
-              <TextareaField
-                label="Condiciones"
-                hideLabel
-                placeholder="Forma de pago, plazos, garantía, qué incluye y qué no…"
-                value={estimate.clauses}
-                maxLength={formLimits.estimateClauses}
-                helper={`Máximo ${formLimits.estimateClauses} caracteres.`}
-                onChange={(clauses) => patchEstimate(estimate.id, { clauses })}
-              />
-            </CardContent>
-          </Card>
+          </DraftSection>
         ) : null}
       </fieldset>
 
@@ -354,5 +370,32 @@ function EstimateEditor({
         <EstimateAutoSaveStatus />
       )}
     </div>
+  )
+}
+
+/** Saved estimates keep their existing tab layout; creation gets actual scroll targets. */
+function DraftSection({
+  section,
+  continuous,
+  children,
+}: {
+  section: EstimateSection
+  continuous: boolean
+  children: ReactNode
+}) {
+  if (!continuous) return <>{children}</>
+  const id = `presupuesto-${section}`
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-heading`}
+      tabIndex={-1}
+      className="scroll-mt-32 space-y-3 border-t pt-5 focus:outline-none"
+    >
+      <h2 id={`${id}-heading`} className="text-xl font-semibold">
+        {estimateSectionLabels[section]}
+      </h2>
+      {children}
+    </section>
   )
 }

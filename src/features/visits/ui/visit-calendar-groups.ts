@@ -11,6 +11,18 @@ export type VisitCalendarGroup = {
   visits: [VisitSummary, ...VisitSummary[]]
 }
 
+/**
+ * A collective move changes every visit of the group. When a filter hides some of them, the
+ * person would be moving work they cannot see, so the group is only partially visible.
+ */
+export function visibleGroupMembers(
+  group: VisitCalendarGroup,
+  visibleIds: ReadonlySet<string>,
+): { visible: number; total: number; partial: boolean } {
+  const visible = group.visits.filter((visit) => visibleIds.has(visit.id)).length
+  return { visible, total: group.visits.length, partial: visible < group.visits.length }
+}
+
 /** Keep a contract's visits together on their local start day, without merging unrelated visits. */
 export function groupVisitsByContractDay(visits: VisitSummary[]): VisitCalendarGroup[] {
   const groups = new Map<string, VisitCalendarGroup>()

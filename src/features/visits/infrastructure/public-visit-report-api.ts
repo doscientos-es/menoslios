@@ -11,7 +11,7 @@ export type PublicVisitReport = {
   visit: { title: string; actualStartAt: string; actualEndAt: string }
   report: {
     notes: string
-    checklist: { label: string; done: boolean }[]
+    checklist: { label: string; done: boolean; note?: string }[]
     recommendations: string
     nextActions: string
   }

@@ -49,8 +49,11 @@ import {
   listEstimates,
   loadFilteredEstimateTotal,
 } from '../application/estimate-list-actions'
+import { listEstimateIdsWithPendingChange } from '../application/estimate-publication-actions'
 import {
   type EstimateFollowUp,
+  estimateNextAction,
+  estimateNextActionLabels,
   hasEstimateValidity,
   matchesEstimateFollowUp,
 } from '../domain/estimate-follow-up'
@@ -73,17 +76,41 @@ const validityDate = new Intl.DateTimeFormat('es-ES', {
   year: 'numeric',
 })
 
-function EstimateValidity({ estimate, today }: { estimate: Estimate; today: string }) {
+function EstimateValidity({
+  estimate,
+  today,
+  pendingChange,
+}: {
+  estimate: Estimate
+  today: string
+  pendingChange: boolean
+}) {
   if (estimate.status !== 'sent') return null
   const isPast = matchesEstimateFollowUp(estimate, 'fecha-pasada', today)
+  const next = estimateNextAction(estimate, today, pendingChange)
   return (
-    <span
-      className={isPast ? 'text-destructive block text-xs' : 'text-muted-foreground block text-xs'}
-    >
-      {hasEstimateValidity(estimate.validUntil)
-        ? `${isPast ? 'Vigencia hasta el' : 'Válido hasta el'} ${validityDate.format(calendarDate(estimate.validUntil))}`
-        : 'Sin fecha de vigencia'}
-    </span>
+    <>
+      <span
+        className={
+          isPast ? 'text-destructive block text-xs' : 'text-muted-foreground block text-xs'
+        }
+      >
+        {hasEstimateValidity(estimate.validUntil)
+          ? `${isPast ? 'Vigencia hasta el' : 'Válido hasta el'} ${validityDate.format(calendarDate(estimate.validUntil))}`
+          : 'Sin fecha de vigencia'}
+      </span>
+      {next ? (
+        <span
+          className={
+            next === 'responder-cambio'
+              ? 'block text-xs font-medium'
+              : 'text-muted-foreground block text-xs'
+          }
+        >
+          Siguiente: {estimateNextActionLabels[next]}
+        </span>
+      ) : null}
+    </>
   )
 }
 
@@ -133,9 +160,10 @@ export function EstimateListPage() {
   const session = useSession()
   const activeClients = clients.filter((client) => !client.archivedAt)
   const navigate = useNavigate()
-  const followUp = useSearch({ from: '/presupuestos/' }).seguimiento ?? 'todos'
+  const search = useSearch({ from: '/presupuestos/' })
+  const followUp = search.seguimiento ?? 'todos'
   const today = todayInMadrid()
-  const [selectedStatus, setStatus] = useState<'all' | EstimateStatus>('all')
+  const selectedStatus: 'all' | EstimateStatus = search.estado ?? 'all'
   const status = followUp === 'todos' ? selectedStatus : 'all'
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
@@ -144,7 +172,22 @@ export function EstimateListPage() {
   const [creatingClient, setCreatingClient] = useState(false)
   const [toDelete, setToDelete] = useState<Estimate | null>(null)
   const [newFormat, setNewFormat] = useState<EstimateFormat>('sections')
-  const [purpose, setPurpose] = useState<'all' | EstimatePurpose>('all')
+  const purpose: 'all' | EstimatePurpose = search.tipo ?? 'all'
+  function setFilters(next: { estado?: 'all' | EstimateStatus; tipo?: 'all' | EstimatePurpose }) {
+    const estado = next.estado ?? selectedStatus
+    const tipo = next.tipo ?? purpose
+    void navigate({
+      to: '/presupuestos',
+      search: {
+        ...(search.seguimiento ? { seguimiento: search.seguimiento } : {}),
+        ...(estado !== 'all' ? { estado } : {}),
+        ...(tipo !== 'all' ? { tipo } : {}),
+      },
+      replace: true,
+    })
+  }
+  const setStatus = (estado: 'all' | EstimateStatus) => setFilters({ estado })
+  const setPurpose = (tipo: 'all' | EstimatePurpose) => setFilters({ tipo })
   const queryClient = useQueryClient()
   const filterKey = `${followUp}|${status}|${purpose}|${query.trim().toLocaleLowerCase('es')}`
   const pager = useServerPagination(filterKey)
@@ -198,6 +241,11 @@ export function EstimateListPage() {
         today,
       }),
   })
+  const changeQuery = useQuery({
+    queryKey: ['estimates', tenant.id, 'pending-changes'],
+    queryFn: () => listEstimateIdsWithPendingChange(tenant.id),
+  })
+  const withChange = new Set(changeQuery.data ?? [])
   const setPageTotal = pager.setTotal
   useEffect(() => {
     if (estimateQuery.data) setPageTotal(estimateQuery.data.count)
@@ -212,7 +260,6 @@ export function EstimateListPage() {
   const columns = useTableColumns('presupuestos', estimateColumns)
 
   function selectFollowUp(next: EstimateFollowUp) {
-    setStatus('all')
     void navigate({
       to: '/presupuestos',
       search: next === 'todos' ? {} : { seguimiento: next },
@@ -226,7 +273,8 @@ export function EstimateListPage() {
   }
 
   function startNew() {
-    setNewClientId(activeClients[0]?.id ?? '')
+    // Never preselect a recipient: a wrong default client is the costlier mistake.
+    setNewClientId('')
     setNewTitle('')
     setNewFormat('sections')
     setCreating(true)
@@ -316,8 +364,7 @@ export function EstimateListPage() {
               className="max-md:min-h-11"
               onPress={() => {
                 setQuery('')
-                setStatus('all')
-                setPurpose('all')
+                setFilters({ estado: 'all', tipo: 'all' })
               }}
             >
               Limpiar filtros
@@ -357,8 +404,7 @@ export function EstimateListPage() {
                 variant="ghost"
                 className="min-h-11"
                 onPress={() => {
-                  setStatus('all')
-                  setPurpose('all')
+                  setFilters({ estado: 'all', tipo: 'all' })
                 }}
               >
                 Limpiar filtros
@@ -423,8 +469,7 @@ export function EstimateListPage() {
               variant="outline"
               onPress={() => {
                 setQuery('')
-                setStatus('all')
-                setPurpose('all')
+                setFilters({ estado: 'all', tipo: 'all' })
               }}
             >
               Limpiar filtros
@@ -462,7 +507,11 @@ export function EstimateListPage() {
                     <span className="font-semibold tabular-nums">
                       {formatEuros(estimateTotalCents(estimate))}
                     </span>
-                    <EstimateValidity estimate={estimate} today={today} />
+                    <EstimateValidity
+                      estimate={estimate}
+                      today={today}
+                      pendingChange={withChange.has(estimate.id)}
+                    />
                   </div>
                   <EstimateActions
                     estimate={estimate}
@@ -533,7 +582,11 @@ export function EstimateListPage() {
                       status: (
                         <TableCell>
                           <StatusBadge status={estimate.status} />
-                          <EstimateValidity estimate={estimate} today={today} />
+                          <EstimateValidity
+                            estimate={estimate}
+                            today={today}
+                            pendingChange={withChange.has(estimate.id)}
+                          />
                         </TableCell>
                       ),
                       total: (
@@ -600,7 +653,7 @@ export function EstimateListPage() {
         open={creating && !creatingClient}
         onOpenChange={setCreating}
         title="Nuevo presupuesto"
-        description="Elige el cliente, el título y cómo quieres construir este presupuesto."
+        description="Elige primero para quién es y qué vas a vender. El tipo decide qué pasa al aceptarlo."
         submitLabel={
           newFormat === 'sections' ? 'Continuar con las secciones' : 'Continuar con las partidas'
         }

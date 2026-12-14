@@ -2,6 +2,28 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.134
+
+### Correcciones
+
+- Integra el botón para limpiar fechas de vacaciones (#206)
+
+## 2026-12-13 — v0.0.132
+
+### Nuevas funciones
+
+- Muestra altas y puesta en marcha de empresas (#204)
+
+### Correcciones
+
+- Retire the automatic Menos Lios sender (#203)
+
+## 2026-12-13 — v0.0.131
+
+### Correcciones
+
+- Isolate the Menos Lios scheduler credentials (#202)
+
 ## 2026-12-13 — v0.0.129
 
 ### Nuevas funciones

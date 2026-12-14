@@ -288,9 +288,9 @@ h3 {
 
 .workspace-page-heading h1 {
   min-width: 0;
-  font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.5rem);
-  font-weight: 650;
-  line-height: 1.25;
+  font-size: clamp(1.375rem, 1.22rem + 0.6vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }

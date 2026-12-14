@@ -1,4 +1,5 @@
 import type { Client, Estimate, Tenant } from '@/shared/domain/types'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { getSaveStatus } from '@/shared/store/store'
 import {
@@ -54,7 +55,7 @@ export async function loadPublishedEstimate(
 
 /** Reads the existing link on explicit request. Never calls publish or updates the estimate. */
 export async function loadEstimateReminder(tenantId: string, estimateId: string) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInMadrid()
   const publication = await loadPublishedEstimate(tenantId, estimateId).catch(() => {
     throw new Error('No se pudo comprobar la versión publicada. Vuelve a intentarlo.')
   })
