@@ -11,6 +11,7 @@ export type SearchTarget =
         | '/facturas'
         | '/contratos'
         | '/trabajos'
+        | '/calendario'
         | '/proyectos'
         | '/trabajadores'
         | '/catalogo'

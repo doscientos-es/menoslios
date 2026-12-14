@@ -29,7 +29,7 @@ describe('navigation layout', () => {
     expect(
       parseNavigationPreferences({
         mobile: [invoices.to, invoices.to, false, home.to, clients.to, estimates.to, work.to],
-        desktopItems: [null, work.to, work.to],
+        desktopItems: [null, work.to, '/calendario', work.to],
         desktopGroups: 'invalid',
         desktopHidden: [invoices.to, invoices.to, 123],
         desktopFavorites: [home.to, home.to, null],
@@ -37,7 +37,7 @@ describe('navigation layout', () => {
     ).toEqual({
       mobile: [invoices.to, home.to, clients.to, estimates.to],
       desktopGroups: [],
-      desktopItems: [work.to],
+      desktopItems: ['/calendario'],
       desktopHidden: [invoices.to],
       desktopFavorites: [home.to],
     })

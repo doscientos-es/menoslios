@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { loadPaymentCalendar } from './payment-calendar-repository'
+import { loadPaymentCalendar, loadScheduledPaymentsForPeriod } from './payment-calendar-repository'
 
 describe('payment calendar repository', () => {
   it('reads all pages for the requested tenant instead of silently truncating forecasts', async () => {
@@ -41,5 +41,33 @@ describe('payment calendar repository', () => {
     expect(result.payments).toHaveLength(501)
     expect(result.payments.at(-1)?.id).toBe('payment-0500')
     expect(from.mock.calls.filter(([table]) => table === 'scheduled_payments')).toHaveLength(2)
+  })
+})
+
+describe('global calendar payment boundaries', () => {
+  it('reads only non-cancelled schedules in the selected tenant and civil-date window', async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(),
+      neq: vi.fn().mockResolvedValue({ data: [], error: null }),
+    }
+    const from = vi.fn().mockReturnValue(query)
+    const db = { from } as unknown as SupabaseClient
+    await expect(
+      loadScheduledPaymentsForPeriod('tenant-a', '2026-12-01', '2026-12-31', db),
+    ).resolves.toEqual([])
+    expect(from).toHaveBeenCalledExactlyOnceWith('scheduled_payments')
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith('tenant_id', 'tenant-a')
+    expect(query.gte).toHaveBeenCalledExactlyOnceWith('due_date', '2026-12-01')
+    expect(query.lte).toHaveBeenCalledExactlyOnceWith('due_date', '2026-12-31')
+    expect(query.neq).toHaveBeenCalledExactlyOnceWith('status', 'cancelled')
+    await expect(
+      loadScheduledPaymentsForPeriod('tenant-a', '2026-12-01', '2027-02-01', db),
+    ).rejects.toThrow('periodo')
+    expect(from).toHaveBeenCalledTimes(1)
   })
 })

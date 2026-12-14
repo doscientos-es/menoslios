@@ -14,6 +14,7 @@ import { Route as AccesoGoogleRouteImport } from './routes/acceso-google'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as BienvenidaRouteImport } from './routes/bienvenida'
+import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as CitaRouteImport } from './routes/cita'
 import { Route as ClientesRouteImport } from './routes/clientes'
@@ -80,6 +81,11 @@ const AjustesRoute = AjustesRouteImport.update({
 const BienvenidaRoute = BienvenidaRouteImport.update({
   id: '/bienvenida',
   path: '/bienvenida',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarioRoute = CalendarioRouteImport.update({
+  id: '/calendario',
+  path: '/calendario',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogoRoute = CatalogoRouteImport.update({
@@ -299,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/ajustes': typeof AjustesRoute
   '/bienvenida': typeof BienvenidaRoute
+  '/calendario': typeof CalendarioRoute
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/clientes': typeof ClientesRouteWithChildren
@@ -348,6 +355,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/ajustes': typeof AjustesRoute
   '/bienvenida': typeof BienvenidaRoute
+  '/calendario': typeof CalendarioRoute
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/conexion-chatgpt': typeof ConexionChatgptRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/ajustes': typeof AjustesRoute
   '/bienvenida': typeof BienvenidaRoute
+  '/calendario': typeof CalendarioRoute
   '/catalogo': typeof CatalogoRoute
   '/cita': typeof CitaRoute
   '/clientes': typeof ClientesRouteWithChildren
@@ -445,6 +454,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajustes'
     | '/bienvenida'
+    | '/calendario'
     | '/catalogo'
     | '/cita'
     | '/clientes'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajustes'
     | '/bienvenida'
+    | '/calendario'
     | '/catalogo'
     | '/cita'
     | '/conexion-chatgpt'
@@ -539,6 +550,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajustes'
     | '/bienvenida'
+    | '/calendario'
     | '/catalogo'
     | '/cita'
     | '/clientes'
@@ -589,6 +601,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   AjustesRoute: typeof AjustesRoute
   BienvenidaRoute: typeof BienvenidaRoute
+  CalendarioRoute: typeof CalendarioRoute
   CatalogoRoute: typeof CatalogoRoute
   CitaRoute: typeof CitaRoute
   ClientesRoute: typeof ClientesRouteWithChildren
@@ -658,6 +671,13 @@ declare module '@tanstack/react-router' {
       path: '/bienvenida'
       fullPath: '/bienvenida'
       preLoaderRoute: typeof BienvenidaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendario': {
+      id: '/calendario'
+      path: '/calendario'
+      fullPath: '/calendario'
+      preLoaderRoute: typeof CalendarioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalogo': {
@@ -1023,6 +1043,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   AjustesRoute: AjustesRoute,
   BienvenidaRoute: BienvenidaRoute,
+  CalendarioRoute: CalendarioRoute,
   CatalogoRoute: CatalogoRoute,
   CitaRoute: CitaRoute,
   ClientesRoute: ClientesRouteWithChildren,

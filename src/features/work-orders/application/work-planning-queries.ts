@@ -17,6 +17,7 @@ export async function refreshWorkPlanningQueries(
     queryClient.invalidateQueries({ queryKey: workOrderQuery(tenantId, workOrderId).queryKey }),
     queryClient.invalidateQueries({ queryKey: ['work-orders', tenantId] }),
     queryClient.invalidateQueries({ queryKey: ['work-plans-all-day', tenantId] }),
+    queryClient.invalidateQueries({ queryKey: ['work-plans-timed', tenantId] }),
     ...(originEstimateId
       ? [
           queryClient.invalidateQueries({ queryKey: ['project', tenantId, originEstimateId] }),

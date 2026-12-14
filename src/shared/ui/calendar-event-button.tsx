@@ -27,12 +27,15 @@ export function CalendarEventButton({
 }) {
   const hours = item.allDay
     ? 'Todo el día'
-    : `${calendarTime(item.start)} – ${calendarTime(item.end)}`
+    : item.startOnly
+      ? `Inicio ${calendarTime(item.start)}`
+      : `${calendarTime(item.start)} – ${calendarTime(item.end)}`
   return (
     <div
       className={`event-calendar__event ${timed ? 'is-timed' : ''} ${preview ? 'is-preview' : ''} ${dragSource ? 'is-drag-source' : ''}`}
       style={style}
       data-tone={item.tone ?? 'primary'}
+      data-start-only={item.startOnly || undefined}
       data-calendar-color={item.color}
       aria-hidden={preview || dragSource || undefined}
     >

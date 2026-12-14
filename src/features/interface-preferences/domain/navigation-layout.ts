@@ -27,15 +27,19 @@ function readOrder(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === 'string'))] : []
 }
 
+function readDestinationOrder(value: unknown): string[] {
+  return [...new Set(readOrder(value).map((id) => (id === '/trabajos' ? '/calendario' : id)))]
+}
+
 export function parseNavigationPreferences(value: unknown): NavigationPreferences {
   if (!value || typeof value !== 'object') return defaultNavigationPreferences
   const prefs = value as Partial<Record<keyof NavigationPreferences, unknown>>
   return {
-    mobile: readOrder(prefs.mobile).slice(0, mobileShortcutLimit),
+    mobile: readDestinationOrder(prefs.mobile).slice(0, mobileShortcutLimit),
     desktopGroups: readOrder(prefs.desktopGroups),
-    desktopItems: readOrder(prefs.desktopItems),
-    desktopHidden: readOrder(prefs.desktopHidden),
-    desktopFavorites: readOrder(prefs.desktopFavorites),
+    desktopItems: readDestinationOrder(prefs.desktopItems),
+    desktopHidden: readDestinationOrder(prefs.desktopHidden),
+    desktopFavorites: readDestinationOrder(prefs.desktopFavorites),
   }
 }
 

@@ -8,14 +8,18 @@ import {
   RelatedCreateButton,
   useRelatedRecordCreation,
 } from '@/features/clients/ui/related-record-creation'
+import { loadScheduledPaymentsForPeriod } from '@/features/ledger/application/payment-calendar-actions'
+import { calendarItems as scheduledPaymentItems } from '@/features/ledger/domain/payment-calendar'
 import { staffAbsencesQuery } from '@/features/staff-schedules/application/staff-schedule-actions'
 import { visitOverlapsVacation } from '@/features/vacations/application/vacation-actions'
 import {
   listAllDayWorkPlans,
+  listTimedWorkPlans,
   loadWorkTargetOptions,
 } from '@/features/work-orders/application/work-order-actions'
 import { plannedWorkCalendarEvent } from '@/features/work-orders/domain/work-plan-dates'
 import { workTeamsQuery } from '@/features/work-teams/application/work-team-actions'
+import { formatEuros } from '@/shared/domain/money'
 import type { WorkPlanningSearch } from '@/shared/domain/work-planning-search'
 import {
   calendarDate,
@@ -66,6 +70,8 @@ import { AppointmentChangeInbox } from './appointment-change-inbox'
 import { AppointmentLinkManager } from './appointment-link-manager'
 import { BatchVisitReplan } from './batch-visit-replan'
 import { BatchWorkSheets } from './batch-work-sheets'
+import { paymentCalendarEvent, paymentLabel } from './global-calendar-payment'
+import { plansWithoutVisit, timedPlanEvent } from './global-calendar-work'
 import { PaperVisitPanel } from './paper-visit-panel'
 import { PlanningToolbar } from './planning-toolbar'
 import { groupVisitsByContractDay, visibleGroupMembers } from './visit-calendar-groups'
@@ -100,18 +106,27 @@ const replannedStartLabel = new Intl.DateTimeFormat('es-ES', {
   timeStyle: 'short',
 })
 
-export function AgendaPage() {
+export function AgendaPage({ global = false }: { global?: boolean } = {}) {
   const { tenant, clients } = useTenantData()
   const session = useSession()
   const queryClient = useQueryClient()
   const navigate = useNavigate({ from: '/trabajos' })
-  const search = useSearch({ from: '/trabajos' })
+  const search = useSearch({ from: global ? '/calendario' : '/trabajos' })
   const today = todayInMadrid()
   const date = search.date ?? today
   const wide = useWidePlanningViewport()
-  const view: AgendaView = search.view ?? (wide ? 'calendar' : 'list')
-  const period: AgendaPeriod = search.period ?? (wide || view === 'calendar' ? 'month' : 'day')
-  const dailyList = view === 'list' && period === 'day'
+  const view: AgendaView = search.view ?? (global || wide ? 'calendar' : 'list')
+  const period: AgendaPeriod =
+    search.period ?? (wide || (!global && view === 'calendar') ? 'month' : 'day')
+  const showWork = !global || search.kind !== 'payments'
+  const showTimedPlans =
+    global && showWork && can(session?.role, 'calendar:global') && session?.tenantId === tenant.id
+  const showPayments =
+    global &&
+    search.kind !== 'work' &&
+    can(session?.role, 'calendar:global') &&
+    session?.tenantId === tenant.id
+  const dailyList = showWork && view === 'list' && period === 'day'
   const filterTechnicianId = search.technician ?? ''
   const teamFilter = search.team ?? ''
   const statusFilter = search.status ?? ''
@@ -153,6 +168,7 @@ export function AgendaPage() {
     onLocationCreated: setLocationId,
   })
   const [reviewingVisit, setReviewingVisit] = useState<string | null>(null)
+  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null)
   const calendarAnchor = calendarDate(date)
   const { from, to } =
     view === 'list' && period === 'month'
@@ -162,15 +178,41 @@ export function AgendaPage() {
   const queryKey = ['office-visits', tenant.id, from, to, filterTechnicianId, queryPage]
   const visits = useQuery({
     queryKey,
+    enabled: showWork,
     // Include boundary days for overnight conflicts; visible rows still respect the selected period.
     queryFn: () => listPlanningVisits(tenant.id, moveDays(from, -1), moveDays(to, 1), null),
   })
   const allDayPlans = useQuery({
     queryKey: ['work-plans-all-day', tenant.id, from, to],
     queryFn: () => listAllDayWorkPlans(tenant.id, from, to),
-    enabled: can(session?.role, 'work:read'),
+    enabled: showWork && can(session?.role, 'work:read'),
   })
-  const plans = (allDayPlans.data ?? []).filter(
+  const timedPlans = useQuery({
+    queryKey: ['work-plans-timed', tenant.id, session?.userId, from, to],
+    enabled: showTimedPlans,
+    queryFn: () => (showTimedPlans ? listTimedWorkPlans(tenant.id, from, to) : Promise.resolve([])),
+  })
+  const payments = useQuery({
+    queryKey: ['payment-calendar', tenant.id, session?.userId, from, to],
+    enabled: showPayments,
+    queryFn: () =>
+      showPayments ? loadScheduledPaymentsForPeriod(tenant.id, from, to) : Promise.resolve([]),
+  })
+  const paymentItems = showPayments
+    ? scheduledPaymentItems([], payments.data ?? []).filter((item) =>
+        `${item.concept} ${item.party}`
+          .toLocaleLowerCase('es')
+          .includes(textFilter.trim().toLocaleLowerCase('es')),
+      )
+    : []
+  const paymentEntries = new Map(paymentItems.map((item) => ['payment:' + item.id, item]))
+  const selectedPayment = selectedPaymentId ? paymentEntries.get(selectedPaymentId) : undefined
+  const paymentEvents = paymentItems.map((item) => paymentCalendarEvent(item, today))
+  const plans = (
+    showWork
+      ? [...(allDayPlans.data ?? []), ...(showTimedPlans ? (timedPlans.data ?? []) : [])]
+      : []
+  ).filter(
     (plan) =>
       (!statusFilter || statusFilter === 'scheduled') &&
       (!filterTechnicianId || plan.responsible_user_id === filterTechnicianId) &&
@@ -178,13 +220,8 @@ export function AgendaPage() {
         (teamFilter === 'unassigned' ? !plan.work_team_id : plan.work_team_id === teamFilter)) &&
       plan.title.toLocaleLowerCase('es').includes(textFilter.trim().toLocaleLowerCase('es')),
   )
-  const plannedItems = plans.flatMap((plan) => {
-    const item = plannedWorkCalendarEvent(plan)
-    return item ? [item] : []
-  })
-  const plansByEventId = new Map(plans.map((plan) => ['work-plan:' + plan.id, plan.id]))
-  const teams = useQuery(workTeamsQuery(tenant.id))
-  const visibleVisits = (visits.data ?? [])
+  const teams = useQuery({ ...workTeamsQuery(tenant.id), enabled: showWork })
+  const visibleVisits = (showWork ? (visits.data ?? []) : [])
     .filter(
       (visit) =>
         dateValue(toCalendarWallTime(visit.scheduled_start_at, visit.timezone)) <= to &&
@@ -217,12 +254,21 @@ export function AgendaPage() {
           a.scheduled_start_at.localeCompare(b.scheduled_start_at) ||
           a.id.localeCompare(b.id),
     )
+  const plansToDisplay = global ? plansWithoutVisit(plans, visibleVisits) : plans
+  const plannedItems = plansToDisplay.flatMap((plan) => {
+    const item = plan.planned_all_day
+      ? plannedWorkCalendarEvent(plan)
+      : timedPlanEvent(plan, from, to)
+    return item ? [item] : []
+  })
+  const plansByEventId = new Map(plansToDisplay.map((plan) => ['work-plan:' + plan.id, plan.id]))
   const approvedVacations = useQuery({
     ...staffAbsencesQuery(tenant.id, from, moveDays(to, 1)),
-    enabled: session?.role === 'admin',
+    enabled: showWork && session?.role === 'admin',
   })
   const technicians = useQuery({
     queryKey: ['technicians', tenant.id],
+    enabled: showWork,
     queryFn: () => listTechnicians(tenant.id),
   })
   const targets = useQuery({
@@ -422,6 +468,11 @@ export function AgendaPage() {
     setReplanning(null)
     setOpenReportId(null)
     setAppointmentVisitId(null)
+    setSelectedPaymentId(null)
+    if (global) {
+      void navigate({ to: '/calendario', search: { ...search, date, period, ...update }, replace })
+      return
+    }
     void navigate({
       to: '/trabajos',
       search: (previous) => ({ ...previous, date, period, ...update }),
@@ -935,15 +986,28 @@ export function AgendaPage() {
         technicians={technicians.data ?? []}
         teams={teams.data ?? []}
         statusLabels={statusLabels}
-        count={visits.isSuccess ? visibleVisits.length : undefined}
+        count={
+          global
+            ? (showWork && visits.isPending) || (showPayments && payments.isPending)
+              ? undefined
+              : plannedItems.length + visibleVisits.length + paymentEvents.length
+            : visits.isSuccess
+              ? visibleVisits.length
+              : undefined
+        }
+        global={global}
         onChange={updateSearch}
-        onCreate={() => {
-          if (repeating) resetCreateForm()
-          setCreateOpen(true)
-        }}
+        onCreate={
+          showWork
+            ? () => {
+                if (repeating) resetCreateForm()
+                setCreateOpen(true)
+              }
+            : undefined
+        }
       />
       <div className="space-y-4">
-        {canReplan ? (
+        {!global && showWork && canReplan ? (
           <div className="flex flex-wrap items-center gap-2">
             <BatchVisitReplan
               key={tenant.id}
@@ -969,48 +1033,91 @@ export function AgendaPage() {
             ) : null}
           </div>
         ) : null}
-        {dailyList ? (
+        {!global && dailyList ? (
           <BatchWorkSheets
             tenantId={tenant.id}
             visits={visibleVisits.filter((v) => v.status !== 'canceled' && v.status !== 'skipped')}
           />
         ) : null}
-        {visits.isPending ? <output>Cargando trabajos…</output> : null}
-        {visits.isError ? (
+        {showWork && visits.isPending ? <output>Cargando trabajos…</output> : null}
+        {showWork && visits.isError ? (
           <p role="alert" className="text-destructive text-sm">
             No se pudieron cargar los trabajos: {visits.error.message}
           </p>
         ) : null}
-        {approvedVacations.isError ? (
+        {showWork && approvedVacations.isError ? (
           <p role="alert" className="text-destructive text-sm">
             No se pudieron comprobar las ausencias aprobadas: {approvedVacations.error.message}
           </p>
         ) : null}
 
-        {allDayPlans.isError ? (
+        {showWork && (allDayPlans.isError || (showTimedPlans && timedPlans.isError)) ? (
           <p role="alert" className="text-destructive text-sm">
-            No se pudieron cargar los trabajos de día completo.
+            {global
+              ? 'No se pudieron cargar todos los trabajos previstos.'
+              : 'No se pudieron cargar los trabajos de día completo.'}
           </p>
+        ) : null}
+        {showPayments && payments.isPending ? <output>Cargando pagos…</output> : null}
+        {showPayments && payments.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            No se pudieron cargar los pagos.{' '}
+            <button type="button" className="underline" onClick={() => void payments.refetch()}>
+              Reintentar
+            </button>
+          </p>
+        ) : null}
+        {view === 'list' && paymentItems.length ? (
+          <section aria-label="Pagos del periodo" className="space-y-2">
+            <h2 className="text-lg font-semibold">Pagos</h2>
+            <ul className="divide-y">
+              {paymentItems.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2"
+                >
+                  <span>
+                    {item.date} · {item.concept} · {paymentLabel(item, today)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    onPress={() => setSelectedPaymentId('payment:' + item.id)}
+                  >
+                    Ver pago
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
         {view === 'list' && plannedItems.length ? (
           <section
-            aria-label="Trabajos de día completo"
+            aria-label={global ? 'Trabajos previstos' : 'Trabajos de día completo'}
             className="space-y-2 rounded-lg border p-3"
           >
-            <h2 className="text-sm font-semibold">Trabajos de día completo</h2>
+            <h2 className="text-sm font-semibold">
+              {global ? 'Trabajos previstos' : 'Trabajos de día completo'}
+            </h2>
             <ul className="space-y-1">
-              {plans.map((plan) => (
-                <li key={plan.id}>
-                  <Link
-                    to="/trabajos/$workOrderId"
-                    params={{ workOrderId: plan.id }}
-                    search={{ seccion: 'planificacion' }}
-                    className="text-primary text-sm underline"
-                  >
-                    {plan.title}
-                  </Link>
-                </li>
-              ))}
+              {plannedItems.map((item) => {
+                const id = plansByEventId.get(item.id)
+                if (!id) return null
+                return (
+                  <li key={item.id}>
+                    <Link
+                      to="/trabajos/$workOrderId"
+                      params={{ workOrderId: id }}
+                      search={{ seccion: 'planificacion' }}
+                      className="text-primary text-sm underline"
+                    >
+                      {!item.allDay
+                        ? `${dateValue(item.start)} · ${calendarTime(item.start)} · `
+                        : ''}
+                      {item.title}
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ) : null}
@@ -1020,18 +1127,20 @@ export function AgendaPage() {
               <EventCalendar
                 key={`${period}:${date}`}
                 aria-label={
-                  period === 'month'
-                    ? 'Calendario mensual de trabajos'
-                    : period === 'day'
-                      ? 'Calendario diario de trabajos'
-                      : 'Calendario semanal de trabajos'
+                  global
+                    ? 'Calendario de actividad y pagos'
+                    : period === 'month'
+                      ? 'Calendario mensual de trabajos'
+                      : period === 'day'
+                        ? 'Calendario diario de trabajos'
+                        : 'Calendario semanal de trabajos'
                 }
                 view={period}
                 value={calendarAnchor}
-                items={[...plannedItems, ...calendarItems]}
+                items={[...plannedItems, ...paymentEvents, ...calendarItems]}
                 minuteStep={15}
                 showInstructions={false}
-                showAllDay={plannedItems.length > 0}
+                showAllDay={plannedItems.some((item) => item.allDay) || paymentEvents.length > 0}
                 dayMoveTargets={canReplan}
                 compactEmptyHours
                 renderDayLabel={(day) =>
@@ -1039,6 +1148,17 @@ export function AgendaPage() {
                 }
                 onDayClick={(day) => updateSearch({ date: dateValue(day), period: 'day' })}
                 onItemClick={(item) => {
+                  if (paymentEntries.has(item.id)) {
+                    setSelectedCalendarVisitId(null)
+                    setReviewingVisit(null)
+                    setReplanning(null)
+                    setSkipVisitId(null)
+                    setAppointmentVisitId(null)
+                    setOpenReportId(null)
+                    setSelectedPaymentId(item.id)
+                    return
+                  }
+                  setSelectedPaymentId(null)
                   const workOrderId = plansByEventId.get(item.id)
                   if (workOrderId) {
                     void navigate({
@@ -1060,6 +1180,12 @@ export function AgendaPage() {
                 onItemChange={canReplan ? (change) => void saveCalendarChange(change) : undefined}
                 renderItem={(item) => {
                   if (item.allDay) return <span className="truncate font-medium">{item.title}</span>
+                  if (plansByEventId.has(item.id))
+                    return (
+                      <span className="truncate font-medium">
+                        {calendarTime(item.start)} · {item.title}
+                      </span>
+                    )
                   const group = calendarGroupById.get(item.id)
                   const visit = group?.visits[0]
                   const warning = group ? calendarWarning(group.visits) : null
@@ -1090,13 +1216,16 @@ export function AgendaPage() {
                 }}
               />
             </div>
-            {visits.isSuccess && !visibleVisits.length ? (
+            {showWork &&
+            visits.isSuccess &&
+            !visibleVisits.length &&
+            (!global || (!plannedItems.length && !paymentEvents.length)) ? (
               <p className="text-muted-foreground text-xs">
                 No hay trabajos en este periodo con estos filtros.
               </p>
             ) : null}
           </>
-        ) : (
+        ) : showWork ? (
           <>
             {!visits.isPending && !visits.isError && visibleVisits.length === 0 ? (
               <p className="text-muted-foreground text-sm">
@@ -1151,7 +1280,49 @@ export function AgendaPage() {
               ))}
             </ol>
           </>
-        )}
+        ) : null}
+        {showPayments && !showWork && payments.isSuccess && !paymentEvents.length ? (
+          <p className="text-muted-foreground text-sm">
+            No hay pagos en este periodo con estos filtros.
+          </p>
+        ) : null}
+        {selectedPayment ? (
+          <CalendarDetailsDialog
+            title={selectedPayment.concept}
+            description={paymentLabel(selectedPayment, today)}
+            onClose={() => setSelectedPaymentId(null)}
+          >
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt>Vencimiento previsto</dt>
+                <dd>{selectedPayment.date}</dd>
+              </div>
+              <div>
+                <dt>Importe</dt>
+                <dd>{formatEuros(selectedPayment.amount)}</dd>
+              </div>
+              {selectedPayment.party ? (
+                <div>
+                  <dt>Proveedor</dt>
+                  <dd>{selectedPayment.party}</dd>
+                </div>
+              ) : null}
+              {selectedPayment.payment?.paid_on ? (
+                <div>
+                  <dt>Fecha de pago registrada</dt>
+                  <dd>{selectedPayment.payment.paid_on}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <Link
+              to="/contabilidad"
+              search={{ tab: 'calendario' }}
+              className="text-primary text-sm underline"
+            >
+              Ver calendario contable
+            </Link>
+          </CalendarDetailsDialog>
+        ) : null}
         {detailsVisits.length ? (
           <CalendarDetailsDialog
             title={
@@ -1217,7 +1388,7 @@ export function AgendaPage() {
           </CalendarDetailsDialog>
         ) : null}
       </div>
-      {canReplan ? (
+      {!global && canReplan ? (
         <AgendaResolutionPanel
           key={tenant.id}
           tenantId={tenant.id}
@@ -1228,7 +1399,7 @@ export function AgendaPage() {
           onSaved={refreshReplannedVisits}
         />
       ) : null}
-      {canReplan && session?.userId ? (
+      {!global && canReplan && session?.userId ? (
         <VisitSwapsPanel
           key={`${tenant.id}:${session.userId}`}
           tenantId={tenant.id}
@@ -1237,7 +1408,7 @@ export function AgendaPage() {
           onSaved={refreshReplannedVisits}
         />
       ) : null}
-      {canReplan ? (
+      {!global && canReplan ? (
         <AppointmentChangeInbox
           key={tenant.id}
           tenantId={tenant.id}

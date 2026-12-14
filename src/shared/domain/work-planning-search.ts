@@ -2,12 +2,14 @@ import { z } from 'zod'
 
 export const planningViews = ['list', 'calendar'] as const
 export const planningPeriods = ['day', 'week', 'month'] as const
+const planningKinds = ['work', 'payments'] as const
 const statuses = ['scheduled', 'in_progress', 'completed', 'skipped', 'canceled'] as const
 const assignee = z.union([z.literal('unassigned'), z.string().uuid()])
 
 export type PlanningView = (typeof planningViews)[number]
 export type PlanningPeriod = (typeof planningPeriods)[number]
 export type WorkPlanningSearch = {
+  kind?: (typeof planningKinds)[number] | undefined
   view?: PlanningView | undefined
   date?: string | undefined
   period?: PlanningPeriod | undefined
@@ -18,6 +20,7 @@ export type WorkPlanningSearch = {
 }
 
 export function validateWorkPlanningSearch(search: Record<string, unknown>): WorkPlanningSearch {
+  const kind = planningKinds.find((candidate) => candidate === search.kind)
   const view = planningViews.find((candidate) => candidate === search.view)
   const period = planningPeriods.find((candidate) => candidate === search.period)
   const date = typeof search.date === 'string' && isDateOnly(search.date) ? search.date : undefined
@@ -26,6 +29,7 @@ export function validateWorkPlanningSearch(search: Record<string, unknown>): Wor
   const status = statuses.find((candidate) => candidate === search.status)
   const q = typeof search.q === 'string' ? search.q.slice(0, 200) : ''
   return {
+    ...(kind ? { kind } : {}),
     ...(view ? { view } : {}),
     ...(date ? { date } : {}),
     ...(period ? { period } : {}),

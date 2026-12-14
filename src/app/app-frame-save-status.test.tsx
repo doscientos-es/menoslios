@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
         ? this.canReadInvoices
         : permission === 'settings:write'
           ? this.canEditSettings
-          : permission === 'work:read'
+          : permission === 'work:read' || permission === 'calendar:global'
             ? this.canReadWork
             : true
   },
@@ -179,10 +179,10 @@ describe('estado de guardado en la aplicación', () => {
     expect(html).toContain('md:px-6')
     expect(html).toContain('md:py-6')
   })
-  it('offers one operations destination for both work views, on desktop and mobile', () => {
+  it('places the global calendar just below Mi jornada in General', () => {
     const html = renderToStaticMarkup(<AppFrame>Contenido de la página</AppFrame>)
-    expect(html).toContain('href="/trabajos"')
-    expect(html.indexOf('>Contratos</a>')).toBeLessThan(html.indexOf('>Planificación</a>'))
+    expect(html).toContain('href="/calendario"')
+    expect(html).not.toContain('href="/trabajos"')
     expect(html).not.toContain('href="/agenda"')
     expect(html).not.toContain('>Agenda<')
     expect(html).toContain('href="/trabajadores"')
@@ -191,6 +191,11 @@ describe('estado de guardado en la aplicación', () => {
     const operations = html.slice(html.indexOf('>Operaciones<'), html.indexOf('>Finanzas<'))
     expect(sales).toContain('href="/contratos"')
     expect(general).toContain('href="/horarios"')
+    expect(general.indexOf('href="/mi-jornada"')).toBeLessThan(
+      general.indexOf('href="/calendario"'),
+    )
+    expect(general.indexOf('href="/calendario"')).toBeLessThan(general.indexOf('href="/horarios"'))
+    expect(operations).not.toContain('href="/calendario"')
     expect(operations).not.toContain('href="/horarios"')
     expect(html).not.toContain('href="/vacaciones"')
   })
@@ -199,7 +204,7 @@ describe('estado de guardado en la aplicación', () => {
     const html = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
     const mobile = html.slice(html.indexOf('aria-label="Navegación móvil"'))
     expect(mobile).toContain('class="mobile-bottom-nav"')
-    for (const path of ['/presupuestos', '/clientes', '/trabajos']) {
+    for (const path of ['/presupuestos', '/clientes', '/calendario']) {
       expect(mobile).toContain(`href="${path}"`)
     }
     expect(mobile).toContain('>Buscar</span>')
@@ -207,7 +212,7 @@ describe('estado de guardado en la aplicación', () => {
     state.canReadWork = false
     try {
       const restricted = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
-      expect(restricted).not.toContain('href="/trabajos"')
+      expect(restricted).not.toContain('href="/calendario"')
     } finally {
       state.canReadWork = true
     }
@@ -261,7 +266,7 @@ describe('estado de guardado en la aplicación', () => {
       expect(others).toContain('Otros')
       expect(others).toContain('href="/clientes"')
       expect(desktop.match(/href="\/clientes"/g)).toHaveLength(1)
-      expect(desktop).not.toContain('href="/trabajos"')
+      expect(desktop).not.toContain('href="/calendario"')
       const mobile = html.slice(html.indexOf('aria-label="Navegación móvil"'))
       expect(mobile).toContain('href="/clientes"')
     } finally {
