@@ -14,7 +14,7 @@ import {
 } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearch } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
 import { workTeamLabel, workTeamsQuery } from '@/features/work-teams'
@@ -103,6 +103,14 @@ export function WorkOrderDetailPage({
       : undefined
   const pendingOperation = useRef<{ status: WorkOrderStatus; id: string } | null>(null)
 
+  const planning = useRef<HTMLElement>(null)
+  const planningLoaded = Boolean(work.data)
+  useEffect(() => {
+    if (!focusPlanning || !planningLoaded || tab !== 'planificacion') return
+    planning.current?.focus({ preventScroll: true })
+    planning.current?.scrollIntoView()
+  }, [focusPlanning, planningLoaded, tab])
+
   async function changeStatus(status: WorkOrderStatus) {
     if (!work.data || changing) return
     const operation =
@@ -118,6 +126,7 @@ export function WorkOrderDetailPage({
       pendingOperation.current = null
       await queryClient.invalidateQueries({ queryKey })
       await queryClient.invalidateQueries({ queryKey: ['work-orders', tenant.id] })
+      await queryClient.invalidateQueries({ queryKey: ['work-plans-all-day', tenant.id] })
       toast.success('Estado del trabajo actualizado')
     } catch (error) {
       toast.error('No se pudo cambiar el estado', {
@@ -437,7 +446,13 @@ export function WorkOrderDetailPage({
       ) : null}
 
       {tab === 'planificacion' ? (
-        <section id="planificacion" aria-label="Planificación" className="scroll-mt-4 space-y-4">
+        <section
+          id="planificacion"
+          ref={planning}
+          tabIndex={-1}
+          aria-label="Planificación"
+          className="scroll-mt-4 space-y-4"
+        >
           {can(session?.role, 'work:write') &&
           order.status !== 'completed' &&
           order.status !== 'canceled' ? (
