@@ -51,7 +51,10 @@ export function WorkOrdersList({
                 </p>
               </div>
               <div>
-                <WorkStatusBadge status={order.status} />
+                <WorkStatusBadge
+                  status={order.status}
+                  hasPlannedStart={order.planned_start_at !== null}
+                />
               </div>
               <div className="text-muted-foreground col-span-2 flex min-w-0 items-center gap-2 text-xs lg:col-span-1">
                 <UsersThreeIcon aria-hidden="true" className="size-4 shrink-0" />

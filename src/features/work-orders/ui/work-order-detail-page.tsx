@@ -190,7 +190,10 @@ export function WorkOrderDetailPage({
         title={order.title}
         actions={
           <>
-            <WorkStatusBadge status={order.status} />
+            <WorkStatusBadge
+              status={order.status}
+              hasPlannedStart={order.planned_start_at !== null}
+            />
             {order.status === 'completed' &&
             session?.tenantId === tenant.id &&
             session.role === 'admin' ? (

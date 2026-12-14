@@ -103,6 +103,13 @@ describe('WorkOrdersList', () => {
     expect(render({ status })).toContain(label)
   })
 
+  it('distinguishes a scheduled date from a work order ready to schedule', () => {
+    expect(render({ status: 'ready', planned_start_at: null })).toContain('Pendiente de programar')
+    expect(render({ status: 'ready', planned_start_at: order.planned_start_at })).toContain(
+      'Pendiente de iniciar',
+    )
+  })
+
   it('escapes customer content and clearly identifies missing customers', () => {
     const html = render({ title: '<script>alert(1)</script>', client_id: 'missing-client' })
     expect(html).toContain('&lt;script&gt;')

@@ -20,6 +20,14 @@ const variants = {
   canceled: statusVariant('canceled'),
 } as const
 
-export function WorkStatusBadge({ status }: { status: WorkOrderStatus }) {
-  return <Badge variant={variants[status]}>{workStatusLabels[status]}</Badge>
+export function WorkStatusBadge({
+  status,
+  hasPlannedStart = false,
+}: {
+  status: WorkOrderStatus
+  hasPlannedStart?: boolean
+}) {
+  const label =
+    status === 'ready' && hasPlannedStart ? 'Pendiente de iniciar' : workStatusLabels[status]
+  return <Badge variant={variants[status]}>{label}</Badge>
 }
