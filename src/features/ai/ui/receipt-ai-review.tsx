@@ -123,7 +123,11 @@ export function ReceiptAiReview({
           type="button"
           variant="outline"
           size="sm"
-          title="Consume una solicitud de IA"
+          aria-label={
+            error || suggestion
+              ? 'Volver a analizar (consume una solicitud de IA)'
+              : 'Completar con IA (consume una solicitud)'
+          }
           onPress={() => void analyze(file)}
         >
           <Sparkle aria-hidden="true" className="size-4" />{' '}
