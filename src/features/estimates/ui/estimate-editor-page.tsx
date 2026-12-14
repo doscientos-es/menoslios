@@ -1,4 +1,4 @@
-import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
+import { Button, Card, CardContent } from '@doscientos/ui'
 import { Eye, Sparkle } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -25,11 +25,7 @@ import { EstimateBlockPicker } from './estimate-block-picker'
 import { useEstimateDraft, usePatchEstimate } from './estimate-draft-context'
 import { EstimateDraftDetails } from './estimate-draft-details'
 import { EstimateDraftPreview } from './estimate-draft-preview'
-import {
-  EstimateCreationNavigation,
-  focusEstimateCreationSection,
-  EstimateNavigation,
-} from './estimate-navigation'
+import { EstimateCreationNavigation, focusEstimateCreationSection } from './estimate-navigation'
 import { EstimateOptionsMenu } from './estimate-options-menu'
 import { EstimatePaymentMilestones } from './estimate-payment-milestones'
 import { EstimatePricingEditor } from './estimate-pricing-editor'
@@ -131,11 +127,13 @@ function EstimateEditor({
   ) : null
   const showConditions = estimate.documentFormat !== 'sections'
   const draftSection = resolveEstimateSection(section, 'draft', showConditions)
+  const showPayment = !creation || estimate.conversionDestination !== 'contract'
 
   useEffect(() => {
-    if (isNewEstimate && section && draftSection !== 'datos')
+    if (estimate.status === 'draft' && !preview && section && draftSection !== 'datos') {
       focusEstimateCreationSection(draftSection)
-  }, [isNewEstimate, section, draftSection])
+    }
+  }, [estimate.status, preview, section, draftSection])
 
   if (estimate.status !== 'draft') {
     return (
@@ -231,19 +229,7 @@ function EstimateEditor({
         }
       />
       <WorkspacePageTabs>
-        {creation ? (
-          <EstimateCreationNavigation
-            showConditions={showConditions}
-            showPayment={estimate.conversionDestination !== 'contract'}
-          />
-        ) : (
-          <EstimateNavigation
-            estimateId={estimate.id}
-            section={draftSection}
-            mode="draft"
-            showConditions={showConditions}
-          />
-        )}
+        <EstimateCreationNavigation showConditions={showConditions} showPayment={showPayment} />
       </WorkspacePageTabs>
       <p className="max-w-2xl text-sm">
         <span className="font-medium">{client?.name ?? 'Sin cliente'}</span>
@@ -253,66 +239,52 @@ function EstimateEditor({
       </p>
 
       <fieldset disabled={creation?.submitted} className="min-w-0 space-y-5">
-        {creation || draftSection === 'datos' ? (
-          <DraftSection section="datos" continuous={isNewEstimate}>
-            {!creation && canEdit ? (
-              <IncidentQuoteDraftContext
-                tenantId={tenant.id}
-                estimateId={estimate.id}
-                clientId={estimate.clientId}
-                unpriced={estimate.lines.some((item) => item.unitPriceCents === 0)}
-              />
-            ) : null}
-            <EstimateDraftDetails key={estimate.id} estimate={estimate} clients={clients} />
-            {proposalReview}
-
-            <EstimateTemplateField
-              tenant={tenant}
-              design={estimate.documentDesign}
-              onChange={(documentDesign) => patchEstimate(estimate.id, { documentDesign })}
+        <DraftSection section="datos">
+          {!creation && canEdit ? (
+            <IncidentQuoteDraftContext
+              tenantId={tenant.id}
+              estimateId={estimate.id}
+              clientId={estimate.clientId}
+              unpriced={estimate.lines.some((item) => item.unitPriceCents === 0)}
             />
-          </DraftSection>
-        ) : null}
+          ) : null}
+          <EstimateDraftDetails key={estimate.id} estimate={estimate} clients={clients} />
+          {proposalReview}
 
-        {creation || draftSection === 'partidas' ? (
-          <DraftSection section="partidas" continuous={isNewEstimate}>
-            {estimate.documentFormat === 'sections' ? (
-              <>
-                <EstimateBlockPicker
-                  estimate={estimate}
-                  blocks={tenant.documentLibrary?.blocks ?? []}
-                />
-                <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
-              </>
-            ) : (
-              <Card className="@container">
-                {creation ? null : (
-                  <CardHeader>
-                    <CardTitle>Partidas</CardTitle>
-                  </CardHeader>
-                )}
-                <CardContent className="space-y-4">
-                  <EstimatePricingEditor estimate={estimate} catalog={catalog} />
-                </CardContent>
-              </Card>
-            )}
-          </DraftSection>
-        ) : null}
+          <EstimateTemplateField
+            tenant={tenant}
+            design={estimate.documentDesign}
+            onChange={(documentDesign) => patchEstimate(estimate.id, { documentDesign })}
+          />
+        </DraftSection>
 
-        {(creation ? estimate.conversionDestination !== 'contract' : draftSection === 'cobro') ? (
-          <DraftSection section="cobro" continuous={isNewEstimate}>
+        <DraftSection section="partidas">
+          {estimate.documentFormat === 'sections' ? (
+            <>
+              <EstimateBlockPicker
+                estimate={estimate}
+                blocks={tenant.documentLibrary?.blocks ?? []}
+              />
+              <EstimateSectionsEditor estimate={estimate} catalog={catalog} />
+            </>
+          ) : (
+            <Card className="@container">
+              <CardContent className="space-y-4">
+                <EstimatePricingEditor estimate={estimate} catalog={catalog} />
+              </CardContent>
+            </Card>
+          )}
+        </DraftSection>
+
+        {showPayment ? (
+          <DraftSection section="cobro">
             <EstimatePaymentMilestones estimate={estimate} ledger={ledger} />
           </DraftSection>
         ) : null}
 
-        {(creation || draftSection === 'condiciones') && showConditions ? (
-          <DraftSection section="condiciones" continuous={isNewEstimate}>
+        {showConditions ? (
+          <DraftSection section="condiciones">
             <Card>
-              {creation ? null : (
-                <CardHeader>
-                  <CardTitle>Descripción y condiciones</CardTitle>
-                </CardHeader>
-              )}
               <CardContent className="space-y-4">
                 <ServiceProposalAssistant
                   clauses={estimate.clauses}
@@ -373,17 +345,7 @@ function EstimateEditor({
   )
 }
 
-/** Saved estimates keep their existing tab layout; creation gets actual scroll targets. */
-function DraftSection({
-  section,
-  continuous,
-  children,
-}: {
-  section: EstimateSection
-  continuous: boolean
-  children: ReactNode
-}) {
-  if (!continuous) return <>{children}</>
+function DraftSection({ section, children }: { section: EstimateSection; children: ReactNode }) {
   const id = `presupuesto-${section}`
   return (
     <section
