@@ -1,6 +1,89 @@
 {
   "releases": [
     {
+      "version": "0.0.139",
+      "date": "2026-12-14",
+      "title": "v0.0.139",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Añade las facturas vinculadas en el resumen del proyecto (#226)",
+            "Calendario de administración para actividad y pagos (#222)",
+            "Evita colisiones de etiquetas al publicar Menos Líos (#224)",
+            "Muestra las fechas previstas también en la lista de trabajos (#225)",
+            "Simplifica la planificación de proyectos y refleja las fechas guardadas (#221)",
+            "Abre los canales de envío desde el presupuesto (#219)",
+            "Mejora Nuevo gasto y conserva su fecha de pago (#218)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Abre el detalle antes de reprogramar visitas (#220)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ba42669fde89711e464f557e1164481f8a00efaa",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Añade las facturas vinculadas en el resumen del proyecto (#226)"
+        },
+        {
+          "sha": "4a10efd8ce151cdb563a495c2313833d4952f4e8",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Calendario de administración para actividad y pagos (#222)"
+        },
+        {
+          "sha": "92119993008938c0f4d7460341978a8a78c92bfe",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Evita colisiones de etiquetas al publicar Menos Líos (#224)"
+        },
+        {
+          "sha": "b88ca0dce0edd7f138488efefe0a446d986b392f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Muestra las fechas previstas también en la lista de trabajos (#225)"
+        },
+        {
+          "sha": "b1e076860d460f868d8463856b2b5ca3d97b76f0",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplifica la planificación de proyectos y refleja las fechas guardadas (#221)"
+        },
+        {
+          "sha": "cd7d116982f6b0dde1ca53e05cf13d40c3ddeda9",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Abre los canales de envío desde el presupuesto (#219)"
+        },
+        {
+          "sha": "91a9d412907b44fb325a77f74e0e47233497a42e",
+          "type": "fix",
+          "scope": "agenda",
+          "breaking": false,
+          "description": "Abre el detalle antes de reprogramar visitas (#220)"
+        },
+        {
+          "sha": "3db28d35e82525ebbe9e0a4d0b1b66fef5ac5973",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora Nuevo gasto y conserva su fecha de pago (#218)"
+        }
+      ]
+    },
+    {
       "version": "0.0.137",
       "date": "2026-12-14",
       "title": "v0.0.137",

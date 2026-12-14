@@ -2,6 +2,22 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-14 — v0.0.139
+
+### Nuevas funciones
+
+- Añade las facturas vinculadas en el resumen del proyecto (#226)
+- Calendario de administración para actividad y pagos (#222)
+- Evita colisiones de etiquetas al publicar Menos Líos (#224)
+- Muestra las fechas previstas también en la lista de trabajos (#225)
+- Simplifica la planificación de proyectos y refleja las fechas guardadas (#221)
+- Abre los canales de envío desde el presupuesto (#219)
+- Mejora Nuevo gasto y conserva su fecha de pago (#218)
+
+### Correcciones
+
+- Abre el detalle antes de reprogramar visitas (#220)
+
 ## 2026-12-14 — v0.0.137
 
 ### Nuevas funciones
