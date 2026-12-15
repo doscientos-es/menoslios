@@ -2,7 +2,38 @@ import { describe, expect, it } from 'vitest'
 
 import { planImport } from '@/shared/domain/table-import'
 
-import { clientImportSchema, clientKeys, suggestClientType } from './client-import'
+import { clientImportSchema, clientKeys, fullAddress, suggestClientType } from './client-import'
+
+describe('town, province and postal code', () => {
+  it('saves postal code and town as fiscal data and adds everything to the address', () => {
+    const plan = planImport(
+      [
+        ['Nombre', 'Dirección', 'Población', 'Provincia', 'CP'],
+        ['Ana', 'Calle Mayor 1', 'Mataró', 'Barcelona', '8300'],
+        ['Bea', '', '', '', ''],
+      ],
+      clientImportSchema,
+      new Set(),
+    )
+    expect('valid' in plan && plan.valid).toEqual([
+      expect.objectContaining({
+        address: 'Calle Mayor 1, 08300 Mataró (Barcelona)',
+        billingPostalCode: '08300',
+        billingCity: 'Mataró',
+      }),
+      expect.not.objectContaining({ billingPostalCode: expect.anything() }),
+    ])
+  })
+
+  it.each([
+    ['Calle Mayor 1', '28013', 'Madrid', 'Madrid', 'Calle Mayor 1, 28013 Madrid'],
+    ['', '', '', 'Málaga', 'Málaga'],
+    ['Calle Sol 2', '', 'Ronda', '', 'Calle Sol 2, Ronda'],
+    ['Calle Sol 2', '', '', '', 'Calle Sol 2'],
+  ])('builds «%s» + %s %s %s as «%s»', (street, cp, city, province, expected) => {
+    expect(fullAddress(street, cp, city, province)).toBe(expected)
+  })
+})
 
 describe('client type for an imported sheet', () => {
   const types = [
