@@ -19,14 +19,21 @@ export const clientTypesQuery = (tenantId: string) =>
     },
   })
 
-export async function addClientType(tenantId: string, label: string, position: number) {
+/** Creates a type and returns its stable value, to select it straight away. */
+export async function addClientType(
+  tenantId: string,
+  label: string,
+  position: number,
+): Promise<string> {
+  const value = crypto.randomUUID()
   const { error } = await createBrowserSupabaseClient().from('client_types').insert({
     tenant_id: tenantId,
-    value: crypto.randomUUID(),
+    value,
     label: label.trim(),
     position,
   })
   if (error) throw clientTypeError(error.code)
+  return value
 }
 
 export async function renameClientType(tenantId: string, id: string, label: string) {

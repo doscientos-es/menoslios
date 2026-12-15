@@ -36,6 +36,7 @@ import { GoogleContactsDialog } from './google-contacts-dialog'
 
 const clientColumns = [
   { id: 'name', label: 'Cliente', required: true },
+  { id: 'kind', label: 'Tipo' },
   { id: 'contact', label: 'Contacto' },
   { id: 'address', label: 'Obra' },
 ] as const
@@ -93,6 +94,7 @@ export function ClientsPage() {
     importKinds[sheet ?? ''] ?? suggestClientType(sheet, types.data ?? [])?.value ?? ''
 
   const [kindFilter, setKindFilter] = useState('')
+  const typeLabels = new Map((types.data ?? []).map((type) => [type.value, type.label]))
   const visible = clients.filter(
     (client) =>
       Boolean(client.archivedAt) === showArchived &&
@@ -404,6 +406,11 @@ export function ClientsPage() {
                           >
                             {client.name}
                           </Link>
+                        </TableCell>
+                      ),
+                      kind: (
+                        <TableCell className="break-words">
+                          {typeLabels.get(client.kind ?? '') ?? ''}
                         </TableCell>
                       ),
                       contact: (

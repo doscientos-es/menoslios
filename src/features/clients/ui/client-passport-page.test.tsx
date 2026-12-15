@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   sessionRole: 'admin',
   clientPhone: '612 345 678',
   clientNotes: '',
+  types: [{ id: 't1', value: 'builder', label: 'Constructora', position: 1 }],
   contactIsActive: true,
   contactPhone: '+44 20 7946 0958',
   address: 'Calle Ávila 4',
@@ -62,36 +63,40 @@ vi.mock('@doscientos/ui', () => {
 })
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
-  useQuery: () => ({
-    data: {
-      contacts: [
-        {
-          id: 'contact',
-          name: 'Ana',
-          active: mocks.contactIsActive,
-          role: 'other',
-          phone: mocks.contactPhone,
+  queryOptions: (options: unknown) => options,
+  useQuery: (options: { queryKey: unknown[] }) =>
+    options.queryKey[0] === 'client-types'
+      ? { data: mocks.types }
+      : {
+          data: {
+            contacts: [
+              {
+                id: 'contact',
+                name: 'Ana',
+                active: mocks.contactIsActive,
+                role: 'other',
+                phone: mocks.contactPhone,
+              },
+            ],
+            locations: [
+              {
+                id: 'centre',
+                name: 'Office centre',
+                active: true,
+                address: mocks.address,
+                postal_code: '05001',
+                city: 'Ávila',
+                latitude: mocks.latitude,
+                longitude: mocks.longitude,
+                opening_hours: 'Lunes a viernes, 8:00–18:00',
+                operational_contact: 'Reception',
+                access_notes: 'Call ahead',
+                notes: 'Cleaning notes',
+              },
+            ],
+            assets: [{ id: 'old', location_id: 'centre', name: 'Legacy pool TEST' }],
+          },
         },
-      ],
-      locations: [
-        {
-          id: 'centre',
-          name: 'Office centre',
-          active: true,
-          address: mocks.address,
-          postal_code: '05001',
-          city: 'Ávila',
-          latitude: mocks.latitude,
-          longitude: mocks.longitude,
-          opening_hours: 'Lunes a viernes, 8:00–18:00',
-          operational_contact: 'Reception',
-          access_notes: 'Call ahead',
-          notes: 'Cleaning notes',
-        },
-      ],
-      assets: [{ id: 'old', location_id: 'centre', name: 'Legacy pool TEST' }],
-    },
-  }),
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/clientes">{children}</a>,
@@ -114,6 +119,7 @@ vi.mock('@/shared/store/store', () => ({
         email: 'cliente@example.test',
         phone: mocks.clientPhone,
         notes: mocks.clientNotes,
+        kind: 'builder',
       },
     ],
   }),
@@ -157,6 +163,12 @@ describe('client notes', () => {
     mocks.allowed = false
     expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).not.toContain(
       'Editar notas',
+    )
+  })
+
+  it('shows the client type with a shortcut to change it', () => {
+    expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).toMatch(
+      /Tipo de cliente: <\/span><span class="font-medium">Constructora<\/span> · <a[^>]*>Cambiar/,
     )
   })
 
