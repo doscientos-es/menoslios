@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   sessionTenant: 'tenant',
   sessionRole: 'admin',
   clientPhone: '612 345 678',
+  clientNotes: '',
   contactIsActive: true,
   contactPhone: '+44 20 7946 0958',
   address: 'Calle Ávila 4',
@@ -112,6 +113,7 @@ vi.mock('@/shared/store/store', () => ({
         name: 'Client TEST',
         email: 'cliente@example.test',
         phone: mocks.clientPhone,
+        notes: mocks.clientNotes,
       },
     ],
   }),
@@ -136,12 +138,34 @@ beforeEach(() => {
   mocks.sessionRole = 'admin'
   mocks.contactIsActive = true
   mocks.clientPhone = '612 345 678'
+  mocks.clientNotes = ''
   mocks.contactPhone = '+44 20 7946 0958'
   mocks.address = 'Calle Ávila 4'
   mocks.latitude = null
   mocks.longitude = null
   mocks.copyStatus = 'idle'
   mocks.search = {}
+})
+
+describe('client notes', () => {
+  it('shows imported notes in the client file, with a shortcut to edit them', () => {
+    mocks.clientNotes = '  Factura electrónica (FACe)\nAdministrador: Luis  '
+    const html = renderToStaticMarkup(<ClientPassportPage clientId="client" />)
+    expect(html).toContain('Notas')
+    expect(html).toContain('Factura electrónica (FACe)\nAdministrador: Luis</p>')
+    expect(html).toContain('Editar notas')
+    mocks.allowed = false
+    expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).not.toContain(
+      'Editar notas',
+    )
+  })
+
+  it('hides the card when there are no notes', () => {
+    mocks.clientNotes = '   '
+    expect(renderToStaticMarkup(<ClientPassportPage clientId="client" />)).not.toContain(
+      'Editar notas',
+    )
+  })
 })
 
 describe('client service centres', () => {

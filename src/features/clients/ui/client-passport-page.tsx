@@ -198,6 +198,26 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
             </CardContent>
           </Card>
 
+          {client.notes?.trim() ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
+                <CardTitle>Notas</CardTitle>
+                {canWrite ? (
+                  <Link
+                    to="/clientes/$clientId/editar"
+                    params={{ clientId }}
+                    className="text-primary text-sm font-medium hover:underline"
+                  >
+                    Editar notas
+                  </Link>
+                ) : null}
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm break-words whitespace-pre-wrap">{client.notes.trim()}</p>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <ClientCommercialOverview
             tenantId={tenant.id}
             clientId={clientId}
