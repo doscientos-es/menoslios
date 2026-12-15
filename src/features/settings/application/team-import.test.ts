@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { readSpreadsheetSheets } from '@/shared/lib/read-spreadsheet'
 
 import {
+  buildTeamSplitPrompt,
+  MAX_TEAM_IMPORT_INVITATIONS,
   previewTeamImport,
   sendTeamInvitations,
   suggestTeamImportMapping,
@@ -133,5 +135,32 @@ describe('importación de personas', () => {
       { line: 6, status: 'not-attempted' },
     ])
     expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it('reports progress before each wait and once at the end, also when stopped', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 'invited' })
+      .mockResolvedValueOnce({ ok: false, message: 'Error' })
+    const rows: ReadyTeamImportRow[] = ['a', 'b', 'c'].map((email, index) => ({
+      line: index + 2,
+      status: 'ready',
+      invitation: { email: `${email}@example.test`, fullName: '', role: 'user' },
+    }))
+    const progress = vi.fn()
+    await sendTeamInvitations(rows, [], send, progress)
+    expect(progress.mock.calls).toEqual([
+      [0, 3],
+      [1, 3],
+      [3, 3],
+    ])
+  })
+
+  it('admits 100 invitations per batch and asks ChatGPT to split bigger files', () => {
+    expect(MAX_TEAM_IMPORT_INVITATIONS).toBe(100)
+    const prompt = buildTeamSplitPrompt()
+    expect(prompt).toContain('Correo;Nombre;Rol;Número de identificación')
+    expect(prompt).toContain('como máximo 100 personas cada uno')
+    expect(prompt).toContain('Repite la fila de cabeceras')
   })
 })

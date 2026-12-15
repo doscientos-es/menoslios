@@ -155,6 +155,26 @@ describe('team import dialog', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('blocks more than 100 invitations and explains how to split the file with AI', async () => {
+    readWorkbook.mockResolvedValue([
+      {
+        name: 'Hoja ficticia',
+        rows: [
+          ['Correo'],
+          ...Array.from({ length: 101 }, (_, index) => [`p${index}@example.test`]),
+        ],
+      },
+    ])
+    await selectWorkbook()
+    props().onSubmit()
+    const html = render()
+    expect(html).toContain('Hay 101 personas listas y se admiten hasta 100 por envío.')
+    expect(html).toContain('Copiar prompt para ChatGPT')
+    expect(html).not.toContain('He revisado las')
+    props().onSubmit()
+    expect(invite).not.toHaveBeenCalled()
+  })
+
   it('does not send anything if the fresh team check fails', async () => {
     verify.mockRejectedValue(new Error('network'))
     await selectWorkbook()

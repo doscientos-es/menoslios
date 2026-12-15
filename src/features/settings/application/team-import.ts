@@ -1,5 +1,10 @@
 import type { Role } from '@/features/auth'
-import { MAX_IMPORT_ROWS, normalizeHeader, type ImportSchema } from '@/shared/domain/table-import'
+import {
+  buildAiPrompt,
+  MAX_IMPORT_ROWS,
+  normalizeHeader,
+  type ImportSchema,
+} from '@/shared/domain/table-import'
 
 import { validWorkerDocumentId } from '../domain/worker-personal-data'
 import type { TeamResult } from './team-actions'
@@ -11,7 +16,8 @@ export const teamImportFields = ['Correo', 'Nombre', 'Rol', 'Número de identifi
 const fields = teamImportFields
 export type InvitationField = (typeof fields)[number]
 export type TeamImportMapping = Partial<Record<InvitationField, number>>
-export const MAX_TEAM_IMPORT_INVITATIONS = 50
+/** Invitations go one by one (each one sends an email), so a batch is capped. */
+export const MAX_TEAM_IMPORT_INVITATIONS = 100
 
 export const teamImportSchema: ImportSchema<TeamInvitation> = {
   singular: 'persona',
@@ -71,6 +77,19 @@ export const teamImportSchema: ImportSchema<TeamInvitation> = {
 
 // The phone is never imported: complete it in the private record.
 const privateHeaders = new Set(['telefono', 'movil', 'phone'])
+
+/** Prompt for ChatGPT that turns a big team file into several files that each fit one batch. */
+export function buildTeamSplitPrompt(): string {
+  return [
+    buildAiPrompt(teamImportSchema),
+    '',
+    'Importante, tengo demasiadas personas para un solo archivo:',
+    `- Divide el resultado en varios archivos CSV de como máximo ${MAX_TEAM_IMPORT_INVITATIONS} personas cada uno (sin contar la cabecera).`,
+    '- Repite la fila de cabeceras al principio de cada archivo.',
+    '- No repitas ninguna persona entre archivos y no dejes ninguna fuera.',
+    '- Nómbralos personas-1.csv, personas-2.csv, etc., y dame un enlace de descarga para cada uno.',
+  ].join('\n')
+}
 
 export function teamImportHeaders(table: string[][]) {
   const headerRow = table.findIndex((row) => row.some((cell) => cell.trim()))
@@ -163,11 +182,15 @@ export async function sendTeamInvitations(
   rows: ReadyTeamImportRow[],
   existingEmails: readonly string[],
   send: (invitation: TeamInvitation) => Promise<TeamResult>,
+  /** Called after each processed row, with how many of `rows` are done. */
+  onProgress?: (done: number, total: number) => void,
 ): Promise<TeamImportOutcome[]> {
   const membership = new Set(existingEmails.map((email) => email.trim().toLowerCase()))
   const results: TeamImportOutcome[] = []
   let stopped = false
   for (const { line, invitation } of rows) {
+    // The previous row is finished (or this is the first one): report before the next wait.
+    if (!stopped) onProgress?.(results.length, rows.length)
     if (stopped) {
       results.push({ line, status: 'not-attempted' })
       continue
@@ -195,5 +218,6 @@ export async function sendTeamInvitations(
     // membership. Never retry automatically or pretend that nothing was sent.
     stopped = true
   }
+  onProgress?.(rows.length, rows.length)
   return results
 }

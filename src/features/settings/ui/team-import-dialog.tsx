@@ -1,4 +1,4 @@
-import { Button } from '@doscientos/ui'
+import { Button, Spinner, toast } from '@doscientos/ui'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { downloadTextFile } from '@/shared/domain/csv'
@@ -8,6 +8,7 @@ import { FormDialog } from '@/shared/ui/form-dialog'
 
 import { inviteMember } from '../application/team-actions'
 import {
+  buildTeamSplitPrompt,
   MAX_TEAM_IMPORT_INVITATIONS,
   previewTeamImport,
   sendTeamInvitations,
@@ -49,6 +50,7 @@ export function TeamImportDialog({
   const [confirmedAdmins, setConfirmedAdmins] = useState(false)
   const [reading, setReading] = useState(false)
   const [sending, setSending] = useState(false)
+  const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [error, setError] = useState('')
   const [outcomes, setOutcomes] = useState<TeamImportOutcome[] | null>(null)
   const readVersion = useRef(0)
@@ -120,6 +122,19 @@ export function TeamImportDialog({
     resetPreview()
   }
 
+  async function copySplitPrompt() {
+    try {
+      await navigator.clipboard.writeText(buildTeamSplitPrompt())
+      toast.success('Prompt copiado', {
+        description: 'Pégalo en ChatGPT y adjunta tu Excel.',
+      })
+    } catch {
+      toast.error('No se pudo copiar', {
+        description: 'Tu navegador ha bloqueado el portapapeles.',
+      })
+    }
+  }
+
   async function send() {
     if (!canSend || inFlight.current) return
     inFlight.current = true
@@ -133,8 +148,12 @@ export function TeamImportDialog({
         setError('No se pudo comprobar el equipo. No se ha iniciado ningún envío.')
         return
       }
-      const result = await sendTeamInvitations(ready, freshEmails, (person) =>
-        inviteMember({ tenantId, ...person }),
+      setProgress({ done: 0, total: ready.length })
+      const result = await sendTeamInvitations(
+        ready,
+        freshEmails,
+        (person) => inviteMember({ tenantId, ...person }),
+        (done, total) => setProgress({ done, total }),
       )
       setSheets([])
       setMapping({})
@@ -287,10 +306,51 @@ export function TeamImportDialog({
             {plan && 'fatal' in plan ? <p role="alert">{plan.fatal}</p> : null}
             {plan && 'rows' in plan ? <TeamImportReview rows={plan.rows} /> : null}
             {ready.length > MAX_TEAM_IMPORT_INVITATIONS ? (
-              <p role="alert">
-                Se admiten hasta {MAX_TEAM_IMPORT_INVITATIONS} invitaciones por envío. Divide el
-                archivo.
-              </p>
+              <div
+                role="alert"
+                className="border-warning/40 bg-warning/10 space-y-2 rounded-md border p-3 text-sm"
+              >
+                <p className="font-medium">
+                  Hay {ready.length} personas listas y se admiten hasta{' '}
+                  {MAX_TEAM_IMPORT_INVITATIONS} por envío.
+                </p>
+                <p>Divide el archivo en partes con la ayuda de la IA:</p>
+                <ol className="list-decimal space-y-1 pl-5">
+                  <li>Pulsa «Copiar prompt para ChatGPT».</li>
+                  <li>Abre ChatGPT, pega el prompt y adjunta tu Excel original.</li>
+                  <li>
+                    Descarga los archivos que te devuelva, de hasta {MAX_TEAM_IMPORT_INVITATIONS}{' '}
+                    personas cada uno.
+                  </li>
+                  <li>Impórtalos aquí de uno en uno, esperando a que termine cada envío.</li>
+                </ol>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-fit max-md:min-h-11"
+                  onPress={() => void copySplitPrompt()}
+                >
+                  Copiar prompt para ChatGPT
+                </Button>
+              </div>
+            ) : null}
+            {sending ? (
+              <output className="bg-muted/50 grid gap-2 rounded-lg p-3 text-sm">
+                <span className="flex items-center gap-3">
+                  <Spinner aria-hidden="true" label="" size="sm" />
+                  <span>
+                    Invitando {Math.min(progress.done + 1, progress.total)} de {progress.total}…
+                    No cierres esta ventana.
+                  </span>
+                </span>
+                <progress
+                  aria-label="Progreso de las invitaciones"
+                  max={Math.max(1, progress.total)}
+                  value={progress.done}
+                  className="bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary block h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
+                />
+              </output>
             ) : null}
             {ready.length > 0 && ready.length <= MAX_TEAM_IMPORT_INVITATIONS ? (
               <div className="space-y-2 text-sm">
