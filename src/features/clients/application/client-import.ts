@@ -1,5 +1,5 @@
 import { formLimits } from '@/shared/domain/form-limits'
-import type { ImportSchema } from '@/shared/domain/table-import'
+import { normalizeHeader, type ImportSchema } from '@/shared/domain/table-import'
 import type { Client } from '@/shared/domain/types'
 
 import { clientIdentifierKeys } from '../domain/client-identifiers'
@@ -13,6 +13,19 @@ export function clientKeys(clients: readonly Client[], tenantId: string) {
       visible.flatMap((client) => clientIdentifierKeys(client).map(({ key }) => key)),
     ),
   }
+}
+
+/**
+ * Type for an imported Excel sheet: the one named like the sheet («Constructoras» →
+ * «Constructora»), ignoring case, accents and plurals; otherwise the first type.
+ */
+export function suggestClientType<T extends { label: string }>(
+  sheet: string | null,
+  types: readonly T[],
+): T | undefined {
+  const stem = (value: string) => normalizeHeader(value).replace(/(es|s|e)$/, '')
+  const name = sheet ? stem(sheet) : ''
+  return (name && types.find((type) => stem(type.label) === name)) || types[0]
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

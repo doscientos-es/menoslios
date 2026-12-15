@@ -10,7 +10,7 @@ import {
   Spinner,
   toast,
 } from '@doscientos/ui'
-import { useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { downloadTextFile } from '@/shared/domain/csv'
 import {
@@ -21,7 +21,11 @@ import {
   type ImportPlan,
   type ImportSchema,
 } from '@/shared/domain/table-import'
-import { readSpreadsheet } from '@/shared/lib/read-spreadsheet'
+import {
+  readSpreadsheet,
+  readSpreadsheetSheets,
+  type SpreadsheetSheet,
+} from '@/shared/lib/read-spreadsheet'
 
 type Props<T> = {
   open: boolean
@@ -29,7 +33,15 @@ type Props<T> = {
   schema: ImportSchema<T>
   existingKeys: Set<string>
   advisoryKeys?: ReadonlySet<string>
-  onImport: (values: T[]) => void | Promise<void>
+  /** `sheet` is the imported Excel sheet name when `chooseSheet` is on, otherwise null. */
+  onImport: (values: T[], context: { sheet: string | null }) => void | Promise<void>
+  /**
+   * Read every Excel sheet and let the user pick one. After importing a sheet the dialog
+   * stays open on the next one, so a workbook with one table per sheet goes one by one.
+   */
+  chooseSheet?: boolean
+  /** Extra controls for the current sheet (e.g. which client type to give it). */
+  children?: (sheet: string | null) => ReactNode
 }
 
 /** Import dialog shared by Clientes, Catálogo and Contabilidad. Nothing is saved until the user confirms. */
@@ -40,8 +52,14 @@ export function ImportDialog<T>({
   existingKeys,
   advisoryKeys,
   onImport,
+  chooseSheet = false,
+  children,
 }: Props<T>) {
-  const [plan, setPlan] = useState<ImportPlan<T> | null>(null)
+  const id = useId()
+  const [sheets, setSheets] = useState<SpreadsheetSheet[]>([])
+  const [sheetIndex, setSheetIndex] = useState(0)
+  const [imported, setImported] = useState<ReadonlySet<number>>(new Set())
+  const [readError, setReadError] = useState('')
   const [fileName, setFileName] = useState('')
   const [reading, setReading] = useState(false)
   const [importError, setImportError] = useState('')
@@ -49,9 +67,23 @@ export function ImportDialog<T>({
   const importRunning = useRef(false)
   const readVersion = useRef(0)
 
+  const sheet = sheets[sheetIndex]
+  // Recomputed when the existing records change, so a sheet imported earlier in this
+  // dialog counts as existing for the next one.
+  const plan = useMemo<ImportPlan<T> | null>(() => {
+    if (readError) return { fatal: readError }
+    if (!sheet) return null
+    if (imported.has(sheetIndex))
+      return { fatal: 'Esta hoja ya se ha importado. Elige otra hoja.' }
+    return planImport(sheet.rows, schema, existingKeys, advisoryKeys)
+  }, [readError, sheet, sheetIndex, imported, schema, existingKeys, advisoryKeys])
+
   function close() {
     readVersion.current += 1
-    setPlan(null)
+    setSheets([])
+    setSheetIndex(0)
+    setImported(new Set())
+    setReadError('')
     setFileName('')
     setReading(false)
     setImportError('')
@@ -61,17 +93,21 @@ export function ImportDialog<T>({
   async function pick(file: File | undefined) {
     if (!file) return
     const version = ++readVersion.current
-    setPlan(null)
+    setSheets([])
+    setSheetIndex(0)
+    setImported(new Set())
+    setReadError('')
     setImportError('')
     setFileName(file.name)
     setReading(true)
     try {
-      const rows = await readSpreadsheet(file)
-      if (version === readVersion.current)
-        setPlan(planImport(rows, schema, existingKeys, advisoryKeys))
+      const read = chooseSheet
+        ? await readSpreadsheetSheets(file)
+        : [{ name: file.name, rows: await readSpreadsheet(file) }]
+      if (version === readVersion.current) setSheets(read)
     } catch (error) {
       if (version === readVersion.current)
-        setPlan({ fatal: error instanceof Error ? error.message : 'No se pudo leer el archivo.' })
+        setReadError(error instanceof Error ? error.message : 'No se pudo leer el archivo.')
     } finally {
       if (version === readVersion.current) setReading(false)
     }
@@ -96,7 +132,7 @@ export function ImportDialog<T>({
     setImporting(true)
     setImportError('')
     try {
-      const result = onImport(valid)
+      const result = onImport(valid, { sheet: chooseSheet ? (sheet?.name ?? null) : null })
       if (result) {
         await result
         toast.success(
@@ -108,7 +144,13 @@ export function ImportDialog<T>({
           { description: 'Comprueba el estado de guardado antes de salir.' },
         )
       }
-      close()
+      const done = new Set(imported).add(sheetIndex)
+      const next = sheets.findIndex((_, index) => !done.has(index))
+      if (chooseSheet && next !== -1) {
+        // Stay open on the next sheet that has not been imported yet.
+        setImported(done)
+        setSheetIndex(next)
+      } else close()
     } catch (error) {
       setImportError(
         error instanceof Error ? error.message : 'No se pudo completar la importación.',
@@ -172,6 +214,34 @@ export function ImportDialog<T>({
               <span className="min-w-0 break-words">Leyendo {fileName}…</span>
             </output>
           ) : null}
+          {chooseSheet && sheets.length > 1 ? (
+            <label className="grid gap-1 text-sm" htmlFor={`${id}-sheet`}>
+              <span className="font-medium">Hoja del Excel</span>
+              <select
+                id={`${id}-sheet`}
+                className="border-input bg-background w-full min-w-0 rounded-md border px-3 py-2 text-base"
+                value={sheetIndex}
+                disabled={importing}
+                onChange={(event) => {
+                  setSheetIndex(Number(event.target.value))
+                  setImportError('')
+                }}
+              >
+                {sheets.map((item, index) => (
+                  <option key={index} value={index} disabled={imported.has(index)}>
+                    {item.name}
+                    {imported.has(index) ? ' · importada' : ''}
+                  </option>
+                ))}
+              </select>
+              <span className="text-muted-foreground text-xs">
+                El archivo tiene {sheets.length} hojas. Importa una cada vez; al terminar se
+                selecciona la siguiente.
+                {imported.size > 0 ? ` Importadas: ${imported.size} de ${sheets.length}.` : ''}
+              </span>
+            </label>
+          ) : null}
+          {sheet && !readError && children ? children(chooseSheet ? sheet.name : null) : null}
           {plan && 'fatal' in plan ? (
             <div
               role="alert"

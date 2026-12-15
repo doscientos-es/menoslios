@@ -12,7 +12,7 @@ import {
 import { Archive, ArrowCounterClockwise, PencilSimple, UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useSession } from '@/features/auth'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -27,7 +27,7 @@ import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared
 import { TablePagination, usePagination } from '@/shared/ui/use-pagination'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
-import { clientImportSchema, clientKeys } from '../application/client-import'
+import { clientImportSchema, clientKeys, suggestClientType } from '../application/client-import'
 import { clientTypesQuery } from '../application/client-types'
 import { contactsStatusQuery } from '../application/google-contacts-status'
 import { ClientImportOptionsDialog, type ClientImportOption } from './client-import-options-dialog'
@@ -82,15 +82,25 @@ export function ClientsPage() {
   const [contactsOpen, setContactsOpen] = useState(false)
   const [importOptionsOpen, setImportOptionsOpen] = useState(false)
   const contactsCallback = useSearch({ from: '/clientes/' }).contacts
-  const keysForImport = importOpen ? clientKeys(clients, tenant.id) : undefined
+  // Memoized: the import preview is recomputed whenever these keys change.
+  const keysForImport = useMemo(
+    () => (importOpen ? clientKeys(clients, tenant.id) : undefined),
+    [importOpen, clients, tenant.id],
+  )
+  // Client type chosen for each Excel sheet; by default the type named like the sheet.
+  const [importKinds, setImportKinds] = useState<Record<string, string>>({})
+  const importKindFor = (sheet: string | null) =>
+    importKinds[sheet ?? ''] ?? suggestClientType(sheet, types.data ?? [])?.value ?? ''
 
+  const [kindFilter, setKindFilter] = useState('')
   const visible = clients.filter(
     (client) =>
       Boolean(client.archivedAt) === showArchived &&
+      (!kindFilter || client.kind === kindFilter) &&
       fuzzySearch(query, client.name, client.email, client.phone, client.taxId, client.address),
   )
   const hasClientsInView = clients.some((client) => Boolean(client.archivedAt) === showArchived)
-  const pager = usePagination(visible, query)
+  const pager = usePagination(visible, `${query}\u0000${kindFilter}`)
   const columns = useTableColumns('clientes', clientColumns)
 
   function create() {
@@ -195,13 +205,17 @@ export function ClientsPage() {
         <ImportDialog
           key={tenant.id}
           open={importOpen}
-          onClose={() => setImportOpen(false)}
+          onClose={() => {
+            setImportOpen(false)
+            setImportKinds({})
+          }}
           schema={clientImportSchema}
           existingKeys={keysForImport.blocking}
           advisoryKeys={keysForImport.advisory}
-          onImport={(values) => {
-            const kind = types.data?.[0]?.value
-            if (!kind)
+          chooseSheet
+          onImport={(values, { sheet }) => {
+            const kind = importKindFor(sheet)
+            if (!types.data?.some((type) => type.value === kind))
               throw new Error('No hay tipos de cliente disponibles. Recarga y vuelve a intentarlo.')
             updateTenantData((data) => ({
               ...data,
@@ -211,7 +225,31 @@ export function ClientsPage() {
               ],
             }))
           }}
-        />
+        >
+          {(sheet) => (
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Tipo de cliente{sheet ? ' de esta hoja' : ''}</span>
+              <select
+                className="border-input bg-background w-full min-w-0 rounded-md border px-3 py-2 text-base"
+                value={importKindFor(sheet)}
+                onChange={(event) => {
+                  const kind = event.target.value
+                  setImportKinds((current) => ({ ...current, [sheet ?? '']: kind }))
+                }}
+              >
+                {(types.data ?? []).map((type) => (
+                  <option key={type.id} value={type.value}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
+              <span className="text-muted-foreground text-xs">
+                Todos los clientes importados reciben este tipo y luego puedes filtrarlos por él.
+                Los tipos se crean y renombran en Personalización.
+              </span>
+            </label>
+          )}
+        </ImportDialog>
       ) : null}
 
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -222,6 +260,21 @@ export function ClientsPage() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        {types.data && types.data.length > 1 ? (
+          <select
+            aria-label="Filtrar por tipo de cliente"
+            className="border-input bg-background min-h-9 min-w-0 rounded-md border px-3 py-1.5 text-sm sm:w-56"
+            value={kindFilter}
+            onChange={(event) => setKindFilter(event.target.value)}
+          >
+            <option value="">Todos los tipos</option>
+            {types.data.map((type) => (
+              <option key={type.id} value={type.value}>
+                {type.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <Button variant="outline" onPress={() => setShowArchived((current) => !current)}>
           {showArchived ? 'Ver activos' : 'Ver archivados'}
         </Button>
@@ -267,7 +320,13 @@ export function ClientsPage() {
                 : 'Ningún cliente coincide con tu búsqueda.'
             }
           >
-            <Button variant="outline" onPress={() => setQuery('')}>
+            <Button
+              variant="outline"
+              onPress={() => {
+                setQuery('')
+                setKindFilter('')
+              }}
+            >
               Limpiar búsqueda
             </Button>
           </EmptyPanel>

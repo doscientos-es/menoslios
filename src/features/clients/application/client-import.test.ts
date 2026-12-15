@@ -2,7 +2,31 @@ import { describe, expect, it } from 'vitest'
 
 import { planImport } from '@/shared/domain/table-import'
 
-import { clientImportSchema, clientKeys } from './client-import'
+import { clientImportSchema, clientKeys, suggestClientType } from './client-import'
+
+describe('client type for an imported sheet', () => {
+  const types = [
+    { value: 'a', label: 'Particular' },
+    { value: 'b', label: 'Constructora' },
+    { value: 'c', label: 'Estatal' },
+    { value: 'd', label: 'CAM' },
+  ]
+
+  it.each([
+    ['Constructoras', 'b'],
+    ['ESTATALES', 'c'],
+    ['cam', 'd'],
+    ['Particulares', 'a'],
+  ])('matches the sheet %s ignoring case, accents and plural', (sheet, value) => {
+    expect(suggestClientType(sheet, types)?.value).toBe(value)
+  })
+
+  it('falls back to the first type when no type is named like the sheet', () => {
+    expect(suggestClientType('Hoja1', types)?.value).toBe('a')
+    expect(suggestClientType(null, types)?.value).toBe('a')
+    expect(suggestClientType('Hoja1', [])).toBeUndefined()
+  })
+})
 
 describe('client import form limits', () => {
   it('accepts a one-character name and the maximum name length', () => {
