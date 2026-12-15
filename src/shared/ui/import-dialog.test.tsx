@@ -200,7 +200,12 @@ describe('import feedback', () => {
       { name: 'Constructoras', rows: [['Nombre'], ['Obras SA']] },
       { name: 'Estatales', rows: [['Nombre'], ['Ayuntamiento'], ['Diputación']] },
     ])
-    const extra = vi.fn((sheet: string | null) => <p>Tipo para {sheet}</p>)
+    const extra = vi.fn((sheet: string | null, multiple: boolean) => (
+      <p>
+        Tipo para {sheet}
+        {multiple ? ' (varias hojas)' : ''}
+      </p>
+    ))
     const renderSheets = () => {
       mocks.cursor = 0
       mocks.buttons = []
@@ -239,6 +244,39 @@ describe('import feedback', () => {
     expect(onImport).toHaveBeenLastCalledWith(['Ayuntamiento', 'Diputación'], {
       sheet: 'Estatales',
     })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('does not mention sheets when the file has only one', async () => {
+    mocks.readSheets.mockResolvedValue([{ name: 'Hoja1', rows: [['Nombre'], ['Ana']] }])
+    const extra = vi.fn((_sheet: string | null, multiple: boolean) => (
+      <p>{multiple ? 'Tipo de esta hoja' : 'Tipo'}</p>
+    ))
+    const renderOne = () => {
+      mocks.cursor = 0
+      mocks.buttons = []
+      return renderToStaticMarkup(
+        <ImportDialog
+          open
+          onClose={onClose}
+          schema={schema}
+          existingKeys={new Set()}
+          onImport={onImport}
+          chooseSheet
+        >
+          {extra}
+        </ImportDialog>,
+      )
+    }
+    renderOne()
+    choose('clientes.xlsx')
+    await vi.waitFor(() => expect(renderOne()).toContain('1 registro listo para importar'))
+    const markup = renderOne()
+    expect(markup).not.toContain('Hoja del Excel')
+    expect(markup).not.toContain('hoja')
+    expect(markup).toContain('<p>Tipo</p>')
+    mocks.buttons.at(-1)?.onPress?.()
+    expect(onImport).toHaveBeenCalledWith(['Ana'], { sheet: 'Hoja1' })
     expect(onClose).toHaveBeenCalledOnce()
   })
 

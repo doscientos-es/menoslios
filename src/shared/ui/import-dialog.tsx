@@ -40,8 +40,11 @@ type Props<T> = {
    * stays open on the next one, so a workbook with one table per sheet goes one by one.
    */
   chooseSheet?: boolean
-  /** Extra controls for the current sheet (e.g. which client type to give it). */
-  children?: (sheet: string | null) => ReactNode
+  /**
+   * Extra controls for the current sheet (e.g. which client type to give it).
+   * `multipleSheets` is false for a CSV or a one-sheet Excel: then do not talk about sheets.
+   */
+  children?: (sheet: string | null, multipleSheets: boolean) => ReactNode
 }
 
 /** Import dialog shared by Clientes, Catálogo and Contabilidad. Nothing is saved until the user confirms. */
@@ -241,7 +244,9 @@ export function ImportDialog<T>({
               </span>
             </label>
           ) : null}
-          {sheet && !readError && children ? children(chooseSheet ? sheet.name : null) : null}
+          {sheet && !readError && children
+            ? children(chooseSheet ? sheet.name : null, chooseSheet && sheets.length > 1)
+            : null}
           {plan && 'fatal' in plan ? (
             <div
               role="alert"

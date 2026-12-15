@@ -226,9 +226,11 @@ export function ClientsPage() {
             }))
           }}
         >
-          {(sheet) => (
+          {(sheet, multipleSheets) => (
             <label className="grid gap-1 text-sm">
-              <span className="font-medium">Tipo de cliente{sheet ? ' de esta hoja' : ''}</span>
+              <span className="font-medium">
+                Tipo de cliente{multipleSheets ? ' de esta hoja' : ''}
+              </span>
               <select
                 className="border-input bg-background w-full min-w-0 rounded-md border px-3 py-2 text-base"
                 value={importKindFor(sheet)}
