@@ -12,6 +12,7 @@ import {
   previewTeamImport,
   sendTeamInvitations,
   suggestTeamImportMapping,
+  teamImportFields,
   teamImportHeaders,
   teamImportSchema,
   type ReadyTeamImportRow,
@@ -22,7 +23,7 @@ import {
 import { summarizeTeamImport, TeamImportResults, TeamImportReview } from './team-import-review'
 
 const fieldClass = 'border-input bg-background w-full min-w-0 rounded-md border px-3 py-2 text-base'
-const mappingFields = ['Correo', 'Nombre', 'Rol'] as const
+const mappingFields = teamImportFields
 
 export function TeamImportDialog({
   open,
@@ -187,8 +188,8 @@ export function TeamImportDialog({
           <>
             <p className="text-muted-foreground text-sm">
               No compartas el archivo con servicios externos. Para invitar solo hace falta el
-              correo; no incluyas DNI ni teléfono. Completa esos datos en la ficha privada si los
-              necesitas.
+              correo. El número de identificación es opcional y se guarda en la ficha privada,
+              visible solo para administradores. No incluyas el teléfono: complétalo en la ficha.
             </p>
             <input
               type="file"

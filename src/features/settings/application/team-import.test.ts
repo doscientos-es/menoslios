@@ -17,9 +17,9 @@ describe('importación de personas', () => {
     return sheet.rows
   }
 
-  it('maps positional custom headers and excludes identifiable DNI and phone columns', async () => {
+  it('maps positional custom headers, offers the DNI column and excludes the phone', async () => {
     const table = await readCsv(
-      '\nPersona;Identidad corporativa;Nivel;DNI;Teléfono\nAlicia;A@EXAMPLE.TEST;;009988;00111',
+      '\nPersona;Identidad corporativa;Nivel;DNI;Teléfono\nAlicia;A@EXAMPLE.TEST;;12345678Z;00111',
     )
     expect(teamImportHeaders(table)).toEqual({
       headerRow: 1,
@@ -27,9 +27,10 @@ describe('importación de personas', () => {
         { index: 0, label: 'Persona' },
         { index: 1, label: 'Identidad corporativa' },
         { index: 2, label: 'Nivel' },
+        { index: 3, label: 'DNI' },
       ],
     })
-    expect(suggestTeamImportMapping(table)).toEqual({})
+    expect(suggestTeamImportMapping(table)).toEqual({ 'Número de identificación': 3 })
     expect(previewTeamImport(table, { Correo: 1, Nombre: 0, Rol: 2 }, [])).toEqual({
       rows: [
         {
@@ -39,8 +40,39 @@ describe('importación de personas', () => {
         },
       ],
     })
-    expect(previewTeamImport(table, { Correo: 1, Nombre: 3 }, [])).toEqual({
+    expect(
+      previewTeamImport(table, { Correo: 1, Nombre: 0, 'Número de identificación': 3 }, []),
+    ).toEqual({
+      rows: [
+        {
+          line: 3,
+          status: 'ready',
+          invitation: { email: 'a@example.test', fullName: 'Alicia', role: 'user', dni: '12345678Z' },
+        },
+      ],
+    })
+    expect(previewTeamImport(table, { Correo: 1, Nombre: 4 }, [])).toEqual({
       fatal: 'Una columna elegida no es válida.',
+    })
+  })
+
+  it('keeps the identification number optional but rejects a malformed one', () => {
+    const table = [
+      ['Correo', 'Número de identificación'],
+      ['a@example.test', ''],
+      ['b@example.test', 'ID/123'],
+    ]
+    const mapping = suggestTeamImportMapping(table)
+    expect(mapping).toEqual({ Correo: 0, 'Número de identificación': 1 })
+    expect(previewTeamImport(table, mapping, [])).toEqual({
+      rows: [
+        {
+          line: 2,
+          status: 'ready',
+          invitation: { email: 'a@example.test', fullName: '', role: 'user' },
+        },
+        { line: 3, status: 'invalid', message: 'El número de identificación no es válido.' },
+      ],
     })
   })
 

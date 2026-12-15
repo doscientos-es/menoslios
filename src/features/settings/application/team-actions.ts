@@ -157,6 +157,9 @@ async function inviteErrorMessage(context: unknown): Promise<string> {
   if (!(context instanceof Response)) return fallback
   if (context.status === 401) return 'Tu sesión ha caducado. Inicia sesión de nuevo.'
   if (context.status === 403) return 'No tienes permiso para invitar a esta persona.'
+  // invite-member answers 502 only when the invitation email could not be sent.
+  if (context.status === 502)
+    return 'No se pudo enviar el correo de invitación. Revisa que la dirección exista.'
   if (context.status === 400 || context.status === 409) {
     const body: unknown = await context.json().catch(() => null)
     const code = body && typeof body === 'object' && 'error' in body ? body.error : null
@@ -182,12 +185,25 @@ export async function inviteMember(input: {
 }): Promise<TeamResult> {
   if (!input.email.trim() || !isValidContactEmail(input.email))
     return { ok: false, message: 'Revisa el correo y el rol de la persona.' }
-  if (!validWorkerDocumentId(input.dni ?? '') || !validWorkerPhone(input.phone ?? ''))
+  // The DNI is optional (Excel/CSV import), but when sent it must be valid.
+  if (
+    (input.dni !== undefined && !validWorkerDocumentId(input.dni)) ||
+    !validWorkerPhone(input.phone ?? '')
+  )
     return { ok: false, message: 'Revisa el documento identificativo y el teléfono de la persona.' }
   const { data, error } = await createBrowserSupabaseClient().functions.invoke<{
     status?: 'invited' | 'added'
   }>('invite-member', { body: input })
-  if (error) return { ok: false, message: await inviteErrorMessage(error.context) }
+  if (error)
+    return {
+      ok: false,
+      message:
+        // No HTTP response: offline, timed out or blocked by the browser (CORS, e.g. a local
+        // copy of the app whose address the function does not allow). It may have been sent.
+        error.name === 'FunctionsFetchError'
+          ? 'No se pudo conectar con el servicio de invitaciones. Revisa tu conexión; si usas una copia local de la app, su dirección puede no estar autorizada. Comprueba el equipo antes de reintentar.'
+          : await inviteErrorMessage(error.context),
+    }
   if (data?.status === 'invited' || data?.status === 'added')
     return { ok: true, status: data.status }
   return {
