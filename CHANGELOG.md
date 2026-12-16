@@ -148,6 +148,8 @@
 ### Nuevas funciones
 
 - Separar ingresos y gastos en Contabilidad (#198)
+- Completa fiscalidad y operaciones de proveedores
+- Registra y paga facturas de proveedores
 
 ## 2026-12-10 — v0.0.126
 

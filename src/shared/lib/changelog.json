@@ -665,7 +665,9 @@
         {
           "title": "Nuevas funciones",
           "items": [
-            "Separar ingresos y gastos en Contabilidad (#198)"
+            "Separar ingresos y gastos en Contabilidad (#198)",
+            "Completa fiscalidad y operaciones de proveedores",
+            "Registra y paga facturas de proveedores"
           ]
         }
       ],
@@ -676,6 +678,20 @@
           "scope": null,
           "breaking": false,
           "description": "Separar ingresos y gastos en Contabilidad (#198)"
+        },
+        {
+          "sha": "0ab18199a2bd2ca1fe769b99fe46ae27fbb2cf92",
+          "type": "feat",
+          "scope": "accounting",
+          "breaking": false,
+          "description": "Completa fiscalidad y operaciones de proveedores"
+        },
+        {
+          "sha": "b65333ab8d7d6d9dbaaf2c1d10f3c9713428cee2",
+          "type": "feat",
+          "scope": "accounting",
+          "breaking": false,
+          "description": "Registra y paga facturas de proveedores"
         }
       ]
     },
