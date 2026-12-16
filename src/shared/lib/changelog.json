@@ -1,6 +1,81 @@
 {
   "releases": [
     {
+      "version": "0.0.144",
+      "date": "2026-12-16",
+      "title": "v0.0.144",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Crea y asigna tipos de cliente desde el formulario",
+            "Importa población, provincia y código postal",
+            "Muestra las notas en la ficha del cliente",
+            "Importa por hojas con tipo y filtra la lista por tipo",
+            "Importa hasta 100 personas con progreso y ayuda de IA",
+            "Importa el número de identificación de las personas"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "No habla de hojas si el archivo solo tiene una"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6866e243513a01b479301b8166dec45b5e6eff68",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Crea y asigna tipos de cliente desde el formulario"
+        },
+        {
+          "sha": "2890a6178d6f5693e6e8c53b0cbbc3431b887e55",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Importa población, provincia y código postal"
+        },
+        {
+          "sha": "f896c05c857b96d766646959b4e30c1f24a29393",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Muestra las notas en la ficha del cliente"
+        },
+        {
+          "sha": "7e161face480b054c6a49a33e55e76d34049f7f5",
+          "type": "fix",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "No habla de hojas si el archivo solo tiene una"
+        },
+        {
+          "sha": "f3cebd1ef44d8e4ccf862094d610933eb577aba0",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Importa por hojas con tipo y filtra la lista por tipo"
+        },
+        {
+          "sha": "ad7f279f019cae1b9ad35d54a0b37652f8f9d5ef",
+          "type": "feat",
+          "scope": "equipo",
+          "breaking": false,
+          "description": "Importa hasta 100 personas con progreso y ayuda de IA"
+        },
+        {
+          "sha": "087de3ab2cc2d3143ee5910df314b2c91a0aa921",
+          "type": "feat",
+          "scope": "equipo",
+          "breaking": false,
+          "description": "Importa el número de identificación de las personas"
+        }
+      ]
+    },
+    {
       "version": "0.0.141",
       "date": "2026-12-14",
       "title": "v0.0.141",
