@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
+import { useSession } from '@/features/auth'
 import { formLimits } from '@/shared/domain/form-limits'
 import type { Client } from '@/shared/domain/types'
 import { synchronizeStoreSaves, useTenantData } from '@/shared/store/store'
@@ -28,6 +29,7 @@ import { clientTypesQuery } from '../application/client-types'
 import { validateClientIdentifiers } from '../domain/client-identifiers'
 import { locationInputIssues } from '../domain/client-location'
 import { ClientLocationsEditor } from './client-locations-editor'
+import { NewClientTypeInline } from './new-client-type-inline'
 import { useClientLocations } from './use-client-locations'
 
 const empty: ClientInput = {
@@ -73,6 +75,7 @@ export function ClientForm({
 }: Omit<Props, 'open'> & { variant: 'dialog' | 'page' }) {
   const { clients, tenant } = useTenantData()
   const types = useQuery(clientTypesQuery(tenant.id))
+  const session = useSession()
   const locations = useClientLocations(tenant.id, client?.id)
   const { locations: locationDrafts, setLocations } = locations
   const [form, setForm] = useState<ClientInput>(() =>
@@ -298,8 +301,11 @@ export function ClientForm({
           ) : null}
           {types.isSuccess && !validKind ? (
             <p className="text-muted-foreground text-sm">
-              Selecciona un tipo disponible o añádelo en Ajustes → Listas.
+              Selecciona un tipo disponible o crea uno nuevo.
             </p>
+          ) : null}
+          {types.isSuccess && session?.role === 'admin' ? (
+            <NewClientTypeInline tenantId={tenant.id} types={types.data} onCreated={set('kind')} />
           ) : null}
           <TextField
             label="NIF / CIF"

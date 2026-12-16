@@ -17,6 +17,7 @@ import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-p
 
 import { loadHandoffIncidents, loadHandoffTiming } from '../application/client-handoff-actions'
 import { loadClientPassport } from '../application/client-passport-actions'
+import { clientTypesQuery } from '../application/client-types'
 import type { ClientSection } from '../domain/client-navigation'
 import { InterventionIntakePanel } from './add-intervention-request'
 import { ClientCentreAddress } from './client-centre-address'
@@ -42,6 +43,12 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
     queryFn: () => loadClientPassport(tenant.id, clientId),
     enabled: Boolean(client),
   })
+  // Only administrators can read client types (RLS); others just do not see the line.
+  const types = useQuery({
+    ...clientTypesQuery(tenant.id),
+    enabled: session?.role === 'admin',
+  })
+  const kindLabel = types.data?.find((type) => type.value === client?.kind)?.label ?? ''
   const search = useSearch({ from: '/clientes/$clientId' })
   const navigate = useNavigate({ from: '/clientes/$clientId' })
   const [creating, setCreating] = useState<NewItem | null>(null)
@@ -147,6 +154,24 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
       {client.email?.trim() ? (
         <p className="text-muted-foreground max-w-2xl text-sm">{client.email.trim()}</p>
       ) : null}
+      {kindLabel ? (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Tipo de cliente: </span>
+          <span className="font-medium">{kindLabel}</span>
+          {canWrite ? (
+            <>
+              {' · '}
+              <Link
+                to="/clientes/$clientId/editar"
+                params={{ clientId }}
+                className="text-primary font-medium hover:underline"
+              >
+                Cambiar
+              </Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
 
       {section === 'ficha' ? (
         <section aria-label="Ficha" className="space-y-4">
@@ -197,6 +222,26 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
               />
             </CardContent>
           </Card>
+
+          {client.notes?.trim() ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
+                <CardTitle>Notas</CardTitle>
+                {canWrite ? (
+                  <Link
+                    to="/clientes/$clientId/editar"
+                    params={{ clientId }}
+                    className="text-primary text-sm font-medium hover:underline"
+                  >
+                    Editar notas
+                  </Link>
+                ) : null}
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm break-words whitespace-pre-wrap">{client.notes.trim()}</p>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <ClientCommercialOverview
             tenantId={tenant.id}

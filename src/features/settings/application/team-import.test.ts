@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { readSpreadsheetSheets } from '@/shared/lib/read-spreadsheet'
 
 import {
+  buildTeamSplitPrompt,
+  MAX_TEAM_IMPORT_INVITATIONS,
   previewTeamImport,
   sendTeamInvitations,
   suggestTeamImportMapping,
@@ -17,9 +19,9 @@ describe('importación de personas', () => {
     return sheet.rows
   }
 
-  it('maps positional custom headers and excludes identifiable DNI and phone columns', async () => {
+  it('maps positional custom headers, offers the DNI column and excludes the phone', async () => {
     const table = await readCsv(
-      '\nPersona;Identidad corporativa;Nivel;DNI;Teléfono\nAlicia;A@EXAMPLE.TEST;;009988;00111',
+      '\nPersona;Identidad corporativa;Nivel;DNI;Teléfono\nAlicia;A@EXAMPLE.TEST;;12345678Z;00111',
     )
     expect(teamImportHeaders(table)).toEqual({
       headerRow: 1,
@@ -27,9 +29,10 @@ describe('importación de personas', () => {
         { index: 0, label: 'Persona' },
         { index: 1, label: 'Identidad corporativa' },
         { index: 2, label: 'Nivel' },
+        { index: 3, label: 'DNI' },
       ],
     })
-    expect(suggestTeamImportMapping(table)).toEqual({})
+    expect(suggestTeamImportMapping(table)).toEqual({ 'Número de identificación': 3 })
     expect(previewTeamImport(table, { Correo: 1, Nombre: 0, Rol: 2 }, [])).toEqual({
       rows: [
         {
@@ -39,8 +42,44 @@ describe('importación de personas', () => {
         },
       ],
     })
-    expect(previewTeamImport(table, { Correo: 1, Nombre: 3 }, [])).toEqual({
+    expect(
+      previewTeamImport(table, { Correo: 1, Nombre: 0, 'Número de identificación': 3 }, []),
+    ).toEqual({
+      rows: [
+        {
+          line: 3,
+          status: 'ready',
+          invitation: {
+            email: 'a@example.test',
+            fullName: 'Alicia',
+            role: 'user',
+            dni: '12345678Z',
+          },
+        },
+      ],
+    })
+    expect(previewTeamImport(table, { Correo: 1, Nombre: 4 }, [])).toEqual({
       fatal: 'Una columna elegida no es válida.',
+    })
+  })
+
+  it('keeps the identification number optional but rejects a malformed one', () => {
+    const table = [
+      ['Correo', 'Número de identificación'],
+      ['a@example.test', ''],
+      ['b@example.test', 'ID/123'],
+    ]
+    const mapping = suggestTeamImportMapping(table)
+    expect(mapping).toEqual({ Correo: 0, 'Número de identificación': 1 })
+    expect(previewTeamImport(table, mapping, [])).toEqual({
+      rows: [
+        {
+          line: 2,
+          status: 'ready',
+          invitation: { email: 'a@example.test', fullName: '', role: 'user' },
+        },
+        { line: 3, status: 'invalid', message: 'El número de identificación no es válido.' },
+      ],
     })
   })
 
@@ -101,5 +140,32 @@ describe('importación de personas', () => {
       { line: 6, status: 'not-attempted' },
     ])
     expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it('reports progress before each wait and once at the end, also when stopped', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 'invited' })
+      .mockResolvedValueOnce({ ok: false, message: 'Error' })
+    const rows: ReadyTeamImportRow[] = ['a', 'b', 'c'].map((email, index) => ({
+      line: index + 2,
+      status: 'ready',
+      invitation: { email: `${email}@example.test`, fullName: '', role: 'user' },
+    }))
+    const progress = vi.fn()
+    await sendTeamInvitations(rows, [], send, progress)
+    expect(progress.mock.calls).toEqual([
+      [0, 3],
+      [1, 3],
+      [3, 3],
+    ])
+  })
+
+  it('admits 100 invitations per batch and asks ChatGPT to split bigger files', () => {
+    expect(MAX_TEAM_IMPORT_INVITATIONS).toBe(100)
+    const prompt = buildTeamSplitPrompt()
+    expect(prompt).toContain('Correo;Nombre;Rol;Número de identificación')
+    expect(prompt).toContain('como máximo 100 personas cada uno')
+    expect(prompt).toContain('Repite la fila de cabeceras')
   })
 })

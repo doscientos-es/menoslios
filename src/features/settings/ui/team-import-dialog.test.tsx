@@ -100,12 +100,12 @@ describe('team import dialog', () => {
       {
         name: 'Hoja ficticia',
         rows: [
-          ['Correo', 'Nombre', 'Rol', 'DNI'],
-          ['existing@example.test', 'Existing', 'Usuario', 'secret-dni-1'],
-          ['ana@example.test', 'Ana', 'Administrador', 'secret-dni-2'],
-          ['bad', '', '', 'secret-dni-3'],
-          ['luis@example.test', 'Luis', 'Usuario', 'secret-dni-4'],
-          ['nora@example.test', 'Nora', 'Usuario', 'secret-dni-5'],
+          ['Correo', 'Nombre', 'Rol', 'DNI', 'Teléfono'],
+          ['existing@example.test', 'Existing', 'Usuario', 'X1111111A', 'secret-phone-1'],
+          ['ana@example.test', 'Ana', 'Administrador', 'X2222222B', 'secret-phone-2'],
+          ['bad', '', '', 'X3333333C', 'secret-phone-3'],
+          ['luis@example.test', 'Luis', 'Usuario', '', 'secret-phone-4'],
+          ['nora@example.test', 'Nora', 'Usuario', '', 'secret-phone-5'],
         ],
       },
     ])
@@ -120,7 +120,10 @@ describe('team import dialog', () => {
     expect(render()).toContain('ana@example.test')
     expect(render()).toContain('1 duplicadas')
     expect(render()).toContain('Correo no válido.')
-    expect(render()).not.toContain('secret-dni')
+    // The identification number is sent but never shown; the phone is never read.
+    expect(render()).toContain('con número de identificación')
+    expect(render()).not.toContain('X2222222B')
+    expect(render()).not.toContain('secret-phone')
     expect(verify).not.toHaveBeenCalled()
     props().onSubmit()
     expect(invite).not.toHaveBeenCalled()
@@ -141,6 +144,7 @@ describe('team import dialog', () => {
       email: 'ana@example.test',
       fullName: 'Ana',
       role: 'admin',
+      dni: 'X2222222B',
     })
     expect(render()).toContain('Invitaciones enviadas: 1.')
     expect(render()).toContain('Resultado no confirmado')
@@ -149,6 +153,26 @@ describe('team import dialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     props().onSubmit()
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('blocks more than 100 invitations and explains how to split the file with AI', async () => {
+    readWorkbook.mockResolvedValue([
+      {
+        name: 'Hoja ficticia',
+        rows: [
+          ['Correo'],
+          ...Array.from({ length: 101 }, (_, index) => [`p${index}@example.test`]),
+        ],
+      },
+    ])
+    await selectWorkbook()
+    props().onSubmit()
+    const html = render()
+    expect(html).toContain('Hay 101 personas listas y se admiten hasta 100 por envío.')
+    expect(html).toContain('Copiar prompt para ChatGPT')
+    expect(html).not.toContain('He revisado las')
+    props().onSubmit()
+    expect(invite).not.toHaveBeenCalled()
   })
 
   it('does not send anything if the fresh team check fails', async () => {
