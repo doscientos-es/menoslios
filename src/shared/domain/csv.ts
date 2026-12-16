@@ -1,6 +1,12 @@
 import { writeCsv } from '../lib/write-csv'
-import { ledgerNetCents, ledgerVatCents } from './estimate'
+import {
+  ledgerDeductibleVatCents,
+  ledgerNetCents,
+  ledgerSelfAssessedVatCents,
+  ledgerVatCents,
+} from './estimate'
 import { centsToPlain } from './money'
+import type { SupplierLedgerFiscal, SupplierTaxRow } from './supplier-tax'
 import type { LedgerEntry, LedgerVatLine } from './types'
 
 export type ExportClient = {
@@ -58,6 +64,7 @@ export type ExportExpense = {
   counterpartyTaxId?: string
   documentNumber?: string
   vatBreakdown?: LedgerVatLine[]
+  supplierFiscal?: SupplierLedgerFiscal
 }
 
 const netFromGross = (grossCents: number, vatRate: number) =>
@@ -187,9 +194,10 @@ export function buildExpensesCsv(expenses: ExportExpense[]): string {
     ],
     expenses.flatMap((expense) => {
       const net = netFromGross(expense.amountCents, expense.vatRate)
-      const lines = expense.vatBreakdown ?? [
-        { rate: expense.vatRate, baseCents: net, vatCents: expense.amountCents - net },
-      ]
+      const lines: (LedgerVatLine | SupplierTaxRow)[] = expense.supplierFiscal?.rows ??
+        expense.vatBreakdown ?? [
+          { rate: expense.vatRate, baseCents: net, vatCents: expense.amountCents - net },
+        ]
       return lines.map((line) => [
         expense.id,
         expense.date,
@@ -198,7 +206,12 @@ export function buildExpensesCsv(expenses: ExportExpense[]): string {
         centsToPlain(line.baseCents),
         line.rate.toFixed(2),
         centsToPlain(line.vatCents),
-        centsToPlain(line.baseCents + line.vatCents),
+        centsToPlain(
+          line.baseCents +
+            ('regime' in line
+              ? (line.regime === 'ordinary' ? line.vatCents : 0) + line.surchargeCents
+              : line.vatCents),
+        ),
         expense.estimateId,
         expense.milestoneId,
         expense.counterpartyName ?? '',
@@ -227,6 +240,21 @@ export function buildLedgerCsv(entries: LedgerEntry[]): string {
     .sort((a, b) => a.date.localeCompare(b.date))
     .flatMap((entry) => {
       const sign = entry.kind === 'expense' ? -1 : 1
+      if (entry.supplierFiscal)
+        return entry.supplierFiscal.rows.map((row) => [
+          entry.date,
+          entry.amountCents < 0 ? 'Abono de proveedor' : 'Factura de proveedor',
+          entry.concept,
+          entry.category,
+          centsToPlain(-row.baseCents),
+          row.rate.toFixed(2),
+          centsToPlain(
+            -(row.baseCents + (row.regime === 'ordinary' ? row.vatCents : 0) + row.surchargeCents),
+          ),
+          entry.counterpartyName ?? '',
+          entry.counterpartyTaxId ?? '',
+          entry.documentNumber ?? '',
+        ])
       const amountSign = Math.sign(entry.amountCents)
       const lines = entry.vatBreakdown ?? [
         {
@@ -256,7 +284,10 @@ export function ledgerVatSummary(entries: LedgerEntry[]): { collected: number; p
   let paid = 0
   for (const entry of entries) {
     if (entry.kind === 'income') collected += ledgerVatCents(entry)
-    else paid += ledgerVatCents(entry)
+    else {
+      paid += ledgerDeductibleVatCents(entry)
+      collected += ledgerSelfAssessedVatCents(entry)
+    }
   }
   return { collected, paid }
 }
@@ -278,8 +309,9 @@ export type QuarterVat = {
 export function quarterlyVat(entries: LedgerEntry[]): QuarterVat[] {
   const quarters = new Map<string, QuarterVat>()
   for (const entry of entries) {
-    const year = Number(entry.date.slice(0, 4))
-    const month = Number(entry.date.slice(5, 7))
+    const period = entry.supplierFiscal?.taxPeriod ?? entry.date
+    const year = Number(period.slice(0, 4))
+    const month = Number(period.slice(5, 7))
     if (!year || !month) continue
     const quarter = Math.ceil(month / 3)
     const key = `${year}-T${quarter}`
@@ -298,7 +330,8 @@ export function quarterlyVat(entries: LedgerEntry[]): QuarterVat[] {
       q.collected += ledgerVatCents(entry)
     } else {
       q.purchasesBase += ledgerNetCents(entry)
-      q.paid += ledgerVatCents(entry)
+      q.paid += ledgerDeductibleVatCents(entry)
+      q.collected += ledgerSelfAssessedVatCents(entry)
     }
     q.toPay = q.collected - q.paid
     quarters.set(key, q)

@@ -2,6 +2,7 @@
   "name": "menoslios-app",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-11-27",
+  "triggers": { "crons": ["*/2 * * * *"] },
   "images": { "binding": "IMAGES" },
   "ratelimits": [
     {

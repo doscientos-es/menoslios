@@ -12,6 +12,7 @@ export type AiImage = Omit<AiDocument, 'mimeType'> & {
 
 export type AiRequest =
   | { task: 'receipt'; document: AiDocument }
+  | { task: 'supplier-invoice'; document: AiDocument }
   | {
       task: 'supplier-catalog'
       supplier?: SupplierCatalogSource | undefined

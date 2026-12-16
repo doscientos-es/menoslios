@@ -1,5 +1,6 @@
 import { Button, Card, CardContent, CardHeader, CardTitle, toast } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { can, useSession } from '@/features/auth'
@@ -133,6 +134,13 @@ export function ProjectExpensesPanel({ estimateId }: { estimateId: string }) {
               <p className="text-muted-foreground text-sm">
                 El gasto se guardará en contabilidad vinculado a este proyecto.
               </p>
+              <Link
+                className="inline-block text-sm underline"
+                to="/contabilidad"
+                search={{ tab: 'recibidas', nuevo: 'supplier', project: estimateId }}
+              >
+                Registrar factura de proveedor
+              </Link>
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField
                   label="Fecha"

@@ -35,6 +35,7 @@ import { saveCatalogItems } from '@/features/catalog/application/catalog-actions
 import { prepareCatalogImports } from '@/features/catalog/application/catalog-import'
 import { listInventory, receiveInventory } from '@/features/catalog/application/inventory-actions'
 import { useModuleEnabled } from '@/features/product-modules'
+import { SupplierInvoicesPage } from '@/features/supplier-invoices'
 import { quarterlyVat } from '@/shared/domain/csv'
 import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -108,6 +109,7 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
   gastos: 'Gastos',
   iva: 'IVA trimestral',
   calendario: 'Calendario contable',
+  recibidas: 'Facturas recibidas',
 }
 
 const ledgerColumns = [
@@ -432,7 +434,7 @@ function LedgerContent({
     [tenant.defaultVatRate],
   )
 
-  const newEntry = search.nuevo
+  const newEntry = search.nuevo === 'supplier' ? undefined : search.nuevo
   const handledNewEntry = useRef<LedgerKind | null>(null)
   useEffect(() => {
     if (!newEntry) {
@@ -842,14 +844,16 @@ function LedgerContent({
         title="Contabilidad"
         editor={tab === 'resumen' ? summary.editor : undefined}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onPress={() => openAdd('income')}>
-              <Plus aria-hidden="true" className="size-4" /> Añadir ingreso
-            </Button>
-            <Button onPress={() => openAdd('expense')}>
-              <Plus aria-hidden="true" className="size-4" /> Añadir gasto
-            </Button>
-          </div>
+          tab === 'recibidas' ? undefined : (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onPress={() => openAdd('income')}>
+                <Plus aria-hidden="true" className="size-4" /> Añadir ingreso
+              </Button>
+              <Button onPress={() => openAdd('expense')}>
+                <Plus aria-hidden="true" className="size-4" /> Añadir gasto
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -874,6 +878,18 @@ function LedgerContent({
           </TabsList>
         </Tabs>
       </WorkspacePageTabs>
+
+      {tab === 'recibidas' && isAdmin ? (
+        <SupplierInvoicesPage
+          key={tenant.id}
+          tenantId={tenant.id}
+          newInvoice={search.nuevo === 'supplier'}
+          projectId={search.project ?? ''}
+          onClearCreation={() =>
+            void navigate({ to: '/contabilidad', search: { tab: 'recibidas' } })
+          }
+        />
+      ) : null}
 
       {tab === 'calendario' ? (
         <PaymentCalendar
@@ -1545,7 +1561,9 @@ function LedgerContent({
                       <FiscalDetails entry={entry} />
                     </div>
                     <p className="shrink-0 text-right font-semibold tabular-nums">
-                      {entry.kind === 'income' && entry.amountCents > 0 ? '+' : '−'}
+                      {(entry.kind === 'income' ? entry.amountCents > 0 : entry.amountCents < 0)
+                        ? '+'
+                        : '−'}
                       {formatEuros(Math.abs(entry.amountCents))}
                       <span className="text-muted-foreground block text-xs font-normal">
                         Base {formatEuros(ledgerNetCents(entry))}
@@ -1562,7 +1580,9 @@ function LedgerContent({
                         ? entry.amountCents < 0
                           ? 'Reembolso'
                           : 'Ingreso'
-                        : 'Gasto'}
+                        : entry.amountCents < 0
+                          ? 'Abono de proveedor'
+                          : 'Gasto'}
                     </Badge>
                     {attachmentButton(entry)}
                     {allocateButton(entry)}
@@ -1619,7 +1639,9 @@ function LedgerContent({
                                 ? entry.amountCents < 0
                                   ? 'Reembolso'
                                   : 'Ingreso'
-                                : 'Gasto'}
+                                : entry.amountCents < 0
+                                  ? 'Abono de proveedor'
+                                  : 'Gasto'}
                             </Badge>
                           </TableCell>
                         ),

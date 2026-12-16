@@ -1,5 +1,7 @@
 export {
   allocateExpense,
+  allocateSupplierLines,
+  loadSupplierAllocationLines,
   hasExpenseAllocationHistory,
   hasProtectedLedgerHistory,
   loadAllocationTargets,

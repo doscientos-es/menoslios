@@ -189,11 +189,26 @@ export function estimateTotalCents(estimate: Estimate): Cents {
 }
 
 export function ledgerNetCents(entry: LedgerEntry): Cents {
-  return entry.amountCents - ledgerVatCents(entry)
+  return entry.supplierFiscal?.baseCents ?? entry.amountCents - ledgerVatCents(entry)
+}
+
+export function ledgerEconomicCostCents(entry: LedgerEntry): Cents {
+  return entry.supplierFiscal?.economicCents ?? ledgerNetCents(entry)
+}
+
+export function ledgerDeductibleVatCents(entry: LedgerEntry): Cents {
+  if (!entry.supplierFiscal) return ledgerVatCents(entry)
+  return entry.supplierFiscal.taxState === 'review' ? 0 : entry.supplierFiscal.deductibleCents
+}
+
+export function ledgerSelfAssessedVatCents(entry: LedgerEntry): Cents {
+  if (entry.supplierFiscal?.taxState !== 'recorded') return 0
+  return entry.supplierFiscal.selfAssessedCents
 }
 
 /** Ledger amounts are gross; VAT is extracted from them. */
 export function ledgerVatCents(entry: LedgerEntry): Cents {
+  if (entry.supplierFiscal) return entry.supplierFiscal.supportedCents
   if (entry.vatBreakdown?.length) {
     return (
       Math.sign(entry.amountCents) *

@@ -6,6 +6,7 @@ import { estimateSectionsSchema } from '../domain/estimate-document'
 import { isEstimateSignature } from '../domain/estimate-signature'
 import { invoiceDesignSchema } from '../domain/invoice-design'
 import { ledgerVatBreakdownSchema } from '../domain/ledger-vat'
+import { supplierLedgerFiscalSchema } from '../domain/supplier-tax'
 import type {
   CatalogItem,
   Client,
@@ -309,6 +310,9 @@ export function ledgerFromRow(row: Row): LedgerEntry {
     ...present('counterpartyTaxId', row.counterparty_tax_id),
     ...present('documentNumber', row.document_number),
     ...(breakdown ? { vatBreakdown: breakdown } : {}),
+    ...(row.supplier_fiscal == null
+      ? {}
+      : { supplierFiscal: supplierLedgerFiscalSchema.parse(row.supplier_fiscal) }),
     estimateId: typeof row.estimate_id === 'string' ? row.estimate_id : null,
     milestoneId: typeof row.milestone_id === 'string' ? row.milestone_id : null,
   }

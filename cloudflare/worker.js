@@ -11,6 +11,7 @@ import stripeWebhook from '../api/stripe_connect_webhook'
 import reportPdf from '../api/visit_report_pdf'
 import reportPdfWorker from '../api/visit_report_pdf_worker'
 import { googleContactsApi } from '../server/google-contacts/http.ts'
+import { processSupplierInvoiceOcr } from '../server/supplier-invoices/ocr-worker.ts'
 import { interventionIntake } from './intervention-intake.js'
 import { recordFinalFailure } from './open-incidents.js'
 import { publicPricing } from './public-pricing.js'
@@ -40,6 +41,9 @@ const server = createServer((request, response) => {
 })
 server.listen(8080)
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(processSupplierInvoiceOcr(env))
+  },
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request)

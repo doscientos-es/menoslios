@@ -6,3 +6,5 @@ export {
   catalogReferenceKey,
   catalogReferenceTaken,
 } from './domain/catalog-reference'
+
+export { listSuppliers } from './application/inventory-actions'
