@@ -340,8 +340,8 @@ export function TeamImportDialog({
                 <span className="flex items-center gap-3">
                   <Spinner aria-hidden="true" label="" size="sm" />
                   <span>
-                    Invitando {Math.min(progress.done + 1, progress.total)} de {progress.total}…
-                    No cierres esta ventana.
+                    Invitando {Math.min(progress.done + 1, progress.total)} de {progress.total}… No
+                    cierres esta ventana.
                   </span>
                 </span>
                 <progress

@@ -49,7 +49,12 @@ describe('importación de personas', () => {
         {
           line: 3,
           status: 'ready',
-          invitation: { email: 'a@example.test', fullName: 'Alicia', role: 'user', dni: '12345678Z' },
+          invitation: {
+            email: 'a@example.test',
+            fullName: 'Alicia',
+            role: 'user',
+            dni: '12345678Z',
+          },
         },
       ],
     })

@@ -76,8 +76,7 @@ export function ImportDialog<T>({
   const plan = useMemo<ImportPlan<T> | null>(() => {
     if (readError) return { fatal: readError }
     if (!sheet) return null
-    if (imported.has(sheetIndex))
-      return { fatal: 'Esta hoja ya se ha importado. Elige otra hoja.' }
+    if (imported.has(sheetIndex)) return { fatal: 'Esta hoja ya se ha importado. Elige otra hoja.' }
     return planImport(sheet.rows, schema, existingKeys, advisoryKeys)
   }, [readError, sheet, sheetIndex, imported, schema, existingKeys, advisoryKeys])
 
