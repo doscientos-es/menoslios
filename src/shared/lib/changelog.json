@@ -1,6 +1,60 @@
 {
   "releases": [
     {
+      "version": "0.0.153",
+      "date": "2026-12-17",
+      "title": "v0.0.153",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-232 Prueba la cabecera real en la edición de presupuestos",
+            "DEV-232 Restablece la vista sin conservar parámetros vacíos",
+            "DEV-232 Ajusta fechas al calendario de Madrid y sincroniza la búsqueda al volver",
+            "DEV-232 Rediseña las tarjetas de proyectos, amplía filtros y evita cargas innecesarias",
+            "DEV-232 Unifica las rutas de las fichas y conserva los filtros en la navegación de proyectos"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9608de67a4c665f9dfed4d99c4a573fa5d7b99eb",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-232 Prueba la cabecera real en la edición de presupuestos"
+        },
+        {
+          "sha": "c70882538713a4719214764c62a05251910d2e80",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-232 Restablece la vista sin conservar parámetros vacíos"
+        },
+        {
+          "sha": "73934351455b126ba2829e526e94bf267a1f19d1",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-232 Ajusta fechas al calendario de Madrid y sincroniza la búsqueda al volver"
+        },
+        {
+          "sha": "6785de46ddbcbe1886213b6b40b43509ecc341c0",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-232 Rediseña las tarjetas de proyectos, amplía filtros y evita cargas innecesarias"
+        },
+        {
+          "sha": "03cd374ca1f1f22f08e4fa3ea52cb7c8212ae900",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-232 Unifica las rutas de las fichas y conserva los filtros en la navegación de proyectos"
+        }
+      ]
+    },
+    {
       "version": "0.0.152",
       "date": "2026-12-17",
       "title": "v0.0.152",

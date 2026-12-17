@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.153
+
+### Nuevas funciones
+
+- DEV-232 Prueba la cabecera real en la edición de presupuestos
+- DEV-232 Restablece la vista sin conservar parámetros vacíos
+- DEV-232 Ajusta fechas al calendario de Madrid y sincroniza la búsqueda al volver
+- DEV-232 Rediseña las tarjetas de proyectos, amplía filtros y evita cargas innecesarias
+- DEV-232 Unifica las rutas de las fichas y conserva los filtros en la navegación de proyectos
+
 ## 2026-12-17 — v0.0.152
 
 ### Nuevas funciones
