@@ -79,7 +79,7 @@ function ProjectWorkPlan({
   }
 
   return (
-    <section aria-label="Planificación del proyecto" className="max-w-3xl">
+    <section aria-label="Planificación del proyecto" className="w-full max-w-5xl">
       <WorkPlanForm
         key={work.data.updated_at}
         tenantId={tenantId}
