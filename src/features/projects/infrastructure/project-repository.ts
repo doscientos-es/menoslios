@@ -10,7 +10,14 @@ import {
 } from '../domain/project-progress'
 
 export type ProjectType = 'work' | 'contract'
-export type ProjectStateFilter = 'active' | 'completed' | 'canceled' | 'all'
+export type ProjectStateFilter =
+  | 'active'
+  | 'pending'
+  | 'planned'
+  | 'in_progress'
+  | 'completed'
+  | 'canceled'
+  | 'all'
 
 export type ProjectListFilters = {
   page: number
@@ -150,6 +157,8 @@ export async function listProjects(tenantId: string, filters: ProjectListFilters
   }
   if (filters.state === 'active')
     query = query.in('project_status', ['pending', 'planned', 'in_progress'])
+  if (filters.state === 'pending' || filters.state === 'planned' || filters.state === 'in_progress')
+    query = query.eq('project_status', filters.state)
   if (filters.state === 'completed') query = query.eq('project_status', 'completed')
   if (filters.state === 'canceled') query = query.eq('project_status', 'canceled')
 
@@ -162,17 +171,22 @@ export async function listProjects(tenantId: string, filters: ProjectListFilters
   const estimateIds = items.map((item) => item.estimateId)
   if (estimateIds.length === 0) return { items, count: count ?? 0, pageSize: filters.pageSize }
 
+  const workIds = items
+    .filter((item) => item.conversionDestination === 'work')
+    .map((item) => item.estimateId)
   const [estimatesResult, progressResult] = await Promise.all([
     db
       .from('estimates')
       .select('*,estimate_lines(*)')
       .eq('tenant_id', tenantId)
       .in('id', estimateIds),
-    db
-      .from('project_progress_summary')
-      .select('estimate_id,lines')
-      .eq('tenant_id', tenantId)
-      .in('estimate_id', estimateIds),
+    workIds.length
+      ? db
+          .from('project_progress_summary')
+          .select('estimate_id,lines')
+          .eq('tenant_id', tenantId)
+          .in('estimate_id', workIds)
+      : { data: [], error: null },
   ])
   if (estimatesResult.error) throw new Error(estimatesResult.error.message)
   if (progressResult.error) throw new Error(progressResult.error.message)

@@ -18,6 +18,7 @@ export function ProjectNavigation({
       {projectSections.map((id) => (
         <Link
           key={id}
+          from="/proyectos/$estimateId"
           to="/proyectos/$estimateId"
           params={{ estimateId }}
           search={(prev) => ({ ...prev, seccion: id })}

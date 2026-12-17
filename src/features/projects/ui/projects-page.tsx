@@ -1,8 +1,16 @@
-import { Badge, Button, Card, CardContent, Input } from '@doscientos/ui'
-import { FolderOpenIcon } from '@phosphor-icons/react'
+import { Badge, Button, Input } from '@doscientos/ui'
+import {
+  FolderOpenIcon,
+  CalendarBlankIcon,
+  UserCircleIcon,
+  ArrowUpRightIcon,
+  CaretDownIcon,
+  HardHatIcon,
+  RepeatIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
 
 import { ProjectFinancialSummary, projectSummaryQuery } from '@/features/ledger/project-accounting'
 import { loadWorkMemberOptions } from '@/features/work-orders/application/work-order-actions'
@@ -14,9 +22,17 @@ import { EmptyPanel } from '@/shared/ui/page-states'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { projectsQuery, type ProjectOverview } from '../application/project-actions'
+import type { ProjectListSearch } from '../domain/project-navigation'
 import { projectStatusPresentation } from '../domain/project-progress'
 
-type ProjectState = 'active' | 'completed' | 'canceled' | 'all'
+type ProjectState =
+  | 'active'
+  | 'pending'
+  | 'planned'
+  | 'in_progress'
+  | 'completed'
+  | 'canceled'
+  | 'all'
 type ProjectType = 'work' | 'contract' | 'all'
 
 function dateLabel(value: string | null) {
@@ -33,37 +49,41 @@ function statusVariant(status: ProjectOverview['status']) {
   return statusVariantOf('pending')
 }
 
-function ProgressRing({ value }: { value: number }) {
-  const progress = Math.min(100, Math.max(0, value))
+function Financials({ tenantId, estimateId }: { tenantId: string; estimateId: string }) {
+  const financials = useQuery(projectSummaryQuery(tenantId, estimateId))
   return (
-    <div
-      role="img"
-      aria-label={`Avance del proyecto: ${progress.toLocaleString('es-ES')} %`}
-      className="relative grid size-24 shrink-0 place-items-center rounded-full"
-      style={{
-        background: `conic-gradient(var(--primary) ${progress}%, var(--muted) ${progress}% 100%)`,
-      }}
-    >
-      <div className="bg-card grid size-[4.5rem] place-items-center rounded-full">
-        <span className="text-foreground text-xl font-semibold tabular-nums">
-          {progress.toLocaleString('es-ES')}
-          <span className="text-muted-foreground text-xs">%</span>
-        </span>
-      </div>
+    <div className="pt-3">
+      {financials.isPending ? (
+        <output>Cargando rentabilidad…</output>
+      ) : financials.isError ? (
+        <Button variant="outline" onPress={() => void financials.refetch()}>
+          Reintentar carga de rentabilidad
+        </Button>
+      ) : (
+        <ProjectFinancialSummary amounts={financials.data} />
+      )}
     </div>
   )
 }
-
-function ProjectCard({ tenantId, project }: { tenantId: string; project: ProjectOverview }) {
+function ProjectCard({
+  tenantId,
+  project,
+  names,
+  search,
+}: {
+  tenantId: string
+  project: ProjectOverview
+  names: Map<string, string>
+  search: ProjectListSearch
+}) {
   const state = projectStatusPresentation(project)
   const [showFinancials, setShowFinancials] = useState(false)
-  const financials = useQuery({
-    ...projectSummaryQuery(tenantId, project.estimateId),
-    enabled: showFinancials,
-  })
-  const start =
-    project.destination === 'contract' ? project.contractStartsOn : project.plannedStartAt
-  const end = project.destination === 'contract' ? project.contractEndsOn : project.plannedEndAt
+  const contract = project.conversionDestination === 'contract'
+  const Icon = contract ? RepeatIcon : HardHatIcon
+  const responsible = contract ? project.contractResponsibleUserId : project.responsibleUserId
+  const progress = contract ? null : project.progressPercent
+  const start = contract ? project.contractStartsOn : project.plannedStartAt
+  const end = contract ? project.contractEndsOn : project.plannedEndAt
   const isLate =
     !!end &&
     end.slice(0, 10) < new Date().toISOString().slice(0, 10) &&
@@ -76,97 +96,97 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
       : undefined
 
   return (
-    <Card className="h-full overflow-hidden">
-      <CardContent className="flex h-full flex-col p-0">
-        <div className="flex items-start gap-4 p-4 sm:p-5">
-          {project.destination === 'work' && project.progressPercent !== null ? (
-            <ProgressRing value={project.progressPercent} />
-          ) : (
-            <div className="bg-primary/10 text-primary grid size-24 shrink-0 place-items-center rounded-full">
-              <FolderOpenIcon aria-hidden="true" className="size-8" />
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="mb-2">
-              <Badge variant={statusVariant(state.status)}>{state.label}</Badge>
-            </div>
-            <Link
-              to="/proyectos/$estimateId"
-              params={{ estimateId: project.estimateId }}
-              className="focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-2"
-            >
-              <h2 className="text-foreground text-xl leading-tight font-semibold break-words hover:underline">
-                {project.title}
-              </h2>
-              <p className="text-muted-foreground mt-1 text-sm break-words">
-                {project.estimateNumber} · {project.clientName}
-              </p>
-            </Link>
-          </div>
+    <article className="bg-card text-card-foreground border-border hover:border-primary/50 focus-within:border-primary flex min-w-0 flex-col rounded-lg border motion-safe:transition-colors">
+      <Link
+        to="/proyectos/$estimateId"
+        params={{ estimateId: project.estimateId }}
+        search={search}
+        className="group focus-visible:ring-ring flex flex-1 flex-col gap-3 rounded-t-lg p-4 outline-none focus-visible:ring-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-muted-foreground flex min-w-0 items-center gap-2 font-medium">
+            <Icon aria-hidden="true" className="text-primary size-4 shrink-0" />
+            {contract ? 'Contrato' : 'Trabajo'}
+            <span className="truncate">{project.estimateNumber}</span>
+          </span>
+          <Badge variant={statusVariant(state.status)}>
+            <span className="mr-1 inline-block size-1.5 rounded-full bg-current" />
+            {state.label}
+          </Badge>
         </div>
-
-        <div className="border-border bg-muted/30 grid grid-cols-2 gap-3 border-y px-4 py-3 sm:px-5">
+        <div className="[overflow-wrap:anywhere]">
+          <h2 className="group-hover:text-primary text-base leading-snug font-semibold">
+            {project.title}
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm">{project.clientName}</p>
+        </div>
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-5 gap-y-2 pt-1">
           <div className="min-w-0">
-            <p className="text-muted-foreground text-xs">Presupuesto</p>
-            <p className="text-foreground mt-1 text-lg font-semibold tabular-nums">
+            <span className="text-muted-foreground text-xs">Presupuesto sin IVA</span>
+            <p className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere] tabular-nums">
               {formatEuros(project.acceptedNetCents)}
             </p>
           </div>
-          <div className="min-w-0">
-            <p className="text-muted-foreground text-xs">Planificación</p>
-            <p
-              className={
-                isLate ? 'text-destructive mt-1 text-sm font-semibold' : 'mt-1 text-sm font-medium'
-              }
-            >
-              {isLate ? 'Retrasado · ' : ''}
-              {start ? dateLabel(start) : 'Sin inicio'}
-              {end ? ` – ${dateLabel(end)}` : ''}
-            </p>
+          {progress !== null ? (
+            <div className="min-w-24 flex-1 pb-1.5">
+              <div className="mb-1.5 flex justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">Avance</span>
+                <strong className="font-medium tabular-nums">
+                  {progress.toLocaleString('es-ES')} %
+                </strong>
+              </div>
+              <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                <div className="bg-primary h-full rounded-full" style={{ width: progress + '%' }} />
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div className="text-muted-foreground grid gap-2 text-sm">
+          <div className="flex items-center gap-2">
+            <CalendarBlankIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className={isLate ? 'text-destructive font-medium' : ''}>
+              {isLate ? 'Fuera de plazo · ' : ''}
+              {start ? dateLabel(start) : end ? 'Hasta' : 'Sin fechas'}
+              {end ? (start ? ' – ' : ' ') + dateLabel(end) : ''}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <UserCircleIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">
+              {responsible ? (names.get(responsible) ?? 'Responsable asignado') : 'Sin responsable'}
+            </span>
           </div>
         </div>
-
+      </Link>
+      <div className="border-border relative border-t px-4 text-sm">
         <details
-          className="px-4 sm:px-5"
+          className="group"
           onToggle={(event) => setShowFinancials(event.currentTarget.open)}
         >
-          <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:ring-2 sm:min-h-9">
+          <summary className="hover:text-primary focus-visible:ring-ring flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-sm font-medium focus-visible:ring-2">
             Rentabilidad
+            <CaretDownIcon aria-hidden="true" className="size-3 group-open:rotate-180" />
           </summary>
           {showFinancials ? (
-            <div className="pb-2">
-              {financials.isPending ? (
-                <output className="text-muted-foreground text-sm">Cargando rentabilidad…</output>
-              ) : financials.isError ? (
-                <p role="alert" className="text-warning text-sm">
-                  Rentabilidad no disponible. Abre la ficha para consultar el detalle.
-                </p>
-              ) : (
-                <ProjectFinancialSummary amounts={financials.data} />
-              )}
+            <div className="pb-3">
+              <Financials tenantId={tenantId} estimateId={project.estimateId} />
             </div>
           ) : null}
         </details>
-
-        <div className="border-border mt-auto flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
-          <p className="text-muted-foreground text-sm">
-            {project.workOrderId
-              ? `Responsable ${project.responsibleUserId ? 'asignado' : 'pendiente de asignar'}`
-              : project.contractId
-                ? `Responsable ${project.contractResponsibleUserId ? 'asignado' : 'pendiente de asignar'}`
-                : 'Sin responsable · Pendiente de planificación'}
-          </p>
-          {targetLink ? (
-            <Link {...targetLink} className="text-primary text-sm font-medium underline">
-              Abrir {project.workOrderId ? 'trabajo' : 'contrato'}
-            </Link>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
+        {targetLink ? (
+          <Link
+            {...targetLink}
+            className="text-primary absolute top-0 right-4 inline-flex min-h-11 items-center gap-1 font-medium hover:underline"
+          >
+            {project.workOrderId ? 'Trabajo' : 'Contrato'}
+            <ArrowUpRightIcon aria-hidden="true" className="size-4" />
+          </Link>
+        ) : null}
+      </div>
+    </article>
   )
 }
-
+const grid = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-4'
 export function ProjectsPage() {
   const { tenant } = useTenantData()
   const search = useSearch({ from: '/proyectos/' })
@@ -187,12 +207,29 @@ export function ProjectsPage() {
   )
   const projects = useQuery(projectsQuery(tenant.id, filters))
   const members = useQuery({
+    staleTime: 60_000,
     queryKey: ['project-responsibles', tenant.id],
     queryFn: () => loadWorkMemberOptions(tenant.id),
   })
-  const hasFilters = Boolean(search.q || type !== 'all' || search.responsable)
-  const updateSearch = (next: Partial<typeof search>) =>
+  const names = useMemo(
+    () => new Map((members.data ?? []).map((member) => [member.id, member.label])),
+    [members.data],
+  )
+  const [draft, setDraft] = useState(search.q ?? '')
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => {
+    setDraft(search.q ?? '')
+    return () => clearTimeout(timer.current)
+  }, [search.q])
+  const hasFilters = Boolean(
+    state !== 'active' || draft || search.q || type !== 'all' || search.responsable,
+  )
+  const emptyWorkspace =
+    !search.q && type === 'all' && !search.responsable && page === 0 && state === 'all'
+  const updateSearch = (next: Partial<typeof search>, replace = false) =>
     void navigate({
+      replace,
+      resetScroll: next.pagina !== undefined,
       search: (previous) => ({ ...previous, ...next, pagina: next.pagina ?? 0 }),
     })
 
@@ -202,13 +239,18 @@ export function ProjectsPage() {
 
       <section
         aria-label="Filtros de proyectos"
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1.2fr]"
       >
         <Input
           aria-label="Buscar proyecto"
           placeholder="Proyecto, cliente o presupuesto"
-          value={search.q ?? ''}
-          onChange={(event) => updateSearch({ q: event.target.value })}
+          value={draft}
+          onChange={(event) => {
+            const value = event.target.value
+            setDraft(value)
+            clearTimeout(timer.current)
+            timer.current = setTimeout(() => updateSearch({ q: value.trim() }, true), 250)
+          }}
           className="min-w-0"
         />
         <SelectField
@@ -218,6 +260,9 @@ export function ProjectsPage() {
           onChange={(value) => updateSearch({ estado: (value || 'active') as typeof state })}
           options={[
             { value: 'active', label: 'Activos y pendientes' },
+            { value: 'pending', label: 'Pendientes' },
+            { value: 'planned', label: 'Planificados' },
+            { value: 'in_progress', label: 'En curso' },
             { value: 'completed', label: 'Finalizados' },
             { value: 'canceled', label: 'Cancelados' },
             { value: 'all', label: 'Todos los estados' },
@@ -230,8 +275,8 @@ export function ProjectsPage() {
           onChange={(value) => updateSearch({ tipo: (value || 'all') as typeof type })}
           options={[
             { value: 'all', label: 'Todos los tipos' },
-            { value: 'work', label: 'Obras y trabajos' },
-            { value: 'contract', label: 'Servicios recurrentes' },
+            { value: 'work', label: 'Trabajos' },
+            { value: 'contract', label: 'Contratos' },
           ]}
         />
         <SelectField
@@ -241,24 +286,38 @@ export function ProjectsPage() {
           value={search.responsable ?? ''}
           onChange={(value) => updateSearch({ responsable: value })}
           options={[
-            { value: '', label: 'Todas las personas' },
+            { value: '', label: 'Todos los responsables' },
             ...(members.data ?? []).map((member) => ({ value: member.id, label: member.label })),
           ]}
         />
       </section>
 
+      {members.isError ? (
+        <Button variant="outline" onPress={() => void members.refetch()}>
+          Reintentar carga de responsables
+        </Button>
+      ) : null}
       <div className="text-muted-foreground flex min-h-6 items-center justify-between gap-3 text-sm">
         <output aria-live="polite">
           {projects.isPending
             ? 'Cargando proyectos…'
             : projects.isError
               ? 'No se pudo actualizar el listado'
-              : `${projects.data.count} proyectos`}
+              : `${projects.data.count} ${projects.data.count === 1 ? 'proyecto' : 'proyectos'}`}
         </output>
         {hasFilters ? (
           <Button
             variant="ghost"
-            onPress={() => updateSearch({ q: '', tipo: 'all', responsable: '' })}
+            onPress={() => {
+              clearTimeout(timer.current)
+              setDraft('')
+              updateSearch({
+                q: undefined,
+                tipo: undefined,
+                responsable: undefined,
+                estado: undefined,
+              })
+            }}
           >
             Limpiar filtros
           </Button>
@@ -266,9 +325,9 @@ export function ProjectsPage() {
       </div>
 
       {projects.isPending ? (
-        <div aria-busy="true" className="space-y-3">
+        <div aria-busy="true" className={grid}>
           {[0, 1, 2].map((item) => (
-            <div key={item} className="bg-muted h-52 animate-pulse rounded-xl" />
+            <div key={item} className="bg-muted h-72 rounded-lg motion-safe:animate-pulse" />
           ))}
           <output className="sr-only">Cargando proyectos…</output>
         </div>
@@ -285,27 +344,47 @@ export function ProjectsPage() {
         <EmptyPanel
           icon={<FolderOpenIcon />}
           title={
-            projects.data.count === 0
-              ? 'Aún no hay presupuestos aceptados'
-              : 'Sin proyectos con estos filtros'
+            emptyWorkspace ? 'Aún no hay presupuestos aceptados' : 'No hay proyectos en esta vista'
           }
           description={
-            projects.data.count === 0
+            emptyWorkspace
               ? 'Los presupuestos aceptados aparecerán aquí sin crear trabajos ni contratos automáticamente.'
-              : 'Prueba otros filtros o limpia la búsqueda para ver más proyectos.'
+              : 'Prueba con otro cliente o consulta todos los estados.'
           }
         >
-          {projects.data.count === 0 ? (
+          {emptyWorkspace ? (
             <Link to="/presupuestos" className="text-primary underline">
               Ver presupuestos
             </Link>
-          ) : null}
+          ) : (
+            <Button
+              variant="outline"
+              onPress={() => {
+                clearTimeout(timer.current)
+                setDraft('')
+                updateSearch({
+                  estado: 'all',
+                  q: undefined,
+                  tipo: undefined,
+                  responsable: undefined,
+                })
+              }}
+            >
+              Ver todos los proyectos
+            </Button>
+          )}
         </EmptyPanel>
       ) : null}
       {projects.data?.items.length ? (
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div className={grid}>
           {projects.data.items.map((project) => (
-            <ProjectCard key={project.estimateId} tenantId={tenant.id} project={project} />
+            <ProjectCard
+              search={search}
+              names={names}
+              key={project.estimateId}
+              tenantId={tenant.id}
+              project={project}
+            />
           ))}
         </div>
       ) : null}

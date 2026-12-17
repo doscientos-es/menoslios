@@ -18,10 +18,22 @@ export const projectSectionLabels: Record<ProjectSection, string> = {
 export const validateProjectListSearch = (search: Record<string, unknown>) => ({
   ...(typeof search.q === 'string' ? { q: search.q } : {}),
   ...(search.estado === 'active' ||
+  search.estado === 'pending' ||
+  search.estado === 'planned' ||
+  search.estado === 'in_progress' ||
   search.estado === 'completed' ||
   search.estado === 'canceled' ||
   search.estado === 'all'
-    ? { estado: search.estado as 'active' | 'completed' | 'canceled' | 'all' }
+    ? {
+        estado: search.estado as
+          | 'active'
+          | 'pending'
+          | 'planned'
+          | 'in_progress'
+          | 'completed'
+          | 'canceled'
+          | 'all',
+      }
     : {}),
   ...(search.tipo === 'contract' || search.tipo === 'work' || search.tipo === 'all'
     ? { tipo: search.tipo as 'contract' | 'work' | 'all' }
