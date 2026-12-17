@@ -25,12 +25,13 @@ describe('document brand tokens', () => {
     expect(Object.fromEntries(properties)).toEqual({
       '--primary': { value: '#eab308', priority: '' },
       '--primary-foreground': { value: '#000000', priority: '' },
-      '--ring': { value: '#eab308', priority: '' },
+      '--ring': { value: 'var(--foreground)', priority: '' },
     })
     clearAmber?.()
 
     const clearDark = applyDocumentBrandTheme(style, '#182326')
     expect(style.getPropertyValue('--primary-foreground')).toBe('#ffffff')
+    expect(style.getPropertyValue('--ring')).toBe('#182326')
     clearDark?.()
     expect(properties.size).toBe(0)
   })
