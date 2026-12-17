@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.147",
+      "date": "2026-12-17",
+      "title": "v0.0.147",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Muestra una sola ruta de navegación (#232)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "5812f45ab6cef954eb65741de5b1371746a2c2d1",
+          "type": "fix",
+          "scope": "proyectos",
+          "breaking": false,
+          "description": "Muestra una sola ruta de navegación (#232)"
+        }
+      ]
+    },
+    {
       "version": "0.0.146",
       "date": "2026-12-17",
       "title": "v0.0.146",

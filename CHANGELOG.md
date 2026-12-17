@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.147
+
+### Correcciones
+
+- Muestra una sola ruta de navegación (#232)
+
 ## 2026-12-17 — v0.0.146
 
 ### Nuevas funciones
