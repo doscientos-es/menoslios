@@ -14,7 +14,7 @@ import { EmptyPanel } from '@/shared/ui/page-states'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { projectsQuery, type ProjectOverview } from '../application/project-actions'
-import { projectStatusPresentation } from '../domain/project-progress'
+import { projectStatusLabel } from '../domain/project-progress'
 
 type ProjectState = 'active' | 'completed' | 'canceled' | 'all'
 type ProjectType = 'work' | 'contract' | 'all'
@@ -51,7 +51,6 @@ function ProgressBar({ value }: { value: number }) {
 }
 
 function ProjectCard({ tenantId, project }: { tenantId: string; project: ProjectOverview }) {
-  const state = projectStatusPresentation(project)
   const [showFinancials, setShowFinancials] = useState(false)
   const financials = useQuery({
     ...projectSummaryQuery(tenantId, project.estimateId),
@@ -89,7 +88,9 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
               </p>
             </Link>
           </div>
-          <Badge variant={statusVariant(state.status)}>{state.label}</Badge>
+          <Badge variant={statusVariant(project.status)}>
+            {projectStatusLabel(project.status)}
+          </Badge>
         </div>
 
         {project.destination === 'contract' ? (
