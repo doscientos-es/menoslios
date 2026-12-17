@@ -109,7 +109,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
     mobileDefaults,
   })
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const isInternalPage = pathname.split('/').filter(Boolean).length > 1
+  const segments = pathname.split('/').filter(Boolean)
+  const isInternalPage = segments.length > 1
+  const hasProjectBreadcrumb = segments.length === 2 && segments[0] === 'proyectos'
   const shortcuts: Record<string, string> = {
     '/': 'g r',
     '/presupuestos': 'g p',
@@ -318,7 +320,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <div className="workspace-topbar">
               <div className="workspace-topbar__row">
                 <div className="workspace-topbar__identity">
-                  {isInternalPage ? (
+                  {isInternalPage && !hasProjectBreadcrumb ? (
                     <span className="text-muted-foreground hidden min-w-0 truncate text-xs md:block">
                       {tenant.name}
                       <span aria-hidden="true" className="px-2">

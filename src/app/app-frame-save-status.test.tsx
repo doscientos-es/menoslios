@@ -135,7 +135,16 @@ describe('estado de guardado en la aplicación', () => {
 
   it('shows the company and section trail only on internal pages', () => {
     try {
-      for (const pathname of ['/', '/presupuestos', '/presupuestos/', '/clientes', '/ajustes']) {
+      for (const pathname of [
+        '/',
+        '/presupuestos',
+        '/presupuestos/',
+        '/clientes',
+        '/ajustes',
+        '/proyectos',
+        '/proyectos/123',
+        '/proyectos/123/',
+      ]) {
         state.pathname = pathname
         const html = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
         const topbar = html.slice(

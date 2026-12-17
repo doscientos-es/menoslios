@@ -13,13 +13,16 @@ function ChromeSlot({ target, children }: { target: HTMLElement | null; children
 export function WorkspacePageHeading({
   title,
   actions,
+  breadcrumb,
 }: {
   title: ReactNode
   actions?: ReactNode
+  breadcrumb?: ReactNode
 }) {
   const chrome = useContext(WorkspaceChromeContext)
   return (
     <ChromeSlot target={chrome?.heading ?? null}>
+      {breadcrumb}
       <div className="workspace-page-heading">
         <h1>{title}</h1>
         {actions ? <div className="workspace-page-heading__actions">{actions}</div> : null}
