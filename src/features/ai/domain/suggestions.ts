@@ -190,24 +190,38 @@ export function normalizeEstimateSuggestion(suggestion: EstimateSuggestion): Est
   return {
     ...suggestion,
     lines: suggestion.lines.map((line) => {
-      if (!line.description || !line.details) return line
+      if (!line.description) return line
       const title = line.description.trim()
-      const details = line.details.trim()
+      const details = line.details?.trim()
       if (title.length <= 50 || details === title) return line
 
-      const splitAt = title.search(/[,;:.—–\n]/)
+      // A comma in 2,5 or a dot in a standard/model code is not a scope delimiter.
+      const splitAt = title.search(/[,;:—–](?=\s)|\n/u)
       if (splitAt < 12 || splitAt > 80) return line
       const shortTitle = title.slice(0, splitAt).trim()
       const extraDetails = title.slice(splitAt + 1).trim()
-      if (!shortTitle || !extraDetails || details.startsWith(extraDetails)) return line
+      if (!shortTitle || !extraDetails) return line
 
-      const combinedDetails = `${extraDetails}. ${details}`
+      const hasSameScope =
+        details?.startsWith(extraDetails) &&
+        (details.length === extraDetails.length ||
+          /^[\s.,;:!?]/u.test(details.slice(extraDetails.length)))
+      const separator = /[.!?]$/u.test(extraDetails) ? ' ' : '. '
+      const combinedDetails =
+        !details || hasSameScope
+          ? (details ?? extraDetails)
+          : `${extraDetails}${separator}${details}`
       return combinedDetails.length <= formLimits.estimateLineDetails
         ? { ...line, description: shortTitle, details: combinedDetails }
         : line
     }),
   }
 }
+
+/** Browser-facing parser; provider tool schemas stay untransformed. */
+export const normalizedEstimateSuggestionSchema = estimateSuggestionSchema.transform(
+  normalizeEstimateSuggestion,
+)
 
 /** Append complete suggestions without replacing manually entered prices or inventing missing values. */
 export function appendEstimateSuggestion(

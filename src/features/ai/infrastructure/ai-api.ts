@@ -4,8 +4,7 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import { maxAiDocumentBytes, type AiDocument, type AiRequest } from '../domain/requests'
 import {
-  estimateSuggestionSchema,
-  normalizeEstimateSuggestion,
+  normalizedEstimateSuggestionSchema,
   receiptSuggestionSchema,
   type EstimateSuggestion,
   type ReceiptSuggestion,
@@ -99,11 +98,6 @@ export async function requestSuggestion(
   const body: unknown = await response.json()
   const suggestion =
     body && typeof body === 'object' && 'suggestion' in body ? body.suggestion : null
-  if (request.task === 'estimate') {
-    const parsed = estimateSuggestionSchema.safeParse(suggestion)
-    if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
-    return normalizeEstimateSuggestion(parsed.data)
-  }
   const parsed = (
     request.task === 'receipt'
       ? receiptSuggestionSchema
@@ -111,7 +105,7 @@ export async function requestSuggestion(
         ? supplierCatalogSuggestionSchema
         : request.task === 'visit-report'
           ? visitReportSuggestionSchema
-          : estimateSuggestionSchema
+          : normalizedEstimateSuggestionSchema
   ).safeParse(suggestion)
   if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
   return parsed.data
