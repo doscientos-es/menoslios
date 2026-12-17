@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.146
+
+### Nuevas funciones
+
+- Mejora la jerarquía visual del formulario de planificación
+
 ## 2026-12-16 — v0.0.144
 
 ### Nuevas funciones

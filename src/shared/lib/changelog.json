@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.146",
+      "date": "2026-12-17",
+      "title": "v0.0.146",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mejora la jerarquía visual del formulario de planificación"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2587f174931597a50192931725b5bb81953bd897",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora la jerarquía visual del formulario de planificación"
+        }
+      ]
+    },
+    {
       "version": "0.0.144",
       "date": "2026-12-16",
       "title": "v0.0.144",
