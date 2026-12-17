@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.154
+
+### Correcciones
+
+- Conserva el detalle de las partidas que propone Lía (#237)
+
 ## 2026-12-17 — v0.0.153
 
 ### Nuevas funciones

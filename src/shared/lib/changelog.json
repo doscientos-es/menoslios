@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.154",
+      "date": "2026-12-17",
+      "title": "v0.0.154",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Conserva el detalle de las partidas que propone Lía (#237)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "819655b2b7799d6c278076033223fda9c1efa3bc",
+          "type": "fix",
+          "scope": "DEV-225",
+          "breaking": false,
+          "description": "Conserva el detalle de las partidas que propone Lía (#237)"
+        }
+      ]
+    },
+    {
       "version": "0.0.153",
       "date": "2026-12-17",
       "title": "v0.0.153",
