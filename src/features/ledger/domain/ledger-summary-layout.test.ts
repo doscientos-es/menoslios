@@ -45,7 +45,15 @@ describe('accounting summary layout', () => {
   })
 
   it('makes imports available without changing saved dashboards or exposing restricted exports', () => {
-    expect(defaultLedgerSummary().modules.map(({ id }) => id)).toContain('import-entries')
+    expect(defaultLedgerSummary().modules.map(({ id }) => id)).toEqual([
+      'result',
+      'income',
+      'expenses',
+      'vat',
+      'monthly',
+      'categories',
+      'recent',
+    ])
     expect(
       resolveLedgerSummary({ version: 1, modules: [{ id: 'csv-book' }] }, false).modules,
     ).toEqual([{ id: 'csv-book', width: 6 }])

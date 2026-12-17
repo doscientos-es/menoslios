@@ -343,10 +343,10 @@ export function buildQuarterlyVatCsv(quarters: QuarterVat[]): string {
   const header = [
     'Trimestre',
     'Base ventas',
-    'IVA repercutido',
+    'IVA devengado',
     'Base compras',
-    'IVA soportado',
-    'A ingresar',
+    'IVA deducible estimado',
+    'Saldo estimado',
   ]
   const rows = [...quarters]
     .reverse()
