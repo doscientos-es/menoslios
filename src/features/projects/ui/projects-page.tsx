@@ -315,12 +315,7 @@ export function ProjectsPage() {
             onPress={() => {
               clearTimeout(timer.current)
               setDraft('')
-              updateSearch({
-                q: undefined,
-                tipo: undefined,
-                responsable: undefined,
-                estado: undefined,
-              })
+              void navigate({ search: {} })
             }}
           >
             Limpiar filtros
@@ -366,12 +361,7 @@ export function ProjectsPage() {
               onPress={() => {
                 clearTimeout(timer.current)
                 setDraft('')
-                updateSearch({
-                  estado: 'all',
-                  q: undefined,
-                  tipo: undefined,
-                  responsable: undefined,
-                })
+                void navigate({ search: { estado: 'all' } })
               }}
             >
               Ver todos los proyectos
