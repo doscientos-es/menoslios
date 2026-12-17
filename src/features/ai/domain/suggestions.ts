@@ -193,7 +193,7 @@ export function normalizeEstimateSuggestion(suggestion: EstimateSuggestion): Est
       if (!line.description || !line.details) return line
       const title = line.description.trim()
       const details = line.details.trim()
-      if (title.length <= 80 || details === title) return line
+      if (title.length <= 50 || details === title) return line
 
       const splitAt = title.search(/[,;:.—–\n]/)
       if (splitAt < 12 || splitAt > 80) return line
