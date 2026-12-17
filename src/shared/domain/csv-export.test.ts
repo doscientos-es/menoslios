@@ -123,7 +123,7 @@ describe('structured accounting CSV', () => {
       },
     ])
     expect(vat).toBe(
-      '\uFEFFTrimestre;Base ventas;IVA repercutido;Base compras;IVA soportado;A ingresar\r\n2026-T1;0.00;0.00;10.00;2.10;-2.10\r\n',
+      '\uFEFFTrimestre;Base ventas;IVA devengado;Base compras;IVA deducible estimado;Saldo estimado\r\n2026-T1;0.00;0.00;10.00;2.10;-2.10\r\n',
     )
   })
 
