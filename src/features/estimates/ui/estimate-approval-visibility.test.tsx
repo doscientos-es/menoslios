@@ -39,6 +39,9 @@ const planning = vi.hoisted(() => ({
   navigate: vi.fn(),
   button: null as ComponentProps<typeof UI.Button> | null,
   email: null as ComponentProps<typeof UI.DropdownMenuItem> | null,
+  whatsapp: null as ComponentProps<typeof UI.DropdownMenuItem> | null,
+  emailShortcut: null as ComponentProps<typeof UI.IconButton> | null,
+  whatsappShortcut: null as ComponentProps<typeof UI.IconButton> | null,
 }))
 vi.mock('@/shared/lib/supabase/client', () => ({
   createBrowserSupabaseClient: () => ({
@@ -56,6 +59,11 @@ vi.mock('@doscientos/ui', async (original) => {
     Button: (props: ComponentProps<typeof UI.Button>) => {
       if (props.children === 'Programar trabajo') planning.button = props
       return <ui.Button {...props} />
+    },
+    IconButton: (props: ComponentProps<typeof UI.IconButton>) => {
+      if (props.label === 'Revisar envío por correo') planning.emailShortcut = props
+      if (props.label === 'Preparar envío por WhatsApp') planning.whatsappShortcut = props
+      return <ui.IconButton {...props} />
     },
     DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
     DropdownMenuContent: ({
@@ -76,6 +84,8 @@ vi.mock('@doscientos/ui', async (original) => {
       if (Array.isArray(children) && children.includes('Marcar como aprobado'))
         approval.item = props
       if (Array.isArray(children) && children.includes('Enviar por correo')) planning.email = props
+      if (Array.isArray(children) && children.includes('Enviar por WhatsApp'))
+        planning.whatsapp = props
       return typeof children === 'function' ? null : <span>{children}</span>
     },
   }
@@ -205,6 +215,9 @@ beforeEach(() => {
   planning.navigate.mockReset().mockResolvedValue(undefined)
   planning.button = null
   planning.email = null
+  planning.whatsapp = null
+  planning.emailShortcut = null
+  planning.whatsappShortcut = null
   state.status = 'draft'
   state.role = 'admin'
   state.automaticContract = false
@@ -242,13 +255,21 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(options).toContain('Marcar como aprobado')
     expect(options).toContain('Copiar enlace del cliente')
     expect(options).not.toContain('Enviar por')
+    expect(html).toContain('class="md:hidden"')
+    expect(html).toContain('aria-label="Accesos directos de envío" class="hidden gap-2 md:flex"')
+    expect(html).toContain('aria-label="Revisar envío por correo"')
+    expect(html).toContain('aria-label="Preparar envío por WhatsApp"')
+    expect(planning.whatsappShortcut?.onPress).toBeTypeOf('function')
+    expect(planning.whatsappShortcut?.onPress).toBe(planning.whatsapp?.onAction)
     expect(html).toContain('max-w-[calc(100vw-2rem)]')
   })
 
   it('abre la revisión segura de correo y mantiene la sección actual', () => {
     renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
     expect(planning.navigate).not.toHaveBeenCalled()
-    planning.email?.onAction?.()
+    expect(planning.emailShortcut?.onPress).toBeTypeOf('function')
+    expect(planning.emailShortcut?.onPress).toBe(planning.email?.onAction)
+    planning.emailShortcut?.onPress?.({} as never)
     const call = planning.navigate.mock.calls[0]?.[0]
     expect(call).toMatchObject({
       to: '/presupuestos/$estimateId',
@@ -260,6 +281,7 @@ describe('acceso a la aprobación del presupuesto', () => {
       seccion: 'partidas',
       revisarEnvio: true,
     })
+    expect(planning.rpc).not.toHaveBeenCalled()
   })
 
   it('omite los canales sin datos válidos y no abre el selector genérico de WhatsApp', () => {
@@ -267,11 +289,15 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(render()).not.toContain('Enviar por WhatsApp')
     state.clientEmail = ''
     state.clientPhone = '612345678'
-    expect(render()).toContain('Enviar por WhatsApp')
-    expect(render()).not.toContain('Enviar por correo')
+    const whatsappOnly = render()
+    expect(whatsappOnly).toContain('Enviar por WhatsApp')
+    expect(whatsappOnly).toContain('aria-label="Preparar envío por WhatsApp"')
+    expect(whatsappOnly).not.toContain('Enviar por correo')
+    expect(whatsappOnly).not.toContain('aria-label="Revisar envío por correo"')
     state.clientPhone = 'teléfono sin confirmar'
     const withoutChannels = render()
     expect(withoutChannels).not.toContain('Canales de envío')
+    expect(withoutChannels).not.toContain('Accesos directos de envío')
     expect(withoutChannels).toContain('Copiar enlace del cliente')
   })
 
@@ -279,6 +305,7 @@ describe('acceso a la aprobación del presupuesto', () => {
     state.status = 'sent'
     const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
     expect(html).toContain('Preparar recordatorio')
+    expect(html).not.toContain('Accesos directos de envío')
     expect(html).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
   })
 
@@ -441,6 +468,7 @@ describe('acceso a la aprobación del presupuesto', () => {
     expect(html).toContain('Crear presupuesto')
     expect(html).not.toContain('Los cambios válidos se guardan automáticamente')
     expect(html).not.toContain('Enviar por correo')
+    expect(html).not.toContain('Accesos directos de envío')
     expect(html).not.toContain('Marcar como aprobado')
     expect(html).not.toContain('IVA %')
   })
@@ -525,7 +553,10 @@ describe('acceso a la aprobación del presupuesto', () => {
 
   it('no ofrece aprobar a un usuario sin permisos', () => {
     state.role = 'user'
+    state.clientPhone = '612345678'
     const html = renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
+    expect(html).not.toContain('Accesos directos de envío')
+    expect(html).not.toContain('Canales de envío')
     expect(html).not.toContain('Marcar como aprobado')
   })
 

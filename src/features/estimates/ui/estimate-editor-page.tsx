@@ -220,6 +220,7 @@ function EstimateEditor({
                 <EstimateSendMenu
                   estimateId={estimate.id}
                   estimateNumber={estimate.number}
+                  desktopShortcuts
                   hasEmail={Boolean(client?.email?.trim())}
                   onSendWhatsapp={whatsappAvailable ? sendByWhatsapp : undefined}
                 />
