@@ -12,7 +12,11 @@ import { useActionLock } from '@/shared/lib/use-action-lock'
 import { browserOnline } from '@/shared/lib/use-browser-online'
 import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { StatusBadge } from '@/shared/ui/status-badge'
-import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
+import {
+  WorkspaceBreadcrumb,
+  WorkspacePageHeading,
+  WorkspacePageTabs,
+} from '@/shared/ui/workspace-page-chrome'
 
 import {
   loadEstimateReminder,
@@ -148,19 +152,14 @@ export function PublishedEstimatePage({
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-8">
-      <nav
-        aria-label="Ruta de presupuestos"
-        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-      >
-        <Link to="/presupuestos" className="hover:text-foreground">
-          Presupuestos
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground">
-          {estimate.number}
-        </span>
-      </nav>
       <WorkspacePageHeading
+        breadcrumb={
+          <WorkspaceBreadcrumb label="Ruta de presupuestos" current={estimate.number}>
+            <Link to="/presupuestos" className="hover:text-foreground">
+              Presupuestos
+            </Link>
+          </WorkspaceBreadcrumb>
+        }
         title={
           <>
             {estimate.number} <StatusBadge status={estimate.status} />

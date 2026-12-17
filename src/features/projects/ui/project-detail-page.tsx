@@ -74,10 +74,11 @@ function ReportVisitPhotos({ tenantId, visitId }: { tenantId: string; visitId: s
 export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
   const { tenant } = useTenantData()
   const session = useSession()
-  const { seccion } = useSearch({ from: '/proyectos/$estimateId' })
+  const { seccion, ...listSearch } = useSearch({ from: '/proyectos/$estimateId' })
   const section = seccion ?? 'resumen'
   const query = useQuery(projectQuery(tenant.id, estimateId))
   const people = useQuery({
+    staleTime: 60_000,
     queryKey: ['project-responsibles', tenant.id],
     queryFn: () => loadWorkMemberOptions(tenant.id),
   })
@@ -137,6 +138,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
         title={estimate.title}
         breadcrumb={
           <ProjectBreadcrumb
+            listSearch={listSearch}
             clientId={overview.clientId}
             clientName={client?.name ?? overview.clientName}
           />
@@ -148,7 +150,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
               <Link
                 to="/proyectos/$estimateId"
                 params={{ estimateId: estimate.id }}
-                search={{ seccion: 'planificacion' }}
+                search={{ ...listSearch, seccion: 'planificacion' }}
                 className={buttonVariants({ size: 'sm' })}
               >
                 <CalendarBlankIcon aria-hidden="true" />

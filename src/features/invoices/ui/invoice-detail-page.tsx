@@ -17,7 +17,11 @@ import { DocumentPreview } from '@/shared/ui/document-preview'
 import { fieldIcons } from '@/shared/ui/field-icons'
 import { SelectField } from '@/shared/ui/form'
 import { PageNotFound } from '@/shared/ui/page-states'
-import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
+import {
+  WorkspaceBreadcrumb,
+  WorkspacePageHeading,
+  WorkspacePageTabs,
+} from '@/shared/ui/workspace-page-chrome'
 
 import {
   invoiceOutstandingCents,
@@ -117,19 +121,14 @@ export function InvoiceDetailPage({
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Ruta de facturas"
-        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-      >
-        <Link to="/facturas" className="hover:text-foreground">
-          Facturas
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground">
-          Factura {invoice.number}
-        </span>
-      </nav>
       <WorkspacePageHeading
+        breadcrumb={
+          <WorkspaceBreadcrumb label="Ruta de facturas" current={'Factura ' + invoice.number}>
+            <Link to="/facturas" className="hover:text-foreground">
+              Facturas
+            </Link>
+          </WorkspaceBreadcrumb>
+        }
         title={`Factura ${invoice.number}`}
         actions={
           <>

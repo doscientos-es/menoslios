@@ -10,7 +10,11 @@ import { useTenantData } from '@/shared/store/store'
 import { ContentError, ContentLoading } from '@/shared/ui/content-states'
 import { SelectField, TextField } from '@/shared/ui/form'
 import { FormDrawer } from '@/shared/ui/form-drawer'
-import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
+import {
+  WorkspaceBreadcrumb,
+  WorkspacePageHeading,
+  WorkspacePageTabs,
+} from '@/shared/ui/workspace-page-chrome'
 
 import {
   addContractVisitRule,
@@ -181,19 +185,16 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
   if (query.isPending || query.isError || !contract)
     return (
       <div className="space-y-6">
-        <nav
-          aria-label="Ruta de contratos"
-          className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-        >
-          <Link to="/contratos" className="hover:text-foreground">
-            Contratos
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page" className="text-foreground">
-            Contrato
-          </span>
-        </nav>
-        <WorkspacePageHeading title="Contrato" />
+        <WorkspacePageHeading
+          breadcrumb={
+            <WorkspaceBreadcrumb label="Ruta de contratos" current={'Contrato'}>
+              <Link to="/contratos" className="hover:text-foreground">
+                Contratos
+              </Link>
+            </WorkspaceBreadcrumb>
+          }
+          title="Contrato"
+        />
         <WorkspacePageTabs>
           <ContractNavigation
             contractId={contractId}
@@ -242,19 +243,14 @@ export function ContractDetailPage({ contractId }: { contractId: string }) {
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Ruta de contratos"
-        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-      >
-        <Link to="/contratos" className="hover:text-foreground">
-          Contratos
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground">
-          {contract.title}
-        </span>
-      </nav>
       <WorkspacePageHeading
+        breadcrumb={
+          <WorkspaceBreadcrumb label="Ruta de contratos" current={contract.title}>
+            <Link to="/contratos" className="hover:text-foreground">
+              Contratos
+            </Link>
+          </WorkspaceBreadcrumb>
+        }
         title={contract.title}
         actions={
           <>

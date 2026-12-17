@@ -24,7 +24,11 @@ import { formatEuros } from '@/shared/domain/money'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { useTenantData } from '@/shared/store/store'
 import { ContentError, ContentLoading } from '@/shared/ui/content-states'
-import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
+import {
+  WorkspaceBreadcrumb,
+  WorkspacePageHeading,
+  WorkspacePageTabs,
+} from '@/shared/ui/workspace-page-chrome'
 
 import {
   loadWorkMemberOptions,
@@ -160,17 +164,16 @@ export function WorkOrderDetailPage({
     if (focusPlanning) return feedback
     return (
       <div className="space-y-6">
-        <nav
-          aria-label="Ruta de trabajos"
-          className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-        >
-          <Link to="/trabajos" className="hover:text-foreground">
-            Trabajos
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Trabajo</span>
-        </nav>
-        <WorkspacePageHeading title="Trabajo" />
+        <WorkspacePageHeading
+          breadcrumb={
+            <WorkspaceBreadcrumb label="Ruta de trabajos" current={'Trabajo'}>
+              <Link to="/trabajos" className="hover:text-foreground">
+                Trabajos
+              </Link>
+            </WorkspaceBreadcrumb>
+          }
+          title="Trabajo"
+        />
         <WorkspacePageTabs>
           <WorkOrderNavigation workOrderId={workOrderId} tab={tab} showCosts={showCosts} />
         </WorkspacePageTabs>
@@ -184,19 +187,14 @@ export function WorkOrderDetailPage({
   const totals = order.scope ? estimateTotals(order.scope) : null
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Ruta de trabajos"
-        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-      >
-        <Link to="/trabajos" className="hover:text-foreground">
-          Trabajos
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground">
-          {order.title}
-        </span>
-      </nav>
       <WorkspacePageHeading
+        breadcrumb={
+          <WorkspaceBreadcrumb label="Ruta de trabajos" current={order.title}>
+            <Link to="/trabajos" className="hover:text-foreground">
+              Trabajos
+            </Link>
+          </WorkspaceBreadcrumb>
+        }
         title={order.title}
         actions={
           <>

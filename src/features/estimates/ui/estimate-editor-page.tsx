@@ -12,7 +12,11 @@ import { useTenantData } from '@/shared/store/store'
 import { TextareaField } from '@/shared/ui/form'
 import { PageNotFound } from '@/shared/ui/page-states'
 import { StatusBadge } from '@/shared/ui/status-badge'
-import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-page-chrome'
+import {
+  WorkspaceBreadcrumb,
+  WorkspacePageHeading,
+  WorkspacePageTabs,
+} from '@/shared/ui/workspace-page-chrome'
 
 import {
   estimateSectionLabels,
@@ -168,19 +172,17 @@ function EstimateEditor({
   return (
     <div className="space-y-5">
       {fiscalDialog}
-      <nav
-        aria-label="Ruta de presupuestos"
-        className="text-muted-foreground flex flex-wrap gap-2 text-sm"
-      >
-        <Link to="/presupuestos" className="hover:text-foreground">
-          Presupuestos
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground">
-          {creation ? 'Nuevo presupuesto' : estimate.number}
-        </span>
-      </nav>
       <WorkspacePageHeading
+        breadcrumb={
+          <WorkspaceBreadcrumb
+            label="Ruta de presupuestos"
+            current={creation ? 'Nuevo presupuesto' : estimate.number}
+          >
+            <Link to="/presupuestos" className="hover:text-foreground">
+              Presupuestos
+            </Link>
+          </WorkspaceBreadcrumb>
+        }
         title={
           creation ? (
             'Nuevo presupuesto'

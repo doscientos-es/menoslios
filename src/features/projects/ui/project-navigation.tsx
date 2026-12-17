@@ -20,7 +20,7 @@ export function ProjectNavigation({
           key={id}
           to="/proyectos/$estimateId"
           params={{ estimateId }}
-          search={{ seccion: id }}
+          search={(prev) => ({ ...prev, seccion: id })}
           aria-current={section === id ? 'page' : undefined}
           className="hover:bg-muted hover:text-foreground"
         >

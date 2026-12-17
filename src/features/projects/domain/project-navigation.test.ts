@@ -20,3 +20,12 @@ describe('project navigation', () => {
     expect(validateProjectSearch({})).toEqual({})
   })
 })
+
+it('keeps list context across project sections', () => {
+  const filters = { q: 'obra', tipo: 'work', estado: 'completed', responsable: 'abc', pagina: 2 }
+  expect(validateProjectSearch({ ...filters, seccion: 'partes', extra: true })).toEqual({
+    ...filters,
+    seccion: 'partes',
+  })
+  expect(validateProjectSearch({ tipo: 'bad', estado: 'bad', pagina: -1 })).toEqual({})
+})

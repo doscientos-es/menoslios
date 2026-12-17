@@ -39,3 +39,26 @@ export function WorkspacePageTabs({ children }: { children: ReactNode }) {
     </ChromeSlot>
   )
 }
+
+export function WorkspaceBreadcrumb({
+  label,
+  current,
+  children,
+}: {
+  label: string
+  current: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <nav
+      aria-label={label}
+      className="text-muted-foreground flex min-w-0 items-center gap-2 text-xs [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center [&_a]:underline-offset-4 md:[&_a]:min-h-7 [&_a:hover]:underline"
+    >
+      {children}
+      <span aria-hidden="true">/</span>
+      <span aria-current="page" className="truncate">
+        {current}
+      </span>
+    </nav>
+  )
+}
