@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.151
+
+### Nuevas funciones
+
+- Amplía el MCP de clientes y agenda y corrige Lía (#236)
+- Improve Lia estimate descriptions and chat visuals
+
 ## 2026-12-17 — v0.0.150
 
 ### Correcciones

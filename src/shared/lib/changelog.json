@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.151",
+      "date": "2026-12-17",
+      "title": "v0.0.151",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Amplía el MCP de clientes y agenda y corrige Lía (#236)",
+            "Improve Lia estimate descriptions and chat visuals"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "a7180fd2e9e49b35f4ab9f3cab148e7a49a9b616",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Amplía el MCP de clientes y agenda y corrige Lía (#236)"
+        },
+        {
+          "sha": "ab9b0961cc360cde19cf07fa62b9013f572b7310",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Improve Lia estimate descriptions and chat visuals"
+        }
+      ]
+    },
+    {
       "version": "0.0.150",
       "date": "2026-12-17",
       "title": "v0.0.150",
