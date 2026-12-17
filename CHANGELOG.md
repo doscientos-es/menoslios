@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.150
+
+### Correcciones
+
+- Integra los accesos de envío con la revisión de presupuestos (#235)
+
 ## 2026-12-17 — v0.0.149
 
 ### Nuevas funciones

@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.150",
+      "date": "2026-12-17",
+      "title": "v0.0.150",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Integra los accesos de envío con la revisión de presupuestos (#235)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "70953466f3a1178f65d84841cffdf218e9b5836b",
+          "type": "fix",
+          "scope": null,
+          "breaking": false,
+          "description": "Integra los accesos de envío con la revisión de presupuestos (#235)"
+        }
+      ]
+    },
+    {
       "version": "0.0.149",
       "date": "2026-12-17",
       "title": "v0.0.149",
