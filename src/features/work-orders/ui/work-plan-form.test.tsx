@@ -99,13 +99,16 @@ describe('WorkPlanForm feedback', () => {
     expect(html).toContain('Sin cambios pendientes')
     expect(html).toContain('<button disabled="" type="submit">Guardar planificación</button>')
     expect(html).toContain('Llevar herramientas')
+    expect(html).toContain('Fechas y horario')
+    expect(html).toContain('Responsable y notas')
+    expect(html).toContain('3 nov 2026')
     expect(html).not.toContain('Restablecer')
   })
 
   it('defaults an unplanned work order to one civil day with no hour required', () => {
     const html = render({ planned_start_at: null, planned_end_at: null })
     expect(html).toContain('Fecha de inicio')
-    expect(html).toContain('Rango de fechas')
+    expect(html).toContain('Varios días')
     expect(html).toContain('Indicar horario')
     expect(html).toContain('día completo en el calendario')
     expect(html).not.toContain('Hora de inicio')
@@ -128,7 +131,7 @@ describe('WorkPlanForm feedback', () => {
   it('disables only the responsible selector while loading people', () => {
     lookup.pending = true
     const html = render()
-    expect(html).toContain('Cargando personas y equipos…')
+    expect(html).toContain('Cargando personas…')
     expect(html).toContain('<select aria-label="Responsable" disabled=""')
     expect(render({ work_team_id: 'existing-team' })).not.toContain('Equipo de trabajo')
   })
@@ -139,6 +142,6 @@ describe('WorkPlanForm feedback', () => {
     expect(html).toContain('Reintentar personas')
     expect(html).toContain('Sin conexión')
     expect(html).toContain('<select aria-label="Responsable" disabled=""')
-    expect(html).not.toContain('Cargando personas y equipos…')
+    expect(html).not.toContain('Cargando personas…')
   })
 })
