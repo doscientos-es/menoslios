@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.152",
+      "date": "2026-12-17",
+      "title": "v0.0.152",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Clarify project cards and circular progress",
+            "Clarify project cards and circular progress"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "f0f459874957cae504501119e4988c3307f2a70f",
+          "type": "feat",
+          "scope": "projects",
+          "breaking": false,
+          "description": "Clarify project cards and circular progress"
+        },
+        {
+          "sha": "69b3d7fc729a551f3cba87ecbe86f066dc35c42e",
+          "type": "feat",
+          "scope": "projects",
+          "breaking": false,
+          "description": "Clarify project cards and circular progress"
+        }
+      ]
+    },
+    {
       "version": "0.0.151",
       "date": "2026-12-17",
       "title": "v0.0.151",

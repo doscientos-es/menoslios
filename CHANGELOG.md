@@ -2,6 +2,13 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.152
+
+### Nuevas funciones
+
+- Clarify project cards and circular progress
+- Clarify project cards and circular progress
+
 ## 2026-12-17 — v0.0.151
 
 ### Nuevas funciones
