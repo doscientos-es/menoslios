@@ -26,10 +26,6 @@ vi.mock('@/shared/store/store', () => ({
 vi.mock('@/shared/ui/form', () => ({ TextareaField: () => null }))
 vi.mock('@/shared/ui/page-states', () => ({ PageNotFound: () => null }))
 vi.mock('@/shared/ui/status-badge', () => ({ StatusBadge: () => null }))
-vi.mock('@/shared/ui/workspace-page-chrome', () => ({
-  WorkspacePageHeading: ({ title }: { title: ReactNode }) => <h1>{title}</h1>,
-  WorkspacePageTabs: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}))
 vi.mock('./estimate-draft-context', () => ({
   useEstimateDraft: () => null,
   usePatchEstimate: () => () => undefined,
