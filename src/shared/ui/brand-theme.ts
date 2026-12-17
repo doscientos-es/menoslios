@@ -22,3 +22,26 @@ export function brandThemeStyle(color?: string): BrandThemeStyle | undefined {
     '--ring': color,
   }
 }
+
+/** Overlay portals attached to body must inherit the same tokens as the workspace. */
+export function applyDocumentBrandTheme(style: CSSStyleDeclaration, color?: string) {
+  const theme = brandThemeStyle(color)
+  if (!theme) return
+
+  const previous = Object.entries(theme).map(([name, value]) => {
+    const original = {
+      name,
+      value: style.getPropertyValue(name),
+      priority: style.getPropertyPriority(name),
+    }
+    style.setProperty(name, value)
+    return original
+  })
+
+  return () => {
+    for (const { name, value, priority } of previous) {
+      if (value) style.setProperty(name, value, priority)
+      else style.removeProperty(name)
+    }
+  }
+}
