@@ -189,6 +189,8 @@ describe('accounting summary preferences', () => {
     expect(html).not.toContain('dic 2025')
     expect(html).not.toContain('abr 2026')
     expect(html).toContain(formatEuros(10000))
+    expect(html).toContain('Ingresos, gastos y resultado por mes')
+    expect(html).toContain(formatEuros(-10000))
   })
 
   it('marks partial fiscal reports and exposes the same base and credit as the quarter data', () => {

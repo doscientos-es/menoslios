@@ -189,9 +189,13 @@ export function LedgerSummaryWidget({
           }
         >
           {module.chart === 'table' ? (
-            <MonthlyTable months={months} />
+            <MonthlyTable months={months} showResult />
           ) : (
-            <MonthlyChart data={months} format={resolveMonthlyChartFormat(module.chart)} />
+            <MonthlyChart
+              data={months}
+              format={resolveMonthlyChartFormat(module.chart)}
+              showResult
+            />
           )}
         </ChartCard>
       )
