@@ -99,6 +99,11 @@ export async function requestSuggestion(
   const body: unknown = await response.json()
   const suggestion =
     body && typeof body === 'object' && 'suggestion' in body ? body.suggestion : null
+  if (request.task === 'estimate') {
+    const parsed = estimateSuggestionSchema.safeParse(suggestion)
+    if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
+    return normalizeEstimateSuggestion(parsed.data)
+  }
   const parsed = (
     request.task === 'receipt'
       ? receiptSuggestionSchema
@@ -109,5 +114,5 @@ export async function requestSuggestion(
           : estimateSuggestionSchema
   ).safeParse(suggestion)
   if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
-  return request.task === 'estimate' ? normalizeEstimateSuggestion(parsed.data) : parsed.data
+  return parsed.data
 }

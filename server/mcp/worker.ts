@@ -322,6 +322,12 @@ const discoveryOperations: MenosLiosMcpOperations = {
   async listAgenda() {
     throw new Error('Unauthorized')
   },
+  async clientSummary() {
+    throw new Error('Unauthorized')
+  },
+  async listAgendaPeriod() {
+    throw new Error('Unauthorized')
+  },
 }
 
 const providerOptions: OAuthProviderOptions<WorkerEnv> = {

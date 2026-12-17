@@ -13,6 +13,51 @@ Conectar usa la sesión habitual de Menos Líos, incluso su opción de Google. E
 
 El Worker comprueba la sesión de Menos Líos con Supabase Auth al autorizar, guarda temporalmente la prueba de usuario cifrada dentro del grant (Cloudflare OAuth Provider) y usa esa prueba internamente para consultas con RLS. No recibe ni guarda el refresh token de la app, y jamás devuelve su JWT al cliente MCP. Cada consulta valida la membresía, el rol y el mismo acceso que usa Lía (`ai_my_access`), sin lista manual de empresas. Ninguna herramienta acepta la empresa como argumento; no hay credenciales de servicio o de administración de Supabase.
 
+## Flujos de uso
+
+### Clientes
+
+`buscar_clientes` permite resolver por nombre, listar y pedir los últimos dados de alta.
+Para «¿Cuál es el último cliente que hemos añadido?» basta una llamada con
+`{ "order": "newest", "pageSize": 1 }`. «Último» significa fecha de creación de la ficha,
+no de edición ni de un presupuesto. El orden alfabético y las páginas de 50 siguen siendo
+los valores por defecto. El resultado contiene nombre, identificador y fecha de alta, sin
+contacto. Si hay más, reutiliza los mismos filtros y orden con el valor de `nextPage`.
+
+También está `ver_ficha_cliente`: enlaza a la ficha real de un cliente activo y
+muestra hasta 20 centros activos con su localidad. Si hay más, el enlace lleva a la
+ficha completa. Un identificador inexistente, archivado o de otra empresa no
+devuelve una ficha.
+
+### Agenda
+
+`consultar_agenda_periodo` recibe `from` y `to` en formato ISO (días locales,
+ambos incluidos), con hasta 31 días. Devuelve visita, cliente, centro, horario y estado.
+Si una página de 50 está llena, usa `nextPage` con las mismas fechas y detente cuando
+no haya más filas. La consulta de un solo día sigue siendo compatible.
+
+### Alcance actual en el código
+
+- **Clientes y presupuestos:** búsqueda y listado, detalle de presupuesto, altas y ediciones
+  de cliente, creación y edición acotada de presupuestos en borrador, y propuesta para revisar.
+- **Operaciones:** agenda por fechas, búsqueda de trabajos y proyectos, preparación de trabajos
+  y de partes de visita. Preparar no equivale a programar, cerrar ni enviar.
+- **Oficina:** búsqueda de catálogo, stock y rentabilidad de proyectos, con permisos separados.
+
+### Siguientes entregas propuestas
+
+| Prioridad | Flujo                            | Prueba de aceptación                                                                                                                                                                      |
+| --------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1         | Continuidad de la conexión       | Renovación limitada y revocable sin volver a iniciar sesión a los 15 minutos. Comprobar rotación, cambio de empresa y retirada de permisos; no almacenar el refresh token de la app.      |
+| 2         | Presupuesto completo en borrador | Añadir o quitar partidas con precios conocidos, ver el antes y después y guardar un borrador de forma idempotente. Nunca publicar ni enviar automáticamente.                              |
+| 3         | Facturas, cobros y contratos     | Consultar vencidas, cobros pendientes y próximas visitas/renovaciones con permisos específicos, moneda e importes coherentes, y enlace al registro exacto. No emitir ni registrar cobros. |
+
+Antes de añadir herramientas, verificar permisos por operación y por empresa, paginación,
+fechas y estados, respuestas sin resultados y revocación del acceso. Para acciones con
+efecto externo (enviar, emitir, publicar, cambiar permisos), conservar la revisión y
+confirmación explícita de la aplicación. La prueba final será ejecutar los flujos desde una
+conexión de prueba de ChatGPT además de probar el Worker, sin datos ni comunicaciones reales.
+
 ## Verificación sin publicar
 
 ```sh

@@ -86,6 +86,17 @@ describe('AI provider configuration', () => {
 })
 
 describe('direct SDK providers', () => {
+  it('keeps supplier invoice extraction distinct from receipt and estimate suggestions', async () => {
+    const invoice = { fields: [], taxes: [], terms: [], lines: [], multipleDocuments: false }
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(response({ totalTokens: 100 }))
+      .mockResolvedValueOnce(response(googleOutput(invoice)))
+    await expect(
+      generateSuggestion({ task: 'supplier-invoice', document: pdf }, google, fetcher),
+    ).resolves.toEqual(invoice)
+  })
+
   it.each([google, openai])(
     'reviews PDF material lines using $provider without creating catalog values',
     async (config) => {
