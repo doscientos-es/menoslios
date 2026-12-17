@@ -28,6 +28,8 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
   let role = 'owner'
   let liaAccess = true
   let observed = 0
+  let recentReads = 0
+  const createdAt = '2026-12-17T10:00:00Z'
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const jwksUri = 'https://chatgpt.com/oauth/jwks.json'
   const kid = 'synthetic-chatgpt-key'
@@ -73,8 +75,22 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       return Response.json(liaAccess)
     }
     if (url.pathname === '/rest/v1/clients') {
+      if (url.searchParams.get('id') === `eq.${otherTenant}`) {
+        assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+        assert.equal(url.searchParams.get('select'), 'id,name,created_at')
+        return Response.json([])
+      }
       if (url.searchParams.get('id') === `eq.${clientRow}`) {
         assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
+        if (url.searchParams.get('select') === 'id,name,created_at') {
+          assert.equal(url.searchParams.get('archived_at'), 'is.null')
+          return Response.json({
+            id: clientRow,
+            name: 'Cliente ficticio',
+            created_at: createdAt,
+            tax_id: 'hidden',
+          })
+        }
         if (url.searchParams.get('select') === 'id,name') {
           assert.equal(url.searchParams.get('archived_at'), 'is.null')
           return Response.json([{ id: clientRow, name: 'Cliente ficticio' }])
@@ -83,18 +99,35 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         return Response.json([{ id: clientRow }])
       }
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
-      assert.equal(url.searchParams.get('select'), 'id,name')
-      assert.equal(url.searchParams.get('limit'), '51')
+      assert.equal(url.searchParams.get('select'), 'id,name,created_at')
       assert.equal(url.searchParams.get('offset'), '0')
+      const row = {
+        id: clientRow,
+        name: 'Cliente ficticio',
+        created_at: createdAt,
+        email: 'not-in-result@fixture.test',
+      }
+      if (url.searchParams.get('limit') === '2') {
+        assert.equal(url.searchParams.get('order'), 'created_at.desc,id.asc')
+        assert.equal(url.searchParams.has('name'), false)
+        recentReads += 1
+        return Response.json([row, { ...row, id: otherTenant, created_at: '2026-12-16T10:00:00Z' }])
+      }
+      assert.equal(url.searchParams.get('order'), 'name.asc,id.asc')
+      assert.equal(url.searchParams.get('limit'), '51')
       observed += 1
-      return Response.json([
-        { id: clientRow, name: 'Cliente ficticio', email: 'not-in-result@fixture.test' },
-      ])
+      return Response.json([row])
     }
     if (url.pathname === '/rest/v1/service_locations') {
       assert.equal(url.searchParams.get('tenant_id'), `eq.${tenant}`)
       assert.equal(url.searchParams.get('client_id'), `eq.${clientRow}`)
       assert.equal(url.searchParams.get('active'), 'eq.true')
+      if (url.searchParams.get('select') === 'id,name,city') {
+        assert.equal(url.searchParams.get('limit'), '21')
+        return Response.json([
+          { id: centerId, name: 'Taller Norte', city: 'Mataró', address: 'hidden' },
+        ])
+      }
       return Response.json([{ id: centerId, name: 'Taller Norte' }])
     }
     if (url.pathname === '/rest/v1/work_orders') {
@@ -113,17 +146,20 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       ['/rest/v1/rpc/list_office_visits', '/rest/v1/rpc/my_assigned_visits'].includes(url.pathname)
     ) {
       const office = url.pathname.endsWith('/list_office_visits')
+      const period = url.searchParams.get('select')?.includes('client_name')
       assert.equal(role === 'technician', !office)
       assert.deepEqual(await request.json(), {
         p_tenant_id: tenant,
         p_from: '2026-12-03',
-        p_to: '2026-12-03',
-        ...(office && { p_assigned_user_id: null, p_page: 0 }),
+        p_to: period ? '2026-12-09' : '2026-12-03',
+        ...(office && { p_assigned_user_id: null, p_page: period ? 1 : 0 }),
       })
       return Response.json([
         {
           id: clientRow,
           status: 'scheduled',
+          client_name: 'Cliente ficticio',
+          location_name: 'Taller Norte',
           title: 'Visita ficticia',
           scheduled_start_at: '2026-12-03T10:00:00Z',
           scheduled_end_at: '2026-12-03T11:00:00Z',
@@ -193,6 +229,8 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       [
         'buscar_clientes',
         'consultar_agenda',
+        'ver_ficha_cliente',
+        'consultar_agenda_periodo',
         'crear_cliente',
         'modificar_cliente',
         'ver_detalle_presupuesto',
@@ -323,7 +361,63 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
 
     const read = await mcp('tools/call', lookup, result.access_token)
     assert.deepEqual(read.structuredContent, {
-      clients: [{ id: clientRow, name: 'Cliente ficticio' }],
+      clients: [{ id: clientRow, name: 'Cliente ficticio', createdAt }],
+      nextPage: null,
+    })
+    const recent = {
+      name: 'buscar_clientes',
+      arguments: { order: 'newest', pageSize: 1, companyId: otherTenant },
+    }
+    assert.equal((await mcp('tools/call', recent)).isError, true)
+    assert.equal(recentReads, 0)
+    assert.deepEqual((await mcp('tools/call', recent, result.access_token)).structuredContent, {
+      clients: [{ id: clientRow, name: 'Cliente ficticio', createdAt }],
+      nextPage: 1,
+    })
+    assert.equal(recentReads, 1)
+    const summary = (id) =>
+      mcp(
+        'tools/call',
+        {
+          name: 'ver_ficha_cliente',
+          arguments: { clientId: id, companyId: otherTenant },
+        },
+        result.access_token,
+      )
+    assert.deepEqual((await summary(clientRow)).structuredContent, {
+      client: {
+        id: clientRow,
+        name: 'Cliente ficticio',
+        createdAt,
+        url: `${app}/clientes/${clientRow}`,
+        locations: [{ id: centerId, name: 'Taller Norte', city: 'Mataró' }],
+        hasMoreLocations: false,
+      },
+    })
+    assert.deepEqual((await summary(otherTenant)).structuredContent, { client: null })
+    const period = (to) =>
+      mcp(
+        'tools/call',
+        {
+          name: 'consultar_agenda_periodo',
+          arguments: { from: '2026-12-03', to, page: 1, companyId: otherTenant },
+        },
+        result.access_token,
+      )
+    assert.equal((await period('2026-12-02')).isError, true)
+    assert.equal((await period('2027-01-03')).isError, true)
+    assert.deepEqual((await period('2026-12-09')).structuredContent, {
+      entries: [
+        {
+          id: clientRow,
+          title: 'Visita ficticia',
+          clientName: 'Cliente ficticio',
+          locationName: 'Taller Norte',
+          status: 'scheduled',
+          startsAt: '2026-12-03T10:00:00Z',
+          endsAt: '2026-12-03T11:00:00Z',
+        },
+      ],
       nextPage: null,
     })
     const agenda = await mcp(

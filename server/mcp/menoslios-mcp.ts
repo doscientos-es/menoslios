@@ -37,8 +37,39 @@ export type MenosLiosMcpGrant = Readonly<{
   scopes: readonly MenosLiosMcpScope[]
 }>
 
-type ClientMatch = { id: string; name: string }
+const clientOrder = ['name', 'newest'] as const
+const maxClientPage = 10000
+const maxClientPageSize = 50
+const clientSearchInput = {
+  query: z.string().trim().max(100).default(''),
+  page: z.number().int().min(0).max(maxClientPage).default(0),
+  order: z.enum(clientOrder).default('name'),
+  pageSize: z.number().int().min(1).max(maxClientPageSize).default(maxClientPageSize),
+}
+type ClientSearch = z.output<z.ZodObject<typeof clientSearchInput>>
+type ClientMatch = { id: string; name: string; created_at: string }
 type AgendaEntry = { title: string; startsAt: string; endsAt: string }
+const agendaPeriodInput = z.object({
+  from: z.string().date(),
+  to: z.string().date(),
+  page: z.number().int().min(0).max(10000).default(0),
+})
+type AgendaPeriod = z.output<typeof agendaPeriodInput>
+type AgendaPeriodEntry = AgendaEntry & {
+  id: string
+  clientName: string
+  locationName: string
+  status: string
+}
+type ClientSummary = {
+  id: string
+  name: string
+  createdAt: string
+  url: string
+  locations: { id: string; name: string; city: string }[]
+  hasMoreLocations: boolean
+}
+
 type DraftReview = { reviewUrl: string }
 
 export const officeEstimateStatuses = ['draft', 'sent', 'accepted', 'rejected'] as const
@@ -149,12 +180,13 @@ export type MenosLiosOfficeReads = {
 
 /** Adapters must recheck current membership and operation permissions on every call. */
 export type MenosLiosMcpOperations = {
-  searchClients(
-    grant: MenosLiosMcpGrant,
-    query: string,
-    page: number,
-  ): Promise<readonly ClientMatch[]>
+  searchClients(grant: MenosLiosMcpGrant, input: ClientSearch): Promise<readonly ClientMatch[]>
   listAgenda(grant: MenosLiosMcpGrant, day: string): Promise<readonly AgendaEntry[]>
+  clientSummary?(grant: MenosLiosMcpGrant, id: string): Promise<ClientSummary | null>
+  listAgendaPeriod?(
+    grant: MenosLiosMcpGrant,
+    input: AgendaPeriod,
+  ): Promise<readonly AgendaPeriodEntry[]>
   clientWrites?: ClientWrites
   estimateWrites?: EstimateWrites
   officeReads?: MenosLiosOfficeReads
@@ -246,22 +278,22 @@ export function createMenosLiosMcp(
     {
       title: 'Listar o buscar clientes',
       description:
-        'Busca clientes por nombre o lista todos si no se indica nombre. Devuelve hasta 50 por página; si nextPage no es null, continúa solicitando esa página hasta completar la lista. No devuelve datos de contacto.',
-      inputSchema: {
-        query: z.string().trim().max(100).default(''),
-        page: z.number().int().min(0).max(10000).default(0),
-      },
+        'Busca clientes por nombre o lista los de la empresa conectada. Para el último cliente dado de alta usa order="newest" y pageSize=1; para varios recientes aumenta pageSize. Devuelve la fecha de alta, no datos de contacto. Si necesitas más resultados, usa nextPage manteniendo el mismo filtro, orden y tamaño.',
+      inputSchema: clientSearchInput,
       annotations: readOnly,
       ...(authorization && {
         _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['clients:read'] }] },
       }),
     },
-    ({ query, page }) =>
+    (input) =>
       run('clients:read', async () => {
-        const rows = await operations.searchClients(grant, query, page)
+        const rows = await operations.searchClients(grant, input)
         return {
-          clients: rows.slice(0, 50).map(({ id, name }) => ({ id, name })),
-          nextPage: rows.length > 50 ? page + 1 : null,
+          clients: rows
+            .slice(0, input.pageSize)
+            .map(({ id, name, created_at }) => ({ id, name, createdAt: created_at })),
+          nextPage:
+            rows.length > input.pageSize && input.page < maxClientPage ? input.page + 1 : null,
         }
       }),
   )
@@ -285,6 +317,54 @@ export function createMenosLiosMcp(
           .map(({ title, startsAt, endsAt }) => ({ title, startsAt, endsAt })),
       })),
   )
+
+  const clientSummary = operations.clientSummary?.bind(operations)
+  if (clientSummary) {
+    server.registerTool(
+      'ver_ficha_cliente',
+      {
+        title: 'Ver ficha operativa de un cliente',
+        description:
+          'Obtiene el nombre, fecha de alta, centros activos (nombre y localidad) y enlace a la ficha del cliente. Identifícalo antes con buscar_clientes. Nunca incluye correo, teléfono, dirección exacta ni datos fiscales.',
+        inputSchema: { clientId: z.string().uuid() },
+        annotations: readOnly,
+        ...(authorization && {
+          _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['clients:read'] }] },
+        }),
+      },
+      ({ clientId }) =>
+        run('clients:read', async () => ({ client: await clientSummary(grant, clientId) })),
+    )
+  }
+
+  const listAgendaPeriod = operations.listAgendaPeriod?.bind(operations)
+  if (listAgendaPeriod) {
+    server.registerTool(
+      'consultar_agenda_periodo',
+      {
+        title: 'Consultar agenda por fechas',
+        description:
+          'Lista visitas de oficina en un rango de fechas locales inclusivo de hasta 31 días. Devuelve visita, cliente, centro, horario y estado, sin notas o datos de contacto. Si nextPage está presente, consulta esa página para comprobar si quedan visitas.',
+        inputSchema: agendaPeriodInput.shape,
+        annotations: readOnly,
+        ...(authorization && {
+          _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['agenda:read'] }] },
+        }),
+      },
+      (input) =>
+        run('agenda:read', async () => {
+          const duration = Date.parse(input.to) - Date.parse(input.from)
+          if (duration < 0 || duration >= 31 * 86400000) {
+            throw new Error('Invalid agenda range')
+          }
+          const entries = await listAgendaPeriod(grant, input)
+          return {
+            entries,
+            nextPage: entries.length === 50 && input.page < 10000 ? input.page + 1 : null,
+          }
+        }),
+    )
+  }
 
   const writes = operations.clientWrites
   if (writes || authorization?.discoverClientWrites) {

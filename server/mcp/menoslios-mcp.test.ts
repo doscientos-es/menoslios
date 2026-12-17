@@ -9,12 +9,18 @@ const grant: MenosLiosMcpGrant = {
   companyId: 'company-test',
   scopes: ['clients:read', 'agenda:read'],
 }
+const createdAt = '2026-12-17T10:00:00Z'
 const clientId = 'c88282ce-72c2-4653-861c-ad9913a14000'
 
 it('discovers the three tools and only passes authorized company context to adapters', async () => {
   const operations = {
     searchClients: vi.fn(async () => [
-      { id: clientId, name: 'Cliente ficticio', email: 'not-in-result@example.test' },
+      {
+        id: clientId,
+        name: 'Cliente ficticio',
+        created_at: createdAt,
+        email: 'not-in-result@example.test',
+      },
     ]),
     listAgenda: vi.fn(async () => []),
     prepareEstimate: vi.fn(async () => ({ reviewUrl: '/presupuestos/nuevo?review=demo' })),
@@ -36,10 +42,15 @@ it('discovers the three tools and only passes authorized company context to adap
       arguments: { query: ' Cliente ', companyId: 'empresa-no-autorizada' },
     })
     expect(result.structuredContent).toEqual({
-      clients: [{ id: clientId, name: 'Cliente ficticio' }],
+      clients: [{ id: clientId, name: 'Cliente ficticio', createdAt }],
       nextPage: null,
     })
-    expect(operations.searchClients).toHaveBeenCalledWith(grant, 'Cliente', 0)
+    expect(operations.searchClients).toHaveBeenCalledWith(grant, {
+      query: 'Cliente',
+      page: 0,
+      pageSize: 50,
+      order: 'name',
+    })
     const invalid = await client.callTool({
       name: 'consultar_agenda',
       arguments: { day: '2026-02-31' },
@@ -219,11 +230,13 @@ it('requires explicit write scopes before creating clients or estimates', async 
 })
 
 it('lists clients in pages and signals when more results are available', async () => {
-  const searchClients = vi.fn(async (_grant, _query, page: number) =>
-    Array.from({ length: page === 0 ? 51 : 2 }, (_, index) => ({
-      id: `${page}-${index}`,
-      name: `Cliente ${index}`,
-    })),
+  const searchClients = vi.fn(
+    async (_grant, { page, pageSize }: { page: number; pageSize: number }) =>
+      Array.from({ length: page === 0 ? pageSize + 1 : 2 }, (_, index) => ({
+        id: `${page}-${index}`,
+        name: `Cliente ${index}`,
+        created_at: createdAt,
+      })),
   )
   const server = createMenosLiosMcp(grant, { searchClients, listAgenda: async () => [] })
   const client = new Client({ name: 'test', version: '1.0.0' })
@@ -236,7 +249,74 @@ it('lists clients in pages and signals when more results are available', async (
     expect((first.structuredContent as { clients: unknown[] }).clients).toHaveLength(50)
     const second = await client.callTool({ name: 'buscar_clientes', arguments: { page: 1 } })
     expect(second.structuredContent).toMatchObject({ nextPage: null })
-    expect(searchClients).toHaveBeenLastCalledWith(grant, '', 1)
+    expect(searchClients).toHaveBeenLastCalledWith(grant, {
+      query: '',
+      page: 1,
+      pageSize: 50,
+      order: 'name',
+    })
+    const recent = await client.callTool({
+      name: 'buscar_clientes',
+      arguments: { order: 'newest', pageSize: 1 },
+    })
+    expect(recent.structuredContent).toEqual({
+      clients: [{ id: '0-0', name: 'Cliente 0', createdAt }],
+      nextPage: 1,
+    })
+    expect(searchClients).toHaveBeenLastCalledWith(grant, {
+      query: '',
+      page: 0,
+      pageSize: 1,
+      order: 'newest',
+    })
+    expect(
+      (await client.callTool({ name: 'buscar_clientes', arguments: { pageSize: 51 } })).isError,
+    ).toBe(true)
+    expect(searchClients).toHaveBeenCalledTimes(3)
+  } finally {
+    await client.close()
+    await server.close()
+  }
+})
+
+it('validates agenda dates and preserves pagination at the RPC boundary', async () => {
+  const listAgendaPeriod = vi.fn(async () =>
+    Array.from({ length: 50 }, (_, index) => ({
+      id: String(index),
+      title: 'Visita ficticia',
+      clientName: 'Cliente ficticio',
+      locationName: 'Centro ficticio',
+      status: 'scheduled',
+      startsAt: '2026-12-01T10:00:00Z',
+      endsAt: '2026-12-01T11:00:00Z',
+    })),
+  )
+  const server = createMenosLiosMcp(grant, {
+    searchClients: async () => [],
+    listAgenda: async () => [],
+    listAgendaPeriod,
+  })
+  const client = new Client({ name: 'test', version: '1.0.0' })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  await client.connect(clientTransport)
+  try {
+    const call = (to: string) =>
+      client.callTool({
+        name: 'consultar_agenda_periodo',
+        arguments: { from: '2026-12-01', to },
+      })
+    expect((await call('2027-01-01')).isError).toBe(true)
+    expect((await call('2026-11-30')).isError).toBe(true)
+    expect(listAgendaPeriod).not.toHaveBeenCalled()
+    const result = await call('2026-12-31')
+    expect(result.structuredContent).toMatchObject({ nextPage: 1 })
+    expect((result.structuredContent as { entries: unknown[] }).entries).toHaveLength(50)
+    expect(listAgendaPeriod).toHaveBeenCalledWith(grant, {
+      from: '2026-12-01',
+      to: '2026-12-31',
+      page: 0,
+    })
   } finally {
     await client.close()
     await server.close()

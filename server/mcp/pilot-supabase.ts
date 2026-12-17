@@ -6,7 +6,7 @@ import { estimateWriteOperations } from './estimate-write'
 import { onlyFieldReport, pilotFieldReportAccess } from './field-consent'
 import type { MenosLiosMcpOperations } from './menoslios-mcp'
 import { officeReadOperations } from './office-read-supabase'
-import { remainingTokenSeconds, type PilotConfig, type PilotGrant } from './pilot-config'
+import { appOrigin, remainingTokenSeconds, type PilotConfig, type PilotGrant } from './pilot-config'
 
 const jwtClaims = z.object({ exp: z.number().int().positive() })
 const uuid = z.string().uuid()
@@ -85,20 +85,92 @@ export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOpera
     officeReads: officeReadOperations(database, requireCompanyAccess),
     clientWrites: clientWriteOperations(database, requireCompanyAccess),
     estimateWrites: estimateWriteOperations(database, requireCompanyAccess),
-    async searchClients(grant, query, page) {
+    async searchClients(grant, { query, page, order, pageSize }) {
       await requireCompanyAccess(grant)
       // Escape Postgres LIKE metacharacters, including PostgREST's alias (*).
       const literal = query.replace(/[\\%_*]/g, '\\$&')
-      const { data, error } = await database
+      const start = page * pageSize
+      const clients = database
         .from('clients')
-        .select('id,name')
+        .select('id,name,created_at')
         .eq('tenant_id', grant.companyId)
-        .ilike('name', `%${literal}%`)
-        .order('name')
-        .order('id')
-        .range(page * 50, page * 50 + 50)
+      if (query) clients.ilike('name', `%${literal}%`)
+      const ordered =
+        order === 'newest'
+          ? clients.order('created_at', { ascending: false })
+          : clients.order('name')
+      const { data, error } = await ordered.order('id').range(start, start + pageSize)
       if (error) throw new Error('Could not read clients')
       return data ?? []
+    },
+    async clientSummary(grant, id) {
+      await requireCompanyAccess(grant)
+      const { data: row, error } = await database
+        .from('clients')
+        .select('id,name,created_at')
+        .eq('tenant_id', grant.companyId)
+        .eq('id', id)
+        .is('archived_at', null)
+        .maybeSingle()
+      if (error) throw new Error('Could not read client')
+      if (!row) return null
+      const client = z.object({ id: uuid, name: z.string(), created_at: z.string() }).parse(row)
+      const { data, error: locationsError } = await database
+        .from('service_locations')
+        .select('id,name,city')
+        .eq('tenant_id', grant.companyId)
+        .eq('client_id', client.id)
+        .eq('active', true)
+        .order('name')
+        .order('id')
+        .limit(21)
+      if (locationsError) throw new Error('Could not read client locations')
+      const locations = z
+        .array(z.object({ id: uuid, name: z.string(), city: z.string() }))
+        .parse(data ?? [])
+      return {
+        id: client.id,
+        name: client.name,
+        createdAt: client.created_at,
+        url: new URL(`/clientes/${client.id}`, appOrigin).href,
+        locations: locations.slice(0, 20),
+        hasMoreLocations: locations.length > 20,
+      }
+    },
+    async listAgendaPeriod(grant, { from, to, page }) {
+      await requireCompanyAccess(grant)
+      const { data, error } = await database
+        .rpc('list_office_visits', {
+          p_tenant_id: grant.companyId,
+          p_from: from,
+          p_to: to,
+          p_assigned_user_id: null,
+          p_page: page,
+        })
+        .select('id,title,client_name,location_name,status,scheduled_start_at,scheduled_end_at')
+      if (error) throw new Error('Could not read visit schedule')
+      const rows = z
+        .array(
+          z.object({
+            id: uuid,
+            title: z.string(),
+            client_name: z.string(),
+            location_name: z.string(),
+            status: z.string(),
+            scheduled_start_at: z.string(),
+            scheduled_end_at: z.string(),
+          }),
+        )
+        .parse(data ?? [])
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        clientName: row.client_name,
+        locationName: row.location_name,
+        status: row.status,
+        startsAt: row.scheduled_start_at,
+        endsAt: row.scheduled_end_at,
+      }))
     },
     async listAgenda(grant, day) {
       await requireCompanyAccess(grant)
