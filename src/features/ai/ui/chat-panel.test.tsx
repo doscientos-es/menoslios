@@ -378,6 +378,69 @@ it('shows the real active tool while streaming and keeps stop available', () => 
   expect(mocks.stop).toHaveBeenCalledOnce()
 })
 
+it('only highlights the composer when an answer is pending or streaming', () => {
+  const active = /class="[^"]*\blia-composer-active\b[^"]*"/u
+  expect(render().html).not.toMatch(active)
+
+  mocks.status = 'submitted'
+  expect(render().html).toMatch(active)
+
+  mocks.status = 'streaming'
+  expect(render().html).toMatch(active)
+
+  mocks.status = 'ready'
+  expect(render().html).not.toMatch(active)
+})
+
+it.each(['tool-proponer_partidas', 'tool-proponer_presupuesto'] as const)(
+  'shows normalized item titles and scope in the chat preview (%s)',
+  (type) => {
+    const line = {
+      description: 'Instalación eléctrica: cableado y comprobación de los mecanismos',
+      details: null,
+      kind: 'labor',
+      unit: 'servicio',
+      quantity: 1,
+      unitPriceCents: 50000,
+    }
+    const suggestion = { message: 'Propuesta', lines: [line] }
+    mocks.messages = [
+      {
+        id: 'm',
+        role: 'assistant',
+        parts: [
+          {
+            type,
+            state: 'input-available',
+            toolCallId: 'c',
+            input:
+              type === 'tool-proponer_partidas'
+                ? suggestion
+                : { title: null, clientId: null, suggestion },
+          },
+        ],
+      },
+    ]
+
+    render()
+
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        suggestion: {
+          ...suggestion,
+          lines: [
+            {
+              ...line,
+              description: 'Instalación eléctrica',
+              details: 'cableado y comprobación de los mecanismos',
+            },
+          ],
+        },
+      }),
+    )
+  },
+)
+
 it('shows when a real search is running', () => {
   mocks.status = 'streaming'
   mocks.messages = [

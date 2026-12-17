@@ -38,7 +38,7 @@ import {
   clientSavedOutputSchema,
   clientEditProposalSchema,
   applyEstimateLineEdit,
-  estimateDraftProposalSchema,
+  normalizedEstimateDraftProposalSchema,
   estimateLineEditSchema,
   inventoryProposalSchema,
   purchaseProposalSchema,
@@ -48,7 +48,7 @@ import {
   type EstimateDraftProposal,
 } from '../domain/chat-tools'
 import { chatTranscriptSchema } from '../domain/chat-transcript'
-import { appendEstimateSuggestion, estimateSuggestionSchema } from '../domain/suggestions'
+import { appendEstimateSuggestion, normalizedEstimateSuggestionSchema } from '../domain/suggestions'
 import { CatalogBatchProposal } from './catalog-batch-proposal'
 import { CatalogReferenceProposal } from './catalog-reference-proposal'
 import { ChatAttachments } from './chat-attachments'
@@ -1001,7 +1001,7 @@ export function AiChatPanel({
                     part.type === 'tool-proponer_presupuesto' &&
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
-                    const parsed = estimateDraftProposalSchema.safeParse(part.input)
+                    const parsed = normalizedEstimateDraftProposalSchema.safeParse(part.input)
                     if (!parsed.success) return <EstimateProposalProblem key={index} />
                     return (
                       <EstimateSuggestionPreview
@@ -1024,7 +1024,7 @@ export function AiChatPanel({
                     part.type === 'tool-proponer_partidas' &&
                     (part.state === 'input-available' || part.state === 'output-available')
                   ) {
-                    const parsed = estimateSuggestionSchema.safeParse(part.input)
+                    const parsed = normalizedEstimateSuggestionSchema.safeParse(part.input)
                     if (!parsed.success) return <EstimateProposalProblem key={index} />
                     const suggestion = parsed.data
                     const key = `${message.id}:${part.toolCallId}`

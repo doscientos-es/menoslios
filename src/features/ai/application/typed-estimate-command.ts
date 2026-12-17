@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai'
 
-import { estimateDraftProposalSchema } from '../domain/chat-tools'
+import { normalizedEstimateDraftProposalSchema } from '../domain/chat-tools'
 
 const draftSaveCommands = new Set([
   'guardalo',
@@ -62,7 +62,7 @@ export function latestEstimateProposal(messages: readonly UIMessage[]) {
   )
     return null
 
-  const parsed = estimateDraftProposalSchema.safeParse(part.input)
+  const parsed = normalizedEstimateDraftProposalSchema.safeParse(part.input)
   return parsed.success
     ? {
         key: `${latest.id}:${part.toolCallId}`,

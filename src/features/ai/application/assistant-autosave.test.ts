@@ -32,6 +32,44 @@ describe('propuestas que Lía puede guardar sola', () => {
     ])
   })
 
+  it('normaliza las partidas antes de guardarlas como borrador', () => {
+    const suggestion = {
+      message: 'Propuesta',
+      lines: [
+        {
+          description: 'Instalación eléctrica: cableado y comprobación de los mecanismos',
+          details: null,
+          kind: 'labor',
+          unit: 'servicio',
+          quantity: 1,
+          unitPriceCents: 50000,
+        },
+      ],
+    }
+    const result = autoSaveCandidates(
+      message(tool('tool-proponer_presupuesto', { ...estimate, suggestion })),
+      new Set(),
+    )
+    expect(result).toMatchObject([
+      {
+        kind: 'estimate',
+        proposal: {
+          ...estimate,
+          suggestion: {
+            ...suggestion,
+            lines: [
+              {
+                ...suggestion.lines[0],
+                description: 'Instalación eléctrica',
+                details: 'cableado y comprobación de los mecanismos',
+              },
+            ],
+          },
+        },
+      },
+    ])
+  })
+
   it('acepta propuestas con la entrada ya disponible aunque falte el resultado', () => {
     const result = autoSaveCandidates(
       message(tool('tool-proponer_cliente', client, 'input-available')),

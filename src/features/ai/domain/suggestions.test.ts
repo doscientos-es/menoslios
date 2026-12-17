@@ -298,6 +298,51 @@ describe('AI suggestions', () => {
     ])
   })
 
+  it.each([
+    [null, 'montaje y comprobación de todos los mecanismos'],
+    [
+      'montaje y comprobación de todos los mecanismos. Incluye garantía.',
+      'montaje y comprobación de todos los mecanismos. Incluye garantía.',
+    ],
+  ])(
+    'moves labelled scope into details without inventing fields or duplicating it',
+    (details, expected) => {
+      const line = {
+        description: 'Cableado de 2,5 mm²: montaje y comprobación de todos los mecanismos',
+        details,
+        kind: 'labor',
+        unit: 'servicio',
+        quantity: null,
+        unitPriceCents: null,
+      }
+      const normalized = normalizeEstimateSuggestion(
+        estimateSuggestionSchema.parse({ message: 'Propuesta', lines: [line] }),
+      )
+      expect(normalized.lines).toEqual([
+        { ...line, description: 'Cableado de 2,5 mm²', details: expected },
+      ])
+      expect(normalizeEstimateSuggestion(normalized)).toEqual(normalized)
+    },
+  )
+
+  it('preserves long technical names without an unambiguous scope separator', () => {
+    const suggestion = estimateSuggestionSchema.parse({
+      message: 'Propuesta',
+      lines: [
+        {
+          description:
+            'Conductor industrial tipo H07V-K 2,5 mm² según IEC60664.1 para canal DM12–DM14',
+          details: 'Incluye tendido.',
+          kind: 'material',
+          unit: 'm',
+          quantity: 4,
+          unitPriceCents: 300,
+        },
+      ],
+    })
+    expect(normalizeEstimateSuggestion(suggestion)).toEqual(suggestion)
+  })
+
   it('keeps an ordinary short title containing a comma', () => {
     const suggestion = estimateSuggestionSchema.parse({
       message: 'Propuesta',

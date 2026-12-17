@@ -4,6 +4,7 @@ import { formLimits } from '../../../shared/domain/form-limits.js'
 import type { Estimate } from '../../../shared/domain/types.js'
 import {
   estimateSuggestionSchema,
+  normalizedEstimateSuggestionSchema,
   receiptSuggestionSchema,
   receiptMaterialsSuggestionSchema,
 } from './suggestions.js'
@@ -140,6 +141,10 @@ export const estimateDraftProposalSchema = z
     suggestion: estimateSuggestionSchema,
   })
   .strict()
+
+export const normalizedEstimateDraftProposalSchema = estimateDraftProposalSchema.extend({
+  suggestion: normalizedEstimateSuggestionSchema,
+})
 
 export type EstimateDraftProposal = z.infer<typeof estimateDraftProposalSchema>
 export type ClientProposal = z.infer<typeof clientProposalSchema>

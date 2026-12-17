@@ -3,7 +3,7 @@ import type { UIMessage } from 'ai'
 import {
   clientProposalSchema,
   clientSavedOutputSchema,
-  estimateDraftProposalSchema,
+  normalizedEstimateDraftProposalSchema,
   type ClientProposal,
   type EstimateDraftProposal,
 } from '../domain/chat-tools'
@@ -23,7 +23,7 @@ export function autoSaveCandidates(message: UIMessage, handled: ReadonlySet<stri
     if (part.type === 'tool-proponer_presupuesto') {
       if (part.state !== 'input-available' && part.state !== 'output-available') return []
       const key = `${message.id}:${part.toolCallId}`
-      const proposal = estimateDraftProposalSchema.safeParse(part.input)
+      const proposal = normalizedEstimateDraftProposalSchema.safeParse(part.input)
       return !handled.has(key) && proposal.success
         ? [{ kind: 'estimate', key, toolCallId: part.toolCallId, proposal: proposal.data }]
         : []
