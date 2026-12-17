@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.149",
+      "date": "2026-12-17",
+      "title": "v0.0.149",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-224 · Rediseñar Contabilidad: resultado, gastos e IVA en Menos Líos (#234)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6436cd3de3ec455ce3dd469e27381f5ffd882cb6",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-224 · Rediseñar Contabilidad: resultado, gastos e IVA en Menos Líos (#234)"
+        }
+      ]
+    },
+    {
       "version": "0.0.148",
       "date": "2026-12-17",
       "title": "v0.0.148",
