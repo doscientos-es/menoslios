@@ -96,7 +96,7 @@ describe('accounting summary preferences', () => {
     expect(html).toContain('--dashboard-span:9')
     expect(html).toContain('aria-label="Añadir Importar apuntes"')
     expect(html).toContain('Los tres meses del trimestre seleccionado')
-    expect(html).toContain('aria-label="Líneas de ingresos y gastos por mes"')
+    expect(html).toContain('aria-label="Líneas de ingresos, gastos y resultado por mes"')
     expect(html).toContain('Ver datos por mes')
     expect(html).toContain('mar 2026')
     expect(html).toContain(formatEuros(10000))
