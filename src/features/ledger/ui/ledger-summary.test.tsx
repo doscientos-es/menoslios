@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { quarterlyVat } from '@/shared/domain/csv'
 import { formatEuros } from '@/shared/domain/money'
 import type { LedgerEntry } from '@/shared/domain/types'
 import { DashboardPageHeading } from '@/shared/ui/dashboard-layout-editor'
@@ -13,6 +14,7 @@ import {
 import { ledgerEntriesInQuarter, type LedgerQuarter } from '../domain/ledger-quarter'
 import { defaultLedgerSummary, newLedgerModule } from '../domain/ledger-summary-layout'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
+import { LedgerVatReport } from './ledger-vat-report'
 
 const key = ledgerSummaryStorageKey('empresa-a', 'usuario-a')
 const month = '2026-03'
@@ -187,6 +189,22 @@ describe('accounting summary preferences', () => {
     expect(html).not.toContain('dic 2025')
     expect(html).not.toContain('abr 2026')
     expect(html).toContain(formatEuros(10000))
+  })
+
+  it('marks partial fiscal reports and exposes the same base and credit as the quarter data', () => {
+    const html = renderToStaticMarkup(
+      <LedgerVatReport
+        entries={[expense]}
+        quarters={quarterlyVat([expense])}
+        partial
+        downloadBook={vi.fn()}
+      />,
+    )
+    expect(html).toContain('Selección parcial')
+    expect(html).toContain('A compensar')
+    expect(html).toContain(formatEuros(10000))
+    expect(html).toContain(formatEuros(-2100))
+    expect(html).toContain('Descargar libro fiscal 2026-T1')
   })
 
   it('isolates layouts by company and user and recovers from corrupt browser storage', () => {

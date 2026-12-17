@@ -7,7 +7,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
   Tabs,
@@ -90,6 +89,7 @@ import { LedgerEntryDates } from './ledger-entry-dates'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
 import { ledgerTabs, type LedgerSearch, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
+import { LedgerVatReport } from './ledger-vat-report'
 import { PaymentCalendar } from './payment-calendar'
 import { useLedgerExports } from './use-ledger-exports'
 
@@ -214,7 +214,26 @@ function LedgerContent({
       search: { ...selection, ...patch },
       replace: true,
     })
-  const resetFilters = () => void navigate({ to: '/contabilidad', search: { tab }, replace: true })
+  const [searchText, setSearchText] = useState(query)
+  useEffect(() => setSearchText(query), [query])
+  useEffect(() => {
+    const q = searchText.trim()
+    if (q === query || !(report || isList)) return
+    const timer = setTimeout(
+      () =>
+        void navigate({
+          to: '/contabilidad',
+          search: (previous) => ({ ...previous, tab, q }),
+          replace: true,
+        }),
+      300,
+    )
+    return () => clearTimeout(timer)
+  }, [query, searchText, navigate, tab, report, isList])
+  const resetFilters = () => {
+    setSearchText('')
+    void navigate({ to: '/contabilidad', search: { tab }, replace: true })
+  }
   const filtered = Boolean(
     query || category || counterparty || projectFilter || kindFilter !== 'all',
   )
@@ -381,14 +400,6 @@ function LedgerContent({
     [allEntriesQuery.data, range],
   )
   const quarters = useMemo(() => quarterlyVat(fiscal), [fiscal])
-  const vatTotals = useMemo(
-    () => ({
-      collected: quarters.reduce((sum, q) => sum + q.collected, 0),
-      paid: quarters.reduce((sum, q) => sum + q.paid, 0),
-      toPay: quarters.reduce((sum, q) => sum + q.toPay, 0),
-    }),
-    [quarters],
-  )
   const summary = useLedgerSummaryEditor(storageKey, isAdmin)
   const { exportAction, downloadBook } = useLedgerExports({
     tenant,
@@ -891,200 +902,54 @@ function LedgerContent({
         />
       ) : null}
 
-      {tab === 'resumen' ? (
-        <LedgerSummary
-          layout={summary}
-          entries={summaryEntries}
-          quarter={quarter}
-          exportAction={exportAction}
-          onImport={() => setImportOpen(true)}
-          periodFilter={
-            <div className="border-border/70 bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="text-sm font-medium">Periodo del resumen</p>
-                <p className="text-muted-foreground text-xs">
-                  Limita el resumen y el CSV al trimestre elegido. Sin trimestre, cada gráfico puede
-                  tener su propio periodo.
-                </p>
-              </div>
-              <SelectField
-                label="Trimestre del resumen"
-                hideLabel
-                searchable={false}
-                value={quarter?.value ?? ''}
-                options={[{ value: '', label: 'Todos los trimestres' }, ...quarterOptions]}
-                onChange={setQuarterKey}
-              />
-            </div>
-          }
-        />
-      ) : null}
-
-      {tab === 'iva' ? (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold">IVA por trimestre (modelo 303)</h2>
-              <p className="text-muted-foreground text-sm">
-                Cálculo con todos los apuntes, independiente del periodo seleccionado en el libro.
-                Un resultado negativo es IVA a compensar.
-              </p>
-            </div>
-            {quarters.length ? (
-              <Button variant="outline" onPress={vatExport.run}>
-                Exportar IVA trimestral
-              </Button>
-            ) : null}
-          </div>
-          {quarters.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Trimestre</TableHead>
-                  <TableHead className="text-right">Repercutido</TableHead>
-                  <TableHead className="text-right">Soportado</TableHead>
-                  <TableHead className="text-right">A ingresar</TableHead>
-                  <TableHead className="text-right">Para la gestoría</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {quarters.map((q) => (
-                  <TableRow key={q.key}>
-                    <TableCell>{q.key}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatEuros(q.collected)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatEuros(q.paid)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
-                      {formatEuros(q.toPay)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        onPress={() => downloadBook(ledgerEntriesInQuarter(ledger, q), q.key)}
-                      >
-                        Libro del trimestre
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-              <TableTotalsFooter
-                columnIds={['trimestre', 'repercutido', 'soportado', 'aIngresar', 'gestoria']}
-                label="Total"
-                totals={[
-                  { columnId: 'repercutido', value: formatEuros(vatTotals.collected) },
-                  { columnId: 'soportado', value: formatEuros(vatTotals.paid) },
-                  { columnId: 'aIngresar', value: formatEuros(vatTotals.toPay) },
-                ]}
-                hasActionsColumn={false}
-              />
-            </Table>
-          ) : (
-            <div className="border-border bg-card rounded-xl border p-6 text-center">
-              <p className="font-medium">Aún no hay datos de IVA trimestral</p>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Cuando registres ingresos o gastos con IVA aparecerán aquí los trimestres y el CSV
-                para tu gestoría.
-              </p>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {isList ? (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold">
-                {tab === 'ingresos' ? 'Ingresos' : tab === 'gastos' ? 'Gastos' : 'Movimientos'}
-              </h2>
-              <p className="text-muted-foreground text-sm">
-                Consulta ingresos y gastos en el mismo libro y filtra por tipo.
-              </p>
-            </div>
-            <p className="text-muted-foreground text-sm tabular-nums">
-              {pager.total} {pager.total === 1 ? 'apunte' : 'apuntes'}
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      {isList || report ? (
+        <section aria-label="Filtros de contabilidad" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <SelectField
+              label="Periodo"
+              hideLabel
+              className="w-full sm:w-52"
+              value={period?.value ?? 'custom'}
+              options={[
+                ...periodOptions,
+                ...(!period
+                  ? [{ value: 'custom', label: `${fromDate || 'Inicio'} – ${toDate || 'Sin fin'}` }]
+                  : []),
+              ]}
+              onChange={(value) => {
+                const next = periodOptions.find((option) => option.value === value)
+                if (next) changeFilters({ from: next.from, to: next.to })
+              }}
+            />
             <Input
               type="search"
               aria-label="Buscar apuntes"
               maxLength={formLimits.searchQuery}
-              placeholder="Buscar concepto, categoría o fecha…"
-              className="sm:max-w-sm sm:flex-1"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            {tab === 'apuntes' ? (
-              <div role="group" aria-label="Filtrar por tipo" className="flex gap-1">
-                {(
-                  [
-                    ['income', 'Ingresos'],
-                    ['expense', 'Gastos'],
-                  ] as const
-                ).map(([kind, label]) => {
-                  const active = kindFilter === 'all' || kindFilter === kind
-                  return (
-                    <Button
-                      key={kind}
-                      aria-pressed={active}
-                      variant={active ? 'secondary' : 'outline'}
-                      onPress={() => setKindFilter(kindFilter === 'all' ? otherKind(kind) : 'all')}
-                    >
-                      {label}
-                    </Button>
-                  )
-                })}
-              </div>
-            ) : null}
-            <SelectField
-              label="Filtrar por proyecto"
-              hideLabel
-              className="sm:w-64"
-              value={projectFilter}
-              options={[
-                { value: '', label: 'Todos los proyectos' },
-                ...(projectsQuery.data ?? []).map((project) => ({
-                  value: project.id,
-                  label: `${project.number} · ${project.title}`,
-                })),
-              ]}
-              onChange={(value) => {
-                setProjectFilter(value)
-                void navigate({
-                  to: '/contabilidad',
-                  search: {
-                    tab: 'apuntes',
-                    ...(search.q ? { q: search.q } : {}),
-                    ...(value ? { project: value } : {}),
-                  },
-                  replace: true,
-                })
-              }}
+              placeholder="Buscar concepto, factura, NIF…"
+              className="min-w-0 grow basis-52 sm:max-w-sm"
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
             />
             <FilterDisclosure
-              context={
-                tab === 'gastos' ? 'gastos' : tab === 'ingresos' ? 'ingresos' : 'movimientos'
-              }
-              activeCount={
-                Number(Boolean(fromDate || toDate)) +
-                Number(Boolean(category)) +
-                Number(Boolean(counterparty)) +
-                Number(Boolean(projectFilter))
-              }
+              context="contabilidad"
+              activeCount={[category, counterparty, projectFilter, !period].filter(Boolean).length}
             >
               <SelectField
-                label={
-                  tab === 'gastos'
-                    ? 'Proveedor'
-                    : tab === 'ingresos'
-                      ? 'Cliente'
-                      : 'Cliente o proveedor'
-                }
+                label="Proyecto"
+                value={projectFilter}
+                options={[
+                  { value: '', label: 'Todos los proyectos' },
+                  ...(projectsQuery.data ?? []).map((project) => ({
+                    value: project.id,
+                    label: `${project.number} · ${project.title}`,
+                  })),
+                ]}
+                onChange={(project) => changeFilters({ project })}
+              />
+              <SelectField
+                label="Cliente o proveedor"
                 value={counterparty}
-                onChange={setCounterparty}
+                onChange={(value) => changeFilters({ counterparty: value })}
                 options={[
                   { value: '', label: 'Todos' },
                   ...counterparties.map((name) => ({ value: name, label: name })),
@@ -1093,76 +958,92 @@ function LedgerContent({
               <SelectField
                 label="Categoría"
                 value={category}
-                onChange={setCategory}
+                onChange={(value) => changeFilters({ category: value })}
                 options={[
                   { value: '', label: 'Todas las categorías' },
                   ...categories.map((name) => ({ value: name, label: name })),
                 ]}
               />
-              <SelectField
-                label="Trimestre"
-                value={selectedQuarter ?? (fromDate || toDate ? 'custom' : 'all')}
-                options={[
-                  { value: 'all', label: 'Todos los periodos' },
-                  ...periodOptions,
-                  ...(!selectedQuarter && (fromDate || toDate)
-                    ? [{ value: 'custom', label: 'Fechas personalizadas' }]
-                    : []),
-                ]}
-                onChange={(value) => {
-                  if (value === 'custom') return
-                  const quarter = periodOptions.find((option) => option.value === value)
-                  setFromDate(
-                    quarter
-                      ? `${quarter.year}-${String((quarter.quarter - 1) * 3 + 1).padStart(2, '0')}-01`
-                      : '',
-                  )
-                  setToDate(
-                    quarter
-                      ? new Date(Date.UTC(quarter.year, quarter.quarter * 3, 0))
-                          .toISOString()
-                          .slice(0, 10)
-                      : '',
-                  )
-                }}
-              />
               <FormField label="Fecha desde">
                 <Input
                   type="date"
                   value={fromDate}
-                  onChange={(event) => setFromDate(event.target.value)}
+                  onChange={(event) => changeFilters({ from: event.target.value })}
                 />
               </FormField>
               <FormField label="Fecha hasta">
                 <Input
                   type="date"
                   value={toDate}
-                  onChange={(event) => setToDate(event.target.value)}
+                  onChange={(event) => changeFilters({ to: event.target.value })}
                 />
               </FormField>
             </FilterDisclosure>
-            {query ||
-            fromDate ||
-            toDate ||
-            category ||
-            counterparty ||
-            projectFilter ||
-            (tab === 'apuntes' && kindFilter !== 'all') ? (
+            <div className="flex flex-wrap gap-2 sm:ml-auto">
+              {isAdmin && tab !== 'iva' ? (
+                <Button variant="ghost" onPress={() => setImportOpen(true)}>
+                  Importar de Excel
+                </Button>
+              ) : null}
               <Button
-                variant="ghost"
-                size="sm"
-                onPress={() => {
-                  setQuery('')
-                  setKindFilter('all')
-                  setFromDate('')
-                  setToDate('')
-                  setCategory('')
-                  setCounterparty('')
-                  setProjectFilter('')
-                }}
+                variant="outline"
+                isDisabled={
+                  reversedDates ||
+                  !allEntriesQuery.isSuccess ||
+                  allEntriesQuery.isFetching ||
+                  searchText.trim() !== query ||
+                  (tab === 'iva'
+                    ? vatExport.disabled
+                    : bookExport.disabled || (isList && !visible.length))
+                }
+                onPress={tab === 'iva' ? vatExport.run : bookExport.run}
               >
+                {tab === 'iva' ? 'Exportar IVA' : 'Exportar libro'} CSV
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Tipo de apunte" className="flex gap-1">
+              {(
+                [
+                  ['all', 'Todos'],
+                  ['income', 'Ingresos'],
+                  ['expense', 'Gastos'],
+                ] as const
+              ).map(([kind, label]) => (
+                <Button
+                  key={kind}
+                  size="sm"
+                  aria-pressed={kindFilter === kind}
+                  variant={kindFilter === kind ? 'secondary' : 'ghost'}
+                  onPress={() => {
+                    const next = { ...selection }
+                    if (kind === 'all') delete next.kind
+                    else next.kind = kind
+                    void navigate({ to: '/contabilidad', search: next, replace: true })
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {projectFilter ? (
+              <Badge>
+                {projectsQuery.data?.find((item) => item.id === projectFilter)?.title ??
+                  'Proyecto filtrado'}
+              </Badge>
+            ) : null}
+            {category ? <Badge>{category}</Badge> : null}
+            {counterparty ? <Badge>{counterparty}</Badge> : null}
+            {filtered || fromDate || toDate ? (
+              <Button size="sm" variant="ghost" onPress={resetFilters}>
                 Limpiar filtros
               </Button>
+            ) : null}
+            {!reversedDates && allEntriesQuery.isSuccess ? (
+              <span className="text-muted-foreground ml-auto text-xs tabular-nums">
+                {tab === 'iva' ? fiscal.length : book.length} apuntes
+              </span>
             ) : null}
           </div>
           {reversedDates ? (
@@ -1171,6 +1052,44 @@ function LedgerContent({
             </p>
           ) : null}
         </section>
+      ) : null}
+
+      {report && !reversedDates ? (
+        allEntriesQuery.isError ? (
+          <ContentError
+            title="No se pudo cargar la contabilidad"
+            onRetry={() => allEntriesQuery.refetch()}
+          />
+        ) : allEntriesQuery.isPending ? (
+          <ContentLoading label="Calculando importes…" layout="rows" />
+        ) : tab === 'iva' ? (
+          <LedgerVatReport
+            entries={fiscal}
+            quarters={quarters}
+            downloadBook={downloadBook}
+            partial={filtered || !period || period.value === 'month' || period.value === 'previous'}
+          />
+        ) : (
+          <LedgerSummary
+            layout={summary}
+            entries={book}
+            fiscal={fiscal}
+            quarter={quarter}
+            range={range}
+            exportAction={exportAction}
+            onImport={() => setImportOpen(true)}
+            onInspect={(target) =>
+              void navigate({
+                to: '/contabilidad',
+                search: {
+                  ...selection,
+                  tab: target === 'iva' ? 'iva' : 'apuntes',
+                  ...(target === 'income' || target === 'expense' ? { kind: target } : {}),
+                },
+              })
+            }
+          />
+        )
       ) : null}
 
       <ImportDialog
