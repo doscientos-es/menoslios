@@ -297,4 +297,21 @@ describe('AI suggestions', () => {
       suggestion.lines[1],
     ])
   })
+
+  it('keeps an ordinary short title containing a comma', () => {
+    const suggestion = estimateSuggestionSchema.parse({
+      message: 'Propuesta',
+      lines: [
+        {
+          description: 'Cable flexible, uso interior',
+          details: 'Incluye tendido.',
+          kind: 'material',
+          unit: 'm',
+          quantity: 4,
+          unitPriceCents: 300,
+        },
+      ],
+    })
+    expect(normalizeEstimateSuggestion(suggestion)).toEqual(suggestion)
+  })
 })
