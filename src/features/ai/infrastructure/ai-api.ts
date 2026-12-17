@@ -5,6 +5,7 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 import { maxAiDocumentBytes, type AiDocument, type AiRequest } from '../domain/requests'
 import {
   estimateSuggestionSchema,
+  normalizeEstimateSuggestion,
   receiptSuggestionSchema,
   type EstimateSuggestion,
   type ReceiptSuggestion,
@@ -108,5 +109,5 @@ export async function requestSuggestion(
           : estimateSuggestionSchema
   ).safeParse(suggestion)
   if (!parsed.success) throw new Error('No se pudo interpretar la respuesta. Inténtalo de nuevo.')
-  return parsed.data
+  return request.task === 'estimate' ? normalizeEstimateSuggestion(parsed.data) : parsed.data
 }

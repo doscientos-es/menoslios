@@ -7,6 +7,7 @@ import {
   appendEstimateSuggestion,
   applyReceiptSuggestion,
   estimateSuggestionSchema,
+  normalizeEstimateSuggestion,
   receiptSuggestionSchema,
   resetReceiptAutofill,
 } from './suggestions'
@@ -264,5 +265,36 @@ describe('AI suggestions', () => {
         lines: [{ ...line, unitPriceCents: 1.5 }],
       }).success,
     ).toBe(false)
+  })
+
+  it('moves an obvious long scope after a short title into the optional details', () => {
+    const suggestion = estimateSuggestionSchema.parse({
+      message: 'Propuesta',
+      lines: [
+        {
+          description: 'Instalación eléctrica, cableado y mecanismos en cocina',
+          details: 'Incluye comprobación final.',
+          kind: 'labor',
+          unit: 'servicio',
+          quantity: 1,
+          unitPriceCents: 50000,
+        },
+        {
+          description: 'Cable',
+          details: null,
+          kind: 'material',
+          unit: 'm',
+          quantity: 4,
+          unitPriceCents: 300,
+        },
+      ],
+    })
+    expect(normalizeEstimateSuggestion(suggestion).lines).toEqual([
+      expect.objectContaining({
+        description: 'Instalación eléctrica',
+        details: 'cableado y mecanismos en cocina. Incluye comprobación final.',
+      }),
+      suggestion.lines[1],
+    ])
   })
 })

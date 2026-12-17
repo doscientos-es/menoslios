@@ -1184,7 +1184,9 @@ export function AiChatPanel({
               </p>
             ) : null}
           </section>
-          <div className="border-border relative shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div
+            className={`border-border relative shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${busy ? 'lia-composer-active' : ''}`}
+          >
             {scroll.showLatest ? (
               <Button
                 type="button"
@@ -1214,7 +1216,7 @@ export function AiChatPanel({
             ) : null}
             <ComposerPrimitive.Root
               onSubmit={submitEstimateCommand}
-              className="border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
+              className="lia-composer border-input bg-background focus-within:ring-ring/30 rounded-2xl border p-2 shadow-sm focus-within:ring-2"
             >
               {!dictating ? (
                 <ComposerPrimitive.Input
@@ -1274,6 +1276,30 @@ export function AiChatPanel({
           </div>
         </aside>
       ) : null}
+      <style>{`
+        .lia-composer-active::before {
+          content: "";
+          position: absolute;
+          z-index: 0;
+          left: 12%;
+          right: 12%;
+          bottom: 0;
+          height: 2.5rem;
+          pointer-events: none;
+          background: linear-gradient(90deg, transparent, oklch(from var(--primary) l c h / 0.22), oklch(from var(--primary) l c calc(h + 65) / 0.2), oklch(from var(--primary) l c calc(h - 55) / 0.18), transparent);
+          filter: blur(20px);
+          background-size: 200% 100%;
+          animation: lia-glow-drift 4s ease-in-out infinite alternate;
+        }
+        .lia-composer-active .lia-composer { position: relative; z-index: 1; }
+        @keyframes lia-glow-drift {
+          from { background-position: 0% 50%; opacity: 0.55; }
+          to { background-position: 100% 50%; opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .lia-composer-active::before { animation: none; }
+        }
+      `}</style>
     </AssistantRuntimeProvider>
   )
 }
