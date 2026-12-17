@@ -133,12 +133,14 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
 
   return (
     <div className="min-w-0 space-y-5">
-      <ProjectBreadcrumb
-        clientId={overview.clientId}
-        clientName={client?.name ?? overview.clientName}
-      />
       <WorkspacePageHeading
         title={estimate.title}
+        breadcrumb={
+          <ProjectBreadcrumb
+            clientId={overview.clientId}
+            clientName={client?.name ?? overview.clientName}
+          />
+        }
         actions={
           <>
             <Badge variant={statusVariant(state.status)}>{state.label}</Badge>
