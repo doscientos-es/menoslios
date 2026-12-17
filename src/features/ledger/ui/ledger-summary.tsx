@@ -1,11 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { LedgerEntry } from '@/shared/domain/types'
 import { DashboardLayoutEditor } from '@/shared/ui/dashboard-layout-editor'
 import { useDashboardLayout } from '@/shared/ui/use-dashboard-layout'
 
 import { readLedgerSummary, writeLedgerSummary } from '../application/ledger-summary-preferences'
-import type { LedgerQuarter } from '../domain/ledger-quarter'
+import type { LedgerQuarter, LedgerRange } from '../domain/ledger-quarter'
 import { ledgerSummaryData } from '../domain/ledger-summary-data'
 import {
   availableLedgerModules,
@@ -45,23 +45,34 @@ export function LedgerSummary({
   layout,
   entries,
   quarter,
-  periodFilter,
+  range,
+  fiscal,
+  onInspect,
   exportAction,
   onImport,
 }: {
   layout: ReturnType<typeof useLedgerSummaryEditor>
   entries: LedgerEntry[]
   quarter: LedgerQuarter | null
-  periodFilter: ReactNode
+  range?: LedgerRange
+  fiscal?: LedgerEntry[]
+  onInspect: (target: 'income' | 'expense' | 'apuntes' | 'iva') => void
   exportAction: (id: LedgerExport) => LedgerExportAction
   onImport: () => void
 }) {
-  const data = useMemo(() => ledgerSummaryData(entries, quarter), [entries, quarter])
+  const data = useMemo(
+    () => ledgerSummaryData(entries, quarter, range, fiscal),
+    [entries, quarter, range, fiscal],
+  )
   const { editor } = layout
 
   return (
     <section aria-label="Resumen contable" className="space-y-4">
-      {periodFilter}
+      {!entries.length ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          No hay apuntes en este periodo. Cambia las fechas o revisa los filtros.
+        </p>
+      ) : null}
       <DashboardLayoutEditor
         {...layout}
         label="Módulos del resumen contable"
@@ -69,6 +80,7 @@ export function LedgerSummary({
           <LedgerSummaryWidget
             module={module}
             data={data}
+            onInspect={onInspect}
             exportAction={exportAction}
             onImport={onImport}
             onChange={

@@ -26,10 +26,10 @@ type ModuleDefinition = {
 }
 
 const modules = {
-  income: { title: 'Ingresos', width: 3 },
-  expenses: { title: 'Gastos', width: 3 },
-  result: { title: 'Resultado', width: 3 },
-  vat: { title: 'IVA a ingresar', width: 3 },
+  income: { title: 'Ingresos sin IVA', width: 3 },
+  expenses: { title: 'Gastos sin IVA', width: 3 },
+  result: { title: 'Resultado sin IVA', width: 3 },
+  vat: { title: 'Saldo de IVA estimado', width: 3 },
   monthly: {
     title: 'Ingresos y gastos por mes',
     width: 6,
@@ -52,7 +52,7 @@ const modules = {
     title: 'Exportar IVA trimestral',
     width: 6,
     export: 'vat',
-    description: 'Resumen de IVA de todos los trimestres registrados.',
+    description: 'IVA por trimestre según los filtros y el periodo fiscal.',
   },
   'csv-clients': {
     title: accountingDatasetLabels.clients,
@@ -94,14 +94,13 @@ export type LedgerModule = {
 export type LedgerSummaryLayout = { version: 1; modules: LedgerModule[] }
 
 const defaultModules: LedgerModuleId[] = [
+  'result',
   'income',
   'expenses',
-  'result',
   'vat',
   'monthly',
   'categories',
-  'csv-book',
-  'import-entries',
+  'recent',
 ]
 const moduleIds = Object.keys(modules) as LedgerModuleId[]
 
@@ -133,7 +132,12 @@ export function newLedgerModule(id: LedgerModuleId): LedgerModule {
 }
 
 export function defaultLedgerSummary(): LedgerSummaryLayout {
-  return { version: 1, modules: defaultModules.map(newLedgerModule) }
+  return {
+    version: 1,
+    modules: defaultModules.map((id) =>
+      id === 'recent' ? { id, width: 12 } : newLedgerModule(id),
+    ),
+  }
 }
 
 export function resolveLedgerSummary(

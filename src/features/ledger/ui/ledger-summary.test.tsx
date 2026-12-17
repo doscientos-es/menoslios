@@ -32,14 +32,19 @@ const expense: LedgerEntry = {
 function Dashboard({
   canExportDatasets,
   ...props
-}: Omit<React.ComponentProps<typeof LedgerSummary>, 'layout' | 'onImport'> & {
+}: Omit<React.ComponentProps<typeof LedgerSummary>, 'layout' | 'onImport' | 'onInspect'> & {
   canExportDatasets: boolean
 }) {
   const layout = useLedgerSummaryEditor(key, canExportDatasets)
   return (
     <>
       <DashboardPageHeading title="Contabilidad" editor={layout.editor} />
-      <LedgerSummary {...props} layout={layout} onImport={() => undefined} />
+      <LedgerSummary
+        {...props}
+        layout={layout}
+        onImport={() => undefined}
+        onInspect={() => undefined}
+      />
     </>
   )
 }
@@ -75,7 +80,6 @@ describe('accounting summary preferences', () => {
           canExportDatasets={canExportDatasets}
           entries={[expense]}
           quarter={quarter}
-          periodFilter={null}
           exportAction={exportAction}
         />,
       )
@@ -93,7 +97,7 @@ describe('accounting summary preferences', () => {
     expect(html).toContain('aria-label="Líneas de ingresos y gastos por mes"')
     expect(html).toContain('Ver datos por mes')
     expect(html).toContain('mar 2026')
-    expect(html).toContain(formatEuros(12100))
+    expect(html).toContain(formatEuros(10000))
     expect(html).toContain('Materiales de prueba')
     expect(html).not.toContain('aria-label="IVA a ingresar"')
     expect(html.indexOf('Exportar cobros')).toBeLessThan(html.indexOf('Ingresos y gastos por mes'))
@@ -126,7 +130,6 @@ describe('accounting summary preferences', () => {
         canExportDatasets={false}
         entries={[{ ...expense, date: sevenMonthsAgo }]}
         quarter={null}
-        periodFilter={null}
         exportAction={() => ({ run: vi.fn(), disabled: true })}
       />,
     )
@@ -137,20 +140,22 @@ describe('accounting summary preferences', () => {
     expect(html).not.toContain(expense.category)
   })
 
-  it('renders import and book export as cards for a new dashboard, with admin exports available to add', () => {
+  it('prioritizes the net result and recent movements and keeps export cards available to add', () => {
     const html = renderToStaticMarkup(
       <Dashboard
         canExportDatasets
         entries={[expense]}
         quarter={null}
-        periodFilter={null}
         exportAction={() => ({ run: vi.fn(), disabled: false })}
       />,
     )
-    expect(html).toContain('data-dashboard-module="import-entries"')
-    expect(html).toContain('aria-label="Importar de Excel"')
-    expect(html).toContain('data-dashboard-module="csv-book"')
-    expect(html).toContain('aria-label="Descargar CSV para la gestoría"')
+    expect(html).toContain('data-dashboard-module="recent"')
+    expect(html).toContain('Resultado sin IVA')
+    expect(html).toContain(formatEuros(-10000))
+    expect(html).toContain('Margen no disponible')
+    expect(html).toContain('A compensar')
+    expect(html).toContain('aria-label="Añadir Importar apuntes"')
+    expect(html).toContain('aria-label="Añadir CSV para la gestoría"')
     expect(html).toContain('aria-label="Añadir Exportar facturas"')
   })
 
@@ -173,7 +178,6 @@ describe('accounting summary preferences', () => {
         canExportDatasets={false}
         entries={entries}
         quarter={quarter}
-        periodFilter={null}
         exportAction={() => ({ run: vi.fn(), disabled: true })}
       />,
     )
@@ -182,7 +186,7 @@ describe('accounting summary preferences', () => {
     expect(html).toContain('mar 2026')
     expect(html).not.toContain('dic 2025')
     expect(html).not.toContain('abr 2026')
-    expect(html).toContain(formatEuros(12100))
+    expect(html).toContain(formatEuros(10000))
   })
 
   it('isolates layouts by company and user and recovers from corrupt browser storage', () => {
