@@ -35,10 +35,15 @@ type ProjectState =
   | 'all'
 type ProjectType = 'work' | 'contract' | 'all'
 
+const shortDate = new Intl.DateTimeFormat('es-ES', {
+  dateStyle: 'medium',
+  timeZone: 'Europe/Madrid',
+})
+const calendarDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' })
 function dateLabel(value: string | null) {
   if (!value) return null
-  const date = new Date(`${value.slice(0, 10)}T12:00:00`)
-  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(date)
+  const date = new Date(value.length === 10 ? value + 'T12:00:00Z' : value)
+  return shortDate.format(date)
 }
 
 function statusVariant(status: ProjectOverview['status']) {
@@ -86,7 +91,7 @@ function ProjectCard({
   const end = contract ? project.contractEndsOn : project.plannedEndAt
   const isLate =
     !!end &&
-    end.slice(0, 10) < new Date().toISOString().slice(0, 10) &&
+    calendarDay.format(new Date(end)) < calendarDay.format(new Date()) &&
     project.status !== 'completed' &&
     project.status !== 'canceled'
   const targetLink = project.workOrderId
@@ -109,10 +114,7 @@ function ProjectCard({
             {contract ? 'Contrato' : 'Trabajo'}
             <span className="truncate">{project.estimateNumber}</span>
           </span>
-          <Badge variant={statusVariant(state.status)}>
-            <span className="mr-1 inline-block size-1.5 rounded-full bg-current" />
-            {state.label}
-          </Badge>
+          <Badge variant={statusVariant(state.status)}>{state.label}</Badge>
         </div>
         <div className="[overflow-wrap:anywhere]">
           <h2 className="group-hover:text-primary text-base leading-snug font-semibold">
@@ -217,10 +219,12 @@ export function ProjectsPage() {
   )
   const [draft, setDraft] = useState(search.q ?? '')
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => {
+  const [lastQuery, setLastQuery] = useState(search.q)
+  if (lastQuery !== search.q) {
+    setLastQuery(search.q)
     setDraft(search.q ?? '')
-    return () => clearTimeout(timer.current)
-  }, [search.q])
+  }
+  useEffect(() => () => clearTimeout(timer.current), [search.q])
   const hasFilters = Boolean(
     state !== 'active' || draft || search.q || type !== 'all' || search.responsable,
   )
