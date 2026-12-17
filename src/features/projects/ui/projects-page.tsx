@@ -14,7 +14,7 @@ import { EmptyPanel } from '@/shared/ui/page-states'
 import { WorkspacePageHeading } from '@/shared/ui/workspace-page-chrome'
 
 import { projectsQuery, type ProjectOverview } from '../application/project-actions'
-import { projectStatusLabel } from '../domain/project-progress'
+import { projectStatusPresentation } from '../domain/project-progress'
 
 type ProjectState = 'active' | 'completed' | 'canceled' | 'all'
 type ProjectType = 'work' | 'contract' | 'all'
@@ -33,24 +33,29 @@ function statusVariant(status: ProjectOverview['status']) {
   return statusVariantOf('pending')
 }
 
-function ProgressBar({ value }: { value: number }) {
+function ProgressRing({ value }: { value: number }) {
+  const progress = Math.min(100, Math.max(0, value))
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Avance</span>
-        <span className="font-medium tabular-nums">{value.toLocaleString('es-ES')} %</span>
+    <div
+      role="img"
+      aria-label={`Avance del proyecto: ${progress.toLocaleString('es-ES')} %`}
+      className="relative grid size-24 shrink-0 place-items-center rounded-full"
+      style={{
+        background: `conic-gradient(var(--primary) ${progress}%, var(--muted) ${progress}% 100%)`,
+      }}
+    >
+      <div className="bg-card grid size-[4.5rem] place-items-center rounded-full">
+        <span className="text-foreground text-xl font-semibold tabular-nums">
+          {progress.toLocaleString('es-ES')}
+          <span className="text-muted-foreground text-xs">%</span>
+        </span>
       </div>
-      <progress
-        aria-label="Avance del proyecto"
-        max={100}
-        value={Math.min(100, Math.max(0, value))}
-        className="bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary h-2 w-full overflow-hidden rounded-full"
-      />
     </div>
   )
 }
 
 function ProjectCard({ tenantId, project }: { tenantId: string; project: ProjectOverview }) {
+  const state = projectStatusPresentation(project)
   const [showFinancials, setShowFinancials] = useState(false)
   const financials = useQuery({
     ...projectSummaryQuery(tenantId, project.estimateId),
@@ -71,16 +76,26 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
       : undefined
 
   return (
-    <Card className="h-full">
-      <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <Card className="h-full overflow-hidden">
+      <CardContent className="flex h-full flex-col p-0">
+        <div className="flex items-start gap-4 p-4 sm:p-5">
+          {project.destination === 'work' && project.progressPercent !== null ? (
+            <ProgressRing value={project.progressPercent} />
+          ) : (
+            <div className="bg-primary/10 text-primary grid size-24 shrink-0 place-items-center rounded-full">
+              <FolderOpenIcon aria-hidden="true" className="size-8" />
+            </div>
+          )}
           <div className="min-w-0 flex-1">
+            <div className="mb-2">
+              <Badge variant={statusVariant(state.status)}>{state.label}</Badge>
+            </div>
             <Link
               to="/proyectos/$estimateId"
               params={{ estimateId: project.estimateId }}
               className="focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-2"
             >
-              <h2 className="text-foreground text-lg leading-tight font-semibold break-words hover:underline">
+              <h2 className="text-foreground text-xl leading-tight font-semibold break-words hover:underline">
                 {project.title}
               </h2>
               <p className="text-muted-foreground mt-1 text-sm break-words">
@@ -88,37 +103,34 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
               </p>
             </Link>
           </div>
-          <Badge variant={statusVariant(project.status)}>
-            {projectStatusLabel(project.status)}
-          </Badge>
         </div>
 
-        {project.destination === 'contract' ? (
-          <span className="text-muted-foreground text-sm">Servicio recurrente</span>
-        ) : project.progressPercent !== null ? (
-          <ProgressBar value={project.progressPercent} />
-        ) : null}
-
-        <div className="grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <p className="text-muted-foreground">Fechas</p>
-            <p className={isLate ? 'text-destructive font-medium' : 'font-medium'}>
-              {start ? dateLabel(start) : 'Sin inicio previsto'}
-              {end ? ` – ${dateLabel(end)}` : ''}
-              {isLate ? ' · Retrasado' : ''}
+        <div className="border-border bg-muted/30 grid grid-cols-2 gap-3 border-y px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <p className="text-muted-foreground text-xs">Presupuesto</p>
+            <p className="text-foreground mt-1 text-lg font-semibold tabular-nums">
+              {formatEuros(project.acceptedNetCents)}
             </p>
           </div>
-          <div>
-            <p className="text-muted-foreground">Presupuesto aceptado</p>
-            <p className="font-medium tabular-nums">{formatEuros(project.acceptedNetCents)}</p>
+          <div className="min-w-0">
+            <p className="text-muted-foreground text-xs">Planificación</p>
+            <p
+              className={
+                isLate ? 'text-destructive mt-1 text-sm font-semibold' : 'mt-1 text-sm font-medium'
+              }
+            >
+              {isLate ? 'Retrasado · ' : ''}
+              {start ? dateLabel(start) : 'Sin inicio'}
+              {end ? ` – ${dateLabel(end)}` : ''}
+            </p>
           </div>
         </div>
 
         <details
-          className="border-border mt-auto border-t pt-2"
+          className="px-4 sm:px-5"
           onToggle={(event) => setShowFinancials(event.currentTarget.open)}
         >
-          <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:ring-2 sm:min-h-9 sm:py-2">
+          <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:ring-2 sm:min-h-9">
             Rentabilidad
           </summary>
           {showFinancials ? (
@@ -136,13 +148,13 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
           ) : null}
         </details>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground text-xs">
+        <div className="border-border mt-auto flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
+          <p className="text-muted-foreground text-sm">
             {project.workOrderId
               ? `Responsable ${project.responsibleUserId ? 'asignado' : 'pendiente de asignar'}`
               : project.contractId
                 ? `Responsable ${project.contractResponsibleUserId ? 'asignado' : 'pendiente de asignar'}`
-                : 'Pendiente de planificación'}
+                : 'Sin responsable · Pendiente de planificación'}
           </p>
           {targetLink ? (
             <Link {...targetLink} className="text-primary text-sm font-medium underline">
