@@ -26,7 +26,7 @@ export function ClientTypesSection({ tenantId }: { tenantId: string }) {
   const actionLock = useActionLock()
   const [message, setMessage] = useState<string | null>(null)
 
-  async function run(action: () => Promise<void>): Promise<boolean> {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     if (!actionLock.acquire()) return false
     setBusy(true)
     setMessage(null)

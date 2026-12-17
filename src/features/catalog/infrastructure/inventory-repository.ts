@@ -1,12 +1,14 @@
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
+import { supplierProfileSchema, type SupplierProfile } from '../domain/supplier-profile'
+
 export type Supplier = {
   id: string
   tenant_id: string
   name: string
   email: string
   phone: string
-}
+} & SupplierProfile
 
 export type InventoryItem = {
   catalog_item_id: string
@@ -31,7 +33,9 @@ export type MaterialShortage = {
 export async function listSuppliers(tenantId: string): Promise<Supplier[]> {
   const { data, error } = await createBrowserSupabaseClient()
     .from('suppliers')
-    .select('id,tenant_id,name,email,phone')
+    .select(
+      'id,tenant_id,name,email,phone,contact_name,legal_name,tax_id,fiscal_address,fiscal_postcode,fiscal_city,fiscal_region,fiscal_country',
+    )
     .eq('tenant_id', tenantId)
     .order('name')
   if (error) throw new Error(error.message)
@@ -39,7 +43,9 @@ export async function listSuppliers(tenantId: string): Promise<Supplier[]> {
 }
 
 export async function saveSupplier(input: Supplier): Promise<void> {
-  const { error } = await createBrowserSupabaseClient().from('suppliers').upsert(input)
+  const { error } = await createBrowserSupabaseClient()
+    .from('suppliers')
+    .upsert({ ...input, ...supplierProfileSchema.parse(input) })
   if (error) throw new Error(error.message)
 }
 

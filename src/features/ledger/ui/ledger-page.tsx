@@ -35,12 +35,14 @@ import { saveCatalogItems } from '@/features/catalog/application/catalog-actions
 import { prepareCatalogImports } from '@/features/catalog/application/catalog-import'
 import { listInventory, receiveInventory } from '@/features/catalog/application/inventory-actions'
 import { useModuleEnabled } from '@/features/product-modules'
+import { SupplierInvoicesPage } from '@/features/supplier-invoices'
 import { quarterlyVat } from '@/shared/domain/csv'
 import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
 import { formLimits } from '@/shared/domain/form-limits'
 import { parseLedgerVatBreakdown } from '@/shared/domain/ledger-vat'
 import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { CatalogItem, LedgerEntry, LedgerKind, TenantData } from '@/shared/domain/types'
+import { todayInMadrid } from '@/shared/lib/date-range'
 import {
   currentTenantData,
   newId,
@@ -76,9 +78,11 @@ import { saveLedgerEntry } from '../application/ledger-entry-actions'
 import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
 import { listLedgerEntries, listLedgerEntriesForExport } from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
+import { validLedgerPaidOn } from '../domain/ledger-payment-date'
 import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
+import { LedgerEntryDates } from './ledger-entry-dates'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
 import { ledgerTabs, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
@@ -105,6 +109,7 @@ const ledgerTabLabels: Record<LedgerTab, string> = {
   gastos: 'Gastos',
   iva: 'IVA trimestral',
   calendario: 'Calendario contable',
+  recibidas: 'Facturas recibidas',
 }
 
 const ledgerColumns = [
@@ -226,6 +231,8 @@ function LedgerContent({
     return start === fromDate && end === toDate
   })?.value
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [paidOn, setPaidOn] = useState('')
+  const paymentDateLimit = todayInMadrid()
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
@@ -280,6 +287,7 @@ function LedgerContent({
       return
     }
     const suggestion: ReceiptSuggestion = handoff.suggestion
+    setPaidOn('')
     setForm(applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion))
     setReceipt(handoff.file)
     setReceiptMaterials(suggestion.materials ?? [])
@@ -413,6 +421,7 @@ function LedgerContent({
   const openAdd = useCallback(
     (kind: LedgerKind) => {
       setEditing(null)
+      setPaidOn('')
       editedReceiptFields.current.clear()
       setReceipt(null)
       setReceiptMaterials([])
@@ -425,7 +434,7 @@ function LedgerContent({
     [tenant.defaultVatRate],
   )
 
-  const newEntry = search.nuevo
+  const newEntry = search.nuevo === 'supplier' ? undefined : search.nuevo
   const handledNewEntry = useRef<LedgerKind | null>(null)
   useEffect(() => {
     if (!newEntry) {
@@ -464,6 +473,7 @@ function LedgerContent({
       return
     }
     setEditing(entry)
+    setPaidOn(entry.paidOn ?? '')
     setReceipt(null)
     setReceiptMaterials([])
     setForm({
@@ -504,6 +514,7 @@ function LedgerContent({
       amountCents <= 0 ||
       amountCents > formLimits.monetaryAmount * 100 ||
       !validVat ||
+      (form.kind === 'expense' && !validLedgerPaidOn(paidOn, todayInMadrid())) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(form.date)
     )
       return
@@ -512,6 +523,7 @@ function LedgerContent({
       tenantId: tenant.id,
       kind: form.kind,
       date: form.date,
+      ...(form.kind === 'expense' && (paidOn || editing?.paidOn) ? { paidOn: paidOn || null } : {}),
       concept: form.concept.trim(),
       category: form.category.trim(),
       amountCents,
@@ -706,6 +718,7 @@ function LedgerContent({
     setReceiptSelections({})
     setReceiptCreateChoices(new Set())
     setForm(receiptDefaults(form.kind, tenant.defaultVatRate))
+    setPaidOn('')
     setReceipt(null)
     setDialogOpen(false)
   }
@@ -831,14 +844,16 @@ function LedgerContent({
         title="Contabilidad"
         editor={tab === 'resumen' ? summary.editor : undefined}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onPress={() => openAdd('income')}>
-              <Plus aria-hidden="true" className="size-4" /> Añadir ingreso
-            </Button>
-            <Button onPress={() => openAdd('expense')}>
-              <Plus aria-hidden="true" className="size-4" /> Añadir gasto
-            </Button>
-          </div>
+          tab === 'recibidas' ? undefined : (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onPress={() => openAdd('income')}>
+                <Plus aria-hidden="true" className="size-4" /> Añadir ingreso
+              </Button>
+              <Button onPress={() => openAdd('expense')}>
+                <Plus aria-hidden="true" className="size-4" /> Añadir gasto
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -863,6 +878,18 @@ function LedgerContent({
           </TabsList>
         </Tabs>
       </WorkspacePageTabs>
+
+      {tab === 'recibidas' && isAdmin ? (
+        <SupplierInvoicesPage
+          key={tenant.id}
+          tenantId={tenant.id}
+          newInvoice={search.nuevo === 'supplier'}
+          projectId={search.project ?? ''}
+          onClearCreation={() =>
+            void navigate({ to: '/contabilidad', search: { tab: 'recibidas' } })
+          }
+        />
+      ) : null}
 
       {tab === 'calendario' ? (
         <PaymentCalendar
@@ -1183,6 +1210,7 @@ function LedgerContent({
         onOpenChange={(open) => {
           setDialogOpen(open)
           if (!open) {
+            setPaidOn('')
             setReceipt(null)
             setAnalyzingReceipt(false)
             resetAutofill()
@@ -1202,7 +1230,7 @@ function LedgerContent({
                   : 'Añadir ingreso'
         }
         isSubmitting={adding}
-        isDirty={!!receipt}
+        isDirty={!!receipt || (form.kind === 'expense' && paidOn !== (editing?.paidOn ?? ''))}
         submitDisabled={
           analyzingReceipt ||
           !form.concept.trim() ||
@@ -1210,42 +1238,48 @@ function LedgerContent({
           form.category.trim().length > formLimits.ledgerCategory ||
           parseEuros(form.amount) <= 0 ||
           parseEuros(form.amount) > formLimits.monetaryAmount * 100 ||
-          !validVat
+          !validVat ||
+          (form.kind === 'expense' && !validLedgerPaidOn(paidOn, paymentDateLimit))
         }
         onSubmit={() => void add()}
       >
         {isAdmin && dialogOpen && !editing ? (
-          <div className="border-border bg-muted/20 rounded-xl border p-4">
-            <ReceiptAiReview
-              tenantId={tenant.id}
-              file={receipt}
-              canAnalyze={aiAccess.data === true}
-              checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
-              onBusyChange={setAnalyzingReceipt}
-              onAnalysisStart={resetAutofill}
-              onFileChange={(file) => {
-                setReceipt(file)
-                resetAutofill()
-              }}
-              onApply={(suggestion) => {
-                const edited = new Set(editedReceiptFields.current)
-                setReceiptMaterials(suggestion.materials ?? [])
-                setReceiptSelections({})
-                setReceiptCreateChoices(new Set())
-                setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
-              }}
-            />
-          </div>
+          <ReceiptAiReview
+            tenantId={tenant.id}
+            file={receipt}
+            canAnalyze={aiAccess.data === true}
+            checkingAccess={aiAccess.isPending && aiAccess.fetchStatus === 'fetching'}
+            onBusyChange={setAnalyzingReceipt}
+            onAnalysisStart={resetAutofill}
+            onFileChange={(file) => {
+              setReceipt(file)
+              resetAutofill()
+            }}
+            onApply={(suggestion) => {
+              const edited = new Set(editedReceiptFields.current)
+              setReceiptMaterials(suggestion.materials ?? [])
+              setReceiptSelections({})
+              setReceiptCreateChoices(new Set())
+              setForm((current) => applyReceiptSuggestion(current, suggestion, edited))
+            }}
+          />
         ) : null}
-        <TextField
-          label="Fecha"
-          type="date"
-          placeholder="dd/mm/aaaa"
-          value={form.date}
-          onChange={(date) => {
+        <LedgerEntryDates
+          date={form.date}
+          onDateChange={(date) => {
             editedReceiptFields.current.add('date')
             setForm((current) => ({ ...current, date }))
           }}
+          payment={
+            form.kind === 'expense'
+              ? {
+                  value: paidOn,
+                  onChange: setPaidOn,
+                  max: paymentDateLimit,
+                  invalid: !validLedgerPaidOn(paidOn, paymentDateLimit),
+                }
+              : undefined
+          }
         />
         <TextField
           label="Importe con IVA (€)"
@@ -1527,7 +1561,9 @@ function LedgerContent({
                       <FiscalDetails entry={entry} />
                     </div>
                     <p className="shrink-0 text-right font-semibold tabular-nums">
-                      {entry.kind === 'income' && entry.amountCents > 0 ? '+' : '−'}
+                      {(entry.kind === 'income' ? entry.amountCents > 0 : entry.amountCents < 0)
+                        ? '+'
+                        : '−'}
                       {formatEuros(Math.abs(entry.amountCents))}
                       <span className="text-muted-foreground block text-xs font-normal">
                         Base {formatEuros(ledgerNetCents(entry))}
@@ -1544,7 +1580,9 @@ function LedgerContent({
                         ? entry.amountCents < 0
                           ? 'Reembolso'
                           : 'Ingreso'
-                        : 'Gasto'}
+                        : entry.amountCents < 0
+                          ? 'Abono de proveedor'
+                          : 'Gasto'}
                     </Badge>
                     {attachmentButton(entry)}
                     {allocateButton(entry)}
@@ -1601,7 +1639,9 @@ function LedgerContent({
                                 ? entry.amountCents < 0
                                   ? 'Reembolso'
                                   : 'Ingreso'
-                                : 'Gasto'}
+                                : entry.amountCents < 0
+                                  ? 'Abono de proveedor'
+                                  : 'Gasto'}
                             </Badge>
                           </TableCell>
                         ),

@@ -106,7 +106,7 @@ export function TextField({
   className?: string
   name?: string
   autoComplete?: string
-  inputMode?: 'email' | 'numeric' | 'search' | 'tel' | 'text' | 'url'
+  inputMode?: 'decimal' | 'email' | 'numeric' | 'search' | 'tel' | 'text' | 'url'
   maxLength?: number
   minLength?: number
   required?: boolean

@@ -1,5 +1,7 @@
 import type { SupplierCatalogSource } from './supplier-catalog-suggestion'
 
+export const maxAiDocumentBytes = 2_000_000
+
 export type AiDocument = {
   mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp'
   data: string
@@ -10,6 +12,7 @@ export type AiImage = Omit<AiDocument, 'mimeType'> & {
 
 export type AiRequest =
   | { task: 'receipt'; document: AiDocument }
+  | { task: 'supplier-invoice'; document: AiDocument }
   | {
       task: 'supplier-catalog'
       supplier?: SupplierCatalogSource | undefined

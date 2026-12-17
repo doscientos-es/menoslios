@@ -268,6 +268,9 @@
   margin: 0;
   overflow: hidden;
 }
+.event-calendar__event.is-timed[data-start-only='true'] {
+  min-height: 1.5rem;
+}
 .event-calendar__event.is-preview {
   z-index: 20;
   outline: 2px solid var(--primary);

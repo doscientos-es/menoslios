@@ -54,6 +54,7 @@ export function createAiHandler(dependencies: Dependencies) {
     } catch {
       return reply(response, 400, { error: 'invalid_input' })
     }
+    if (input.task === 'supplier-invoice') return reply(response, 400, { error: 'invalid_input' })
     let reservation: Reservation
     let visitTitle: string | undefined
     try {

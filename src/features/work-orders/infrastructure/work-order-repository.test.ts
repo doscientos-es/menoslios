@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   countWorkOrdersPendingScheduling,
   listAllDayWorkPlans,
+  listTimedWorkPlans,
   listWorkOrders,
+  loadWorkTargetOptions,
   updateWorkOrderPlan,
   type WorkOrder,
 } from './work-order-repository'
@@ -13,7 +15,9 @@ const { rpc, query, from } = vi.hoisted(() => {
     select: vi.fn(),
     eq: vi.fn(),
     is: vi.fn(),
+    in: vi.fn(),
     lte: vi.fn(),
+    lt: vi.fn(),
     not: vi.fn(),
     or: vi.fn(),
     order: vi.fn(),
@@ -29,7 +33,7 @@ vi.mock('@/shared/lib/supabase/client', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   from.mockReturnValue(query)
-  for (const method of ['select', 'eq', 'is', 'lte', 'not', 'or', 'order'] as const)
+  for (const method of ['select', 'eq', 'is', 'in', 'lte', 'lt', 'not', 'or', 'order'] as const)
     query[method].mockReturnValue(query)
   query.range.mockResolvedValue({ data: [], count: 37, error: null })
   rpc.mockResolvedValue({ error: null })
@@ -96,6 +100,36 @@ describe('work filters at the database boundary', () => {
   })
 })
 
+describe('read-only locations for a visit', () => {
+  it('does not read the client address or create a centre when no location exists', async () => {
+    query.order.mockResolvedValue({ data: [], error: null })
+    await expect(
+      loadWorkTargetOptions('tenant', 'client', { createPrimaryLocation: false }),
+    ).resolves.toEqual({ locations: [] })
+    expect(from).toHaveBeenCalledExactlyOnceWith('service_locations')
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['client_id', 'client'],
+      ['active', true],
+    ])
+    expect(query.in).toHaveBeenCalledWith('kind', ['service', 'both'])
+  })
+
+  it('offers active service locations by their own name and address', async () => {
+    const location = {
+      id: 'existing',
+      name: 'Almacén',
+      address: 'Calle del Almacén',
+      timezone: 'Europe/Madrid',
+    }
+    query.order.mockResolvedValue({ data: [location], error: null })
+    await expect(
+      loadWorkTargetOptions('tenant', 'client', { createPrimaryLocation: false }),
+    ).resolves.toEqual({ locations: [location] })
+    expect(from).toHaveBeenCalledExactlyOnceWith('service_locations')
+  })
+})
+
 describe('atomic work planning', () => {
   it('sends the team, responsible person, dates and expected version in one command', async () => {
     await updateWorkOrderPlan({
@@ -124,6 +158,17 @@ describe('atomic work planning', () => {
 })
 
 describe('calendar plans', () => {
+  it('scopes timed plans by tenant, timed flag and the bounded local-date window before paging', async () => {
+    await expect(listTimedWorkPlans('tenant', '2026-12-01', '2026-12-31')).resolves.toEqual([])
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['planned_all_day', false],
+    ])
+    expect(query.lt).toHaveBeenCalledWith('planned_start_at', '2027-01-02T00:00:00.000Z')
+    expect(query.or).toHaveBeenCalledWith(expect.stringContaining('2026-11-30T00:00:00.000Z'))
+    expect(query.range).toHaveBeenCalledWith(0, 99)
+  })
+
   it('scopes all-day plans by tenant, overlapping civil dates and open status', async () => {
     await expect(listAllDayWorkPlans('tenant', '2026-12-01', '2026-12-31')).resolves.toEqual([])
     expect(query.eq.mock.calls).toEqual([

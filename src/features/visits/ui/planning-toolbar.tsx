@@ -16,6 +16,7 @@ import { SelectField } from '@/shared/ui/form'
 import type { TechnicianOption, VisitStatus } from '../application/visit-actions'
 import type { AgendaPeriod, AgendaView } from './agenda-search'
 
+const kinds = { all: 'Todo', work: 'Actividad', payments: 'Pagos' } as const
 const views = { calendar: 'Calendario', list: 'Lista' } as const
 
 export function PlanningToolbar({
@@ -27,6 +28,7 @@ export function PlanningToolbar({
   technicians,
   teams,
   statusLabels,
+  global = false,
   count,
   onChange,
   onCreate,
@@ -39,9 +41,10 @@ export function PlanningToolbar({
   technicians: TechnicianOption[]
   teams: { id: string; name: string }[]
   statusLabels: Record<VisitStatus, string>
+  global?: boolean
   count: number | undefined
   onChange: (update: WorkPlanningSearch, replace?: boolean) => void
-  onCreate: () => void
+  onCreate?: (() => void) | undefined
 }) {
   const selects = [
     {
@@ -71,7 +74,9 @@ export function PlanningToolbar({
       ],
     },
   ] as const
-  const active = selects.filter(({ key }) => filters[key])
+  const workFilters = !global || filters.kind !== 'payments' ? selects : []
+  const active = workFilters.filter(({ key }) => filters[key])
+  const currentKind = filters.kind ?? 'all'
 
   return (
     <section
@@ -115,10 +120,12 @@ export function PlanningToolbar({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenuTrigger>
-              <Button size="sm" className="max-md:min-h-11" onPress={onCreate}>
-                <PlusIcon aria-hidden="true" />
-                Nueva visita
-              </Button>
+              {onCreate ? (
+                <Button size="sm" className="max-md:min-h-11" onPress={onCreate}>
+                  <PlusIcon aria-hidden="true" />
+                  Nueva visita
+                </Button>
+              ) : null}
             </>
           }
         />
@@ -131,25 +138,59 @@ export function PlanningToolbar({
           />
           <Input
             type="search"
-            aria-label="Buscar cliente o centro"
-            placeholder="Buscar cliente o centro…"
+            aria-label={global ? 'Buscar en el calendario' : 'Buscar cliente o centro'}
+            placeholder={global ? 'Buscar en el calendario…' : 'Buscar cliente o centro…'}
             className="h-9 pl-8 max-md:h-11"
             value={filters.q ?? ''}
             onChange={(event) => onChange({ q: event.target.value || undefined }, true)}
           />
         </div>
-        <FilterDisclosure context="planificación" activeCount={active.length}>
-          {selects.map(({ key, label, options }) => (
-            <SelectField
-              key={key}
-              label={label}
-              className="w-full"
-              value={filters[key] ?? ''}
-              options={[...options]}
-              onChange={(value) => onChange({ [key]: value || undefined })}
-            />
-          ))}
-        </FilterDisclosure>
+        {global ? (
+          <DropdownMenuTrigger>
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-md:min-h-11"
+              aria-label={`Mostrar: ${kinds[currentKind]}`}
+            >
+              {kinds[currentKind]}
+              <CaretDownIcon aria-hidden="true" className="size-3.5" />
+            </Button>
+            <DropdownMenuContent
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[currentKind]}
+            >
+              {(Object.keys(kinds) as (keyof typeof kinds)[]).map((id) => (
+                <DropdownMenuItem
+                  id={id}
+                  key={id}
+                  textValue={kinds[id]}
+                  onAction={() => onChange({ kind: id === 'all' ? undefined : id })}
+                >
+                  {kinds[id]}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenuTrigger>
+        ) : null}
+        {workFilters.length ? (
+          <FilterDisclosure
+            context={global ? 'actividad' : 'planificación'}
+            activeCount={active.length}
+          >
+            {workFilters.map(({ key, label, options }) => (
+              <SelectField
+                key={key}
+                label={label}
+                className="w-full"
+                value={filters[key] ?? ''}
+                options={[...options]}
+                onChange={(value) => onChange({ [key]: value || undefined })}
+              />
+            ))}
+          </FilterDisclosure>
+        ) : null}
         {active.map(({ key, label, options }) => {
           const selected = options.find((option) => option.value === filters[key])?.label ?? label
           return (
@@ -180,7 +221,8 @@ export function PlanningToolbar({
         ) : null}
         {count !== undefined ? (
           <output aria-live="polite" className="text-muted-foreground ml-auto text-sm tabular-nums">
-            {count} {count === 1 ? 'trabajo' : 'trabajos'}
+            {count}{' '}
+            {global ? (count === 1 ? 'evento' : 'eventos') : count === 1 ? 'trabajo' : 'trabajos'}
           </output>
         ) : null}
       </div>

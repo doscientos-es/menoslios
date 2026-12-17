@@ -15,7 +15,7 @@ export type PublishedEstimate = {
   token: string
   snapshot: {
     estimate: { number: string; title: string; valid_until: string }
-    client: { name: string }
+    client: { id: string; name: string }
     tenant: { name: string }
   }
 }

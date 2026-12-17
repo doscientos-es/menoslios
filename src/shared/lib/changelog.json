@@ -1,10 +1,445 @@
 {
   "releases": [
     {
+      "version": "0.0.147",
+      "date": "2026-12-17",
+      "title": "v0.0.147",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Muestra una sola ruta de navegación (#232)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "5812f45ab6cef954eb65741de5b1371746a2c2d1",
+          "type": "fix",
+          "scope": "proyectos",
+          "breaking": false,
+          "description": "Muestra una sola ruta de navegación (#232)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.146",
+      "date": "2026-12-17",
+      "title": "v0.0.146",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mejora la jerarquía visual del formulario de planificación"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2587f174931597a50192931725b5bb81953bd897",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora la jerarquía visual del formulario de planificación"
+        }
+      ]
+    },
+    {
+      "version": "0.0.144",
+      "date": "2026-12-16",
+      "title": "v0.0.144",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Crea y asigna tipos de cliente desde el formulario",
+            "Importa población, provincia y código postal",
+            "Muestra las notas en la ficha del cliente",
+            "Importa por hojas con tipo y filtra la lista por tipo",
+            "Importa hasta 100 personas con progreso y ayuda de IA",
+            "Importa el número de identificación de las personas"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "No habla de hojas si el archivo solo tiene una"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6866e243513a01b479301b8166dec45b5e6eff68",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Crea y asigna tipos de cliente desde el formulario"
+        },
+        {
+          "sha": "2890a6178d6f5693e6e8c53b0cbbc3431b887e55",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Importa población, provincia y código postal"
+        },
+        {
+          "sha": "f896c05c857b96d766646959b4e30c1f24a29393",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Muestra las notas en la ficha del cliente"
+        },
+        {
+          "sha": "7e161face480b054c6a49a33e55e76d34049f7f5",
+          "type": "fix",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "No habla de hojas si el archivo solo tiene una"
+        },
+        {
+          "sha": "f3cebd1ef44d8e4ccf862094d610933eb577aba0",
+          "type": "feat",
+          "scope": "clientes",
+          "breaking": false,
+          "description": "Importa por hojas con tipo y filtra la lista por tipo"
+        },
+        {
+          "sha": "ad7f279f019cae1b9ad35d54a0b37652f8f9d5ef",
+          "type": "feat",
+          "scope": "equipo",
+          "breaking": false,
+          "description": "Importa hasta 100 personas con progreso y ayuda de IA"
+        },
+        {
+          "sha": "087de3ab2cc2d3143ee5910df314b2c91a0aa921",
+          "type": "feat",
+          "scope": "equipo",
+          "breaking": false,
+          "description": "Importa el número de identificación de las personas"
+        }
+      ]
+    },
+    {
+      "version": "0.0.141",
+      "date": "2026-12-14",
+      "title": "v0.0.141",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Add optional proforma workflows (DEV-202)",
+            "Add isolated customer proformas (DEV-202)",
+            "Añade la ficha fiscal de proveedores (DEV-201)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Recover only the original save intent",
+            "Conserva justificantes al editar apuntes"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ad692d0d84ec4992f0c6122d7531e2f0353e0934",
+          "type": "fix",
+          "scope": "proformas",
+          "breaking": false,
+          "description": "Recover only the original save intent"
+        },
+        {
+          "sha": "48c49b7c6adedda357335eafbfeafd1640a99335",
+          "type": "fix",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Conserva justificantes al editar apuntes"
+        },
+        {
+          "sha": "bd0613783c72c35d0b39ac21e876cfff31cab6b9",
+          "type": "feat",
+          "scope": "invoices",
+          "breaking": false,
+          "description": "Add optional proforma workflows (DEV-202)"
+        },
+        {
+          "sha": "e7795ed1c61183a245cecc7c1fc9c28341eab45b",
+          "type": "feat",
+          "scope": "db",
+          "breaking": false,
+          "description": "Add isolated customer proformas (DEV-202)"
+        },
+        {
+          "sha": "5faf606a7c41db78ab68f3e3ee6940bb37b4b59b",
+          "type": "feat",
+          "scope": "suppliers",
+          "breaking": false,
+          "description": "Añade la ficha fiscal de proveedores (DEV-201)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.140",
+      "date": "2026-12-14",
+      "title": "v0.0.140",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Add client projects breadcrumb"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "9b25aff39f7b5239b95aba55a0b0fdfa140decc7",
+          "type": "fix",
+          "scope": "projects",
+          "breaking": false,
+          "description": "Add client projects breadcrumb"
+        }
+      ]
+    },
+    {
+      "version": "0.0.139",
+      "date": "2026-12-14",
+      "title": "v0.0.139",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Añade las facturas vinculadas en el resumen del proyecto (#226)",
+            "Calendario de administración para actividad y pagos (#222)",
+            "Evita colisiones de etiquetas al publicar Menos Líos (#224)",
+            "Muestra las fechas previstas también en la lista de trabajos (#225)",
+            "Simplifica la planificación de proyectos y refleja las fechas guardadas (#221)",
+            "Abre los canales de envío desde el presupuesto (#219)",
+            "Mejora Nuevo gasto y conserva su fecha de pago (#218)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Abre el detalle antes de reprogramar visitas (#220)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "ba42669fde89711e464f557e1164481f8a00efaa",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Añade las facturas vinculadas en el resumen del proyecto (#226)"
+        },
+        {
+          "sha": "4a10efd8ce151cdb563a495c2313833d4952f4e8",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Calendario de administración para actividad y pagos (#222)"
+        },
+        {
+          "sha": "92119993008938c0f4d7460341978a8a78c92bfe",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Evita colisiones de etiquetas al publicar Menos Líos (#224)"
+        },
+        {
+          "sha": "b88ca0dce0edd7f138488efefe0a446d986b392f",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Muestra las fechas previstas también en la lista de trabajos (#225)"
+        },
+        {
+          "sha": "b1e076860d460f868d8463856b2b5ca3d97b76f0",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplifica la planificación de proyectos y refleja las fechas guardadas (#221)"
+        },
+        {
+          "sha": "cd7d116982f6b0dde1ca53e05cf13d40c3ddeda9",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Abre los canales de envío desde el presupuesto (#219)"
+        },
+        {
+          "sha": "91a9d412907b44fb325a77f74e0e47233497a42e",
+          "type": "fix",
+          "scope": "agenda",
+          "breaking": false,
+          "description": "Abre el detalle antes de reprogramar visitas (#220)"
+        },
+        {
+          "sha": "3db28d35e82525ebbe9e0a4d0b1b66fef5ac5973",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora Nuevo gasto y conserva su fecha de pago (#218)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.137",
+      "date": "2026-12-14",
+      "title": "v0.0.137",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Edita los borradores de presupuesto en una sola página (#217)",
+            "Mejorar el filtrado por tipo con botones interactivos",
+            "Replace buttons with icon buttons for better UI"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "55ef1c7619a935208cafba87b2f770bb6827e671",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Edita los borradores de presupuesto en una sola página (#217)"
+        },
+        {
+          "sha": "fefa5f01f6a130cc2dcaf3cd7476a14f156a1e1a",
+          "type": "feat",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Mejorar el filtrado por tipo con botones interactivos"
+        },
+        {
+          "sha": "95149c5bc0e63b44de962074874cc333d43d3c64",
+          "type": "feat",
+          "scope": "ledger",
+          "breaking": false,
+          "description": "Replace buttons with icon buttons for better UI"
+        }
+      ]
+    },
+    {
+      "version": "0.0.136",
+      "date": "2026-12-14",
+      "title": "v0.0.136",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Usa la dirección principal al planificar una visita sin ubicación (#215)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "4285e68f8dad700dcda2ae54ede4203b2d22681e",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Usa la dirección principal al planificar una visita sin ubicación (#215)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.135",
+      "date": "2026-12-14",
+      "title": "v0.0.135",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Simplifica la creación de presupuestos en un solo formulario (#208)",
+            "Mejora la planificación de operaciones con días completos (#214)",
+            "Simplifica Añadir centro y conserva el horario semanal (#216)",
+            "Calendario semanal y mensual visual en Mi jornada (#213)",
+            "Mejora la ficha y añade la planificación del proyecto (#212)",
+            "Ordena Mi Jornada y corrige el aviso de indicaciones de llegada (#211)",
+            "Refuerza la jerarquía del área de trabajo y del listado de proyectos (#210)",
+            "Prioriza Ver en los presupuestos en borrador (#207)",
+            "Compras y contabilidad unificada (#209)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2d3075122bc2496ddc08d9d11b10a4dea38ca1f0",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplifica la creación de presupuestos en un solo formulario (#208)"
+        },
+        {
+          "sha": "35d7f16f8e08fa99fc79ce64ccc475fa1edb2f0d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora la planificación de operaciones con días completos (#214)"
+        },
+        {
+          "sha": "af20073b102463a813ab158c7793fc2c0751be67",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Simplifica Añadir centro y conserva el horario semanal (#216)"
+        },
+        {
+          "sha": "ae1ca3b631cf886caeb646c67f8362d6351a990a",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Calendario semanal y mensual visual en Mi jornada (#213)"
+        },
+        {
+          "sha": "5a0eb41818f44896a5755f5a83c5c7aa1e75f837",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Mejora la ficha y añade la planificación del proyecto (#212)"
+        },
+        {
+          "sha": "4474886a8c5bcb331e6333ba30e62b5114d3f9a6",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Ordena Mi Jornada y corrige el aviso de indicaciones de llegada (#211)"
+        },
+        {
+          "sha": "571b6fb77ad873eda2216bc9f364d2154389de6d",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Refuerza la jerarquía del área de trabajo y del listado de proyectos (#210)"
+        },
+        {
+          "sha": "ccf65a61b8c4c879917714eb99d158a46d8677c3",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Prioriza Ver en los presupuestos en borrador (#207)"
+        },
+        {
+          "sha": "d50b06c242439bdfc4e259851ecbd593c1882880",
+          "type": "feat",
+          "scope": "DEV-199",
+          "breaking": false,
+          "description": "Compras y contabilidad unificada (#209)"
+        }
+      ]
+    },
+    {
       "version": "0.0.134",
       "date": "2026-12-14",
       "title": "v0.0.134",
       "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mostrar el motivo pendiente en la comparacion de versiones del parte"
+          ]
+        },
         {
           "title": "Correcciones",
           "items": [
@@ -19,6 +454,51 @@
           "scope": "ui",
           "breaking": false,
           "description": "Integra el botón para limpiar fechas de vacaciones (#206)"
+        },
+        {
+          "sha": "a4a1abef1d3c31b3fae951b1706f8e1658445da3",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Mostrar el motivo pendiente en la comparacion de versiones del parte"
+        }
+      ]
+    },
+    {
+      "version": "0.0.133",
+      "date": "2026-12-13",
+      "title": "v0.0.133",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Motivo opcional con sugerencias en comprobaciones pendientes del parte",
+            "Implementar recuperación de borradores de presupuesto",
+            "Añadir rol de usuario y actualizar políticas de acceso"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "6b02aab1c8936c6f835f772ee0b26e64273709c6",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Motivo opcional con sugerencias en comprobaciones pendientes del parte"
+        },
+        {
+          "sha": "2f60a1abcd98518072b36560eeae799679900ee0",
+          "type": "feat",
+          "scope": "estimates",
+          "breaking": false,
+          "description": "Implementar recuperación de borradores de presupuesto"
+        },
+        {
+          "sha": "8415e361f35afd843b67761b4fbf7e28609046cf",
+          "type": "feat",
+          "scope": "roles",
+          "breaking": false,
+          "description": "Añadir rol de usuario y actualizar políticas de acceso"
         }
       ]
     },
@@ -30,7 +510,9 @@
         {
           "title": "Nuevas funciones",
           "items": [
-            "Muestra altas y puesta en marcha de empresas (#204)"
+            "Muestra altas y puesta en marcha de empresas (#204)",
+            "Añadir orden y resumen a la cola de facturación",
+            "Primer presupuesto como primer paso y enlace de visita aparte a su borrador"
           ]
         },
         {
@@ -54,6 +536,20 @@
           "scope": "crm",
           "breaking": false,
           "description": "Retire the automatic Menos Lios sender (#203)"
+        },
+        {
+          "sha": "e84a05df3ad6b9f7a3181101ba476842d88bee85",
+          "type": "feat",
+          "scope": "invoices",
+          "breaking": false,
+          "description": "Añadir orden y resumen a la cola de facturación"
+        },
+        {
+          "sha": "1df4f780dc8823154905e0b83fda6b8a60a96505",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Primer presupuesto como primer paso y enlace de visita aparte a su borrador"
         }
       ]
     },
@@ -62,6 +558,12 @@
       "date": "2026-12-13",
       "title": "v0.0.131",
       "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Conservar cliente y estado de facturas en la URL; corregir tipos de la lista de presupuestos"
+          ]
+        },
         {
           "title": "Correcciones",
           "items": [
@@ -76,6 +578,104 @@
           "scope": "crm",
           "breaking": false,
           "description": "Isolate the Menos Lios scheduler credentials (#202)"
+        },
+        {
+          "sha": "b49ddd3ff571ab9d1d23de6f1f38478548564d8c",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Conservar cliente y estado de facturas en la URL; corregir tipos de la lista de presupuestos"
+        }
+      ]
+    },
+    {
+      "version": "0.0.130",
+      "date": "2026-12-13",
+      "title": "v0.0.130",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Nombrar cada cierre pendiente del tecnico",
+            "No preseleccionar cliente y proponer la siguiente accion en presupuestos enviados",
+            "Ordenar la cola de facturacion por prioridad con resumen global",
+            "Abrir directamente el parte de la visita desde facturacion"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mostrar solo facturas pendientes en las instrucciones de transferencia",
+            "Separar por facturar de por cobrar en el inicio y ordenar recientes",
+            "Conservar la solicitud de cambios como estado del presupuesto publicado",
+            "Usar el dia de Madrid para caducidad de presupuestos y vencidas",
+            "Filtrar cobros con saldo y estado derivados en base de datos"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "bb3558bc288ae26e702d5aaf2b47b88792730761",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Nombrar cada cierre pendiente del tecnico"
+        },
+        {
+          "sha": "e8d430729f4209ff7d0f602c8653da16a6f86d6e",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "No preseleccionar cliente y proponer la siguiente accion en presupuestos enviados"
+        },
+        {
+          "sha": "6537a70ecaf4137bbd32a8fedda6895dc5cb532b",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Ordenar la cola de facturacion por prioridad con resumen global"
+        },
+        {
+          "sha": "d479bfb1eda226fe9f3ee31a672aa68fe3e5098e",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Mostrar solo facturas pendientes en las instrucciones de transferencia"
+        },
+        {
+          "sha": "63933e550c7bb5d533f02ce44bbd4bd02db7d046",
+          "type": "feat",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Abrir directamente el parte de la visita desde facturacion"
+        },
+        {
+          "sha": "37fd42f41c41e505149c6cc62e44b48fdc8f3c66",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Separar por facturar de por cobrar en el inicio y ordenar recientes"
+        },
+        {
+          "sha": "0e4efd82e10dfd1852d0c3727371a1fecfcf2284",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Conservar la solicitud de cambios como estado del presupuesto publicado"
+        },
+        {
+          "sha": "dba6464c7560ef39cfa8a763c274d15f1d84a2b5",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Usar el dia de Madrid para caducidad de presupuestos y vencidas"
+        },
+        {
+          "sha": "536c69b01d56fc35a11d387d4e3ee87252ad2148",
+          "type": "fix",
+          "scope": "DEV-195",
+          "breaking": false,
+          "description": "Filtrar cobros con saldo y estado derivados en base de datos"
         }
       ]
     },
@@ -109,7 +709,9 @@
         {
           "title": "Nuevas funciones",
           "items": [
-            "Separar ingresos y gastos en Contabilidad (#198)"
+            "Separar ingresos y gastos en Contabilidad (#198)",
+            "Completa fiscalidad y operaciones de proveedores",
+            "Registra y paga facturas de proveedores"
           ]
         }
       ],
@@ -120,6 +722,20 @@
           "scope": null,
           "breaking": false,
           "description": "Separar ingresos y gastos en Contabilidad (#198)"
+        },
+        {
+          "sha": "0ab18199a2bd2ca1fe769b99fe46ae27fbb2cf92",
+          "type": "feat",
+          "scope": "accounting",
+          "breaking": false,
+          "description": "Completa fiscalidad y operaciones de proveedores"
+        },
+        {
+          "sha": "b65333ab8d7d6d9dbaaf2c1d10f3c9713428cee2",
+          "type": "feat",
+          "scope": "accounting",
+          "breaking": false,
+          "description": "Registra y paga facturas de proveedores"
         }
       ]
     },

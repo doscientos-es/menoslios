@@ -82,6 +82,7 @@ export function TeamImportReview({ rows }: { rows: TeamImportRow[] }) {
               Lista: {row.invitation.email}
               {row.invitation.fullName ? ` · ${row.invitation.fullName}` : ''} ·{' '}
               {roleLabels[row.invitation.role]}
+              {row.invitation.dni ? ' · con número de identificación' : ''}
             </>
           ) : (
             <>

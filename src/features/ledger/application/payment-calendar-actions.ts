@@ -1,5 +1,6 @@
 export {
   loadPaymentCalendar,
+  loadScheduledPaymentsForPeriod,
   saveScheduledPayment,
   settleScheduledPayment,
   cancelScheduledPayment,

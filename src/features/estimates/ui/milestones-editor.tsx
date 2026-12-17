@@ -28,6 +28,7 @@ type Props = {
   ledger: LedgerEntry[]
   readOnly?: boolean
   accepted?: boolean
+  canCreateProforma?: boolean
 }
 
 export function MilestonesEditor({
@@ -39,6 +40,7 @@ export function MilestonesEditor({
   ledger,
   readOnly = false,
   accepted = false,
+  canCreateProforma = false,
 }: Props) {
   const patchEstimate = usePatchEstimate()
   const creation = useEstimateDraft()
@@ -330,6 +332,27 @@ export function MilestonesEditor({
                           ? 'Creando borrador…'
                           : 'Crear borrador de factura'}
                       </Button>
+                    ) : null}
+                    {canCreateProforma &&
+                    can(session?.role, 'invoices:write') &&
+                    !invoiced &&
+                    m.amountCents > 0 ? (
+                      <Link
+                        to="/facturas"
+                        search={{
+                          tab: 'proformas',
+                          proforma: 'nueva',
+                          presupuestoProforma: estimate.id,
+                          plazoProforma: m.id,
+                        }}
+                        className={buttonVariants({
+                          size: 'sm',
+                          variant: 'outline',
+                          className: 'min-h-11',
+                        })}
+                      >
+                        Crear proforma del plazo
+                      </Link>
                     ) : null}
                     {!creation &&
                     !registered &&

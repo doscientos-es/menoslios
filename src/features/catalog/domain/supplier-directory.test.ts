@@ -44,6 +44,26 @@ describe('filterSuppliers', () => {
     ).toEqual(['one', 'three'])
   })
 
+  it('finds legal names, contact names and fiscal IDs independently of their formatting', () => {
+    const records = [
+      ...suppliers,
+      {
+        id: 'fiscal',
+        name: 'Ferretería',
+        legal_name: 'Suministros López SL',
+        contact_name: 'Clara Martín',
+        tax_id: 'ES B-12345678',
+        email: '',
+        phone: '',
+      },
+    ]
+    for (const query of ['suministros lopez', 'clara martin', 'esb12345678', 'B 12345678']) {
+      expect(filterSuppliers(records, { ...defaults, query }).map(({ id }) => id)).toEqual([
+        'fiscal',
+      ])
+    }
+  })
+
   it('sorts names in either direction without mutating the source list', () => {
     const original = [...suppliers]
     expect(filterSuppliers(suppliers, defaults).map((item) => item.id)).toEqual([

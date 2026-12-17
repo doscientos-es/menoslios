@@ -199,7 +199,10 @@ export function VisitBillingReviews({
   }
 
   async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: ['visit-billing-reviews', tenantId] })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['visit-billing-reviews', tenantId] }),
+      queryClient.invalidateQueries({ queryKey: ['invoice-list', tenantId, 'project'] }),
+    ])
   }
 
   return (

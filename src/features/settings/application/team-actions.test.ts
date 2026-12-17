@@ -137,8 +137,16 @@ describe('inviteMember', () => {
     expect(invoke).toHaveBeenCalledWith('invite-member', { body: input })
   })
 
+  it('invites from the import without a DNI', async () => {
+    invoke.mockResolvedValue({ data: { status: 'invited' }, error: null })
+    const { dni: _dni, phone: _phone, ...withoutPersonalData } = input
+    expect(await inviteMember(withoutPersonalData)).toEqual({ ok: true, status: 'invited' })
+    expect(invoke).toHaveBeenCalledWith('invite-member', { body: withoutPersonalData })
+  })
+
   it.each([
     { email: 'ana@empresa.c' },
+    { dni: '' },
     { dni: 'ID/123' },
     { dni: 'DE-123 456', phone: '600-ABC-456' },
     { dni: 'DE-123 456', phone: '1'.repeat(33) },
@@ -155,6 +163,30 @@ describe('inviteMember', () => {
   ])('explains HTTP %i', async (status, message) => {
     invoke.mockResolvedValue({ data: null, error: { context: new Response(null, { status }) } })
     expect(await inviteMember(input)).toEqual({ ok: false, message })
+  })
+
+  it('explains a failed invitation email', async () => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { context: Response.json({ error: 'x' }, { status: 502 }) },
+    })
+    expect(await inviteMember(input)).toEqual({
+      ok: false,
+      message: 'No se pudo enviar el correo de invitación. Revisa que la dirección exista.',
+    })
+  })
+
+  it('explains a connection or CORS failure without claiming nothing was sent', async () => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { name: 'FunctionsFetchError', context: new TypeError('Failed to fetch') },
+    })
+    const result = await inviteMember(input)
+    expect(result).toEqual({
+      ok: false,
+      message: expect.stringContaining('No se pudo conectar con el servicio de invitaciones.'),
+    })
+    expect(result.ok ? '' : result.message).toContain('Comprueba el equipo antes de reintentar.')
   })
 
   it('explains the plan limit without exposing arbitrary server errors', async () => {

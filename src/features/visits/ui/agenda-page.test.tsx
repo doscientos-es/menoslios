@@ -3,6 +3,7 @@ import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ScheduledPayment } from '@/features/ledger/domain/payment-calendar'
 import type { WorkPlanningSearch } from '@/shared/domain/work-planning-search'
 import type { CalendarEvent, CalendarEventChange } from '@/shared/lib/event-calendar'
 
@@ -34,16 +35,32 @@ const mocks = vi.hoisted(() => ({
     responsible_user_id: string | null
   }>,
   listPlanning: vi.fn(),
+  timedPlans: [] as Array<{
+    id: string
+    title: string
+    planned_start_at: string
+    planned_end_at: string | null
+    planned_all_day: boolean
+    work_team_id: string | null
+    responsible_user_id: string | null
+  }>,
+  payments: [] as ScheduledPayment[],
+  paymentsQuery: undefined as { enabled: boolean; queryFn: () => unknown } | undefined,
+  listPayments: vi.fn(),
   queryVisits: undefined as undefined | (() => unknown),
   selectedVisitId: null as string | null,
   role: 'admin',
   activeTenantId: 'tenant-1',
-  knownClients: [] as { id: string; name: string }[],
+  knownClients: [] as { id: string; name: string; address?: string }[],
+  locations: [] as { id: string; name: string; address: string; timezone: string }[],
+  locationChoices: [] as { value: string; label: string }[],
   visitsLoaded: false,
   wide: true,
   visitsFetching: false,
   setSelected: vi.fn(),
   setReplanning: vi.fn(),
+  replanning: null as VisitSummary | null,
+  cancelReplan: undefined as (() => void) | undefined,
   setPending: vi.fn(),
   change: undefined as undefined | ((change: CalendarEventChange) => void),
   click: undefined as undefined | ((item: CalendarEvent) => void),
@@ -70,7 +87,14 @@ vi.mock('react', async (importOriginal) => {
       if (index === 1) return [mocks.open, mocks.setOpen]
       if (index === 3 && mocks.valid) return ['client-1', vi.fn()]
       if (index === 5 && mocks.valid) return ['Revisión', vi.fn()]
-      if (index === 12) return [null, mocks.setReplanning]
+      if (index === 12)
+        return [
+          mocks.replanning,
+          (visit: VisitSummary | null) => {
+            mocks.replanning = visit
+            mocks.setReplanning(visit)
+          },
+        ]
       if (index === 14) return [{}, mocks.setPending]
       return actual.useState(initial)
     },
@@ -86,12 +110,13 @@ vi.mock('@doscientos/ui', () => {
       'aria-label': ariaLabel,
     }: {
       children: ReactNode
-      onPress?: () => void
+      onPress?: (event: { target: HTMLElement }) => void
       'aria-label'?: string
     }) => {
-      if (ariaLabel && onPress) mocks.buttons.set(ariaLabel, onPress)
-      if (typeof children === 'string' && onPress) mocks.buttons.set(children, onPress)
-      if (Array.isArray(children) && onPress) mocks.buttons.set(String(children[1]), onPress)
+      const press = () => onPress?.({ target: { focus: vi.fn() } as unknown as HTMLElement })
+      if (ariaLabel && onPress) mocks.buttons.set(ariaLabel, press)
+      if (typeof children === 'string' && onPress) mocks.buttons.set(children, press)
+      if (Array.isArray(children) && onPress) mocks.buttons.set(String(children[1]), press)
       return <button aria-label={ariaLabel}>{children}</button>
     },
     DropdownMenuTrigger: Container,
@@ -163,20 +188,36 @@ vi.mock('@/shared/ui/calendar-details-dialog', () => ({
 vi.mock('@tanstack/react-query', () => ({
   queryOptions: (options: unknown) => options,
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
-  useQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn?: () => unknown }) => {
+  useQuery: ({
+    queryKey,
+    queryFn,
+    enabled,
+  }: {
+    queryKey: unknown[]
+    queryFn?: () => unknown
+    enabled?: boolean
+  }) => {
     mocks.queryKeys.push(queryKey)
     if (queryKey[0] === 'office-visits' && queryKey[2] !== 'resolution') mocks.queryVisits = queryFn
+    if (queryKey[0] === 'payment-calendar' && queryFn)
+      mocks.paymentsQuery = { enabled: enabled ?? false, queryFn }
     return {
-      isSuccess: queryKey[0] === 'office-visits' && mocks.visitsLoaded,
+      isSuccess:
+        (queryKey[0] === 'office-visits' && mocks.visitsLoaded) ||
+        queryKey[0] === 'payment-calendar',
       isFetching: queryKey[0] === 'office-visits' && mocks.visitsFetching,
       data:
         queryKey[0] === 'work-target-options'
-          ? { locations: [] }
+          ? { locations: mocks.locations }
           : queryKey[0] === 'office-visits'
             ? mocks.visits
             : queryKey[0] === 'work-plans-all-day'
               ? mocks.plans
-              : [],
+              : queryKey[0] === 'payment-calendar'
+                ? mocks.payments
+                : queryKey[0] === 'work-plans-timed'
+                  ? mocks.timedPlans
+                  : [],
     }
   },
 }))
@@ -185,8 +226,11 @@ vi.mock('@tanstack/react-router', () => ({
   useSearch: () => mocks.search,
 }))
 vi.mock('@/features/auth', () => ({
-  can: () => true,
+  can: (role: string, permission: string) => permission !== 'calendar:global' || role === 'admin',
   useSession: () => ({ tenantId: mocks.activeTenantId, userId: 'user-1', role: mocks.role }),
+}))
+vi.mock('@/features/ledger/application/payment-calendar-actions', () => ({
+  loadScheduledPaymentsForPeriod: mocks.listPayments,
 }))
 vi.mock('./report-review-inbox', () => ({ ReportReviewInbox: () => null }))
 vi.mock('@/features/clients/ui/related-record-creation', () => ({
@@ -201,11 +245,15 @@ vi.mock('@/features/clients/ui/related-record-creation', () => ({
   }),
 }))
 vi.mock('@/shared/store/store', () => ({
-  useTenantData: () => ({ tenant: { id: 'tenant-1' }, clients: mocks.knownClients }),
+  useTenantData: () => ({
+    tenant: { id: 'tenant-1' },
+    clients: mocks.knownClients.map((client) => ({ address: '', ...client })),
+  }),
 }))
 vi.mock('@/features/work-orders/application/work-order-actions', () => ({
   loadWorkTargetOptions: vi.fn(),
   listAllDayWorkPlans: vi.fn(),
+  listTimedWorkPlans: vi.fn(),
 }))
 vi.mock('../application/visit-actions', () => ({
   createServiceVisit: mocks.create,
@@ -216,8 +264,17 @@ vi.mock('../application/visit-actions', () => ({
   transitionServiceVisit: vi.fn(),
 }))
 vi.mock('@/shared/ui/form', () => {
-  const Field = ({ label, onChange }: { label: string; onChange: (value: string) => void }) => {
+  const Field = ({
+    label,
+    onChange,
+    options,
+  }: {
+    label: string
+    onChange: (value: string) => void
+    options?: { value: string; label: string }[]
+  }) => {
     mocks.fields.set(label, onChange)
+    if (label === 'Ubicación') mocks.locationChoices = options ?? []
     return <span>{label}</span>
   }
   return { SelectField: Field, TextField: Field }
@@ -233,7 +290,12 @@ vi.mock('@/shared/ui/form-drawer', () => ({
     return props.open ? <dialog open>{props.children}</dialog> : null
   },
 }))
-vi.mock('./visit-replan-form', () => ({ VisitReplanForm: () => null }))
+vi.mock('./visit-replan-form', () => ({
+  VisitReplanForm: ({ onCancel, focusOnOpen }: { onCancel: () => void; focusOnOpen: boolean }) => {
+    mocks.cancelReplan = onCancel
+    return <p data-focus-on-open={focusOnOpen}>Editar fecha y hora de la visita</p>
+  },
+}))
 vi.mock('./visit-report-editor', () => ({ VisitReportEditor: () => null }))
 vi.mock('./batch-work-sheets', () => ({ BatchWorkSheets: () => null }))
 vi.mock('./agenda-travel-review', () => ({
@@ -252,9 +314,9 @@ vi.mock('./agenda-travel-review', () => ({
   ),
 }))
 
-function render() {
+function render(global = false) {
   mocks.stateIndex = 0
-  return renderToStaticMarkup(<AgendaPage />)
+  return renderToStaticMarkup(<AgendaPage global={global} />)
 }
 
 describe('AgendaPage: nueva visita', () => {
@@ -267,10 +329,17 @@ describe('AgendaPage: nueva visita', () => {
     mocks.calendarShowInstructions = undefined
     mocks.visits = []
     mocks.plans = []
+    mocks.timedPlans = []
+    mocks.payments = []
+    mocks.paymentsQuery = undefined
     mocks.selectedVisitId = null
+    mocks.replanning = null
+    mocks.cancelReplan = undefined
     mocks.role = 'admin'
     mocks.activeTenantId = 'tenant-1'
     mocks.knownClients = []
+    mocks.locations = []
+    mocks.locationChoices = []
     mocks.visitsLoaded = false
     mocks.wide = true
     mocks.queryVisits = undefined
@@ -288,6 +357,107 @@ describe('AgendaPage: nueva visita', () => {
     mocks.replan.mockResolvedValue(undefined)
     mocks.replanContract.mockResolvedValue(undefined)
     mocks.invalidate.mockResolvedValue(undefined)
+  })
+
+  it('opens the global calendar on mobile and plots registered and pending payments on their due dates', () => {
+    mocks.wide = false
+    mocks.search = { date: '2026-11-13' }
+    const payment: ScheduledPayment = {
+      id: 'one',
+      tenant_id: 'tenant-1',
+      concept: 'Factura de prueba',
+      supplier: 'TEST',
+      status: 'paid',
+      due_date: '2026-11-13',
+      paid_on: '2026-11-14',
+      amount_cents: 500,
+      vat_rate: 21,
+      category: '',
+      ledger_entry_id: 'ledger-1',
+    }
+    mocks.payments = [
+      payment,
+      { ...payment, id: 'two', status: 'pending', paid_on: null, ledger_entry_id: null },
+      { ...payment, id: 'three', status: 'cancelled', paid_on: null, ledger_entry_id: null },
+    ]
+    const html = render(true)
+    expect(html).toContain('Calendario de trabajos')
+    expect(html).not.toContain('Por resolver')
+    expect(mocks.buttons.has('Reprogramar varias visitas')).toBe(false)
+    expect(mocks.calendarView).toBe('day')
+    expect(mocks.paymentsQuery?.enabled).toBe(true)
+    void mocks.paymentsQuery?.queryFn()
+    expect(mocks.listPayments).toHaveBeenCalledWith('tenant-1', '2026-11-13', '2026-11-13')
+    expect(mocks.events).toHaveLength(2)
+    expect(mocks.events[0]).toMatchObject({
+      id: 'payment:one',
+      title: 'Pago registrado · Factura de prueba',
+      start: new Date(2026, 10, 13),
+      end: new Date(2026, 10, 14),
+      allDay: true,
+      editable: false,
+    })
+    expect(mocks.events[1]?.title).toMatch(/^Pago (previsto|vencido) · /)
+    mocks.buttons.get('Periodo siguiente')?.()
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/calendario',
+      search: { date: '2026-11-14', period: 'day' },
+      replace: false,
+    })
+  })
+
+  it('shows timed work once, leaving separate visits visible when their order is already represented', () => {
+    mocks.search = { date: '2026-11-13', period: 'day' }
+    const plan = {
+      id: 'linked',
+      title: 'Trabajo con hora',
+      planned_start_at: '2026-11-13T08:15:00Z',
+      planned_end_at: null,
+      planned_all_day: false,
+      work_team_id: null,
+      responsible_user_id: null,
+    }
+    const visit: VisitSummary = {
+      id: 'visit-one',
+      work_order_id: 'linked',
+      title: 'Visita vinculada',
+      client_name: 'TEST',
+      location_name: '',
+      address: '',
+      timezone: 'Europe/Madrid',
+      status: 'scheduled',
+      priority: 'normal',
+      notes: '',
+      updated_at: 'version',
+      scheduled_start_at: '2026-11-13T09:00:00Z',
+      scheduled_end_at: '2026-11-13T10:00:00Z',
+    }
+    mocks.timedPlans = [plan, { ...plan, id: 'other' }]
+    mocks.visits = [visit, { ...visit, id: 'visit-two' }]
+    render(true)
+    expect(mocks.calendarIds).toEqual(['work-plan:other', 'visit-one', 'visit-two'])
+    expect(mocks.events[0]).toMatchObject({
+      title: 'Trabajo con hora · Sin hora de fin',
+      start: new Date(2026, 10, 13, 9, 15),
+      editable: false,
+    })
+  })
+
+  it('does not request or leak payment data in legacy planning, as a worker or in another tenant', () => {
+    mocks.payments = [{ id: 'secret', concept: 'Confidencial' } as ScheduledPayment]
+    const forbidden = [
+      { global: false, role: 'admin', tenant: 'tenant-1' },
+      { global: true, role: 'user', tenant: 'tenant-1' },
+      { global: true, role: 'admin', tenant: 'tenant-other' },
+    ]
+    for (const { global, role, tenant } of forbidden) {
+      mocks.role = role
+      mocks.activeTenantId = tenant
+      expect(render(global)).not.toContain('Confidencial')
+      expect(mocks.paymentsQuery?.enabled).toBe(false)
+      void mocks.paymentsQuery?.queryFn()
+    }
+    expect(mocks.listPayments).not.toHaveBeenCalled()
   })
 
   it('opens all-day operations as work details, not as a visit to replan', () => {
@@ -588,11 +758,30 @@ describe('AgendaPage: nueva visita', () => {
     expect(mocks.calendarShowInstructions).toBe(false)
   })
 
-  it('permite elegir un centro sin ofrecer activos ni piscinas', () => {
+  it('propone la dirección principal y permite elegir otras ubicaciones sin ofrecer activos', () => {
     mocks.open = true
+    mocks.valid = true
+    mocks.knownClients = [{ id: 'client-1', name: 'Cliente', address: 'Calle del Cliente 10' }]
+    mocks.locations = [
+      { id: 'site', name: 'Almacén', address: 'Calle del Almacén', timezone: 'Europe/Madrid' },
+    ]
     const html = render()
-    expect(html).toContain('Centro')
+    expect(html).toContain('Ubicación')
+    expect(html).toContain('Calle del Cliente 10')
+    expect(mocks.locationChoices).toEqual([
+      { value: '', label: 'Dirección principal' },
+      { value: 'site', label: 'Almacén' },
+    ])
     expect(html).not.toMatch(/piscina|activo|mediciones/i)
+  })
+
+  it('permite planificar sin ubicación si el cliente no tiene dirección principal', () => {
+    mocks.open = true
+    mocks.valid = true
+    mocks.knownClients = [{ id: 'client-1', name: 'Cliente' }]
+    const html = render()
+    expect(html).toContain('Puedes planificar sin ubicación.')
+    expect(mocks.locationChoices).toEqual([{ value: '', label: 'Sin ubicación' }])
   })
 
   it('defaults the calendar to a month and supports a day view', () => {
@@ -677,7 +866,7 @@ describe('AgendaPage: nueva visita', () => {
     if (!event) throw new Error('Missing visit event')
     mocks.click?.(event)
     expect(mocks.setSelected).toHaveBeenCalledWith('visible')
-    expect(mocks.setReplanning).toHaveBeenCalledWith(mocks.visits[0])
+    expect(mocks.setReplanning).toHaveBeenCalledWith(null)
     expect(mocks.replan).not.toHaveBeenCalled()
     mocks.selectedVisitId = 'visible'
     mocks.queryKeys = []
@@ -689,6 +878,16 @@ describe('AgendaPage: nueva visita', () => {
     expect(calendar).toContain('Ver parte')
     expect(calendar).toContain('destination=Calle+%C3%81vila+%26+4')
     expect(calendar).toContain('La dirección puede estar incompleta. Comprueba la localidad')
+    expect(calendar).not.toContain('Editar fecha y hora de la visita')
+
+    mocks.buttons.get('Reprogramar')?.()
+    expect(mocks.setReplanning).toHaveBeenLastCalledWith(mocks.visits[0])
+    expect(render()).toContain('data-focus-on-open="true">Editar fecha y hora de la visita')
+
+    mocks.cancelReplan?.()
+    expect(mocks.setReplanning).toHaveBeenLastCalledWith(null)
+    expect(render()).not.toContain('Editar fecha y hora de la visita')
+    expect(mocks.replan).not.toHaveBeenCalled()
   })
 
   it('keeps the default month when switching views and moves one day in daily planning', () => {

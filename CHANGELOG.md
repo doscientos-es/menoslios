@@ -2,17 +2,121 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-17 — v0.0.147
+
+### Correcciones
+
+- Muestra una sola ruta de navegación (#232)
+
+## 2026-12-17 — v0.0.146
+
+### Nuevas funciones
+
+- Mejora la jerarquía visual del formulario de planificación
+
+## 2026-12-16 — v0.0.144
+
+### Nuevas funciones
+
+- Crea y asigna tipos de cliente desde el formulario
+- Importa población, provincia y código postal
+- Muestra las notas en la ficha del cliente
+- Importa por hojas con tipo y filtra la lista por tipo
+- Importa hasta 100 personas con progreso y ayuda de IA
+- Importa el número de identificación de las personas
+
+### Correcciones
+
+- No habla de hojas si el archivo solo tiene una
+
+## 2026-12-14 — v0.0.141
+
+### Nuevas funciones
+
+- Add optional proforma workflows (DEV-202)
+- Add isolated customer proformas (DEV-202)
+- Añade la ficha fiscal de proveedores (DEV-201)
+
+### Correcciones
+
+- Recover only the original save intent
+- Conserva justificantes al editar apuntes
+
+## 2026-12-14 — v0.0.140
+
+### Correcciones
+
+- Add client projects breadcrumb
+
+## 2026-12-14 — v0.0.139
+
+### Nuevas funciones
+
+- Añade las facturas vinculadas en el resumen del proyecto (#226)
+- Calendario de administración para actividad y pagos (#222)
+- Evita colisiones de etiquetas al publicar Menos Líos (#224)
+- Muestra las fechas previstas también en la lista de trabajos (#225)
+- Simplifica la planificación de proyectos y refleja las fechas guardadas (#221)
+- Abre los canales de envío desde el presupuesto (#219)
+- Mejora Nuevo gasto y conserva su fecha de pago (#218)
+
+### Correcciones
+
+- Abre el detalle antes de reprogramar visitas (#220)
+
+## 2026-12-14 — v0.0.137
+
+### Nuevas funciones
+
+- Edita los borradores de presupuesto en una sola página (#217)
+- Mejorar el filtrado por tipo con botones interactivos
+- Replace buttons with icon buttons for better UI
+
+## 2026-12-14 — v0.0.136
+
+### Nuevas funciones
+
+- Usa la dirección principal al planificar una visita sin ubicación (#215)
+
+## 2026-12-14 — v0.0.135
+
+### Nuevas funciones
+
+- Simplifica la creación de presupuestos en un solo formulario (#208)
+- Mejora la planificación de operaciones con días completos (#214)
+- Simplifica Añadir centro y conserva el horario semanal (#216)
+- Calendario semanal y mensual visual en Mi jornada (#213)
+- Mejora la ficha y añade la planificación del proyecto (#212)
+- Ordena Mi Jornada y corrige el aviso de indicaciones de llegada (#211)
+- Refuerza la jerarquía del área de trabajo y del listado de proyectos (#210)
+- Prioriza Ver en los presupuestos en borrador (#207)
+- Compras y contabilidad unificada (#209)
+
 ## 2026-12-14 — v0.0.134
+
+### Nuevas funciones
+
+- Mostrar el motivo pendiente en la comparacion de versiones del parte
 
 ### Correcciones
 
 - Integra el botón para limpiar fechas de vacaciones (#206)
+
+## 2026-12-13 — v0.0.133
+
+### Nuevas funciones
+
+- Motivo opcional con sugerencias en comprobaciones pendientes del parte
+- Implementar recuperación de borradores de presupuesto
+- Añadir rol de usuario y actualizar políticas de acceso
 
 ## 2026-12-13 — v0.0.132
 
 ### Nuevas funciones
 
 - Muestra altas y puesta en marcha de empresas (#204)
+- Añadir orden y resumen a la cola de facturación
+- Primer presupuesto como primer paso y enlace de visita aparte a su borrador
 
 ### Correcciones
 
@@ -20,9 +124,30 @@
 
 ## 2026-12-13 — v0.0.131
 
+### Nuevas funciones
+
+- Conservar cliente y estado de facturas en la URL; corregir tipos de la lista de presupuestos
+
 ### Correcciones
 
 - Isolate the Menos Lios scheduler credentials (#202)
+
+## 2026-12-13 — v0.0.130
+
+### Nuevas funciones
+
+- Nombrar cada cierre pendiente del tecnico
+- No preseleccionar cliente y proponer la siguiente accion en presupuestos enviados
+- Ordenar la cola de facturacion por prioridad con resumen global
+- Abrir directamente el parte de la visita desde facturacion
+
+### Correcciones
+
+- Mostrar solo facturas pendientes en las instrucciones de transferencia
+- Separar por facturar de por cobrar en el inicio y ordenar recientes
+- Conservar la solicitud de cambios como estado del presupuesto publicado
+- Usar el dia de Madrid para caducidad de presupuestos y vencidas
+- Filtrar cobros con saldo y estado derivados en base de datos
 
 ## 2026-12-13 — v0.0.129
 
@@ -35,6 +160,8 @@
 ### Nuevas funciones
 
 - Separar ingresos y gastos en Contabilidad (#198)
+- Completa fiscalidad y operaciones de proveedores
+- Registra y paga facturas de proveedores
 
 ## 2026-12-10 — v0.0.126
 

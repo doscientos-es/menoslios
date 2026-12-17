@@ -4,17 +4,26 @@ import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import type { CalendarInvoice, ScheduledPayment } from '../domain/payment-calendar'
 
+const scheduledPaymentColumns =
+  'id,tenant_id,concept,supplier,category,amount_cents,vat_rate,due_date,status,paid_on,ledger_entry_id'
+
 /** Keyset pagination avoids the API row limit and keeps the calendar complete. */
 async function loadRows(
   db: SupabaseClient,
   table: 'invoices' | 'scheduled_payments',
   tenantId: string,
   columns: string,
+  dueRange?: { from: string; to: string },
 ) {
   const rows: Record<string, unknown>[] = []
   let cursor = ''
   for (;;) {
     let query = db.from(table).select(columns).eq('tenant_id', tenantId).order('id').limit(500)
+    if (dueRange)
+      query = query
+        .gte('due_date', dueRange.from)
+        .lte('due_date', dueRange.to)
+        .neq('status', 'cancelled')
     if (cursor) query = query.gt('id', cursor)
     const { data, error } = await query
     if (error) throw new Error(error.message)
@@ -36,14 +45,32 @@ export async function loadPaymentCalendar(tenantId: string, db = createBrowserSu
       tenantId,
       'id,number,concept,due_date,total_cents,paid_cents,document_snapshot',
     ),
-    loadRows(
-      db,
-      'scheduled_payments',
-      tenantId,
-      'id,tenant_id,concept,supplier,category,amount_cents,vat_rate,due_date,status,paid_on,ledger_entry_id',
-    ),
+    loadRows(db, 'scheduled_payments', tenantId, scheduledPaymentColumns),
   ])
   return { invoices: invoices as CalendarInvoice[], payments: payments as ScheduledPayment[] }
+}
+
+/** Only scheduled payments whose due date is visible; RLS restricts reads to the tenant's admins. */
+export async function loadScheduledPaymentsForPeriod(
+  tenantId: string,
+  from: string,
+  to: string,
+  db = createBrowserSupabaseClient(),
+) {
+  const civilDate = /^\d{4}-\d{2}-\d{2}$/
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000
+  if (
+    !civilDate.test(from) ||
+    !civilDate.test(to) ||
+    !Number.isInteger(days) ||
+    days < 0 ||
+    days > 41
+  )
+    throw new Error('Selecciona un periodo de calendario válido.')
+  return (await loadRows(db, 'scheduled_payments', tenantId, scheduledPaymentColumns, {
+    from,
+    to,
+  })) as ScheduledPayment[]
 }
 
 export async function saveScheduledPayment(payment: ScheduledPayment) {

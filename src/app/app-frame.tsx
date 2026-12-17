@@ -11,7 +11,7 @@ import {
 } from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import { AiChatProvider, type ClientProgress } from '@/features/ai'
 import {
@@ -40,7 +40,7 @@ import { platformAccessQuery } from '@/features/superadmin'
 import { PendingAbsenceNotifications } from '@/features/vacations'
 import { brand } from '@/shared/lib/brand'
 import { retryStoreSaves, useSaveStatus, useTenantData } from '@/shared/store/store'
-import { brandThemeStyle } from '@/shared/ui/brand-theme'
+import { applyDocumentBrandTheme } from '@/shared/ui/brand-theme'
 import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
 import { AccountMenu } from './account-menu'
@@ -62,6 +62,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const data = useTenantData()
   const session = useSession()
   const { tenant } = data
+  const activeBrandColor = session?.tenantId === tenant.id ? tenant.brandColor : undefined
+  useLayoutEffect(
+    () => applyDocumentBrandTheme(document.documentElement.style, activeBrandColor),
+    [activeBrandColor],
+  )
   const procurement = useModuleEnabled(tenant.id, 'procurement')
   const staff = useStaffModule(tenant.id)
   const saveStatus = useSaveStatus()
@@ -109,12 +114,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
     mobileDefaults,
   })
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const isInternalPage = pathname.split('/').filter(Boolean).length > 1
+  const segments = pathname.split('/').filter(Boolean)
+  const isInternalPage = segments.length > 1
+  const hasProjectBreadcrumb = segments.length === 2 && segments[0] === 'proyectos'
   const shortcuts: Record<string, string> = {
     '/': 'g r',
     '/presupuestos': 'g p',
     '/clientes': 'g c',
-    '/trabajos': 'g t',
+    '/calendario': 'g t',
     '/trabajadores': 'g e',
     '/facturas': 'g f',
   }
@@ -191,10 +198,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       }}
     >
       <WorkspaceChromeContext.Provider value={{ heading: headingTarget, tabs: tabsTarget }}>
-        <AppShell
-          className="admin-frame flex h-svh flex-col overflow-hidden md:flex-row"
-          style={brandThemeStyle(tenant.brandColor)}
-        >
+        <AppShell className="admin-frame flex h-svh flex-col overflow-hidden md:flex-row">
           <a href="#main-content" className="skip-link">
             Saltar al contenido
           </a>
@@ -318,7 +322,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <div className="workspace-topbar">
               <div className="workspace-topbar__row">
                 <div className="workspace-topbar__identity">
-                  {isInternalPage ? (
+                  {isInternalPage && !hasProjectBreadcrumb ? (
                     <span className="text-muted-foreground hidden min-w-0 truncate text-xs md:block">
                       {tenant.name}
                       <span aria-hidden="true" className="px-2">

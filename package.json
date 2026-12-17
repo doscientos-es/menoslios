@@ -1,6 +1,6 @@
 {
   "name": "@doscientos-es/menoslios-app",
-  "version": "0.0.134",
+  "version": "0.0.147",
   "private": false,
   "type": "module",
   "scripts": {
@@ -49,6 +49,7 @@
     "@tanstack/react-router": "^1.170.18",
     "ai": "^7.0.181",
     "echarts": "6.1.0",
+    "fflate": "0.8.3",
     "papaparse": "^5.7.1",
     "react": "^19.2.8",
     "react-day-picker": "10.0.2",
@@ -73,7 +74,6 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^5.2.0",
-    "fflate": "0.8.3",
     "oxfmt": "^0.65.0",
     "oxlint": "^1.75.0",
     "oxlint-tsgolint": "^7.0.2001",
