@@ -76,15 +76,19 @@ import {
 } from '../application/ledger-attachment-actions'
 import { saveLedgerEntry } from '../application/ledger-entry-actions'
 import { ledgerImportSchema, ledgerKeys } from '../application/ledger-import'
-import { listLedgerEntries, listLedgerEntriesForExport } from '../application/ledger-list-actions'
+import {
+  listLedgerEntries,
+  listLedgerEntriesForExport,
+  type LedgerListFilters,
+} from '../application/ledger-list-actions'
 import { ledgerSummaryStorageKey } from '../application/ledger-summary-preferences'
 import { validLedgerPaidOn } from '../domain/ledger-payment-date'
-import { ledgerEntriesInQuarter, ledgerQuarterOptions } from '../domain/ledger-quarter'
+import { ledgerPeriods, ledgerScope } from '../domain/ledger-quarter'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
 import { LedgerEntryDates } from './ledger-entry-dates'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
-import { ledgerTabs, type LedgerTab } from './ledger-tabs'
+import { ledgerTabs, type LedgerSearch, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
 import { PaymentCalendar } from './payment-calendar'
 import { useLedgerExports } from './use-ledger-exports'
@@ -178,58 +182,66 @@ function LedgerContent({
   const columns = useTableColumns('apuntes', ledgerColumns)
   const navigate = useNavigate()
   const search = useSearch({ from: '/contabilidad' })
-  const requestedTab = search.tab
-  const tab = requestedTab ?? 'apuntes'
-  const isList = tab === 'apuntes' || tab === 'ingresos' || tab === 'gastos'
+  const legacyKind =
+    search.tab === 'ingresos' ? 'income' : search.tab === 'gastos' ? 'expense' : null
+  const tab = legacyKind ? 'apuntes' : (search.tab ?? (search.q ? 'apuntes' : 'resumen'))
+  const isList = tab === 'apuntes'
+  const report = tab === 'resumen' || tab === 'iva'
   const saveStatus = useSaveStatus()
   const queryClient = useQueryClient()
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-  const [category, setCategory] = useState('')
-  const [counterparty, setCounterparty] = useState('')
-  const [projectFilter, setProjectFilter] = useState(search.project ?? '')
-  useEffect(() => setProjectFilter(search.project ?? ''), [search.project])
-  const projectsQuery = useQuery({
-    ...accountingProjectsQuery(tenant.id),
-    enabled: isList,
-  })
-  const [quarterKey, setQuarterKey] = useState('')
-  const query = search.q ?? ''
-  const setQuery = (q: string) =>
+  const {
+    from: fromDate = '',
+    to: toDate = '',
+    category = '',
+    counterparty = '',
+    project: projectFilter = '',
+    q: query = '',
+  } = search
+  const kindFilter = legacyKind ?? search.kind ?? 'all'
+  const selection: LedgerSearch = {
+    tab,
+    from: fromDate,
+    to: toDate,
+    category,
+    counterparty,
+    project: projectFilter,
+    q: query,
+    ...(kindFilter === 'all' ? {} : { kind: kindFilter }),
+  }
+  const changeFilters = (patch: Partial<LedgerSearch>) =>
     void navigate({
       to: '/contabilidad',
-      search: { ...(requestedTab ? { tab: requestedTab } : {}), ...(q ? { q } : {}) },
+      search: { ...selection, ...patch },
       replace: true,
     })
-  // Both kinds active = 'all'. Turning one off leaves the other; at least one stays on.
-  const [kindFilter, setKindFilter] = useState<'all' | LedgerKind>('all')
-  const otherKind = (kind: LedgerKind): LedgerKind => (kind === 'income' ? 'expense' : 'income')
-  const effectiveKindFilter =
-    tab === 'ingresos' ? 'income' : tab === 'gastos' ? 'expense' : kindFilter
-  const relevantEntries = ledger.filter(
-    (entry) => effectiveKindFilter === 'all' || entry.kind === effectiveKindFilter,
+  const resetFilters = () => void navigate({ to: '/contabilidad', search: { tab }, replace: true })
+  const filtered = Boolean(
+    query || category || counterparty || projectFilter || kindFilter !== 'all',
   )
-  const categories = [
-    ...new Set(relevantEntries.map((entry) => entry.category).filter(Boolean)),
-  ].sort()
-  const counterparties = [
-    ...new Set(
-      relevantEntries
-        .map((entry) => entry.counterpartyName)
-        .filter((name): name is string => Boolean(name)),
-    ),
-  ].sort()
-  const periodOptions = ledgerQuarterOptions(
-    relevantEntries
-      .filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date))
-      .map((entry) => Number(entry.date.slice(0, 4)))
-      .filter((year) => year >= 1000),
+  const range = useMemo(() => ({ from: fromDate, to: toDate }), [fromDate, toDate])
+  const currentDate = todayInMadrid()
+  const periodOptions = useMemo(() => ledgerPeriods(ledger, currentDate), [ledger, currentDate])
+  const period = periodOptions.find((p) => p.from === fromDate && p.to === toDate)
+  const quarter = period && 'quarter' in period ? period : null
+  const projectsQuery = useQuery({
+    ...accountingProjectsQuery(tenant.id),
+    enabled: isList || report,
+  })
+  const categories = useMemo(
+    () => [...new Set(ledger.map((entry) => entry.category).filter(Boolean))].sort(),
+    [ledger],
   )
-  const selectedQuarter = periodOptions.find(({ year, quarter }) => {
-    const start = `${year}-${String((quarter - 1) * 3 + 1).padStart(2, '0')}-01`
-    const end = new Date(Date.UTC(year, quarter * 3, 0)).toISOString().slice(0, 10)
-    return start === fromDate && end === toDate
-  })?.value
+  const counterparties = useMemo(
+    () =>
+      [
+        ...new Set(
+          ledger
+            .map((entry) => entry.counterpartyName)
+            .filter((name): name is string => Boolean(name)),
+        ),
+      ].sort(),
+    [ledger],
+  )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [paidOn, setPaidOn] = useState('')
   const paymentDateLimit = todayInMadrid()
@@ -298,15 +310,17 @@ function LedgerContent({
   }, [isAdmin, navigate, search.purchase, tenant.defaultVatRate])
 
   const reversedDates = Boolean(fromDate && toDate && fromDate > toDate)
-  const filterKey = JSON.stringify([
-    fromDate,
-    toDate,
+  // The list can filter on entry_date directly. Reports also need supplier tax periods.
+  const filters: Omit<LedgerListFilters, 'page' | 'pageSize'> = {
+    month: '',
     category,
     counterparty,
-    projectFilter,
-    effectiveKindFilter,
-    query.trim(),
-  ])
+    query,
+    kind: kindFilter,
+    ...(projectFilter ? { projectId: projectFilter } : {}),
+    ...(isList ? { fromDate, toDate } : {}),
+  }
+  const filterKey = JSON.stringify(filters)
   const pager = useServerPagination(filterKey)
   const entriesQuery = useQuery({
     queryKey: ['ledger-list', tenant.id, filterKey, pager.page, pager.pageSize],
@@ -315,14 +329,7 @@ function LedgerContent({
       listLedgerEntries(tenant.id, {
         page: pager.page - 1,
         pageSize: pager.pageSize,
-        month: '',
-        fromDate,
-        toDate,
-        category,
-        counterparty,
-        ...(projectFilter ? { projectId: projectFilter } : {}),
-        kind: effectiveKindFilter,
-        query,
+        ...filters,
       }),
   })
   const setPageTotal = pager.setTotal
@@ -342,27 +349,20 @@ function LedgerContent({
   const protectedIncomeIds = protectedIncomeIdsQuery.data ?? new Set<string>()
   const allEntriesQuery = useQuery({
     queryKey: ['ledger-list', tenant.id, 'filtered-total', filterKey],
-    enabled: isList && !reversedDates && (entriesQuery.data?.count ?? 0) > 0,
-    queryFn: () =>
-      listLedgerEntriesForExport(tenant.id, {
-        month: '',
-        fromDate,
-        toDate,
-        category,
-        counterparty,
-        ...(projectFilter ? { projectId: projectFilter } : {}),
-        kind: effectiveKindFilter,
-        query,
-      }),
+    enabled: !reversedDates && (report || (isList && (entriesQuery.data?.count ?? 0) > 0)),
+    queryFn: () => listLedgerEntriesForExport(tenant.id, filters),
   })
   const ledgerTotals = useMemo(() => {
-    const entries = allEntriesQuery.data ?? []
-    return {
-      net: entries.reduce((sum, entry) => sum + ledgerNetCents(entry), 0),
-      vat: entries.reduce((sum, entry) => sum + ledgerVatCents(entry), 0),
-      total: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
-    }
-  }, [allEntriesQuery.data])
+    const totals = { net: 0, vat: 0, total: 0 }
+    if (isList)
+      for (const entry of allEntriesQuery.data ?? []) {
+        const sign = entry.kind === 'expense' ? -1 : 1
+        totals.net += sign * ledgerNetCents(entry)
+        totals.vat += sign * ledgerVatCents(entry)
+        totals.total += sign * entry.amountCents
+      }
+    return totals
+  }, [allEntriesQuery.data, isList])
   const ledgerTotalValues =
     allEntriesQuery.isError || allEntriesQuery.data === undefined
       ? (() => {
@@ -376,11 +376,11 @@ function LedgerContent({
           vat: formatEuros(ledgerTotals.vat),
           total: formatEuros(ledgerTotals.total),
         }
-  const orderedEntries = useMemo(
-    () => [...ledger].sort((a, b) => b.date.localeCompare(a.date)),
-    [ledger],
+  const { book, fiscal } = useMemo(
+    () => ledgerScope(allEntriesQuery.data ?? [], range),
+    [allEntriesQuery.data, range],
   )
-  const quarters = useMemo(() => quarterlyVat(ledger), [ledger])
+  const quarters = useMemo(() => quarterlyVat(fiscal), [fiscal])
   const vatTotals = useMemo(
     () => ({
       collected: quarters.reduce((sum, q) => sum + q.collected, 0),
@@ -389,24 +389,16 @@ function LedgerContent({
     }),
     [quarters],
   )
-  const quarterOptions = useMemo(
-    () => ledgerQuarterOptions(quarters.map(({ year }) => year)),
-    [quarters],
-  )
-  const quarter = quarterOptions.find(({ value }) => value === quarterKey) ?? null
-  const summaryEntries = useMemo(
-    () => (quarter ? ledgerEntriesInQuarter(orderedEntries, quarter) : orderedEntries),
-    [orderedEntries, quarter],
-  )
   const summary = useLedgerSummaryEditor(storageKey, isAdmin)
   const { exportAction, downloadBook } = useLedgerExports({
     tenant,
     canExportDatasets: isAdmin,
-    period: quarter?.value ?? '',
-    entries: summaryEntries,
+    period: [fromDate, toDate, filtered ? 'filtrado' : ''].filter(Boolean).join('-'),
+    entries: book,
     quarters,
   })
   const vatExport = exportAction('vat')
+  const bookExport = exportAction('book')
   const breakdown = form.vatLines.length
     ? parseLedgerVatBreakdown(form.vatLines, parseEuros(form.amount))
     : null
@@ -844,7 +836,7 @@ function LedgerContent({
         title="Contabilidad"
         editor={tab === 'resumen' ? summary.editor : undefined}
         actions={
-          tab === 'recibidas' ? undefined : (
+          tab === 'recibidas' || !isAdmin ? undefined : (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onPress={() => openAdd('income')}>
                 <Plus aria-hidden="true" className="size-4" /> Añadir ingreso
@@ -861,20 +853,20 @@ function LedgerContent({
         <Tabs
           selectedKey={tab}
           onSelectionChange={(key) => {
-            setCategory('')
-            setCounterparty('')
             void navigate({
               to: '/contabilidad',
-              search: { ...(search.q ? { q: search.q } : {}), tab: key as LedgerTab },
+              search: { ...(report || isList ? selection : {}), tab: key as LedgerTab },
             })
           }}
         >
           <TabsList aria-label="Secciones de contabilidad">
-            {ledgerTabs.map((id) => (
-              <TabsTrigger key={id} id={id}>
-                {ledgerTabLabels[id]}
-              </TabsTrigger>
-            ))}
+            {ledgerTabs
+              .filter((id) => isAdmin || id !== 'recibidas')
+              .map((id) => (
+                <TabsTrigger key={id} id={id}>
+                  {ledgerTabLabels[id]}
+                </TabsTrigger>
+              ))}
           </TabsList>
         </Tabs>
       </WorkspacePageTabs>
@@ -1524,21 +1516,11 @@ function LedgerContent({
               }
             >
               {ledger.length === 0 ? (
-                <Button onPress={() => openAdd(tab === 'ingresos' ? 'income' : 'expense')}>
-                  {tab === 'ingresos' ? 'Añadir ingreso' : 'Añadir gasto'}
+                <Button onPress={() => openAdd(kindFilter === 'income' ? 'income' : 'expense')}>
+                  {kindFilter === 'income' ? 'Añadir ingreso' : 'Añadir gasto'}
                 </Button>
               ) : (
-                <Button
-                  variant="outline"
-                  onPress={() => {
-                    setFromDate('')
-                    setToDate('')
-                    setCategory('')
-                    setCounterparty('')
-                    setKindFilter('all')
-                    setQuery('')
-                  }}
-                >
+                <Button variant="outline" onPress={resetFilters}>
                   Limpiar filtros
                 </Button>
               )}
@@ -1593,7 +1575,7 @@ function LedgerContent({
               ))}
             </ul>
             <TableTotalsLine
-              label="Total"
+              label="Saldo filtrado"
               totals={[
                 { columnId: 'net', value: ledgerTotalValues.net },
                 { columnId: 'total', value: ledgerTotalValues.total },
@@ -1675,7 +1657,7 @@ function LedgerContent({
               </TableBody>
               <TableTotalsFooter
                 columnIds={columns.visible.map((column) => column.id)}
-                label="Total"
+                label="Saldo filtrado"
                 totals={[
                   { columnId: 'net', value: ledgerTotalValues.net },
                   { columnId: 'vat', value: ledgerTotalValues.vat },
