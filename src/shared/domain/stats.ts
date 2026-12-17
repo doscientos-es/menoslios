@@ -23,7 +23,11 @@ export function filterByRecentMonths<T>(
 }
 
 /** Income and expenses for each of the last `months` months, oldest first (empty months are kept). */
-export function monthlySeries(ledger: LedgerEntry[], months = 6, now = new Date()): MonthPoint[] {
+export function monthlySeries(
+  ledger: Pick<LedgerEntry, 'date' | 'kind' | 'amountCents'>[],
+  months = 6,
+  now = new Date(),
+): MonthPoint[] {
   const formatter = new Intl.DateTimeFormat('es-ES', { month: 'short' })
   const points: MonthPoint[] = []
   for (let offset = months - 1; offset >= 0; offset--) {
@@ -43,7 +47,7 @@ export function monthlySeries(ledger: LedgerEntry[], months = 6, now = new Date(
 
 /** Totals per category, biggest first. Everything after `limit` categories is grouped as "Otros". */
 export function categoryTotals(
-  entries: LedgerEntry[],
+  entries: Pick<LedgerEntry, 'category' | 'kind' | 'amountCents'>[],
   kind: LedgerKind,
   limit = 5,
 ): { label: string; value: Cents }[] {

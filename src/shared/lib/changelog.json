@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.148",
+      "date": "2026-12-17",
+      "title": "v0.0.148",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Heredar la marca en el selector de fechas (#233)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "29e14e98d4f7161229eff9af8731ad1bad7e5091",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "Heredar la marca en el selector de fechas (#233)"
+        }
+      ]
+    },
+    {
       "version": "0.0.147",
       "date": "2026-12-17",
       "title": "v0.0.147",

@@ -54,7 +54,24 @@ export const monthlySeriesLegend = [
   { key: 'expense', label: 'Gastos', color: 'var(--destructive)' },
 ] as const
 
-export function monthlyChartOption(data: MonthPoint[], format: MonthlyChartFormat): ChartOption {
+const resultMetric = { key: 'result', label: 'Resultado', color: 'var(--primary)' } as const
+
+export function monthlyMetrics(showResult: boolean) {
+  return showResult ? [...monthlySeriesLegend, resultMetric] : monthlySeriesLegend
+}
+
+export function monthlyValue(
+  month: MonthPoint,
+  key: ReturnType<typeof monthlyMetrics>[number]['key'],
+) {
+  return key === 'result' ? month.income - month.expense : month[key]
+}
+
+export function monthlyChartOption(
+  data: MonthPoint[],
+  format: MonthlyChartFormat,
+  showResult = false,
+): ChartOption {
   return {
     ...base,
     grid: { ...chartGrid, top: 12 },
@@ -67,9 +84,13 @@ export function monthlyChartOption(data: MonthPoint[], format: MonthlyChartForma
       axisTick: { show: false },
     },
     yAxis: amountAxis,
-    series: monthlySeriesLegend.map(({ key, label: name, color }) => {
-      const values = { name, data: data.map((month) => month[key]), itemStyle: { color } }
-      if (format === 'bars') {
+    series: monthlyMetrics(showResult).map(({ key, label: name, color }) => {
+      const values = {
+        name,
+        data: data.map((month) => monthlyValue(month, key)),
+        itemStyle: { color },
+      }
+      if (format === 'bars' && key !== 'result') {
         return {
           ...values,
           type: 'bar',
@@ -85,7 +106,7 @@ export function monthlyChartOption(data: MonthPoint[], format: MonthlyChartForma
         symbol: 'circle',
         symbolSize: 5,
         lineStyle: { color, width: 2 },
-        ...(format === 'area' ? { areaStyle: { color, opacity: 0.16 } } : {}),
+        ...(format === 'area' && key !== 'result' ? { areaStyle: { color, opacity: 0.16 } } : {}),
       }
     }),
   }

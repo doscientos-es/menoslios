@@ -40,6 +40,14 @@ it.each(monthlyChartFormats)('renders monthly %s with signed and zero amounts', 
   expect(series && 'areaStyle' in series).toBe(format === 'area')
 })
 
+it.each(monthlyChartFormats)('overlays the signed accounting result on %s', (format) => {
+  const option = monthlyChartOption(months, format, true)
+  expect(option.series).toContainEqual(
+    expect.objectContaining({ name: 'Resultado', data: [-7000, 10000], type: 'line' }),
+  )
+  expect(renderSvg(option)).toContain('stroke="var(--primary)"')
+})
+
 it.each(categoryChartFormats)('draws %s using the registered ECharts series', (format) => {
   const option = categoryChartOption(categories, format)
   const svg = renderSvg(option)

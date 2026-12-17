@@ -1,6 +1,5 @@
 import { Button } from '@doscientos/ui'
 import { DownloadSimple, UploadSimple } from '@phosphor-icons/react'
-import { Link } from '@tanstack/react-router'
 
 import {
   resolveCategoryChartFormat,
@@ -34,12 +33,14 @@ export function LedgerSummaryWidget({
   data,
   exportAction,
   onImport,
+  onInspect,
   onChange,
 }: {
   module: LedgerModule
   data: ReturnType<typeof ledgerSummaryData>
   exportAction: (id: LedgerExport) => LedgerExportAction
   onImport: () => void
+  onInspect: (target: 'income' | 'expense' | 'apuntes' | 'iva') => void
   onChange?: ((patch: Partial<Omit<LedgerModule, 'id'>>) => void) | undefined
 }) {
   const definition = ledgerModuleDefinition(module.id)
@@ -73,57 +74,98 @@ export function LedgerSummaryWidget({
   }
 
   const trend = data.series.slice(-6)
-  const result = data.income - data.expenses
+  const { result, margin } = data
+  const vatBalance = data.vat.collected - data.vat.paid
+  const inspect = (target: Parameters<typeof onInspect>[0], card: React.ReactNode) =>
+    onChange ? (
+      card
+    ) : (
+      <button
+        type="button"
+        className="group focus-visible:ring-ring hover:ring-primary/40 h-full w-full cursor-pointer rounded-xl text-left hover:ring-1 focus-visible:ring-2"
+        onClick={() => onInspect(target)}
+      >
+        {card}
+        <span className="sr-only">{target === 'iva' ? 'Ver IVA trimestral' : 'Ver apuntes'}</span>
+      </button>
+    )
   switch (module.id) {
     case 'income':
-      return (
+      return inspect(
+        'income',
         <StatCard
+          variant="dashboard"
           label={title}
-          value={formatEuros(data.income)}
+          value={formatEuros(data.salesBase)}
+          hint={`Con IVA: ${formatEuros(data.income)}`}
           tone="success"
           icon={fieldIcons.euro}
           trend={trend.map((m) => m.income)}
-        />
+        />,
       )
     case 'expenses':
-      return (
+      return inspect(
+        'expense',
         <StatCard
+          variant="dashboard"
           label={title}
-          value={formatEuros(data.expenses)}
+          value={formatEuros(data.purchasesBase)}
+          hint={`Con IVA: ${formatEuros(data.expenses)}`}
           tone="danger"
           icon={fieldIcons.tag}
           trend={trend.map((m) => m.expense)}
-        />
+        />,
       )
     case 'result':
-      return (
+      return inspect(
+        'apuntes',
         <StatCard
+          variant="dashboard"
+          className="border-primary/30"
           label={title}
           value={formatEuros(result)}
+          hint={
+            margin === null
+              ? 'Margen no disponible'
+              : `Margen ${margin.toLocaleString('es-ES', { style: 'percent', maximumFractionDigits: 1 })}`
+          }
           tone={result < 0 ? 'danger' : 'default'}
           icon={fieldIcons.bank}
           trend={trend.map((m) => m.income - m.expense)}
-        />
+        />,
       )
     case 'vat':
-      return (
+      return inspect(
+        'iva',
         <StatCard
+          variant="dashboard"
           label={title}
-          value={formatEuros(data.vat.collected - data.vat.paid)}
-          hint={`Repercutido ${formatEuros(data.vat.collected)} · Soportado ${formatEuros(data.vat.paid)}`}
+          value={formatEuros(vatBalance)}
+          hint={
+            data.reviewCount
+              ? `En revisión: ${data.reviewCount} · Ver IVA`
+              : vatBalance < 0
+                ? 'A compensar · Ver IVA'
+                : vatBalance > 0
+                  ? 'A ingresar · Ver IVA'
+                  : 'Sin saldo · Ver IVA'
+          }
+          tone={data.reviewCount ? 'warning' : 'info'}
           icon={fieldIcons.percent}
-        />
+        />,
       )
     case 'monthly': {
       const range = module.months === 12 ? 12 : 6
-      const months = data.series.slice(-range)
+      const months = data.bounded ? data.series : data.series.slice(-range)
       return (
         <ChartCard
           title={title}
           description={
             data.quarter
-              ? 'Los tres meses del trimestre seleccionado.'
-              : `Últimos ${months.length} meses.`
+              ? 'Los tres meses del trimestre seleccionado · Sin IVA'
+              : data.bounded
+                ? `${months[0]?.key} – ${months.at(-1)?.key} · Sin IVA`
+                : `Últimos ${months.length} meses · Sin IVA`
           }
           settings={
             onChange ? (
@@ -131,7 +173,7 @@ export function LedgerSummaryWidget({
                 module={module}
                 onChange={onChange}
                 period={
-                  data.quarter ? null : (
+                  data.bounded ? null : (
                     <ChartPeriodField
                       title={title}
                       option={{
@@ -147,9 +189,13 @@ export function LedgerSummaryWidget({
           }
         >
           {module.chart === 'table' ? (
-            <MonthlyTable months={months} />
+            <MonthlyTable months={months} showResult />
           ) : (
-            <MonthlyChart data={months} format={resolveMonthlyChartFormat(module.chart)} />
+            <MonthlyChart
+              data={months}
+              format={resolveMonthlyChartFormat(module.chart)}
+              showResult
+            />
           )}
         </ChartCard>
       )
@@ -159,16 +205,14 @@ export function LedgerSummaryWidget({
       return (
         <ChartCard
           title={title}
-          description={
-            data.quarter ? 'Gastos del trimestre seleccionado.' : chartPeriodLabels[range]
-          }
+          description={`${data.bounded ? 'Periodo seleccionado' : chartPeriodLabels[range]} · Sin IVA`}
           settings={
             onChange ? (
               <LedgerChartControls
                 module={module}
                 onChange={onChange}
                 period={
-                  data.quarter ? null : (
+                  data.bounded ? null : (
                     <ChartPeriodField
                       title={title}
                       option={{
@@ -193,36 +237,36 @@ export function LedgerSummaryWidget({
     }
     case 'recent':
       return (
-        <ChartCard title={title} description="Últimos cinco movimientos del periodo.">
+        <ChartCard title={title} description="Últimos cinco movimientos · Importes con IVA">
           {data.entries.length ? (
             <ul className="divide-border divide-y">
               {data.entries.slice(0, 5).map((entry) => (
                 <li key={entry.id} className="flex items-start justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0 break-words">
-                    {entry.concept}
+                    <span className="font-medium">{entry.concept}</span>
                     <p className="text-muted-foreground text-xs">
-                      {entry.date} ·{' '}
+                      {entry.date} · {entry.counterpartyName || entry.category} ·{' '}
                       {entry.kind === 'expense'
-                        ? 'Gasto'
+                        ? entry.amountCents < 0
+                          ? 'Abono'
+                          : 'Gasto'
                         : entry.amountCents < 0
                           ? 'Reembolso'
                           : 'Ingreso'}
                     </p>
                   </div>
-                  <span className="shrink-0 tabular-nums">{formatEuros(entry.amountCents)}</span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {formatEuros(entry.kind === 'income' ? entry.amountCents : -entry.amountCents)}
+                  </span>
                 </li>
               ))}
             </ul>
           ) : (
             <EmptyHint title="No hay apuntes en este periodo" />
           )}
-          <Link
-            to="/contabilidad"
-            search={{ tab: 'apuntes' }}
-            className="text-primary mt-2 inline-block text-sm underline underline-offset-4"
-          >
+          <Button variant="ghost" size="sm" onPress={() => onInspect('apuntes')}>
             Ver libro de apuntes
-          </Link>
+          </Button>
         </ChartCard>
       )
     default:
@@ -267,8 +311,14 @@ function LedgerExpensePlot({
   range: 'all' | 6 | 12
   format: CategoryChartFormat
 }) {
-  const entries = data.quarter
-    ? data.entries
-    : filterByRecentMonths(data.entries, range, (entry) => entry.date)
-  return <ExpenseCategoryPlot items={categoryTotals(entries, 'expense')} format={format} />
+  const entries = data.bounded
+    ? data.bases
+    : filterByRecentMonths(data.bases, range, (entry) => entry.date)
+  const items = categoryTotals(entries, 'expense')
+  return (
+    <ExpenseCategoryPlot
+      items={items}
+      format={items.some((item) => item.value < 0) ? 'ranking' : format}
+    />
+  )
 }

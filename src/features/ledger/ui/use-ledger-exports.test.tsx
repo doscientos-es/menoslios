@@ -52,7 +52,7 @@ describe('accounting export modules', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it.each(['2026-03', '2026-T1'])(
-    'exports the book for %s without filtering quarterly VAT',
+    'labels both downloads with %s and preserves the supplied fiscal selection',
     (period) => {
       const exportAction = getExports(false, period)
       exportAction('book').run()
@@ -66,7 +66,7 @@ describe('accounting export modules', () => {
       expect(vi.mocked(downloadTextFile).mock.calls[0]?.[1]).not.toContain('2026-04')
       expect(downloadTextFile).toHaveBeenNthCalledWith(
         2,
-        'iva-trimestral-empresa-test.csv',
+        `iva-trimestral-empresa-test-${period}.csv`,
         expect.stringContaining('2026-T2'),
       )
     },

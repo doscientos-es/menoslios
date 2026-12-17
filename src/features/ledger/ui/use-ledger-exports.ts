@@ -80,7 +80,10 @@ export function useLedgerExports({
         disabled: quarters.length === 0,
         run: () => {
           if (quarters.length)
-            downloadTextFile(`iva-trimestral-${bookSlug}.csv`, buildQuarterlyVatCsv(quarters))
+            downloadTextFile(
+              `iva-trimestral-${bookSlug}${period ? `-${period}` : ''}.csv`,
+              buildQuarterlyVatCsv(quarters),
+            )
         },
       }
     return { disabled: busy || !canExportDatasets, run: () => void exportDataset(id) }
