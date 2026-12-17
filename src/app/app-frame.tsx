@@ -11,7 +11,7 @@ import {
 } from '@doscientos/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import { AiChatProvider, type ClientProgress } from '@/features/ai'
 import {
@@ -40,7 +40,7 @@ import { platformAccessQuery } from '@/features/superadmin'
 import { PendingAbsenceNotifications } from '@/features/vacations'
 import { brand } from '@/shared/lib/brand'
 import { retryStoreSaves, useSaveStatus, useTenantData } from '@/shared/store/store'
-import { brandThemeStyle } from '@/shared/ui/brand-theme'
+import { applyDocumentBrandTheme } from '@/shared/ui/brand-theme'
 import { WorkspaceChromeContext } from '@/shared/ui/workspace-page-chrome'
 
 import { AccountMenu } from './account-menu'
@@ -62,6 +62,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const data = useTenantData()
   const session = useSession()
   const { tenant } = data
+  const activeBrandColor = session?.tenantId === tenant.id ? tenant.brandColor : undefined
+  useLayoutEffect(
+    () => applyDocumentBrandTheme(document.documentElement.style, activeBrandColor),
+    [activeBrandColor],
+  )
   const procurement = useModuleEnabled(tenant.id, 'procurement')
   const staff = useStaffModule(tenant.id)
   const saveStatus = useSaveStatus()
@@ -193,10 +198,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       }}
     >
       <WorkspaceChromeContext.Provider value={{ heading: headingTarget, tabs: tabsTarget }}>
-        <AppShell
-          className="admin-frame flex h-svh flex-col overflow-hidden md:flex-row"
-          style={brandThemeStyle(tenant.brandColor)}
-        >
+        <AppShell className="admin-frame flex h-svh flex-col overflow-hidden md:flex-row">
           <a href="#main-content" className="skip-link">
             Saltar al contenido
           </a>
