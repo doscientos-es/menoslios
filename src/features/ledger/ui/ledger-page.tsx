@@ -198,24 +198,28 @@ function LedgerContent({
     q: query = '',
   } = search
   const kindFilter = legacyKind ?? search.kind ?? 'all'
-  const selection: LedgerSearch = {
-    tab,
-    from: fromDate,
-    to: toDate,
-    category,
-    counterparty,
-    project: projectFilter,
-    q: query,
-    ...(kindFilter === 'all' ? {} : { kind: kindFilter }),
-  }
+  const selection = useMemo<LedgerSearch>(
+    () => ({
+      tab,
+      ...(fromDate && { from: fromDate }),
+      ...(toDate && { to: toDate }),
+      ...(category && { category }),
+      ...(counterparty && { counterparty }),
+      ...(projectFilter && { project: projectFilter }),
+      ...(query && { q: query }),
+      ...(kindFilter === 'all' ? {} : { kind: kindFilter }),
+    }),
+    [tab, fromDate, toDate, category, counterparty, projectFilter, query, kindFilter],
+  )
   const changeFilters = (patch: Partial<LedgerSearch>) =>
     void navigate({
       to: '/contabilidad',
       search: { ...selection, ...patch },
       replace: true,
     })
-  const [searchText, setSearchText] = useState(query)
-  useEffect(() => setSearchText(query), [query])
+  const [draft, setDraft] = useState({ source: query, text: query })
+  if (draft.source !== query) setDraft({ source: query, text: query })
+  const searchText = draft.text
   useEffect(() => {
     const q = searchText.trim()
     if (q === query || !(report || isList)) return
@@ -223,15 +227,15 @@ function LedgerContent({
       () =>
         void navigate({
           to: '/contabilidad',
-          search: (previous) => ({ ...previous, tab, q }),
+          search: { ...selection, q },
           replace: true,
         }),
       300,
     )
     return () => clearTimeout(timer)
-  }, [query, searchText, navigate, tab, report, isList])
+  }, [query, searchText, navigate, selection, report, isList])
   const resetFilters = () => {
-    setSearchText('')
+    setDraft({ source: query, text: '' })
     void navigate({ to: '/contabilidad', search: { tab }, replace: true })
   }
   const filtered = Boolean(
@@ -241,7 +245,7 @@ function LedgerContent({
   const currentDate = todayInMadrid()
   const periodOptions = useMemo(() => ledgerPeriods(ledger, currentDate), [ledger, currentDate])
   const period = periodOptions.find((p) => p.from === fromDate && p.to === toDate)
-  const quarter = period && 'quarter' in period ? period : null
+  const quarter = period?.fiscalQuarter ?? null
   const projectsQuery = useQuery({
     ...accountingProjectsQuery(tenant.id),
     enabled: isList || report,
@@ -928,7 +932,7 @@ function LedgerContent({
               placeholder="Buscar concepto, factura, NIF…"
               className="min-w-0 grow basis-52 sm:max-w-sm"
               value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
+              onChange={(event) => setDraft({ source: query, text: event.target.value })}
             />
             <FilterDisclosure
               context="contabilidad"
@@ -1003,7 +1007,7 @@ function LedgerContent({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Tipo de apunte" className="flex gap-1">
+            <fieldset aria-label="Tipo de apunte" className="flex gap-1">
               {(
                 [
                   ['all', 'Todos'],
@@ -1026,7 +1030,7 @@ function LedgerContent({
                   {label}
                 </Button>
               ))}
-            </div>
+            </fieldset>
             {projectFilter ? (
               <Badge>
                 {projectsQuery.data?.find((item) => item.id === projectFilter)?.title ??

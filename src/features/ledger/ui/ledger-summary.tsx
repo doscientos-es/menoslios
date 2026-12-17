@@ -69,9 +69,9 @@ export function LedgerSummary({
   return (
     <section aria-label="Resumen contable" className="space-y-4">
       {!entries.length ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          No hay apuntes en este periodo. Cambia las fechas o revisa los filtros.
-        </p>
+        <output className="text-muted-foreground block text-sm">
+          No hay apuntes en el libro para este periodo. Cambia las fechas o revisa los filtros.
+        </output>
       ) : null}
       <DashboardLayoutEditor
         {...layout}

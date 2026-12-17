@@ -29,7 +29,9 @@ export function quarterRange({ year, quarter }: LedgerQuarter): LedgerRange {
   return { from, to: moveDays(moveMonths(from, 3), -1) }
 }
 
-export function ledgerPeriods(entries: LedgerEntry[], today: string) {
+type LedgerPeriod = LedgerRange & { value: string; label: string; fiscalQuarter?: LedgerQuarter }
+
+export function ledgerPeriods(entries: LedgerEntry[], today: string): LedgerPeriod[] {
   const current = Number(today.slice(0, 4))
   const years = new Set([current, current - 1])
   for (const entry of entries) {
@@ -50,7 +52,9 @@ export function ledgerPeriods(entries: LedgerEntry[], today: string) {
         to: `${year}-12-31`,
       })),
     ...ledgerQuarterOptions([...years], current).map((option) => ({
-      ...option,
+      value: option.value,
+      label: option.label,
+      fiscalQuarter: { year: option.year, quarter: option.quarter },
       ...quarterRange(option),
     })),
   ]

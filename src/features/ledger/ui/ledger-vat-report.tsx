@@ -37,9 +37,9 @@ export function LedgerVatReport({
 }) {
   if (!quarters.length)
     return (
-      <p role="status" className="text-muted-foreground text-sm">
+      <output className="text-muted-foreground block text-sm">
         No hay apuntes en este periodo fiscal. Revisa las fechas o limpia los filtros.
-      </p>
+      </output>
     )
   const totals = { salesBase: 0, collected: 0, purchasesBase: 0, paid: 0, toPay: 0 }
   for (const q of quarters) for (const [key] of columns) totals[key] += q[key]
@@ -61,9 +61,9 @@ export function LedgerVatReport({
           apuntes. Revisa la deducibilidad con tu gestoría.
         </p>
         {partial ? (
-          <p role="status" className="text-sm font-medium">
+          <output className="block text-sm font-medium">
             Selección parcial: los importes y el CSV solo incluyen los apuntes filtrados.
-          </p>
+          </output>
         ) : null}
       </div>
       {review.length ? (
