@@ -217,26 +217,24 @@ describe('acceso a la aprobación del presupuesto', () => {
     approval.item.onAction()
   }
 
-  it('prioriza Ver y agrupa el envío y la aprobación en más opciones', () => {
+  it('prioriza Ver y muestra el envío directo junto a más opciones', () => {
     const render = () => renderToStaticMarkup(<EstimateEditorPage estimateId="estimate" />)
     const html = render()
     const beforeMenu = html.split('data-menu-content')[0]
     expect(beforeMenu).toMatch(/>Ver<\/button>/)
-    expect(beforeMenu).not.toContain('Enviar por email')
-    expect(beforeMenu).not.toContain('WhatsApp')
+    expect(beforeMenu).toContain('aria-label="Enviar por Gmail"')
+    expect(beforeMenu).toContain('aria-label="Enviar por WhatsApp"')
     expect(html).toContain('min-h-10')
     expect(html).toContain('min-w-56')
     expect(html).toContain('max-w-[calc(100vw-2rem)]')
-    expect(html).toMatch(/data-menu-content[\s\S]*Enviar por email/)
-    expect(html).toMatch(/data-menu-content[\s\S]*Enviar por WhatsApp/)
     expect(html).toMatch(/data-menu-content[\s\S]*Marcar como aprobado/)
 
     state.clientEmail = ''
     state.clientPhone = '612345678'
     const whatsappOnly = render()
     expect(whatsappOnly).toMatch(/>Ver<\/button>/)
-    expect(whatsappOnly).not.toContain('Enviar por email')
-    expect(whatsappOnly).toMatch(/data-menu-content[\s\S]*Enviar por WhatsApp/)
+    expect(whatsappOnly).not.toContain('aria-label="Enviar por Gmail"')
+    expect(whatsappOnly).toContain('aria-label="Enviar por WhatsApp"')
   })
 
   it('prioriza el recordatorio, y no reenviar, en un presupuesto vigente ya enviado', () => {

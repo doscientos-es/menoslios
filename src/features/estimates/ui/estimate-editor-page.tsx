@@ -1,5 +1,5 @@
-import { Button, Card, CardContent, CardHeader, CardTitle } from '@doscientos/ui'
-import { Eye, Sparkle } from '@phosphor-icons/react'
+import { Button, Card, CardContent, CardHeader, CardTitle, IconButton } from '@doscientos/ui'
+import { EnvelopeSimple, Eye, Sparkle, WhatsappLogo } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -217,15 +217,33 @@ function EstimateEditor({
               Ver
             </Button>
             {!creation && canEdit ? (
-              <EstimateOptionsMenu
-                estimateId={estimate.id}
-                draft
-                canEdit
-                approval={approval}
-                onCopyLink={copyPublicLink}
-                {...(client?.email?.trim() ? { onSendEmail: sendByEmail } : {})}
-                onSendWhatsapp={sendByWhatsapp}
-              />
+              <>
+                <IconButton
+                  variant="outline"
+                  className="min-h-10 min-w-10"
+                  label="Enviar por WhatsApp"
+                  onPress={() => void sendByWhatsapp()}
+                >
+                  <WhatsappLogo aria-hidden="true" className="size-5" />
+                </IconButton>
+                {client?.email?.trim() ? (
+                  <IconButton
+                    variant="outline"
+                    className="min-h-10 min-w-10"
+                    label="Enviar por Gmail"
+                    onPress={() => void sendByEmail()}
+                  >
+                    <EnvelopeSimple aria-hidden="true" className="size-5" />
+                  </IconButton>
+                ) : null}
+                <EstimateOptionsMenu
+                  estimateId={estimate.id}
+                  draft
+                  canEdit
+                  approval={approval}
+                  onCopyLink={copyPublicLink}
+                />
+              </>
             ) : null}
           </>
         }
