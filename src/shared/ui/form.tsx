@@ -284,7 +284,7 @@ export function SelectField({
         aria-label={label}
         isDisabled={isDisabled}
         isInvalid={Boolean(error)}
-        aria-describedby={error ? errorId : undefined}
+        {...(error ? { 'aria-describedby': errorId } : {})}
         selectedKey={selectedKey}
         defaultFilter={(text, query) => fuzzySearch(query, text)}
         menuTrigger="focus"
@@ -327,7 +327,7 @@ export function SelectField({
         aria-label={label}
         isDisabled={isDisabled}
         isInvalid={Boolean(error)}
-        aria-describedby={error ? errorId : undefined}
+        {...(error ? { 'aria-describedby': errorId } : {})}
         selectedKey={selectedKey}
         onSelectionChange={(key) => {
           if (key === null) return

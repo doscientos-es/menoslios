@@ -41,27 +41,28 @@ export function StatCard({
   if (variant === 'dashboard') {
     return (
       <div
-        className={`border-border bg-card flex h-full min-w-0 flex-col rounded-xl border p-1 ${className}`}
+        className={`border-border bg-card flex h-full min-w-0 flex-col rounded-lg border px-3 py-3 sm:px-4 ${className}`}
       >
-        <div className="border-border/70 bg-background/40 flex min-w-0 flex-1 items-start gap-2.5 rounded-lg border px-3 py-3 max-md:gap-2 max-md:px-2.5 max-md:py-2.5">
+        <div className="flex min-w-0 flex-1 flex-row-reverse items-start justify-between gap-2">
           {icon ? (
             <span
-              className={`flex size-8 shrink-0 items-center justify-center rounded-md max-md:size-7 [&>svg]:size-4 ${iconTone[tone]}`}
+              aria-hidden="true"
+              className={`hidden size-8 shrink-0 items-center justify-center rounded-md lg:flex [&>svg]:size-4 ${iconTone[tone]}`}
             >
               {icon}
             </span>
           ) : null}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-muted-foreground text-xs leading-4 max-md:text-[0.8125rem] max-md:leading-[1.2]">
               {label}
             </p>
-            <p className="mt-1 text-xl leading-tight font-semibold tracking-tight break-words tabular-nums max-md:text-lg">
+            <p className="mt-1.5 text-lg leading-tight font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-xl xl:text-2xl">
               {value}
             </p>
           </div>
         </div>
         {hint || (trend && trend.length > 1) ? (
-          <div className="flex min-h-9 items-center justify-between gap-2 px-3 py-2 max-md:px-2.5">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
             {hint ? <p className="text-muted-foreground text-xs leading-4">{hint}</p> : null}
             {trend && trend.length > 1 ? (
               <Sparkline values={trend} className={lineTone[tone]} />
@@ -84,11 +85,11 @@ export function StatCard({
         </span>
       ) : null}
       <div className="min-w-0 flex-1">
-        <p className="text-muted-foreground truncate text-xs">{label}</p>
-        <p className="truncate text-xl leading-tight font-semibold tracking-tight tabular-nums">
+        <p className="text-muted-foreground text-xs wrap-anywhere">{label}</p>
+        <p className="my-0.5 text-xl leading-tight font-semibold tracking-tight wrap-anywhere tabular-nums">
           {value}
         </p>
-        {hint ? <p className="text-muted-foreground truncate text-xs">{hint}</p> : null}
+        {hint ? <p className="text-muted-foreground text-xs wrap-anywhere">{hint}</p> : null}
       </div>
       {trend && trend.length > 1 ? <Sparkline values={trend} className={lineTone[tone]} /> : null}
     </div>

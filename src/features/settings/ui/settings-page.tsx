@@ -85,7 +85,7 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className={editsCompany ? 'max-w-5xl space-y-4' : 'max-w-3xl space-y-6'}>
       <WorkspacePageHeading title="Ajustes" />
 
       {tab !== 'novedades' ? (
@@ -153,8 +153,16 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
       {tab === 'novedades' ? <ChangelogSection /> : null}
 
       {editsCompany ? (
-        <div className="flex items-center justify-end gap-3">
-          {saved ? <p className="text-muted-foreground text-sm">Cambios guardados</p> : null}
+        <div className="bg-card border-border sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border p-3">
+          <p role="status" className="text-muted-foreground mr-auto text-sm">
+            {dirty
+              ? valid
+                ? 'Cambios sin guardar'
+                : 'Revisa los campos marcados antes de guardar.'
+              : saved
+                ? 'Cambios guardados'
+                : null}
+          </p>
           <Button isDisabled={!dirty || !valid} onPress={save}>
             Guardar cambios
           </Button>

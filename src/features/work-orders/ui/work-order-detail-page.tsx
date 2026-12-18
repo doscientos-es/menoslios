@@ -80,7 +80,12 @@ export function WorkOrderDetailPage({
 }: {
   workOrderId: string
   focusPlanning?: boolean
-  mcpPlanning?: { userId: string; companyId: string; workOrderId: string; hints: WorkPlanningHints }
+  mcpPlanning?: {
+    userId: string
+    companyId: string
+    workOrderId: string
+    hints: WorkPlanningHints
+  }
 }) {
   const { tenant } = useTenantData()
   const session = useSession()

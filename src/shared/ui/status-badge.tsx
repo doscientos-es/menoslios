@@ -14,7 +14,12 @@ const config: Record<EstimateStatus, { label: string; variant: ReturnType<typeof
 
 export function StatusBadge({ status }: { status: EstimateStatus }) {
   const { label, variant } = config[status]
-  return <Badge variant={variant}>{label}</Badge>
+  return (
+    <Badge variant={variant}>
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+      {label}
+    </Badge>
+  )
 }
 
 export const statusLabels = Object.fromEntries(

@@ -26,9 +26,9 @@
 :root {
   --radius: 0.625rem;
   --font-sans: Onest, ui-sans-serif, system-ui, sans-serif;
-  --canvas: #f5f6f4;
-  --background: #f8f9f7;
-  --foreground: #171717;
+  --canvas: #eef2f0;
+  --background: #f5f7f6;
+  --foreground: #17241f;
   --card: #ffffff;
   --popover: #ffffff;
   --primary: #2a4227;
@@ -36,19 +36,20 @@
   --secondary: #f0f2ee;
   --secondary-foreground: #2d2d2d;
   --muted: #f1f3f0;
-  --muted-foreground: #62685f;
+  --muted-foreground: #586760;
   --accent: #bdff7b;
   --accent-foreground: #1a2e18;
-  --destructive: #ef4444;
-  --success: #16a34a;
-  --warning: #ca8a04;
-  --info: #2563eb;
-  --border: #e3e7df;
-  --border-strong: #cbd2c5;
-  --input: #898f86;
+  --destructive: #bd303d;
+  --success: #087144;
+  --warning: #965100;
+  --info: #235ac0;
+  --border: #dfe6e2;
+  --border-strong: #c5d0ca;
+  --input: #83928b;
   --ring: #4d7a45;
   --sidebar: #ffffff;
-  --surface-subtle: #f8f9f7;
+  --surface-subtle: #f5f8f6;
+  --active-ink: color-mix(in srgb, var(--ring) 60%, var(--foreground));
 
   color-scheme: light;
   font-family: Onest, ui-sans-serif, system-ui, sans-serif;
@@ -116,10 +117,11 @@ h3 {
 /* Empty states: quiet dashed frame on the card surface. */
 [data-slot='data-view-state'] {
   min-height: 14rem;
-  border: 1px dashed var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
-  padding: 2.5rem 1.5rem;
+  padding: clamp(1.25rem, 4vw, 3rem) 1rem;
+  text-wrap: balance;
 }
 
 [data-slot='data-view-state-title'] {
@@ -161,6 +163,20 @@ h3 {
 
 [data-slot='table-cell'] {
   padding-block: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot='table-row'].cursor-pointer:is(:hover, :focus-within) {
+  background-color: color-mix(in srgb, var(--ring) 6%, var(--card));
+}
+
+[data-slot='table-row'].cursor-pointer:focus-within {
+  box-shadow: inset 3px 0 var(--ring);
+}
+
+[data-slot='table-cell'] a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 [data-slot='table-row']:last-child {
@@ -219,7 +235,17 @@ h3 {
 /* Shared workspace chrome: quiet surfaces, clear hierarchy and persistent search. */
 .workspace-sidebar {
   border-right: 1px solid var(--border);
-  background: var(--card);
+  background: var(--sidebar);
+}
+
+.sidebar-link {
+  min-height: 2.375rem;
+  line-height: 1.25;
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .sidebar-link:hover {
@@ -229,8 +255,9 @@ h3 {
 
 .sidebar-link--active,
 .sidebar-link--active:hover {
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-weight: 600;
 }
 
 .workspace-topbar {
@@ -251,6 +278,15 @@ h3 {
 .admin-frame .workspace-topbar {
   display: block;
   padding: 0 1.5rem;
+}
+
+.admin-frame .workspace-topbar:not(.workspace-topbar--full) > div {
+  max-width: 69rem;
+  margin-inline: auto;
+}
+
+.workspace-topbar__identity:has(nav[aria-label]) > span {
+  display: none;
 }
 
 .workspace-topbar__row {
@@ -289,8 +325,8 @@ h3 {
 
 .workspace-page-heading h1 {
   min-width: 0;
-  font-size: clamp(1.375rem, 1.22rem + 0.6vw, 1.75rem);
-  font-weight: 700;
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -298,6 +334,7 @@ h3 {
 
 .workspace-page-heading__actions {
   display: flex;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
@@ -306,8 +343,8 @@ h3 {
 @media (min-width: 48rem) {
   .workspace-topbar__row:has(.workspace-topbar__heading:not(:empty)) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(20rem, 40%);
-    gap: 0.25rem 1.5rem;
+    grid-template-columns: minmax(0, 1fr) min(18rem, 35%);
+    gap: 0.125rem 1rem;
   }
 
   .workspace-topbar__row:has(.workspace-topbar__heading:not(:empty)) .workspace-topbar__identity {
@@ -333,6 +370,8 @@ h3 {
 .workspace-section-tabs {
   min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
 }
 
 .workspace-section-tabs :is([data-slot='tabs-list'], nav, .workspace-view-switcher) {
@@ -384,9 +423,10 @@ h3 {
 .workspace-section-tabs [data-slot='tabs-trigger'][data-selected],
 .workspace-section-tabs nav a:is([aria-current='page'], [aria-current='location']),
 .workspace-section-tabs .workspace-view-switcher button[aria-pressed='true'] {
-  color: var(--primary);
+  color: var(--active-ink);
   background: transparent;
-  box-shadow: inset 0 -2px var(--primary);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--ring);
 }
 
 @media (pointer: coarse) {
@@ -402,6 +442,12 @@ h3 {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-subtle);
+}
+
+.workspace-tools:focus-within,
+.workspace-tools:hover {
+  border-color: var(--input);
+  background: var(--card);
 }
 
 .workspace-search-trigger[data-slot='button'] {
@@ -476,6 +522,24 @@ h3 {
 [data-slot='textarea'],
 [data-slot='select-trigger'] {
   background-color: var(--card);
+}
+
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+    :disabled,
+    [data-disabled],
+    [aria-invalid='true']
+  ):hover {
+  border-color: var(--muted-foreground);
+}
+
+:is(.admin-frame, .user-frame) [data-slot='app-shell-main'] {
+  scroll-padding-block: 8rem 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.admin-frame, .user-frame) :is(a, button, input, textarea, [role='tab']) {
+    transition-duration: 0s;
+  }
 }
 
 @media (width < 48rem) {
