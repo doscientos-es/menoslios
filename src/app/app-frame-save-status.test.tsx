@@ -175,12 +175,15 @@ describe('estado de guardado en la aplicación', () => {
     const wide = renderToStaticMarkup(<AppFrame>Vacaciones</AppFrame>)
     expect(wide).toContain('data-size="full"')
     expect(wide).toContain('max-w-none')
+    expect(wide).toContain('workspace-topbar--full')
+    expect(wide).not.toContain('workspace-content')
     state.pathname = '/trabajadores'
     expect(renderToStaticMarkup(<AppFrame>Trabajadores</AppFrame>)).toContain('data-size="full"')
     state.pathname = '/'
     const standard = renderToStaticMarkup(<AppFrame>Resumen</AppFrame>)
     expect(standard).toContain('data-size="wide"')
-    expect(standard).toContain('max-w-6xl')
+    expect(standard).toContain('workspace-content')
+    expect(standard).not.toContain('workspace-topbar--full')
   })
   it('scopes the compact office layout to the admin shell', () => {
     const html = renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)
