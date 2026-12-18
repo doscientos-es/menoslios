@@ -1,4 +1,12 @@
-import { Button, Card, CardContent, CardHeader, CardTitle, IconButton } from '@doscientos/ui'
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EntityField,
+  IconButton,
+} from '@doscientos/ui'
 import { PencilSimple } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
@@ -189,12 +197,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
                 ) : null}
                 {client.phone?.trim() ? (
                   <div className="min-w-0 space-y-2">
-                    <p className="text-sm font-semibold break-words tabular-nums">
-                      <span className="text-muted-foreground block text-xs font-medium">
-                        Teléfono
-                      </span>
-                      {client.phone}
-                    </p>
+                    <EntityField label="Teléfono" value={client.phone} />
                     <ClientContactAction
                       value={client.phone}
                       href={phoneHref}
@@ -211,12 +214,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
                 ) : null}
                 {client.email?.trim() ? (
                   <div className="min-w-0 space-y-2">
-                    <p className="text-sm font-semibold wrap-anywhere">
-                      <span className="text-muted-foreground block text-xs font-medium">
-                        Correo
-                      </span>
-                      {client.email}
-                    </p>
+                    <EntityField label="Correo" value={client.email} />
                     <ClientContactAction
                       value={client.email.trim()}
                       href={emailHref}

@@ -52,6 +52,11 @@ vi.mock('@doscientos/ui', () => {
     },
     Card: Container,
     CardContent: Container,
+    EntityField: ({ label, value }: { label: string; value: ReactNode }) => (
+      <div>
+        {label} {value}
+      </div>
+    ),
     CardHeader: Container,
     CardTitle: Container,
     PageHeader: Container,

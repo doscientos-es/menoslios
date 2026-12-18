@@ -1,16 +1,8 @@
-import type { ComponentProps } from 'react'
+import { activateTableRow } from '@doscientos/ui'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import { NavigableTableRow } from './navigable-table-row'
-
-const capture = vi.hoisted(() => ({ onClick: undefined as ComponentProps<'tr'>['onClick'] }))
-vi.mock('@doscientos/ui', () => ({
-  TableRow: (props: ComponentProps<'tr'>) => {
-    capture.onClick = props.onClick
-    return <tr className={props.className}>{props.children}</tr>
-  },
-}))
 
 describe('navigable table row', () => {
   function setup() {
@@ -37,34 +29,46 @@ describe('navigable table row', () => {
       target,
       currentTarget: { contains, ownerDocument: { getSelection: () => null } },
     }
-    return { open, event, contains, closest }
+    closest.mockImplementation((selector: string) =>
+      selector === 'tr' ? event.currentTarget : null,
+    )
+    function click(input: unknown) {
+      activateTableRow(input as Parameters<typeof activateTableRow>[0], open)
+    }
+    return { open, event, contains, closest, click }
   }
 
   it('opens from a normal cell without replacing the accessible link', () => {
-    const { open, event } = setup()
-    capture.onClick?.(event as never)
+    const { click, open, event } = setup()
+    click(event)
     expect(open).toHaveBeenCalledOnce()
   })
 
   it('ignores links and controls including their nested icons', () => {
-    const { open, event, closest } = setup()
-    closest.mockReturnValue({})
-    capture.onClick?.(event as never)
+    const { click, open, event, closest } = setup()
+    closest.mockReturnValueOnce(event.currentTarget).mockReturnValueOnce({})
+    click(event)
     expect(open).not.toHaveBeenCalled()
-    expect(closest.mock.calls[0]?.[0]).toContain('button')
-    expect(closest.mock.calls[0]?.[0]).toContain('a,')
+    expect(closest.mock.calls[1]?.[0]).toContain('button')
+    expect(closest.mock.calls[1]?.[0]).toContain('a,')
+  })
+
+  it('ignores events from a table nested inside the cell', () => {
+    const { click, open, event, closest } = setup()
+    closest.mockReturnValueOnce({})
+    click(event)
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('does not navigate after selection, modified clicks, prevented events, or portal clicks', () => {
-    const { open, event, contains } = setup()
-    capture.onClick?.({
-      ...event,
-      currentTarget: { contains, ownerDocument: { getSelection: () => 'texto' } },
-    } as never)
-    capture.onClick?.({ ...event, ctrlKey: true } as never)
-    capture.onClick?.({ ...event, defaultPrevented: true } as never)
+    const { click, open, event, contains } = setup()
+    const selected = { contains, ownerDocument: { getSelection: () => 'texto' } }
+    event.target.closest.mockReturnValueOnce(selected)
+    click({ ...event, currentTarget: selected })
+    click({ ...event, ctrlKey: true })
+    click({ ...event, defaultPrevented: true })
     contains.mockReturnValue(false)
-    capture.onClick?.(event as never)
+    click(event)
     expect(open).not.toHaveBeenCalled()
   })
 })
