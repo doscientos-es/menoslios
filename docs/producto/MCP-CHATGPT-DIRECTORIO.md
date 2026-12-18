@@ -1,6 +1,12 @@
 # Publicar Menos Líos en el directorio de ChatGPT
 
-**Estado:** conector privado operativo y políticas específicas publicadas; faltan validar la cuenta de revisión y aportar el vídeo real. No se ha presentado ni publicado un plugin en el directorio.
+**DEV-246 · En pruebas.** Cuenta exclusiva creada con acceso a una única empresa de demostración y Lía activa. Se han verificado el inicio de sesión por contraseña, el catálogo de 26 herramientas, la agenda y la lectura de las tres propuestas temporales mediante el SDK MCP local contra datos ficticios en Supabase. Se ha comprobado el aislamiento con un cliente de control externo.
+
+El vídeo en inglés reproduce los resultados registrados con transporte local y almacenamiento temporal en memoria. Falta validar en ChatGPT el consentimiento OAuth, la interpretación de las ocho peticiones y la navegación a los editores. No se ha presentado la solicitud. Revisar la actualización de las páginas públicas en [landing #25](https://github.com/doscientos-es/landing-menoslios/pull/25) antes de enviarla.
+
+### Texto para el campo privado de instrucciones
+
+Sign in at https://app.menoslios.com/entrar with the dedicated email and password supplied separately. Select Menos Líos Demo Certificación. If prompted to verify the dedicated connection, use the same password. No email code is required. The company uses Europe/Madrid time. Test the agenda on 21 January 2030. The next day is empty. Preview the proposals without saving, sending or closing them. The walkthrough shows recorded SDK calls with synthetic records. Do not enter real customer information.
 
 ## 1. Generar y comprobar el borrador
 
@@ -9,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm mcp:plugin:package
 ```
 
-Genera `dist-plugins/menos-lios-0.2.3-draft.zip`. También puedes descargar ese mismo ZIP desde Artifacts en una ejecución verde de CI. En el [portal de plugins](https://platform.openai.com/plugins), sube el ZIP como borrador con MCP. La ficha y el icono se cargan desde el paquete; el servidor HTTPS es `https://mcp.menoslios.com/mcp` y la conexión usa OAuth con preferencia CIMD. No hace falta copiar un token ni usar una clave de Supabase o un usuario real. El bloque de OAuth de `mcp.json` es la extensión de OpenAI documentada y lo valida el portal; el esquema MCP genérico de Agent Plugins no reconoce esa extensión.
+Genera `dist-plugins/menos-lios-0.3.1-draft.zip`. También puedes descargar ese mismo ZIP desde Artifacts en una ejecución verde de CI. En el [portal de plugins](https://platform.openai.com/plugins), sube el ZIP como borrador con MCP. La ficha y el icono se cargan desde el paquete; el servidor HTTPS es `https://mcp.menoslios.com/mcp` y la conexión usa OAuth con preferencia CIMD. No hace falta copiar un token ni usar una clave de Supabase o un usuario real. El bloque de OAuth de `mcp.json` es la extensión de OpenAI documentada y lo valida el portal; el esquema MCP genérico de Agent Plugins no reconoce esa extensión.
 
 La ficha anuncia las consultas y propuestas revisables de presupuestos, trabajos y partes. El permiso de stock también requiere Compras. El portal escanea todo lo que anuncie el Worker desplegado. Si se añaden herramientas o permisos antes del envío, revisar las descripciones, la ficha, los casos, el vídeo y la privacidad para que coincidan con el escaneo. No solicitar permisos que la versión publicada no utilice.
 
@@ -53,7 +59,7 @@ Una vez comprobado el vídeo en incógnito, genera el ZIP final. Por defecto uti
 pnpm mcp:plugin:package --review --recording-url $env:MCP_REVIEW_VIDEO_URL
 ```
 
-Sube `dist-plugins/menos-lios-0.2.3-review.zip` al **mismo** plugin. Confirma la identidad editora, enlaces, materiales y cuenta en los detalles privados; valida que las herramientas del escaneo son las esperadas. La persona responsable de Doscientos acepta las declaraciones del portal y pulsa **Submit for review**. La publicación es otro paso, una vez aprobada. No se automatizan estas decisiones.
+Sube `dist-plugins/menos-lios-0.3.1-review.zip` al **mismo** plugin. Confirma la identidad editora, enlaces, materiales y cuenta en los detalles privados; valida que las herramientas del escaneo son las esperadas. La persona responsable de Doscientos acepta las declaraciones del portal y pulsa **Submit for review**. La publicación es otro paso, una vez aprobada. No se automatizan estas decisiones.
 
 Tras publicar, las actualizaciones de ficha, recursos o manifiesto se preparan en otro ZIP; los cambios en las herramientas alojadas se escanean desde el portal. Mientras tanto, se puede seguir usando la conexión privada del workspace.
 
