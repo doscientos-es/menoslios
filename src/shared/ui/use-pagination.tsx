@@ -1,12 +1,4 @@
-import {
-  Pagination,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectList,
-  SelectTrigger,
-  SelectValue,
-} from '@doscientos/ui'
+import { Pagination, SelectField } from '@doscientos/ui'
 import { useCallback, useState } from 'react'
 
 /**
@@ -92,6 +84,8 @@ export function serverPaginationWithTotal(
   }
 }
 
+const pageSizes = [10, 25, 50].map((size) => ({ size }))
+
 type Controller = ReturnType<typeof usePagination>
 
 /** Footer under a table: "1–10 de 34" plus page buttons (hidden when there is one page). */
@@ -105,32 +99,17 @@ export function TablePagination({ controller, noun }: { controller: Controller; 
           {from}–{to} de {total} {noun}
         </p>
         <span className="text-muted-foreground text-xs">·</span>
-        <label className="sr-only" htmlFor={`page-size-${noun}`}>
-          Filas por página
-        </label>
-        <Select
-          selectedKey={String(pageSize)}
-          onSelectionChange={(key) => {
-            if (key !== null) setPageSize(Number(key))
+        <SelectField
+          aria-label="Filas por página"
+          className="w-[4.5rem]"
+          items={pageSizes}
+          getItemKey={(item) => item.size}
+          getItemLabel={(item) => String(item.size)}
+          value={pageSize}
+          onChange={(key) => {
+            if (typeof key === 'number') setPageSize(key)
           }}
-        >
-          <SelectTrigger
-            id={`page-size-${noun}`}
-            aria-label="Filas por página"
-            className="h-8 w-[4.5rem]"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectList>
-              {[10, 25, 50].map((size) => (
-                <SelectItem key={size} id={String(size)}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectList>
-          </SelectContent>
-        </Select>
+        />
         <span className="text-muted-foreground text-xs">por página</span>
       </div>
       <Pagination
