@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.160",
+      "date": "2026-12-18",
+      "title": "v0.0.160",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-256 · Menos Líos · Mostrar gastos y pagos en el calendario contable (#245)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "40c85382062bc96e94228a0839bbaa21751c4302",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-256 · Menos Líos · Mostrar gastos y pagos en el calendario contable (#245)"
+        }
+      ]
+    },
+    {
       "version": "0.0.159",
       "date": "2026-12-18",
       "title": "v0.0.159",

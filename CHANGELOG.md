@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-18 — v0.0.160
+
+### Nuevas funciones
+
+- DEV-256 · Menos Líos · Mostrar gastos y pagos en el calendario contable (#245)
+
 ## 2026-12-18 — v0.0.159
 
 ### Nuevas funciones
