@@ -28,7 +28,7 @@ export function SidebarLink({ to, label, icon }: NavItem) {
       to={to}
       activeOptions={{ exact: to === '/' }}
       activeProps={{ className: 'sidebar-link--active' }}
-      className="sidebar-link text-muted-foreground flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium"
+      className="sidebar-link text-muted-foreground flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium"
     >
       {icon}
       {label}
@@ -49,7 +49,7 @@ export function FavoriteSidebarLinks({ items }: { items: readonly NavItem[] }) {
               aria-label={label}
               activeOptions={{ exact: to === '/' }}
               activeProps={{ className: 'sidebar-link--active' }}
-              className="sidebar-link bg-muted/60 text-muted-foreground flex h-11 items-center justify-center rounded-xl"
+              className="sidebar-link text-muted-foreground flex h-10 items-center justify-center rounded-md"
             >
               {icon}
             </Link>
@@ -64,7 +64,7 @@ export function OtherSidebarLinks({ items }: { items: readonly NavItem[] }) {
   if (!items.length) return null
   return (
     <details className="border-border group border-t pt-2">
-      <summary className="sidebar-link text-muted-foreground flex min-h-10 cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="sidebar-link text-muted-foreground flex min-h-10 cursor-pointer list-none items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
         <CaretRight aria-hidden="true" className="size-4 shrink-0 group-open:rotate-90" />
         Otros
       </summary>

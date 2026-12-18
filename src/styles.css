@@ -239,7 +239,7 @@ h3 {
 }
 
 .sidebar-link {
-  min-height: 2.375rem;
+  min-height: 2.25rem;
   line-height: 1.25;
 }
 
@@ -255,8 +255,11 @@ h3 {
 
 .sidebar-link--active,
 .sidebar-link--active:hover {
-  color: var(--primary-foreground);
-  background: var(--primary);
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 3px 0 var(--primary);
   font-weight: 600;
 }
 
@@ -281,7 +284,33 @@ h3 {
 }
 
 .admin-frame {
-  --workspace-width: 80rem;
+  --workspace-width: 104rem;
+  --background: var(--card);
+  --sidebar: #fafaf9;
+  --surface-subtle: var(--sidebar);
+  --muted: #f3f4f3;
+  --border: #e6e8e7;
+  --foreground: #191c1b;
+  --muted-foreground: #606663;
+  background: var(--background);
+}
+
+.admin-frame [data-slot='app-shell-main'] {
+  background: var(--card);
+}
+
+.admin-frame [data-slot='data-view-state'] {
+  border: 0;
+}
+
+.admin-frame [data-slot='table-container'] {
+  border-inline: 0;
+  border-radius: 0;
+}
+
+.admin-frame [data-slot='card']:has([data-slot='table-container']) {
+  border: 0;
+  border-radius: 0;
 }
 
 .admin-frame .workspace-content {
@@ -290,7 +319,7 @@ h3 {
 
 .admin-frame .workspace-topbar:not(.workspace-topbar--full) > div {
   max-width: calc(var(--workspace-width) - 3rem);
-  margin-inline: auto;
+  margin-inline: 0;
 }
 
 .workspace-topbar__identity:has(nav[aria-label]) > span {
@@ -336,7 +365,7 @@ h3 {
   font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
   font-weight: 600;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
