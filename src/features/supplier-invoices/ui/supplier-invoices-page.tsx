@@ -156,7 +156,7 @@ export function SupplierInvoicesPage({
       />
     )
   return (
-    <div className="space-y-4">
+    <div className="supplier-inbox space-y-4">
       <section className="space-y-3 border-b pb-3" aria-label="Resumen de facturas recibidas">
         {summary.data ? (
           <dl className="grid gap-2 sm:grid-cols-3 sm:divide-x">
@@ -184,7 +184,7 @@ export function SupplierInvoicesPage({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-start justify-between gap-x-4">
+        <div className="supplier-shortcuts flex flex-wrap items-start justify-between gap-x-4">
           <SupplierDueAlerts
             tenantId={tenantId}
             onInvoice={(id) =>
@@ -207,7 +207,10 @@ export function SupplierInvoicesPage({
         </div>
       </section>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 basis-full text-sm sm:flex-1" htmlFor={searchId}>
+        <label
+          className="relative min-w-0 basis-full text-sm sm:mr-auto sm:max-w-md sm:flex-1"
+          htmlFor={searchId}
+        >
           <span className="sr-only">Buscar facturas registradas</span>
           <MagnifyingGlass
             aria-hidden="true"
@@ -216,11 +219,11 @@ export function SupplierInvoicesPage({
           />{' '}
           <Input
             id={searchId}
-            className="pl-9"
+            className="placeholder:text-muted-foreground pl-9"
             type="search"
             value={search}
             maxLength={120}
-            placeholder="Proveedor, NIF, número o concepto"
+            placeholder="Buscar factura o proveedor…"
             onChange={(event) => {
               setSearch(event.target.value)
               setPage(0)

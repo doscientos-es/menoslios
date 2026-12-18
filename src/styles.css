@@ -580,6 +580,18 @@ h3 {
 }
 
 @media (width < 48rem) {
+  .supplier-shortcuts {
+    flex-direction: column;
+  }
+
+  .supplier-shortcuts > [data-slot='button'] {
+    padding-inline: 0;
+  }
+
+  .supplier-inbox :is([data-slot='button'], [data-slot='input'], summary) {
+    min-height: 2.75rem;
+  }
+
   .dashboard-key-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
