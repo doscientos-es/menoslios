@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.155",
+      "date": "2026-12-18",
+      "title": "v0.0.155",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Jornada y partes desde ChatGPT, consultas compartidas con Lía (#238)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "af6fb06263137d6f207fe2d286c586e81c2dd207",
+          "type": "feat",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Jornada y partes desde ChatGPT, consultas compartidas con Lía (#238)"
+        }
+      ]
+    },
+    {
       "version": "0.0.154",
       "date": "2026-12-17",
       "title": "v0.0.154",
