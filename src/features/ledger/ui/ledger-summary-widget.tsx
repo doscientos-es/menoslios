@@ -82,7 +82,7 @@ export function LedgerSummaryWidget({
     ) : (
       <button
         type="button"
-        className="group focus-visible:ring-ring hover:ring-primary/40 h-full w-full cursor-pointer rounded-xl text-left hover:ring-1 focus-visible:ring-2"
+        className="group focus-visible:ring-ring hover:ring-primary/40 h-full w-full cursor-pointer rounded-lg text-left hover:ring-1 focus-visible:ring-2"
         onClick={() => onInspect(target)}
       >
         {card}
@@ -121,7 +121,7 @@ export function LedgerSummaryWidget({
         'apuntes',
         <StatCard
           variant="dashboard"
-          className="border-primary/30"
+          className="border-primary/30 bg-primary/5"
           label={title}
           value={formatEuros(result)}
           hint={
@@ -241,8 +241,11 @@ export function LedgerSummaryWidget({
           {data.entries.length ? (
             <ul className="divide-border divide-y">
               {data.entries.slice(0, 5).map((entry) => (
-                <li key={entry.id} className="flex items-start justify-between gap-3 py-2 text-sm">
-                  <div className="min-w-0 break-words">
+                <li
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0 flex-[1_1_10rem] wrap-anywhere">
                     <span className="font-medium">{entry.concept}</span>
                     <p className="text-muted-foreground text-xs">
                       {entry.date} · {entry.counterpartyName || entry.category} ·{' '}
@@ -255,7 +258,7 @@ export function LedgerSummaryWidget({
                           : 'Ingreso'}
                     </p>
                   </div>
-                  <span className="shrink-0 font-medium tabular-nums">
+                  <span className="ml-auto font-semibold wrap-anywhere tabular-nums">
                     {formatEuros(entry.kind === 'income' ? entry.amountCents : -entry.amountCents)}
                   </span>
                 </li>

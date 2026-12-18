@@ -149,8 +149,8 @@ export function SupplierInvoiceForm({
         <CardTitle>{invoice ? 'Revisar borrador' : 'Nueva factura recibida'}</CardTitle>
       </CardHeader>
       <CardContent>
-        <fieldset disabled={pending} className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <fieldset disabled={pending} className="@container min-w-0 space-y-6">
+          <div className="grid gap-4 @min-[34rem]:grid-cols-2">
             <SelectField
               label="Proveedor"
               value={draft.supplierId}
@@ -275,7 +275,12 @@ export function SupplierInvoiceForm({
           {suppliers.isError || profiles.isError ? (
             <p role="alert">No se pudieron cargar las fichas de proveedor.</p>
           ) : null}
-          <Link to="/proveedores" target="_blank" rel="noopener" className="text-sm underline">
+          <Link
+            to="/proveedores"
+            target="_blank"
+            rel="noopener"
+            className="text-primary inline-flex min-h-10 items-center text-sm font-medium underline-offset-4 hover:underline"
+          >
             Gestionar contactos de proveedores
           </Link>
           {profile?.archived_at ? (
@@ -369,7 +374,7 @@ export function SupplierInvoiceForm({
                     href={preview}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm underline"
+                    className="text-primary inline-flex min-h-10 items-center text-sm font-medium underline-offset-4 hover:underline"
                   >
                     Abrir original
                   </a>
@@ -482,7 +487,10 @@ export function SupplierInvoiceForm({
           <section className="space-y-3 border-t pt-4" aria-label="Vencimientos">
             <h3 className="font-medium">Vencimientos</h3>
             {draft.terms.map((term, index) => (
-              <div key={index} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <div
+                key={index}
+                className="grid items-end gap-3 border-b py-3 @min-[32rem]:grid-cols-[1fr_1fr_auto]"
+              >
                 <TextField
                   label="Fecha de vencimiento"
                   type="date"

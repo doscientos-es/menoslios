@@ -9,7 +9,7 @@ import { pendingWorkSchedulingQuery } from '@/features/work-orders'
 import { formatEuros } from '@/shared/domain/money'
 
 const actionClass =
-  'group hover:bg-muted/60 focus-visible:ring-ring flex h-full min-w-0 items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 motion-safe:transition-colors'
+  'group bg-card hover:bg-accent focus-visible:ring-ring flex h-full min-w-0 items-center gap-3 p-3 sm:p-4 focus-visible:ring-inset text-left outline-none focus-visible:ring-2 motion-safe:transition-colors'
 
 export function OfficeTodayPanel({
   tenantId,
@@ -81,11 +81,11 @@ export function OfficeTodayPanel({
   }
 
   return (
-    <section aria-labelledby="office-today-title" className="min-w-0 space-y-2">
-      <h2 id="office-today-title" className="text-base font-semibold">
+    <section aria-labelledby="office-today-title" className="@container min-w-0 space-y-3">
+      <h2 id="office-today-title" className="text-sm font-semibold tracking-tight">
         Bandeja de oficina
       </h2>
-      <ul className="grid min-w-0 gap-x-2 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="bg-border border-border grid min-w-0 gap-px overflow-hidden rounded-lg border @min-[38rem]:grid-cols-2 @min-[60rem]:grid-cols-3">
         <li className="min-w-0">
           <Link
             to="/presupuestos"
@@ -160,6 +160,7 @@ export function OfficeTodayPanel({
             <Action
               icon={<Receipt aria-hidden="true" />}
               title="Facturas vencidas"
+              urgent={overdueCount > 0}
               detail={
                 overdueCount > 0
                   ? `${overdueCount} ${overdueCount === 1 ? 'factura vencida' : 'facturas vencidas'} · ${formatEuros(overdueTotal)} pendientes. Reclamar el cobro.`
@@ -178,29 +179,33 @@ function Action({
   title,
   detail,
   announce,
+  urgent = false,
 }: {
   icon: ReactNode
   title: string
   detail: string
   announce?: boolean
+  urgent?: boolean
 }) {
   return (
     <>
-      <span className="text-primary grid size-5 shrink-0 place-items-center [&>svg]:size-4">
+      <span
+        className={`grid size-9 shrink-0 place-items-center rounded-lg [&>svg]:size-5 ${urgent ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary'}`}
+      >
         {icon}
       </span>
       <span className="min-w-0 flex-1 wrap-anywhere">
         <span className="block text-sm font-semibold">{title}</span>
         <span
           aria-live={announce ? 'polite' : undefined}
-          className="text-muted-foreground block text-[0.8125rem] leading-snug"
+          className="text-muted-foreground mt-1 block text-xs leading-relaxed tabular-nums"
         >
           {detail}
         </span>
       </span>
       <ArrowRight
         aria-hidden="true"
-        className="text-muted-foreground mt-1 size-4 shrink-0 group-hover:translate-x-1 motion-safe:transition-transform"
+        className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
       />
     </>
   )
