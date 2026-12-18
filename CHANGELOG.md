@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-18 — v0.0.156
+
+### Nuevas funciones
+
+- Renovación OAuth e integración de ChatGPT en Ajustes (#239)
+
 ## 2026-12-18 — v0.0.155
 
 ### Nuevas funciones

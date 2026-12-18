@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.156",
+      "date": "2026-12-18",
+      "title": "v0.0.156",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Renovación OAuth e integración de ChatGPT en Ajustes (#239)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d9e77ee1d5ee7aac1e060e1ea9dfdb70892b8b71",
+          "type": "feat",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Renovación OAuth e integración de ChatGPT en Ajustes (#239)"
+        }
+      ]
+    },
+    {
       "version": "0.0.155",
       "date": "2026-12-18",
       "title": "v0.0.155",
