@@ -17,7 +17,7 @@ import {
 import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
@@ -242,7 +242,7 @@ function LedgerContent({
   const [paidOn, setPaidOn] = useState('')
   const [entrySelection, setEntrySelection] = useState<EntrySelection | null>(null)
   function entryClick(entry: LedgerEntry) {
-    return (event: import('react').MouseEvent) => {
+    return (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
         !(event.target instanceof Element) ||
