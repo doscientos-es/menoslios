@@ -2,7 +2,7 @@ import {
   Button,
   ConfirmDialog,
   IconButton,
-  Input,
+  SearchField,
   Table,
   TableBody,
   TableCell,
@@ -297,12 +297,12 @@ export function ClientsPage() {
       ) : null}
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
+        <SearchField
           aria-label="Buscar clientes"
           maxLength={formLimits.searchQuery}
           placeholder="Buscar por nombre, email, teléfono o NIF"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={setQuery}
         />
         {types.data && types.data.length > 1 ? (
           <select

@@ -4,7 +4,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Input,
+  SearchField,
   Table,
   TableBody,
   TableCell,
@@ -404,14 +404,13 @@ export function InvoicesPage() {
           />
 
           <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="search"
+            <SearchField
               maxLength={formLimits.searchQuery}
               aria-label="Buscar facturas"
               className="w-full min-w-0 sm:w-72"
               placeholder="Buscar por nº, concepto, cliente…"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={setQuery}
             />
             {collection === 'todas' ? (
               <SelectField
