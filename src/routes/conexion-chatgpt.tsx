@@ -26,6 +26,7 @@ function MenosLiosConsentPage() {
   const { handle } = Route.useSearch()
   const { session } = Route.useRouteContext()
   const [companyId, setCompanyId] = useState('')
+  const [billingAccess, setBillingAccess] = useState(false)
   const [dayAccess, setDayAccess] = useState(false)
   const [visitWrite, setVisitWrite] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -60,7 +61,7 @@ function MenosLiosConsentPage() {
         referrerPolicy: 'no-referrer',
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ companyId, decision, handle, dayAccess, visitWrite }),
+        body: JSON.stringify({ companyId, decision, handle, billingAccess, dayAccess, visitWrite }),
       })
       const data = (await result.json()) as { redirectTo?: unknown; error?: unknown }
       if (
@@ -112,6 +113,7 @@ function MenosLiosConsentPage() {
               value={companyId}
               disabled={busy || !companies.length}
               onChange={(event) => {
+                setBillingAccess(false)
                 setCompanyId(event.target.value)
                 setDayAccess(false)
                 setVisitWrite(false)
@@ -138,7 +140,17 @@ function MenosLiosConsentPage() {
           ) : null}
           {selectedCompany && (
             <fieldset className="grid gap-3 text-sm" disabled={busy}>
-              <legend className="mb-2 font-medium">Permisos opcionales para la jornada</legend>
+              <legend className="mb-2 font-medium">Permisos opcionales</legend>
+              {['admin', 'owner'].includes(selectedCompany.role) && (
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={billingAccess}
+                    onChange={(e) => setBillingAccess(e.target.checked)}
+                  />
+                  Consultar trabajos pendientes de facturación, bloqueos e importes de borradores.
+                </label>
+              )}
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"

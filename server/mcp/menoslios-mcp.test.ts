@@ -128,17 +128,24 @@ it('lists the office tools as read-only and requires their explicit scope before
       'buscar_catalogo',
       'consultar_stock',
       'consultar_trabajos',
+      'consultar_trabajos_por_facturar',
     ])
     for (const tool of tools.slice(2)) {
       expect(tool.annotations?.readOnlyHint).toBe(true)
       const scope =
-        tool.name === 'buscar_proyectos'
-          ? 'projects:read'
-          : tool.name === 'consultar_rentabilidad_proyecto'
-            ? 'profitability:read'
-            : 'office:read'
+        tool.name === 'consultar_trabajos_por_facturar'
+          ? 'billing:read'
+          : tool.name === 'buscar_proyectos'
+            ? 'projects:read'
+            : tool.name === 'consultar_rentabilidad_proyecto'
+              ? 'profitability:read'
+              : 'office:read'
       expect(tool._meta?.securitySchemes).toEqual([{ type: 'oauth2', scopes: [scope] }])
     }
+    expect(
+      (await authorized.client.callTool({ name: 'consultar_trabajos_por_facturar', arguments: {} }))
+        .isError,
+    ).toBe(true)
     const profitRequest = {
       name: 'consultar_rentabilidad_proyecto',
       arguments: { projectId: clientId },

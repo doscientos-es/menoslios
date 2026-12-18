@@ -21,8 +21,11 @@ function setup() {
     auth: { persistSession: false },
     global: {
       fetch: async (url, init) => {
-        const path = String(url).split('?')[0]?.split('/').pop()
-        const args = JSON.parse(String(init?.body ?? '{}'))
+        const path = (typeof url === 'string' ? url : url instanceof URL ? url.href : url.url)
+          .split('?')[0]
+          ?.split('/')
+          .pop()
+        const args = JSON.parse(typeof init?.body === 'string' ? init.body : '{}')
         switch (path) {
           case 'memberships':
             return Response.json([{ role: 'technician' }])

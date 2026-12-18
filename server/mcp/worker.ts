@@ -139,6 +139,7 @@ async function hasAllowedTokenClient(request: Request) {
 const consentInput = z.discriminatedUnion('decision', [
   z.object({
     decision: z.literal('approve'),
+    billingAccess: z.boolean().optional(),
     dayAccess: z.boolean().optional(),
     visitWrite: z.boolean().optional(),
     companyId: z.string().uuid(),
@@ -217,11 +218,13 @@ async function consentHandler(request: Request, env: WorkerEnv) {
       result.data.companyId,
       upstream,
       pilotScopes.filter((scope) =>
-        scope === 'visits:day'
-          ? consent.dayAccess
-          : scope === 'visits:write'
-            ? consent.dayAccess && consent.visitWrite
-            : true,
+        scope === 'billing:read'
+          ? consent.billingAccess
+          : scope === 'visits:day'
+            ? consent.dayAccess
+            : scope === 'visits:write'
+              ? consent.dayAccess && consent.visitWrite
+              : true,
       ),
     )
     if (!grant) return json({ error: 'company_access_denied' }, 403, cors)

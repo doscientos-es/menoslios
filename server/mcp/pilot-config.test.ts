@@ -34,6 +34,7 @@ describe('private pilot configuration', () => {
       'estimates:write',
       'work:draft',
       'visits:report_draft',
+      'billing:read',
       'visits:day',
       'visits:write',
     ])

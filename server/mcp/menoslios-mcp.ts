@@ -30,6 +30,7 @@ export type MenosLiosMcpScope =
   | 'profitability:read'
   | 'work:draft'
   | typeof mcpVisitReportScope
+  | 'billing:read'
   | 'visits:day'
   | 'visits:write'
 
@@ -193,6 +194,11 @@ export type MenosLiosMcpOperations = {
   clientWrites?: ClientWrites
   estimateWrites?: EstimateWrites
   officeReads?: MenosLiosOfficeReads
+  billingQueue?: (
+    grant: MenosLiosMcpGrant,
+    page: number,
+    workId?: string,
+  ) => Promise<Record<string, unknown>>
   day?: ReturnType<typeof dayOperations>
   visitReports?: McpVisitReportOperations
   prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
@@ -596,6 +602,29 @@ export function createMenosLiosMcp(
     )
   }
 
+  if (operations.billingQueue || authorization?.discoverOfficeReads) {
+    server.registerTool(
+      'consultar_trabajos_por_facturar',
+      {
+        title: 'Consultar trabajos pendientes de facturación',
+        description:
+          'Misma cola que Lía. Examina hasta 200 trabajos terminados recientes, de 20 en 20 por prioridad, o un workId concreto. Indica bloqueos y borradores en céntimos. Si summary.truncated es true, el resumen es parcial. No prepara ni emite facturas.',
+        inputSchema: {
+          page: z.number().int().min(0).max(9).default(0),
+          workId: z.string().uuid().optional(),
+        },
+        annotations: readOnly,
+        ...(authorization
+          ? { _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['billing:read'] }] } }
+          : {}),
+      },
+      (input) =>
+        run('billing:read', async () => {
+          if (!operations.billingQueue) throw Error('Unavailable')
+          return operations.billingQueue(grant, input.page, input.workId)
+        }),
+    )
+  }
   const prepareEstimate = operations.prepareEstimate?.bind(operations)
   if (prepareEstimate || authorization?.discoverEstimateReview)
     server.registerTool(
