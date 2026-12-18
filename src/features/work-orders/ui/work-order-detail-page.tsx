@@ -10,6 +10,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  buttonVariants,
   toast,
 } from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -208,7 +209,7 @@ export function WorkOrderDetailPage({
               <Link
                 to="/facturas"
                 search={{ tab: 'trabajos', trabajo: order.id }}
-                className="text-primary text-sm font-medium underline"
+                className={buttonVariants({ size: 'sm' })}
               >
                 Revisar facturación
               </Link>
@@ -216,7 +217,7 @@ export function WorkOrderDetailPage({
             <Link
               to="/trabajos"
               search={{ tab: 'anteriores' }}
-              className="text-primary text-sm font-medium underline"
+              className={buttonVariants({ size: 'sm', variant: 'outline' })}
             >
               Volver a trabajos anteriores
             </Link>
@@ -257,7 +258,7 @@ export function WorkOrderDetailPage({
       </AlertDialog>
 
       {tab === 'resumen' ? (
-        <section aria-label="Resumen" className="space-y-4">
+        <section aria-label="Resumen" className="space-y-4 wrap-anywhere">
           {order.publicationSource === 'migration' ||
           order.acceptance?.mode === 'legacy_unverified' ? (
             <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
@@ -267,22 +268,118 @@ export function WorkOrderDetailPage({
           ) : null}
 
           {order.origin_estimate_id && order.status === 'ready' && !order.planned_start_at ? (
-            <output className="border-border bg-muted/30 block rounded-lg border p-4 text-sm">
+            <output className="border-primary/20 bg-primary/5 block rounded-lg border p-4 text-sm">
               <p className="font-medium">Pendiente de programar</p>
               <p className="text-muted-foreground mt-1">
                 El cliente y el alcance aceptado ya están cargados; falta indicar cuándo se
                 realizará.
               </p>
               {order.kind === 'installation' && can(session?.role, 'visits:write') ? (
-                <a
-                  href="#planificacion"
-                  className="text-primary mt-2 inline-block font-medium underline"
+                <Link
+                  to="/trabajos/$workOrderId"
+                  params={{ workOrderId: order.id }}
+                  search={{ seccion: 'planificacion' }}
+                  className={buttonVariants({ size: 'sm', variant: 'outline', className: 'mt-3' })}
                 >
                   Elegir días de trabajo
-                </a>
+                </Link>
               ) : null}
             </output>
           ) : null}
+
+          {can(session?.role, 'work:write') && nextActions[order.status]?.length ? (
+            <Card>
+              <CardContent className="flex flex-wrap items-center gap-2">
+                <h2 className="mr-auto text-sm font-semibold">Estado</h2>
+                {nextActions[order.status]
+                  ?.filter((action) => action.status !== 'scheduled' || order.planned_start_at)
+                  .map((action, index) => (
+                    <Button
+                      key={action.status}
+                      variant={action.status === 'canceled' || index > 0 ? 'outline' : 'default'}
+                      isDisabled={changing}
+                      onPress={() =>
+                        action.status === 'canceled'
+                          ? setCancelOpen(true)
+                          : void changeStatus(action.status)
+                      }
+                    >
+                      {action.label}
+                    </Button>
+                  ))}
+              </CardContent>
+            </Card>
+          ) : null}
+          <Card>
+            <CardHeader>
+              <CardTitle>Equipo, responsable y fechas</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <dl className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-muted-foreground text-xs">Equipo</dt>
+                  <dd className="mt-1 font-medium">
+                    {order.work_team_id
+                      ? teams.isPending
+                        ? 'Cargando…'
+                        : teams.isError
+                          ? 'No se pudo cargar el equipo'
+                          : assignedTeam
+                            ? workTeamLabel(assignedTeam)
+                            : 'Equipo no disponible'
+                      : 'Sin equipo asignado'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground text-xs">Responsable</dt>
+                  <dd className="mt-1 font-medium">
+                    {order.responsible_user_id
+                      ? (members.data?.find((member) => member.id === order.responsible_user_id)
+                          ?.label ?? 'Miembro del equipo')
+                      : 'Sin asignar'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground text-xs">
+                    {order.origin_estimate_id && order.kind === 'installation'
+                      ? 'Periodo orientativo'
+                      : 'Previsto'}
+                  </dt>
+                  <dd className="mt-1 font-medium tabular-nums">
+                    {order.planned_start_at
+                      ? order.planned_all_day
+                        ? new Date(order.planned_start_at).toLocaleDateString('es-ES', {
+                            timeZone: 'UTC',
+                          })
+                        : new Date(order.planned_start_at).toLocaleString('es-ES')
+                      : 'Sin fecha'}
+                    {order.planned_end_at
+                      ? ` → ${order.planned_all_day ? new Date(order.planned_end_at).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : new Date(order.planned_end_at).toLocaleString('es-ES')}`
+                      : ''}
+                  </dd>
+                </div>
+              </dl>
+              {order.actual_start_at ? (
+                <p>
+                  Iniciado: {new Date(order.actual_start_at).toLocaleString('es-ES')}
+                  {order.actual_end_at
+                    ? ` · Finalizado: ${new Date(order.actual_end_at).toLocaleString('es-ES')}`
+                    : ''}
+                </p>
+              ) : null}
+              {order.scope && order.acceptance && totals && order.description ? (
+                <p className="border-border border-t pt-3 whitespace-pre-line">
+                  {order.description}
+                </p>
+              ) : null}
+              {order.origin_estimate_id && order.kind === 'installation' ? (
+                <p className="text-muted-foreground text-xs">
+                  Los días de agenda se gestionan en «Planear trabajo» y no modifican este periodo
+                  ni el estado de la obra.
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
 
           {order.scope && order.acceptance && totals ? (
             <Card>
@@ -305,7 +402,9 @@ export function WorkOrderDetailPage({
                       order.scope.number
                     )}
                   </p>
-                  <p className="font-semibold">Total acordado: {formatEuros(totals.totalCents)}</p>
+                  <p className="text-primary font-semibold tabular-nums">
+                    Total acordado: {formatEuros(totals.totalCents)}
+                  </p>
                 </div>
                 {order.customerAddress ? (
                   <p className="text-muted-foreground">
@@ -335,7 +434,7 @@ export function WorkOrderDetailPage({
                   {order.scope.lines.map((line) => (
                     <li key={line.id} className="flex justify-between gap-3 py-2">
                       <span>{line.description}</span>
-                      <span className="tabular-nums">
+                      <span className="shrink-0 tabular-nums">
                         {line.quantity} {line.unit}
                       </span>
                     </li>
@@ -361,91 +460,6 @@ export function WorkOrderDetailPage({
               </CardContent>
             </Card>
           )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Equipo, responsable y fechas</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <p>
-                Equipo:{' '}
-                {order.work_team_id
-                  ? teams.isPending
-                    ? 'Cargando…'
-                    : teams.isError
-                      ? 'No se pudo cargar el equipo'
-                      : assignedTeam
-                        ? workTeamLabel(assignedTeam)
-                        : 'Equipo no disponible'
-                  : 'Sin equipo asignado'}
-              </p>
-              <p>
-                Responsable:{' '}
-                {order.responsible_user_id
-                  ? (members.data?.find((member) => member.id === order.responsible_user_id)
-                      ?.label ?? 'Miembro del equipo')
-                  : 'Sin asignar'}
-              </p>
-              <p>
-                {order.origin_estimate_id && order.kind === 'installation'
-                  ? 'Periodo orientativo: '
-                  : 'Previsto: '}
-                {order.planned_start_at
-                  ? order.planned_all_day
-                    ? new Date(order.planned_start_at).toLocaleDateString('es-ES', {
-                        timeZone: 'UTC',
-                      })
-                    : new Date(order.planned_start_at).toLocaleString('es-ES')
-                  : 'Sin fecha'}
-                {order.planned_end_at
-                  ? ` → ${order.planned_all_day ? new Date(order.planned_end_at).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : new Date(order.planned_end_at).toLocaleString('es-ES')}`
-                  : ''}
-              </p>
-              {order.actual_start_at ? (
-                <p>
-                  Iniciado: {new Date(order.actual_start_at).toLocaleString('es-ES')}
-                  {order.actual_end_at
-                    ? ` · Finalizado: ${new Date(order.actual_end_at).toLocaleString('es-ES')}`
-                    : ''}
-                </p>
-              ) : null}
-              {order.description ? (
-                <p className="whitespace-pre-line">{order.description}</p>
-              ) : null}
-              {order.origin_estimate_id && order.kind === 'installation' ? (
-                <p className="text-muted-foreground">
-                  Los días de agenda se gestionan en «Planear trabajo» y no modifican este periodo
-                  ni el estado de la obra.
-                </p>
-              ) : null}
-            </CardContent>
-          </Card>
-
-          {can(session?.role, 'work:write') && nextActions[order.status]?.length ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Estado</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                {nextActions[order.status]
-                  ?.filter((action) => action.status !== 'scheduled' || order.planned_start_at)
-                  .map((action) => (
-                    <Button
-                      key={action.status}
-                      variant={action.status === 'canceled' ? 'outline' : 'default'}
-                      isDisabled={changing}
-                      onPress={() =>
-                        action.status === 'canceled'
-                          ? setCancelOpen(true)
-                          : void changeStatus(action.status)
-                      }
-                    >
-                      {action.label}
-                    </Button>
-                  ))}
-              </CardContent>
-            </Card>
-          ) : null}
         </section>
       ) : null}
 
