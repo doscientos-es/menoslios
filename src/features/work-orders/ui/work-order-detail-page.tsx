@@ -232,7 +232,11 @@ export function WorkOrderDetailPage({
       <WorkspacePageTabs>
         <WorkOrderNavigation workOrderId={order.id} tab={tab} showCosts={showCosts} />
       </WorkspacePageTabs>
-      <p className="text-muted-foreground max-w-2xl text-sm">{order.customerName}</p>
+      {tab !== 'resumen' ? (
+        <p className="text-muted-foreground max-w-2xl text-sm wrap-anywhere">
+          {order.customerName}
+        </p>
+      ) : null}
 
       <AlertDialog
         open={cancelOpen}
@@ -292,35 +296,40 @@ export function WorkOrderDetailPage({
             </output>
           ) : null}
 
-          {can(session?.role, 'work:write') && nextActions[order.status]?.length ? (
-            <Card>
-              <CardContent className="flex flex-wrap items-center gap-2">
-                <h2 className="mr-auto text-sm font-semibold">Estado</h2>
-                {nextActions[order.status]
-                  ?.filter((action) => action.status !== 'scheduled' || order.planned_start_at)
-                  .map((action, index) => (
-                    <Button
-                      key={action.status}
-                      variant={action.status === 'canceled' || index > 0 ? 'outline' : 'default'}
-                      isDisabled={changing}
-                      onPress={() =>
-                        action.status === 'canceled'
-                          ? setCancelOpen(true)
-                          : void changeStatus(action.status)
-                      }
-                    >
-                      {action.label}
-                    </Button>
-                  ))}
-              </CardContent>
-            </Card>
-          ) : null}
           <Card>
-            <CardHeader>
-              <CardTitle>Equipo, responsable y fechas</CardTitle>
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <CardTitle>{order.customerName || 'Equipo, responsable y fechas'}</CardTitle>
+                {order.locationName ? (
+                  <p className="text-muted-foreground text-sm">{order.locationName}</p>
+                ) : null}
+              </div>
+              {can(session?.role, 'work:write') && nextActions[order.status]?.length ? (
+                <div role="group" aria-label="Estado" className="flex flex-wrap items-center gap-2">
+                  {nextActions[order.status]
+                    ?.filter((action) => action.status !== 'scheduled' || order.planned_start_at)
+                    .map((action, index) => (
+                      <Button
+                        key={action.status}
+                        variant={action.status === 'canceled' || index > 0 ? 'outline' : 'default'}
+                        isDisabled={changing}
+                        onPress={() =>
+                          action.status === 'canceled'
+                            ? setCancelOpen(true)
+                            : void changeStatus(action.status)
+                        }
+                      >
+                        {action.label}
+                      </Button>
+                    ))}
+                </div>
+              ) : null}
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <dl className="grid gap-4 sm:grid-cols-3">
+              <dl
+                aria-label="Equipo, responsable y fechas"
+                className="border-border grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3"
+              >
                 <div>
                   <dt className="text-muted-foreground text-xs">Equipo</dt>
                   <dd className="mt-1 font-medium">
@@ -344,7 +353,7 @@ export function WorkOrderDetailPage({
                       : 'Sin asignar'}
                   </dd>
                 </div>
-                <div>
+                <div className="max-sm:col-span-2">
                   <dt className="text-muted-foreground text-xs">
                     {order.origin_estimate_id && order.kind === 'installation'
                       ? 'Periodo orientativo'
@@ -356,10 +365,13 @@ export function WorkOrderDetailPage({
                         ? new Date(order.planned_start_at).toLocaleDateString('es-ES', {
                             timeZone: 'UTC',
                           })
-                        : new Date(order.planned_start_at).toLocaleString('es-ES')
+                        : new Date(order.planned_start_at).toLocaleString('es-ES', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })
                       : 'Sin fecha'}
                     {order.planned_end_at
-                      ? ` → ${order.planned_all_day ? new Date(order.planned_end_at).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : new Date(order.planned_end_at).toLocaleString('es-ES')}`
+                      ? ` → ${order.planned_all_day ? new Date(order.planned_end_at).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : new Date(order.planned_end_at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}`
                       : ''}
                   </dd>
                 </div>
@@ -456,13 +468,11 @@ export function WorkOrderDetailPage({
                     : 'Trabajo creado manualmente'}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <p>Cliente: {order.customerName}</p>
-                {order.locationName ? <p>Ubicación: {order.locationName}</p> : null}
-                {order.description ? (
-                  <p className="whitespace-pre-line">{order.description}</p>
-                ) : null}
-              </CardContent>
+              {order.description ? (
+                <CardContent className="text-sm whitespace-pre-line">
+                  {order.description}
+                </CardContent>
+              ) : null}
             </Card>
           )}
         </section>

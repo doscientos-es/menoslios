@@ -153,7 +153,9 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
       {tab === 'novedades' ? <ChangelogSection /> : null}
 
       {editsCompany ? (
-        <div className="bg-card border-border sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border p-3">
+        <div
+          className={`bg-card border-border flex flex-wrap items-center justify-end gap-3 rounded-lg border p-3 ${dirty ? 'sticky bottom-0 z-10' : ''}`}
+        >
           <p role="status" className="text-muted-foreground mr-auto text-sm">
             {dirty
               ? valid

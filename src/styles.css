@@ -114,7 +114,7 @@ h3 {
   cursor: pointer;
 }
 
-/* Empty states: quiet dashed frame on the card surface. */
+/* Empty states on the card surface. */
 [data-slot='data-view-state'] {
   min-height: 14rem;
   border: 1px solid var(--border);
@@ -280,8 +280,16 @@ h3 {
   padding: 0 1.5rem;
 }
 
+.admin-frame {
+  --workspace-width: 80rem;
+}
+
+.admin-frame .workspace-content {
+  max-width: var(--workspace-width);
+}
+
 .admin-frame .workspace-topbar:not(.workspace-topbar--full) > div {
-  max-width: 69rem;
+  max-width: calc(var(--workspace-width) - 3rem);
   margin-inline: auto;
 }
 
@@ -343,7 +351,7 @@ h3 {
 @media (min-width: 48rem) {
   .workspace-topbar__row:has(.workspace-topbar__heading:not(:empty)) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(18rem, 35%);
+    grid-template-columns: minmax(0, 1fr) min(20rem, 35%);
     gap: 0.125rem 1rem;
   }
 
@@ -568,7 +576,7 @@ h3 {
     min-height: 2.75rem;
   }
 
-  .workspace-section-tabs .workspace-view-switcher button {
+  .workspace-section-tabs :is([data-slot='tabs-trigger'], nav a, .workspace-view-switcher button) {
     padding-inline: 0.5rem;
   }
 

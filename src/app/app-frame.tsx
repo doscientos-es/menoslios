@@ -352,7 +352,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               id="main-content"
               tabIndex={-1}
               size={fullWidth ? 'full' : 'wide'}
-              className={`mx-auto p-4 md:px-6 md:py-6 ${fullWidth ? 'max-w-none' : 'max-w-6xl'}`}
+              className={`mx-auto p-4 md:px-6 md:py-6 ${fullWidth ? 'max-w-none' : 'workspace-content'}`}
             >
               <NavigationLayoutContext.Provider value={navigationLayout}>
                 {children}
