@@ -19,12 +19,12 @@ export function SupplierDueAlerts({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   return (
-    <details className="bg-card rounded-lg border p-3">
-      <summary className="cursor-pointer text-sm font-medium">
+    <details className="min-w-0 flex-1">
+      <summary className="text-muted-foreground hover:text-foreground cursor-pointer py-2 text-sm font-medium">
         Avisos internos de vencimiento
         {result.data?.items.length ? ' · ' + result.data.items.length : ''}
       </summary>
-      <div className="space-y-2 pt-3">
+      <div className="max-w-md space-y-2 py-2">
         <SelectField
           label="Mostrar avisos con antelación"
           value={String(result.data?.days ?? 0)}

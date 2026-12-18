@@ -1,4 +1,12 @@
-import { Button, Card, CardContent, Input } from '@doscientos/ui'
+import { Button, Input } from '@doscientos/ui'
+import {
+  DownloadSimple,
+  MagnifyingGlass,
+  Plus,
+  Receipt,
+  SlidersHorizontal,
+  Users,
+} from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 
@@ -33,6 +41,8 @@ export function SupplierInvoicesPage({
   onClearCreation: () => void
 }) {
   const { estimates } = useTenantData()
+  const [panel, setPanel] = useState<'filters' | 'export' | null>(null)
+  const panelId = useId()
   const [projectFilter, setProjectFilter] = useState('')
   const [exportState, setExportState] = useState('all')
   const [editing, setEditing] = useState<SupplierInvoiceListItem | 'new' | null>(null)
@@ -54,6 +64,23 @@ export function SupplierInvoicesPage({
   const [error, setError] = useState('')
   const exportLock = useRef(false)
   const exportAttempt = useRef({ period: '', id: '' })
+  const filterCount = [
+    status !== 'all',
+    projectFilter,
+    exportState !== 'all',
+    supplierId,
+    month,
+  ].filter(Boolean).length
+  function resetFilters() {
+    setStatus('all')
+    setProjectFilter('')
+    setExportState('all')
+    setSupplierId('')
+    setMonth('')
+    setEndMonth('')
+    setSearch('')
+    setPage(0)
+  }
   const list = useQuery({
     queryKey: [
       'supplier-invoices',
@@ -130,132 +157,156 @@ export function SupplierInvoicesPage({
     )
   return (
     <div className="space-y-4">
-      {summary.data ? (
-        <dl className="grid gap-3 sm:grid-cols-3">
-          {[
-            { label: 'Pendiente de pago', amount: summary.data.pending },
-            { label: 'Vencido', amount: summary.data.overdue },
-            { label: 'Vence en ' + horizon + ' días', amount: summary.data.upcoming },
-          ].map((stat) => (
-            <div key={stat.label} className="bg-card rounded-xl border p-4">
-              <dt className="text-muted-foreground text-sm">{stat.label}</dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums">
-                {formatEuros(stat.amount)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {indicators.data ? (
-        <div className="flex flex-wrap gap-3 text-sm">
-          <p>IVA deducible registrado · {formatEuros(indicators.data.deductible)}</p>
-          <p>Documentos por revisar · {indicators.data.review}</p>
+      <section className="space-y-3 border-b pb-3" aria-label="Resumen de facturas recibidas">
+        {summary.data ? (
+          <dl className="grid gap-2 sm:grid-cols-3 sm:divide-x">
+            {[
+              { label: 'Pendiente de pago', amount: summary.data.pending },
+              { label: 'Vencido', amount: summary.data.overdue },
+              { label: 'Vence en ' + horizon + ' días', amount: summary.data.upcoming },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="flex min-w-0 items-center justify-between gap-2 sm:block sm:px-5 sm:first:pl-0"
+              >
+                <dt className="text-muted-foreground text-sm">{stat.label}</dt>
+                <dd className="text-base font-semibold tracking-tight wrap-anywhere tabular-nums sm:mt-1 sm:text-2xl">
+                  {formatEuros(stat.amount)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {indicators.data ? (
+          <div className="text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
+            <p>IVA deducible registrado · {formatEuros(indicators.data.deductible)}</p>
+            <p>Documentos por revisar · {indicators.data.review}</p>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-start justify-between gap-x-4">
+          <SupplierDueAlerts
+            tenantId={tenantId}
+            onInvoice={(id) =>
+              void getSupplierInvoice(tenantId, id)
+                .then(setViewing)
+                .catch((cause: unknown) =>
+                  setError(cause instanceof Error ? cause.message : 'No se pudo abrir la factura.'),
+                )
+            }
+          />
+          {summary.isError ? (
+            <Button variant="outline" onPress={() => void summary.refetch()}>
+              Reintentar carga del resumen
+            </Button>
+          ) : null}
+
+          <Button variant="ghost" onPress={() => setDirectory(true)}>
+            <Users aria-hidden="true" size={16} /> Fichas de proveedores
+          </Button>
         </div>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onPress={() => setDirectory(true)}>
-          Fichas de proveedores
-        </Button>
-        <Button variant="outline" onPress={() => setArchive(true)}>
-          Historial de exportaciones
-        </Button>
-        {supplierId ? (
-          <Button
-            variant="outline"
-            onPress={() => {
-              setSupplierId('')
+      </section>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative min-w-0 basis-full text-sm sm:flex-1" htmlFor={searchId}>
+          <span className="sr-only">Buscar facturas registradas</span>
+          <MagnifyingGlass
+            aria-hidden="true"
+            size={17}
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />{' '}
+          <Input
+            id={searchId}
+            className="pl-9"
+            type="search"
+            value={search}
+            maxLength={120}
+            placeholder="Proveedor, NIF, número o concepto"
+            onChange={(event) => {
+              setSearch(event.target.value)
               setPage(0)
             }}
-          >
-            Quitar filtro de proveedor
-          </Button>
-        ) : null}
-      </div>
-      <SelectField
-        label="Estado de la factura"
-        value={status}
-        onChange={(value) => {
-          setStatus(value)
-          setPage(0)
-        }}
-        options={[
-          { value: 'all', label: 'Todas' },
-          { value: 'draft', label: 'Borradores' },
-          { value: 'pending', label: 'Pendientes' },
-          { value: 'overdue', label: 'Vencidas' },
-          { value: 'paid', label: 'Pagadas' },
-          { value: 'credit', label: 'Abonos' },
-        ]}
-      />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          label="Proyecto de la factura"
-          value={projectFilter}
-          options={[
-            { value: '', label: 'Todos' },
-            ...estimates.map((project) => ({ value: project.id, label: project.title })),
-          ]}
-          onChange={(value) => {
-            setProjectFilter(value)
-            setPage(0)
-          }}
-        />
-        <SelectField
-          label="Estado de exportación"
-          value={exportState}
-          options={[
-            { value: 'all', label: 'Todos' },
-            { value: 'new', label: 'Sin exportar' },
-            { value: 'changed', label: 'Cambios pendientes' },
-            { value: 'exported', label: 'Exportadas' },
-          ]}
-          onChange={(value) => {
-            setExportState(value)
-            setPage(0)
-          }}
-        />
-      </div>
-      <SelectField
-        label="Horizonte de vencimientos"
-        value={horizon}
-        onChange={setHorizon}
-        options={[7, 15, 30, 60, 90].map((days) => ({
-          value: String(days),
-          label: days + ' días',
-        }))}
-      />
-      <SupplierDueAlerts
-        tenantId={tenantId}
-        onInvoice={(id) =>
-          void getSupplierInvoice(tenantId, id)
-            .then(setViewing)
-            .catch((cause: unknown) =>
-              setError(cause instanceof Error ? cause.message : 'No se pudo abrir la factura.'),
-            )
-        }
-      />
-      {summary.isError ? (
-        <Button variant="outline" onPress={() => void summary.refetch()}>
-          Reintentar carga del resumen
+          />
+        </label>
+
+        <Button
+          variant="outline"
+          aria-expanded={panel === 'filters'}
+          aria-controls={panelId}
+          onPress={() => setPanel(panel === 'filters' ? null : 'filters')}
+        >
+          <SlidersHorizontal aria-hidden="true" size={16} />
+          Filtros{filterCount ? ' · ' + filterCount : ''}
         </Button>
-      ) : null}
-      <Card>
-        <CardContent className="space-y-4 pt-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-52 flex-1 text-sm" htmlFor={searchId}>
-              <span className="mb-1 block">Buscar facturas registradas</span>
-              <Input
-                id={searchId}
-                type="search"
-                value={search}
-                maxLength={120}
-                placeholder="Proveedor, NIF, número o concepto"
-                onChange={(event) => {
-                  setSearch(event.target.value)
+        <Button
+          variant="outline"
+          aria-expanded={panel === 'export'}
+          aria-controls={panelId}
+          onPress={() => setPanel(panel === 'export' ? null : 'export')}
+        >
+          <DownloadSimple aria-hidden="true" size={16} /> Exportar
+        </Button>
+        <Button className="max-sm:w-full" onPress={() => setEditing('new')}>
+          <Plus aria-hidden="true" size={16} />
+          Nueva factura
+        </Button>
+      </div>
+      <div id={panelId} hidden={!panel}>
+        {panel === 'filters' ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5 [&>*]:min-w-0">
+            <SelectField
+              label="Estado de la factura"
+              value={status}
+              onChange={(value) => {
+                setStatus(value)
+                setPage(0)
+              }}
+              options={[
+                { value: 'all', label: 'Todas' },
+                { value: 'draft', label: 'Borradores' },
+                { value: 'pending', label: 'Pendientes' },
+                { value: 'overdue', label: 'Vencidas' },
+                { value: 'paid', label: 'Pagadas' },
+                { value: 'credit', label: 'Abonos' },
+              ]}
+            />
+            <>
+              <SelectField
+                label="Proyecto de la factura"
+                value={projectFilter}
+                options={[
+                  { value: '', label: 'Todos' },
+                  ...estimates.map((project) => ({ value: project.id, label: project.title })),
+                ]}
+                onChange={(value) => {
+                  setProjectFilter(value)
                   setPage(0)
                 }}
               />
-            </label>
+              <SelectField
+                label="Estado de exportación"
+                value={exportState}
+                options={[
+                  { value: 'all', label: 'Todos' },
+                  { value: 'new', label: 'Sin exportar' },
+                  { value: 'changed', label: 'Cambios pendientes' },
+                  { value: 'exported', label: 'Exportadas' },
+                ]}
+                onChange={(value) => {
+                  setExportState(value)
+                  setPage(0)
+                }}
+              />
+            </>
+            <SelectField
+              label="Horizonte de vencimientos"
+              value={horizon}
+              onChange={setHorizon}
+              options={[7, 15, 30, 60, 90].map((days) => ({
+                value: String(days),
+                label: days + ' días',
+              }))}
+            />
+
             <label className="text-sm" htmlFor={monthId}>
               <span className="mb-1 block">Mes contable</span>
               <Input
@@ -268,6 +319,23 @@ export function SupplierInvoicesPage({
                 }}
               />
             </label>
+          </div>
+        ) : null}
+        {panel === 'export' ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm" htmlFor={monthId}>
+              <span className="mb-1 block">Mes contable</span>
+              <Input
+                id={monthId}
+                type="month"
+                value={month}
+                onChange={(event) => {
+                  setMonth(event.target.value)
+                  setPage(0)
+                }}
+              />
+            </label>
+
             <label className="text-sm" htmlFor={endMonthId}>
               <span className="mb-1 block">Último mes para exportar (opcional)</span>
               <Input
@@ -313,111 +381,144 @@ export function SupplierInvoicesPage({
             >
               {exporting ? 'Preparando ZIP…' : 'Exportar periodo'}
             </Button>
-            <Button onPress={() => setEditing('new')}>Nueva factura</Button>
+
+            <Button variant="ghost" onPress={() => setArchive(true)}>
+              Historial de exportaciones
+            </Button>
           </div>
-          {error ? (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          ) : null}
-          {list.isPending ? <output aria-live="polite">Cargando facturas…</output> : null}
-          {list.isError ? (
-            <p role="alert">
-              No se pudieron cargar las facturas.{' '}
-              <Button variant="outline" onPress={() => void list.refetch()}>
-                Reintentar
-              </Button>
-            </p>
-          ) : null}
-          {list.data?.invoices.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              {search || month
-                ? 'No hay facturas para estos filtros.'
-                : 'Todavía no hay facturas recibidas.'}
-            </p>
-          ) : null}
-          <ul className="divide-y">
-            {list.data?.invoices.map((invoice) => {
-              const draftNumber =
-                typeof invoice.draft.number === 'string' ? invoice.draft.number.trim() : ''
-              const pending = invoice.pending_cents ?? 0
-              return (
-                <li
-                  key={invoice.id}
-                  className="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-center"
+        ) : null}
+      </div>
+      {filterCount || search ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+          {month && <span>Mes contable · {month}</span>}
+          {supplierId && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onPress={() => {
+                setSupplierId('')
+                setPage(0)
+              }}
+            >
+              Quitar filtro de proveedor
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onPress={resetFilters}>
+            Limpiar filtros
+          </Button>
+        </div>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
+      {list.isPending ? <output aria-live="polite">Cargando facturas…</output> : null}
+      {list.isError ? (
+        <p role="alert">
+          No se pudieron cargar las facturas.{' '}
+          <Button variant="outline" onPress={() => void list.refetch()}>
+            Reintentar
+          </Button>
+        </p>
+      ) : null}
+      {list.data?.invoices.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 border-t px-3 py-12 text-center text-sm">
+          <Receipt size={32} className="text-muted-foreground" aria-hidden="true" />
+          <p className="font-semibold">
+            {search || filterCount
+              ? 'No hay facturas para estos filtros.'
+              : 'Todavía no hay facturas recibidas.'}
+          </p>
+          <p className="text-muted-foreground">
+            {search || filterCount
+              ? 'Prueba con otro proveedor o limpia los filtros.'
+              : 'Usa «Nueva factura» para registrar la primera y ver aquí sus vencimientos.'}
+          </p>
+        </div>
+      ) : null}
+      <ul className="divide-y not-empty:border-t">
+        {list.data?.invoices.map((invoice) => {
+          const draftNumber =
+            typeof invoice.draft.number === 'string' ? invoice.draft.number.trim() : ''
+          const pending = invoice.pending_cents ?? 0
+          return (
+            <li
+              key={invoice.id}
+              className="hover:bg-muted/50 grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-center"
+            >
+              <div className="min-w-0">
+                <p className="font-medium break-words">
+                  {invoice.number || draftNumber || 'Sin número'}
+                </p>
+                <p className="text-muted-foreground break-words">
+                  {invoice.supplier_name || (invoice.status === 'draft' ? 'Borrador' : 'Proveedor')}
+                  {invoice.issue_date ? ' · ' + invoice.issue_date : ''}
+                </p>
+              </div>
+              {invoice.status === 'registered' ? (
+                <div className="text-muted-foreground tabular-nums">
+                  <p>
+                    <strong className="text-foreground font-semibold">
+                      {formatEuros(invoice.total_cents ?? 0)}
+                    </strong>{' '}
+                    ·{' '}
+                    {(invoice.total_cents ?? 0) < 0
+                      ? 'Saldo acreedor ' + formatEuros(invoice.credit_cents ?? 0)
+                      : pending > 0
+                        ? formatEuros(pending) + ' pendientes'
+                        : 'Liquidada'}
+                  </p>
+                  {invoice.next_due_date ? (
+                    <p>
+                      {invoice.next_due_date < today ? 'Vencida el ' : 'Próximo plazo el '}
+                      {invoice.next_due_date}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <span />
+              )}
+              <div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onPress={() =>
+                    invoice.status === 'draft' ? setEditing(invoice) : setViewing(invoice)
+                  }
+                  aria-label={
+                    (invoice.status === 'draft' ? 'Revisar borrador ' : 'Ver factura ') +
+                    (invoice.number || draftNumber)
+                  }
                 >
-                  <div className="min-w-0">
-                    <p className="font-medium break-words">
-                      {invoice.number || draftNumber || 'Sin número'}
-                    </p>
-                    <p className="text-muted-foreground break-words">
-                      {invoice.supplier_name ||
-                        (invoice.status === 'draft' ? 'Borrador' : 'Proveedor')}
-                      {invoice.issue_date ? ' · ' + invoice.issue_date : ''}
-                    </p>
-                  </div>
-                  {invoice.status === 'registered' ? (
-                    <div className="text-muted-foreground tabular-nums">
-                      <p>
-                        {formatEuros(invoice.total_cents ?? 0)} ·{' '}
-                        {(invoice.total_cents ?? 0) < 0
-                          ? 'Saldo acreedor ' + formatEuros(invoice.credit_cents ?? 0)
-                          : pending > 0
-                            ? formatEuros(pending) + ' pendientes'
-                            : 'Liquidada'}
-                      </p>
-                      {invoice.next_due_date ? (
-                        <p>
-                          {invoice.next_due_date < today ? 'Vencida el ' : 'Próximo plazo el '}
-                          {invoice.next_due_date}
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <span />
-                  )}
-                  <div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onPress={() =>
-                        invoice.status === 'draft' ? setEditing(invoice) : setViewing(invoice)
-                      }
-                      aria-label={
-                        (invoice.status === 'draft' ? 'Revisar borrador ' : 'Ver factura ') +
-                        (invoice.number || draftNumber)
-                      }
-                    >
-                      {invoice.status === 'draft' ? 'Revisar' : 'Ver factura'}
-                    </Button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-          {page > 0 || list.data?.hasMore ? (
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                isDisabled={page === 0}
-                onPress={() => setPage(page - 1)}
-              >
-                Anterior
-              </Button>
-              <span className="text-muted-foreground text-sm">Página {page + 1}</span>
-              <Button
-                size="sm"
-                variant="outline"
-                isDisabled={!list.data?.hasMore}
-                onPress={() => setPage(page + 1)}
-              >
-                Siguiente
-              </Button>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+                  {invoice.status === 'draft' ? 'Revisar' : 'Ver factura'}
+                </Button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {page > 0 || list.data?.hasMore ? (
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            isDisabled={page === 0}
+            onPress={() => setPage(page - 1)}
+          >
+            Anterior
+          </Button>
+          <span className="text-muted-foreground text-sm">Página {page + 1}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            isDisabled={!list.data?.hasMore}
+            onPress={() => setPage(page + 1)}
+          >
+            Siguiente
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }
