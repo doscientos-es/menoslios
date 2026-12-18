@@ -39,9 +39,9 @@ function MenosLiosConsentPage() {
   )
   const [password, setPassword] = useState('')
   const google = googleSession(handle)
-  const [billingAccess, setBillingAccess] = useState(true)
-  const [dayAccess, setDayAccess] = useState(true)
-  const [visitWrite, setVisitWrite] = useState(true)
+  const [billingAccess, setBillingAccess] = useState(false)
+  const [dayAccess, setDayAccess] = useState(false)
+  const [visitWrite, setVisitWrite] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const companies = session?.companies ?? []
@@ -178,10 +178,10 @@ function MenosLiosConsentPage() {
                 value={companyId}
                 disabled={busy || !companies.length}
                 onChange={(event) => {
-                  setBillingAccess(true)
+                  setBillingAccess(false)
                   setCompanyId(event.target.value)
-                  setDayAccess(true)
-                  setVisitWrite(true)
+                  setDayAccess(false)
+                  setVisitWrite(false)
                 }}
               >
                 <option value="">Selecciona una empresa</option>
@@ -205,7 +205,7 @@ function MenosLiosConsentPage() {
             ) : null}
             {selectedCompany && (
               <fieldset className="border-border grid min-w-0 divide-y text-sm" disabled={busy}>
-                <legend className="font-semibold">Permisos de ChatGPT</legend>
+                <legend className="font-semibold">Permisos opcionales de ChatGPT</legend>
                 {office && (
                   <label className="hover:bg-muted/60 flex min-h-11 cursor-pointer items-center gap-3 py-2">
                     <input
