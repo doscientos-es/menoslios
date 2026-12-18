@@ -602,50 +602,53 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
 
     // A technician can accept just the assigned report scope from a wider OAuth request.
     role = 'technician'
-    const fieldRequest = new URLSearchParams(authorization)
-    fieldRequest.set('scope', [...new Set([...scopes.split(' '), 'offline_access'])].join(' '))
-    const fieldConsent = await dispatch(`/authorize?${fieldRequest}`)
-    assert.equal(fieldConsent.status, 303)
-    const fieldHandle = new URL(fieldConsent.headers.get('location')).searchParams.get('handle')
-    const fieldCookie = fieldConsent.headers
-      .getSetCookie()
-      .map((entry) => entry.split(';')[0])
-      .join('; ')
-    const fieldDecision = await dispatch('/decision', {
-      method: 'POST',
-      headers: {
-        Origin: app,
-        Cookie: fieldCookie,
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${jwt}`,
-      },
-      body: JSON.stringify({
-        decision: 'approve',
-        handle: fieldHandle,
-        renewal: 'separate-session',
-        companyId: tenant,
-        dayAccess: true,
-      }),
-    })
-    assert.equal(fieldDecision.status, 200, await fieldDecision.clone().text())
-    const fieldReturn = new URL((await fieldDecision.json()).redirectTo)
-    const proof = `${encode({ alg: 'RS256', kid, typ: 'JWT' })}.${encode({ iss: clientId, sub: clientId, aud: issuer, iat: now, exp: now + 60, jti: randomBytes(16).toString('base64url') })}`
-    const fieldAssertion = `${proof}.${sign('RSA-SHA256', Buffer.from(proof), privateKey).toString('base64url')}`
-    const fieldToken = await dispatch('/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
-        client_assertion: fieldAssertion,
-        code: fieldReturn.searchParams.get('code'),
-        code_verifier: verifier,
-        redirect_uri: redirectUri,
-        resource,
-      }),
-    })
-    assert.equal(fieldToken.status, 200, await fieldToken.clone().text())
-    const field = await fieldToken.json()
+    async function connectField() {
+      const fieldRequest = new URLSearchParams(authorization)
+      fieldRequest.set('scope', [...new Set([...scopes.split(' '), 'offline_access'])].join(' '))
+      const fieldConsent = await dispatch(`/authorize?${fieldRequest}`)
+      assert.equal(fieldConsent.status, 303)
+      const fieldHandle = new URL(fieldConsent.headers.get('location')).searchParams.get('handle')
+      const fieldCookie = fieldConsent.headers
+        .getSetCookie()
+        .map((entry) => entry.split(';')[0])
+        .join('; ')
+      const fieldDecision = await dispatch('/decision', {
+        method: 'POST',
+        headers: {
+          Origin: app,
+          Cookie: fieldCookie,
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({
+          decision: 'approve',
+          handle: fieldHandle,
+          renewal: 'separate-session',
+          companyId: tenant,
+          dayAccess: true,
+        }),
+      })
+      assert.equal(fieldDecision.status, 200, await fieldDecision.clone().text())
+      const fieldReturn = new URL((await fieldDecision.json()).redirectTo)
+      const proof = `${encode({ alg: 'RS256', kid, typ: 'JWT' })}.${encode({ iss: clientId, sub: clientId, aud: issuer, iat: now, exp: now + 60, jti: randomBytes(16).toString('base64url') })}`
+      const fieldAssertion = `${proof}.${sign('RSA-SHA256', Buffer.from(proof), privateKey).toString('base64url')}`
+      const fieldToken = await dispatch('/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+          client_assertion: fieldAssertion,
+          code: fieldReturn.searchParams.get('code'),
+          code_verifier: verifier,
+          redirect_uri: redirectUri,
+          resource,
+        }),
+      })
+      assert.equal(fieldToken.status, 200, await fieldToken.clone().text())
+      return fieldToken.json()
+    }
+    const field = await connectField()
     assert.equal(field.scope, 'visits:report_draft visits:day offline_access')
     const day = await mcp(
       'tools/call',
@@ -685,7 +688,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal(otherReport.isError, true)
     async function renew(token) {
       const assertionProof =
-        proof.split('.')[0] +
+        encode({ alg: 'RS256', kid, typ: 'JWT' }) +
         '.' +
         encode({
           iss: clientId,
@@ -723,9 +726,6 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     assert.equal((await kv.get(grantKey, 'json')).expiresAt, deadline)
     assert.equal(refreshed.scope, field.scope)
     assert.equal((await mcp('tools/call', lookup, refreshed.access_token)).isError, true)
-    liaAccess = false
-    assert.equal((await renew(refreshed.refresh_token)).status, 400)
-    liaAccess = true
     const rejectedOrigin = await dispatch('/disconnect', {
       method: 'POST',
       headers: { Origin: 'https://example.invalid', Authorization: 'Bearer ' + jwt },
@@ -742,7 +742,14 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       headers: { Origin: app, Authorization: 'Bearer ' + jwt },
     })
     assert.equal(disconnect.status, 200)
+    assert.equal(await kv.get(grantKey), null)
     assert.equal((await renew(refreshed.refresh_token)).status, 400)
+
+    const consentingAgain = await connectField()
+    assert.ok(consentingAgain.refresh_token)
+    liaAccess = false
+    assert.equal((await renew(consentingAgain.refresh_token)).status, 400)
+    liaAccess = true
     assert.equal(observed, 1)
   } finally {
     await worker.dispose()
