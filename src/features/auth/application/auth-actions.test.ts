@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { signUp } from './auth-actions'
+import { signOut, signUp } from './auth-actions'
 
-const { createAccount } = vi.hoisted(() => ({ createAccount: vi.fn() }))
+const { createAccount, logout } = vi.hoisted(() => ({
+  createAccount: vi.fn(),
+  logout: vi.fn(),
+}))
 vi.mock('@/shared/lib/supabase/client', () => ({
-  createBrowserSupabaseClient: () => ({ auth: { signUp: createAccount } }),
+  createBrowserSupabaseClient: () => ({ auth: { signUp: createAccount, signOut: logout } }),
 }))
 
 describe('signup referral', () => {
@@ -29,5 +32,12 @@ describe('signup referral', () => {
         },
       }),
     )
+  })
+})
+
+describe('sign out', () => {
+  it('ends only the app session without revoking independent ChatGPT authorization', async () => {
+    await signOut()
+    expect(logout).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
   })
 })
