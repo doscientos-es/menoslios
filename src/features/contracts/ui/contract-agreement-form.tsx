@@ -204,8 +204,9 @@ export function ContractAgreementForm({
         ) : null}
         <fieldset
           disabled={busy || contract.status !== 'draft'}
-          className="grid min-w-0 gap-4 sm:col-span-2 sm:grid-cols-2"
+          className="border-border grid min-w-0 gap-4 border-t pt-4 sm:col-span-2 sm:grid-cols-2"
         >
+          <legend className="pr-3 text-sm font-semibold">Vigencia y horario</legend>
           <TextField
             label="Fecha de inicio · obligatoria"
             type="date"
@@ -231,6 +232,7 @@ export function ContractAgreementForm({
             Se comparte entre todos los trabajos. Las visitas ya generadas no cambian.
           </p>
           <TextareaField
+            className="sm:col-span-2"
             label="Notas (opcional)"
             value={notes}
             onChange={setNotes}
@@ -248,7 +250,7 @@ export function ContractAgreementForm({
             Indica la hora preferente del contrato.
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-4 sm:col-span-2 max-sm:[&>button]:w-full">
           <Button
             type="submit"
             isDisabled={
@@ -263,7 +265,7 @@ export function ContractAgreementForm({
             {busy ? 'Guardando…' : 'Guardar cambios'}
           </Button>
           {onCancel ? (
-            <Button variant="outline" isDisabled={busy} onPress={onCancel}>
+            <Button type="button" variant="outline" isDisabled={busy} onPress={onCancel}>
               Cancelar
             </Button>
           ) : null}
