@@ -30,7 +30,7 @@ export function MultiSelectField({
   const names = options.filter((option) => selected.has(option.value)).map((option) => option.label)
   return (
     <div className={`min-w-0 space-y-2 ${className ?? ''}`}>
-      <span id={id} className="text-muted-foreground block text-xs font-medium">
+      <span id={id} className="text-foreground block text-[13px] leading-5 font-medium">
         {label}
       </span>
       <PopoverTrigger onOpenChange={() => setQuery('')}>
@@ -38,9 +38,10 @@ export function MultiSelectField({
           variant="outline"
           isDisabled={isDisabled}
           aria-labelledby={id}
+          aria-describedby={id + '-count'}
           className="w-full justify-between font-normal"
         >
-          <span className="truncate">
+          <span id={id + '-count'} className="truncate tabular-nums">
             {value.length ? `${value.length} seleccionados` : 'Seleccionar…'}
           </span>
           <CaretDown aria-hidden="true" className="text-muted-foreground size-3.5 shrink-0" />
@@ -53,7 +54,7 @@ export function MultiSelectField({
           <div className="relative mb-2">
             <MagnifyingGlass
               aria-hidden="true"
-              className="text-muted-foreground absolute top-3 left-3 size-4"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
             <Input
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- Focus the filter only after the user opens this popover.
@@ -66,7 +67,10 @@ export function MultiSelectField({
               className="pl-9"
             />
           </div>
-          <fieldset className="max-h-64 space-y-1 overflow-y-auto" disabled={isDisabled}>
+          <fieldset
+            className="max-h-[min(16rem,44dvh)] space-y-1 overflow-y-auto overscroll-contain"
+            disabled={isDisabled}
+          >
             <legend className="sr-only">{label}</legend>
             {visible.map((option) => (
               <Checkbox
@@ -85,18 +89,20 @@ export function MultiSelectField({
                       : value.filter((id) => id !== option.value),
                   )
                 }
-                className="hover:bg-muted w-full rounded-md px-2 py-2 text-sm"
+                className="hover:bg-muted data-selected:bg-primary/5 min-h-11 w-full rounded-md px-2 py-2 text-sm sm:min-h-9"
               >
                 {option.label}
               </Checkbox>
             ))}
             {!visible.length ? (
-              <p className="text-muted-foreground p-4 text-center text-sm">No hay coincidencias.</p>
+              <p className="text-muted-foreground p-4 text-center text-sm">
+                No hay coincidencias. Prueba con otra búsqueda.
+              </p>
             ) : null}
           </fieldset>
           {maxSelections !== undefined && value.length >= maxSelections ? (
             <p className="text-muted-foreground px-2 pt-2 text-xs">
-              Máximo: {maxSelections} seleccionados.
+              Máximo: {maxSelections} seleccionados. Desmarca una opción para elegir otra.
             </p>
           ) : null}
           <div className="mt-2 flex items-center justify-between border-t pt-2">

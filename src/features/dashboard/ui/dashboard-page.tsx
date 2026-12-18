@@ -199,7 +199,7 @@ function DashboardMetric({
     <Link
       to={to}
       title={detail}
-      className="focus-visible:ring-ring block h-full rounded-xl transition-shadow outline-none hover:shadow-sm focus-visible:ring-2"
+      className="focus-visible:ring-ring hover:ring-primary/40 block h-full rounded-lg outline-none hover:ring-1 focus-visible:ring-2"
     >
       {children}
       <span className="sr-only">{detail}</span>
@@ -224,7 +224,7 @@ function DashboardWidget({
     case 'key-metrics': {
       const months = monthlySeries(data.ledger)
       return (
-        <div className="dashboard-key-metrics grid grid-cols-2 gap-2.5 md:gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
+        <div className="dashboard-key-metrics grid grid-cols-1 gap-2.5 md:gap-3 @min-[21rem]:grid-cols-2 @4xl:grid-cols-4">
           <DashboardMetric
             to="/presupuestos"
             editing={editing}
@@ -297,7 +297,7 @@ function DashboardWidget({
     case 'receivables':
       return (
         <Card className="overflow-hidden">
-          <CardHeader className="flex-row items-center justify-between gap-3 pb-3">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-3">
             <div>
               <CardTitle>Facturas por cobrar</CardTitle>
               <p className="text-muted-foreground text-xs">
@@ -307,7 +307,7 @@ function DashboardWidget({
             </div>
             <Link
               to="/facturas"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center text-sm font-medium max-md:min-h-11"
+              className="text-primary inline-flex items-center text-sm font-medium underline-offset-4 hover:underline max-md:min-h-11"
             >
               Ver facturas →
             </Link>
@@ -315,13 +315,13 @@ function DashboardWidget({
           <CardContent className="p-0">
             {data.owed.length ? (
               data.owed.slice(0, 5).map((invoice) => {
-                const late = invoice.dueDate < todayInMadrid()
+                const late = isCollectionOverdue(invoice, todayInMadrid())
                 return (
                   <Link
                     key={invoice.id}
                     to="/facturas/$invoiceId"
                     params={{ invoiceId: invoice.id }}
-                    className="border-border hover:bg-muted/60 flex items-start justify-between gap-2 border-t px-4 py-3.5 text-sm first:border-t-0 md:items-center md:gap-4 md:px-6"
+                    className="border-border hover:bg-muted/60 focus-visible:ring-ring flex items-start justify-between gap-2 border-t px-4 py-3.5 text-sm first:border-t-0 focus-visible:ring-2 focus-visible:ring-inset md:items-center md:gap-4 md:px-6"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">
@@ -363,11 +363,11 @@ function DashboardWidget({
     case 'recent-estimates':
       return (
         <Card className="overflow-hidden">
-          <CardHeader className="flex-row items-center justify-between gap-3 pb-3">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-3">
             <CardTitle>Presupuestos recientes</CardTitle>
             <Link
               to="/presupuestos"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center text-sm font-medium max-md:min-h-11"
+              className="text-primary inline-flex items-center text-sm font-medium underline-offset-4 hover:underline max-md:min-h-11"
             >
               Ver todos →
             </Link>
@@ -378,7 +378,7 @@ function DashboardWidget({
                 key={estimate.id}
                 to="/presupuestos/$estimateId"
                 params={{ estimateId: estimate.id }}
-                className="border-border hover:bg-muted/60 flex items-start justify-between gap-2 border-t px-4 py-3.5 text-sm first:border-t-0 md:items-center md:gap-4 md:px-6"
+                className="border-border hover:bg-muted/60 focus-visible:ring-ring flex items-start justify-between gap-2 border-t px-4 py-3.5 text-sm first:border-t-0 focus-visible:ring-2 focus-visible:ring-inset md:items-center md:gap-4 md:px-6"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{estimate.title}</span>
@@ -459,9 +459,12 @@ function DashboardWidget({
           </CardHeader>
           <CardContent>
             {recent.length ? (
-              <ul className="space-y-3">
+              <ul className="divide-border divide-y">
                 {recent.map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between gap-3 text-sm">
+                  <li
+                    key={entry.id}
+                    className="flex items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0"
+                  >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{entry.concept}</span>
                       <span className="text-muted-foreground block text-xs">

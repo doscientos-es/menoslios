@@ -7,6 +7,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from '@doscientos/ui'
+import { CircleNotch } from '@phosphor-icons/react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 
 import { DiscardConfirm } from './discard-confirm'
@@ -82,7 +83,11 @@ export function FormDialog({
         }
         showCloseButton={!isSubmitting}
       >
-        <form onSubmit={handleSubmit} className="grid gap-5" aria-busy={isSubmitting}>
+        <form
+          onSubmit={handleSubmit}
+          className="grid min-w-0 grid-cols-1 gap-5"
+          aria-busy={isSubmitting}
+        >
           <DialogHeader className="pr-8">
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -90,7 +95,7 @@ export function FormDialog({
           <fieldset disabled={isSubmitting || confirmingDiscard} className="grid min-w-0 gap-4">
             {children}
           </fieldset>
-          <DialogFooter className="border-border border-t pt-4">
+          <DialogFooter className="border-border flex-wrap border-t pt-4">
             {confirmingDiscard ? (
               <DiscardConfirm
                 className="w-full"
@@ -105,13 +110,14 @@ export function FormDialog({
                 {submitHelp ? (
                   <output
                     id={submitHelpId}
-                    className="text-muted-foreground basis-full text-xs sm:mr-auto"
+                    className="text-muted-foreground bg-muted/50 basis-full rounded-md px-3 py-2 text-xs leading-5 sm:mr-auto"
                   >
                     {submitHelp}
                   </output>
                 ) : null}
                 <Button
                   variant="outline"
+                  className="max-sm:min-h-11"
                   isDisabled={isSubmitting}
                   onPress={() => requestOpenChange(false)}
                 >
@@ -119,9 +125,16 @@ export function FormDialog({
                 </Button>
                 <Button
                   type="submit"
+                  className="max-sm:min-h-11"
                   {...(submitHelp ? { 'aria-describedby': submitHelpId } : {})}
                   isDisabled={submitDisabled || isSubmitting}
                 >
+                  {isSubmitting ? (
+                    <CircleNotch
+                      aria-hidden="true"
+                      className="size-4 shrink-0 motion-safe:animate-spin"
+                    />
+                  ) : null}
                   {submitLabel}
                 </Button>
               </>

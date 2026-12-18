@@ -127,12 +127,12 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section className="border-border bg-card rounded-lg border">
-      <div className="border-border border-b px-5 py-4">
+    <section className="border-border bg-card grid min-w-0 gap-4 rounded-lg border p-4 sm:p-5 xl:grid-cols-[minmax(12rem,1fr)_3fr] xl:gap-8">
+      <div className="space-y-1">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="text-muted-foreground text-xs">{description}</p>
+        <p className="text-muted-foreground text-sm leading-5">{description}</p>
       </div>
-      <div className="grid gap-4 p-5 sm:grid-cols-2">{children}</div>
+      <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">{children}</div>
     </section>
   )
 }

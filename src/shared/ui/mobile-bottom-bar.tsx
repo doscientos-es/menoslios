@@ -37,7 +37,7 @@ export function MobileBottomBarItem({
 }) {
   return (
     <>
-      {icon}
+      <span className="mobile-bottom-nav__icon">{icon}</span>
       <span>{mobileLabel ?? label}</span>
     </>
   )

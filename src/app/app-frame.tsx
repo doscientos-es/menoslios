@@ -115,6 +115,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   })
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const segments = pathname.split('/').filter(Boolean)
+  const fullWidth = pathname === '/vacaciones' || pathname === '/trabajadores'
   const isInternalPage = segments.length > 1
   const hasProjectBreadcrumb = segments.length === 2 && segments[0] === 'proyectos'
   const shortcuts: Record<string, string> = {
@@ -319,7 +320,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
             </DropdownMenuTrigger>
           </AppShellMobileHeader>
           <AppShellMain className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <div className="workspace-topbar">
+            <div
+              className={fullWidth ? 'workspace-topbar workspace-topbar--full' : 'workspace-topbar'}
+            >
               <div className="workspace-topbar__row">
                 <div className="workspace-topbar__identity">
                   {isInternalPage && !hasProjectBreadcrumb ? (
@@ -348,8 +351,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <AppShellContent
               id="main-content"
               tabIndex={-1}
-              size={pathname === '/vacaciones' || pathname === '/trabajadores' ? 'full' : 'wide'}
-              className={`mx-auto p-4 md:px-6 md:py-6 ${pathname === '/vacaciones' || pathname === '/trabajadores' ? 'max-w-none' : 'max-w-6xl'}`}
+              size={fullWidth ? 'full' : 'wide'}
+              className={`mx-auto p-4 md:px-6 md:py-6 ${fullWidth ? 'max-w-none' : 'workspace-content'}`}
             >
               <NavigationLayoutContext.Provider value={navigationLayout}>
                 {children}

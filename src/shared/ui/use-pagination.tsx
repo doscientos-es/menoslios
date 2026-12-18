@@ -13,8 +13,17 @@ import { useCallback, useState } from 'react'
  * Client-side pagination. `resetKey` should change whenever the filters change so the
  * table goes back to the first page instead of showing an empty one.
  */
-export function usePagination<T>(items: T[], resetKey: string, initialPageSize = 10) {
-  const [state, setState] = useState({ page: 1, key: resetKey, pageSize: initialPageSize })
+export function usePagination<T>(
+  items: T[],
+  resetKey: string,
+  initialPageSize = 10,
+  initialPage = 1,
+) {
+  const [state, setState] = useState({
+    page: initialPage,
+    key: resetKey,
+    pageSize: initialPageSize,
+  })
   const requested = state.key === resetKey ? state.page : 1
   const pageSize = state.pageSize
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize))

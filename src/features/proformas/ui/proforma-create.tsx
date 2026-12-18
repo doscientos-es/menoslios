@@ -110,7 +110,10 @@ function ProformaForm({
   }
 
   return (
-    <section aria-label="Nueva proforma" className="max-w-2xl space-y-4">
+    <section
+      aria-label="Nueva proforma"
+      className="bg-card @container max-w-3xl space-y-5 rounded-lg border p-4 sm:p-6"
+    >
       <div>
         <h2 className="text-base font-semibold">Nueva proforma</h2>
         <p className="text-muted-foreground text-sm">
@@ -146,7 +149,7 @@ function ProformaForm({
               required
               maxLength={proformaLimits.concept}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 border-y py-4 @min-[34rem]:grid-cols-3">
               <TextField
                 label="Total con IVA (€)"
                 value={amount}
@@ -207,11 +210,11 @@ function ProformaForm({
             puedes anularla y preparar otra.
           </p>
           {error ? (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-destructive bg-destructive/5 rounded-md p-3 text-sm">
               {error}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 border-t pt-4">
             <Button type="submit" isDisabled={busy}>
               {busy ? 'Guardando…' : recovering ? 'Comprobar guardado' : 'Guardar proforma'}
             </Button>

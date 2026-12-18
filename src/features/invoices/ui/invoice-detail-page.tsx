@@ -15,7 +15,7 @@ import { openWhatsapp } from '@/shared/lib/whatsapp'
 import { refreshStore, useTenantData } from '@/shared/store/store'
 import { DocumentPreview } from '@/shared/ui/document-preview'
 import { fieldIcons } from '@/shared/ui/field-icons'
-import { SelectField } from '@/shared/ui/form'
+import { SelectField, TextField } from '@/shared/ui/form'
 import { PageNotFound } from '@/shared/ui/page-states'
 import {
   WorkspaceBreadcrumb,
@@ -166,14 +166,33 @@ export function InvoiceDetailPage({
       {section === 'resumen' ? (
         <section aria-label="Resumen" className="space-y-4">
           <Card>
-            <CardContent className="space-y-5">
-              <div className="space-y-1 border-b pb-5">
-                <p className="text-muted-foreground text-xs">Importe de la factura</p>
-                <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                  {formatEuros(invoice.totalCents)}
-                </p>
+            <CardContent className="space-y-5 wrap-anywhere">
+              <div className="grid gap-4 border-b pb-5 sm:grid-cols-3 sm:items-end">
+                <div className="space-y-1">
+                  <p className="text-muted-foreground text-xs">Importe de la factura</p>
+                  <p className="text-2xl font-semibold tracking-tight tabular-nums">
+                    {formatEuros(invoice.totalCents)}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground text-xs">Cobrado</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatEuros(invoice.paidCents)}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground text-xs">Saldo pendiente</p>
+                  <p
+                    className={
+                      'text-xl font-semibold tabular-nums ' +
+                      (overdue ? 'text-destructive' : 'text-primary')
+                    }
+                  >
+                    {formatEuros(invoiceOutstandingCents(invoice))}
+                  </p>
+                </div>
               </div>
-              <dl className="space-y-3 text-sm">
+              <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <Detail label="Concepto" value={invoice.concept} />
                 <Detail label="Cliente" value={client?.name ?? 'Sin cliente'} />
                 <Detail label="Emitida" value={invoice.issuedAt} />
@@ -185,10 +204,6 @@ export function InvoiceDetailPage({
                       ? `Aceptada por el proveedor el ${new Date(invoice.emailAcceptedAt).toLocaleString('es-ES')}`
                       : 'Sin envío confirmado'
                   }
-                />
-                <Detail
-                  label="Saldo pendiente"
-                  value={formatEuros(invoiceOutstandingCents(invoice))}
                 />
                 <Detail
                   label="Vence"
@@ -267,7 +282,13 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
   const paymentLock = useActionLock()
   if (invoice.status === 'paid') return null
   const cents = Math.round(Number(amount.replace(',', '.')) * 100)
-  const valid = Number.isSafeInteger(cents) && cents > 0 && cents <= owed
+  const amountError =
+    !/^\d+(?:[.,]\d{1,2})?$/.test(amount.trim()) || !Number.isSafeInteger(cents) || cents <= 0
+      ? 'Introduce un importe positivo con hasta dos decimales.'
+      : cents > owed
+        ? 'El importe supera el saldo pendiente de ' + formatEuros(owed) + '.'
+        : ''
+  const valid = !amountError && Boolean(date)
 
   async function submitPayment() {
     if (!valid || busy || !paymentLock.acquire()) return
@@ -301,53 +322,70 @@ function PaymentForm({ invoice }: { invoice: Invoice }) {
   }
 
   return (
-    <section aria-label="Registrar cobro" className="space-y-2 text-sm">
+    <section
+      aria-label="Registrar cobro"
+      className="bg-card @container space-y-4 rounded-lg border p-4 text-sm sm:p-5"
+    >
       <h2 className="text-sm font-semibold">Registrar cobro</h2>
-      <dl>
+      <dl className="grid grid-cols-2 gap-3 border-b pb-4 font-medium wrap-anywhere tabular-nums">
         <Detail label="Cobrado hasta ahora" value={formatEuros(invoice.paidCents)} />
         <Detail label="Pendiente" value={formatEuros(owed)} />
       </dl>
-      <div className="flex flex-col gap-2 sm:flex-row xl:flex-col">
-        <input
-          aria-label="Importe cobrado (€)"
+      <div className="grid gap-4 @min-[38rem]:grid-cols-3">
+        <TextField
+          label="Importe cobrado (€)"
           inputMode="decimal"
+          placeholder="0,00"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="border-input bg-background min-w-0 rounded-md border px-2 py-1.5 tabular-nums"
+          onChange={setAmount}
+          error={amountError || undefined}
+          required
         />
-        <input
+        <TextField
+          label="Fecha del cobro"
           type="date"
-          aria-label="Fecha del cobro"
           value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="border-input bg-background min-w-0 rounded-md border px-2 py-1.5"
+          onChange={setDate}
+          error={date ? undefined : 'Elige la fecha del cobro.'}
+          required
+          placeholder=""
+        />
+        <SelectField
+          label="Método de cobro"
+          value={method}
+          options={[
+            { value: 'transfer', label: 'Transferencia' },
+            { value: 'cash', label: 'Efectivo' },
+            { value: 'card', label: 'Tarjeta' },
+            { value: 'other', label: 'Otro' },
+          ]}
+          onChange={(value) => setMethod(value as PaymentMethod)}
         />
       </div>
-      <SelectField
-        label="Método de cobro"
-        value={method}
-        options={[
-          { value: 'transfer', label: 'Transferencia' },
-          { value: 'cash', label: 'Efectivo' },
-          { value: 'card', label: 'Tarjeta' },
-          { value: 'other', label: 'Otro' },
-        ]}
-        onChange={(value) => setMethod(value as PaymentMethod)}
-      />
-      <Button isDisabled={!valid || busy} onPress={() => void submitPayment()}>
-        {busy
-          ? 'Registrando…'
-          : cents >= owed
-            ? 'Registrar cobro completo'
-            : 'Registrar cobro parcial'}
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <output className="text-muted-foreground text-sm tabular-nums" aria-live="polite">
+          {valid && (
+            <>
+              Saldo tras el cobro{' '}
+              <strong className="text-foreground">{formatEuros(owed - cents)}</strong>
+            </>
+          )}
+        </output>
+        <Button isDisabled={!valid || busy} onPress={() => void submitPayment()}>
+          {busy
+            ? 'Registrando…'
+            : cents >= owed
+              ? 'Registrar cobro completo'
+              : 'Registrar cobro parcial'}
+        </Button>
+      </div>
     </section>
   )
 }
 
 function Detail({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
   return (
-    <div>
+    <div className="min-w-0 space-y-1 wrap-anywhere">
       <dt className="text-muted-foreground text-xs">{label}</dt>
       <dd className={danger ? 'text-destructive font-medium' : undefined}>{value}</dd>
     </div>

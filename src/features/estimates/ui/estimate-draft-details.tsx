@@ -39,7 +39,7 @@ export function EstimateDraftDetails({
         <CardHeader>
           <CardTitle>Datos generales</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 @min-[44rem]:grid-cols-4">
+        <CardContent className="grid gap-4 @min-[33rem]:grid-cols-2 @min-[52rem]:grid-cols-4">
           <div {...estimateFieldAnchor('title')} className="contents">
             <TextField
               label="Título del servicio o acuerdo"
@@ -47,7 +47,7 @@ export function EstimateDraftDetails({
               maxLength={formLimits.estimateTitle}
               required
               showCount
-              className="sm:col-span-2"
+              className="@min-[33rem]:col-span-2"
               placeholder="Ej. Limpieza de oficinas"
               icon={fieldIcons.file}
               value={titleDraft}
@@ -67,7 +67,7 @@ export function EstimateDraftDetails({
           </div>
           <div
             {...estimateFieldAnchor('client')}
-            className="flex min-w-0 flex-col gap-1.5 @min-[44rem]:col-span-2"
+            className="flex min-w-0 flex-col gap-1.5 @min-[33rem]:col-span-2"
           >
             <SelectField
               label="Cliente"
@@ -84,7 +84,7 @@ export function EstimateDraftDetails({
             {can(session?.role, 'clients:write') ? (
               <button
                 type="button"
-                className="text-primary self-start text-xs font-medium hover:underline"
+                className="text-primary focus-visible:ring-ring min-h-10 cursor-pointer self-start rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 md:min-h-7"
                 onClick={() => setCreatingClient(true)}
               >
                 {clients.length === 0 ? '+ Crear tu primer cliente' : '+ Crear cliente nuevo'}
@@ -121,7 +121,7 @@ export function EstimateDraftDetails({
               }
             }}
           />
-          <p className="text-muted-foreground text-sm @min-[44rem]:col-span-2">
+          <p className="bg-muted/50 text-muted-foreground self-start rounded-md p-3 text-sm leading-relaxed @min-[33rem]:col-span-2">
             {estimate.conversionDestination !== 'contract'
               ? 'Obra puntual con precio total y pagos en plazos. Al aprobarla podrás crear el trabajo; no se crea ningún contrato.'
               : estimate.automaticContract
@@ -131,7 +131,7 @@ export function EstimateDraftDetails({
           {estimate.conversionDestination !== 'contract' &&
           estimate.contractBillingFrequency &&
           estimate.contractBillingFrequency !== 'once' ? (
-            <div className="space-y-2 text-sm @min-[44rem]:col-span-4">
+            <div className="col-span-full space-y-2 text-sm">
               <p>
                 Este borrador antiguo conserva un precio periódico. Puedes convertirlo en un precio
                 único para la obra.

@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 type ChromeTargets = { heading: HTMLElement | null; tabs: HTMLElement | null }
@@ -33,9 +33,44 @@ export function WorkspacePageHeading({
 
 export function WorkspacePageTabs({ children }: { children: ReactNode }) {
   const chrome = useContext(WorkspaceChromeContext)
+  const strip = useRef<HTMLDivElement>(null)
+
+  // Deep links can open a tab beyond the right edge. Move only this strip,
+  // without changing the page's restored scroll position or keyboard focus.
+  useEffect(() => {
+    const container = strip.current
+    if (!container) return
+    function revealActiveTab() {
+      if (!container || container.scrollWidth <= container.clientWidth) return
+      const active = container.querySelector(
+        '[role="tab"][aria-selected="true"], nav a[aria-current], .workspace-view-switcher button[aria-pressed="true"]',
+      )
+      if (!active) return
+      const viewport = container.getBoundingClientRect()
+      const tab = active.getBoundingClientRect()
+      if (tab.left < viewport.left || tab.right > viewport.right) {
+        container.scrollLeft += tab.left - viewport.left - (viewport.width - tab.width) / 2
+      }
+    }
+    revealActiveTab()
+    const observer = new MutationObserver(revealActiveTab)
+    observer.observe(container, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['aria-selected', 'aria-current', 'aria-pressed'],
+    })
+    window.addEventListener('resize', revealActiveTab)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', revealActiveTab)
+    }
+  }, [chrome?.tabs])
+
   return (
     <ChromeSlot target={chrome?.tabs ?? null}>
-      <div className="workspace-section-tabs">{children}</div>
+      <div ref={strip} className="workspace-section-tabs">
+        {children}
+      </div>
     </ChromeSlot>
   )
 }

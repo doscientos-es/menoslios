@@ -125,7 +125,7 @@ export function WorkPlanForm({
             <div className="grid min-w-0 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <section
                 aria-label="Fechas y horario"
-                className="border-border bg-primary/5 min-w-0 space-y-4 border-b p-4 sm:p-6 lg:border-r lg:border-b-0"
+                className="border-border bg-muted/30 min-w-0 space-y-4 border-b p-4 sm:p-6 lg:border-r lg:border-b-0"
               >
                 <div className="flex items-start gap-3">
                   <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
@@ -168,7 +168,7 @@ export function WorkPlanForm({
                   }}
                 />
                 <div className="border-border bg-background space-y-2 rounded-lg border px-3 py-2">
-                  <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
                     <ClockIcon size={17} className="text-muted-foreground" aria-hidden="true" />
                     <span className="flex-1">Indicar horario</span>
                     <input
@@ -211,7 +211,7 @@ export function WorkPlanForm({
               </section>
               <section aria-label="Responsable y notas" className="min-w-0 space-y-4 p-4 sm:p-6">
                 <div className="flex items-center gap-3">
-                  <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
+                  <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
                     <UserCircleIcon size={20} aria-hidden="true" />
                   </span>
                   <h2 className="font-semibold">Responsable y notas</h2>
@@ -224,7 +224,7 @@ export function WorkPlanForm({
                     <p className="text-destructive">
                       No se pudieron cargar las personas: {members.error.message}
                     </p>
-                    <Button variant="outline" onPress={() => void members.refetch()}>
+                    <Button type="button" variant="outline" onPress={() => void members.refetch()}>
                       Reintentar personas
                     </Button>
                   </div>
@@ -285,9 +285,9 @@ export function WorkPlanForm({
               <output aria-live="polite" className="text-muted-foreground text-xs">
                 {dirty ? 'Tienes cambios sin guardar' : 'Sin cambios pendientes'}
               </output>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto max-sm:[&>button]:w-full">
                 {dirty ? (
-                  <Button variant="outline" isDisabled={saving} onPress={reset}>
+                  <Button type="button" variant="outline" isDisabled={saving} onPress={reset}>
                     Restablecer
                   </Button>
                 ) : null}

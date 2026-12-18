@@ -1,5 +1,5 @@
 import { Button } from '@doscientos/ui'
-import { CalendarBlank, CurrencyEur, PencilSimple } from '@phosphor-icons/react'
+import { PencilSimple } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 
@@ -28,7 +28,7 @@ function StepHeading({ number, title }: { number: number; title: string }) {
       >
         {number}
       </span>
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
     </div>
   )
 }
@@ -54,12 +54,12 @@ export function ContractSummary({
   const canEditDetails = canEdit && (contract.status === 'draft' || contract.status === 'active')
 
   return (
-    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+    <div className="grid items-start gap-5 wrap-anywhere xl:grid-cols-[minmax(0,1fr)_minmax(280px,320px)]">
       <div className="min-w-0 space-y-6">
         <section className="space-y-4" aria-label="Datos básicos del contrato">
           <StepHeading number={1} title="Datos básicos" />
-          <div className="border-border bg-card space-y-5 rounded-xl border p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="border-border bg-card space-y-4 rounded-lg border p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-semibold">Condiciones del contrato</h3>
               {canEditDetails && !editing ? (
                 <Button variant="outline" size="sm" onPress={() => setEditing(true)}>
@@ -67,42 +67,38 @@ export function ContractSummary({
                 </Button>
               ) : null}
             </div>
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="bg-muted/40 flex gap-3 rounded-lg p-4">
-                <CalendarBlank aria-hidden="true" className="text-primary mt-0.5 size-5 shrink-0" />
-                <div>
-                  <dt className="text-muted-foreground text-xs">Inicio</dt>
-                  <dd className="mt-1 text-sm font-medium">{dateLabel(contract.starts_on)}</dd>
-                </div>
+            {editing && canEditDetails ? (
+              <ContractAgreementForm
+                key={contract.updated_at}
+                contract={contract}
+                onSaved={() => setEditing(false)}
+                onCancel={() => setEditing(false)}
+              />
+            ) : null}
+            <dl className="border-border grid grid-cols-2 gap-4 border-y py-4 tabular-nums lg:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground text-xs">Inicio</dt>
+                <dd className="mt-1 text-sm font-medium">{dateLabel(contract.starts_on)}</dd>
               </div>
-              <div className="bg-muted/40 flex gap-3 rounded-lg p-4">
-                <CalendarBlank aria-hidden="true" className="text-primary mt-0.5 size-5 shrink-0" />
-                <div>
-                  <dt className="text-muted-foreground text-xs">Fin</dt>
-                  <dd className="mt-1 text-sm font-medium">{dateLabel(contract.ends_on)}</dd>
-                </div>
+              <div>
+                <dt className="text-muted-foreground text-xs">Fin</dt>
+                <dd className="mt-1 text-sm font-medium">{dateLabel(contract.ends_on)}</dd>
               </div>
-              <div className="bg-muted/40 flex gap-3 rounded-lg p-4">
-                <CalendarBlank aria-hidden="true" className="text-primary mt-0.5 size-5 shrink-0" />
-                <div>
-                  <dt className="text-muted-foreground text-xs">Hora preferente</dt>
-                  <dd className="mt-1 text-sm font-medium">
-                    {contract.preferred_start?.slice(0, 5) ?? 'Sin definir'}
-                  </dd>
-                </div>
+              <div>
+                <dt className="text-muted-foreground text-xs">Hora preferente</dt>
+                <dd className="mt-1 text-sm font-medium">
+                  {contract.preferred_start?.slice(0, 5) ?? 'Sin definir'}
+                </dd>
               </div>
-              <div className="bg-muted/40 flex gap-3 rounded-lg p-4">
-                <CurrencyEur aria-hidden="true" className="text-primary mt-0.5 size-5 shrink-0" />
-                <div>
-                  <dt className="text-muted-foreground text-xs">
-                    Importe · {contractBillingLabels[contract.billing_frequency]}
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium">
-                    {contract.price_cents > 0
-                      ? formatEuros(contract.price_cents)
-                      : 'Pendiente / no facturable'}
-                  </dd>
-                </div>
+              <div>
+                <dt className="text-muted-foreground text-xs">
+                  Importe · {contractBillingLabels[contract.billing_frequency]}
+                </dt>
+                <dd className="text-primary mt-1 text-base font-semibold">
+                  {contract.price_cents > 0
+                    ? formatEuros(contract.price_cents)
+                    : 'Pendiente / no facturable'}
+                </dd>
               </div>
             </dl>
             {active ? <ContractResourcesSummary contract={contract} /> : null}
@@ -116,18 +112,10 @@ export function ContractSummary({
               <Link
                 to="/presupuestos/$estimateId"
                 params={{ estimateId: contract.origin_estimate_id }}
-                className="text-primary inline-block text-sm font-medium hover:underline"
+                className="text-primary inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
               >
                 Ver presupuesto aceptado →
               </Link>
-            ) : null}
-            {editing && canEditDetails ? (
-              <ContractAgreementForm
-                key={contract.updated_at}
-                contract={contract}
-                onSaved={() => setEditing(false)}
-                onCancel={() => setEditing(false)}
-              />
             ) : null}
             {canEdit && contract.status !== 'draft' ? (
               <p className="text-muted-foreground text-xs">

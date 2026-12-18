@@ -7,6 +7,7 @@ import {
   createMilestoneInvoiceDraft,
   loadOpenInvoiceDraft,
 } from '@/features/invoices/application/invoice-draft-actions'
+import { formatEuros } from '@/shared/domain/money'
 import { printDocument } from '@/shared/lib/print-document'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { useTenantData } from '@/shared/store/store'
@@ -102,11 +103,14 @@ export function ProformaDetail({
     <section className="space-y-4" aria-label={title}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold wrap-anywhere">
             {title} <Badge variant="outline">{active ? 'Preparada' : 'Anulada'}</Badge>
           </h2>
           <p className="text-muted-foreground text-sm">
             {proforma.concept} · {proforma.recipient.name}
+          </p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+            {formatEuros(proforma.total_cents)}
           </p>
         </div>
         {active ? (
@@ -138,7 +142,7 @@ export function ProformaDetail({
         </p>
       ) : null}
       {confirmCancel && active ? (
-        <div className="border-border flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <div className="bg-destructive/5 border-destructive/30 flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
           <p>Se conservará la copia, pero quedará marcada como anulada.</p>
           <Button size="sm" isDisabled={Boolean(action)} onPress={() => void run('cancel')}>
             Confirmar anulación

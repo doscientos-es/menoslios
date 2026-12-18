@@ -133,7 +133,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
     overview.workOrderId
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5 wrap-anywhere">
       <WorkspacePageHeading
         title={estimate.title}
         breadcrumb={
@@ -180,13 +180,13 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
       ) : null}
       {section === 'resumen' ? (
         <section aria-label="Resumen del proyecto" className="space-y-4">
-          <div className="border-border bg-card grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-3">
+          <div className="border-border bg-card grid grid-cols-2 overflow-hidden rounded-lg border sm:grid-cols-3">
             <section
               className="border-border col-span-2 min-w-0 space-y-1 border-b p-3 sm:col-span-1 sm:border-r sm:border-b-0 md:p-5"
               aria-label="Fechas previstas"
             >
               <h2 className="text-muted-foreground text-sm font-medium">Fechas previstas</h2>
-              <p className="text-xl font-semibold">
+              <p className="text-base font-semibold tracking-tight tabular-nums sm:text-xl">
                 {start ? dateLabel(start) : end ? 'Hasta ' + dateLabel(end) : 'Sin fecha prevista'}
               </p>
               {start && end ? (
@@ -200,12 +200,16 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
               <h2 className="text-muted-foreground text-sm font-medium">Avance confirmado</h2>
               {recurring ? (
                 <>
-                  <p className="text-xl font-semibold">Por visitas</p>
+                  <p className="text-base font-semibold tracking-tight tabular-nums sm:text-xl">
+                    Por visitas
+                  </p>
                   <p className="text-muted-foreground text-sm">Servicio recurrente</p>
                 </>
               ) : progress === null ? (
                 <>
-                  <p className="text-xl font-semibold">Sin medición</p>
+                  <p className="text-base font-semibold tracking-tight tabular-nums sm:text-xl">
+                    Sin medición
+                  </p>
                   <p className="text-muted-foreground text-sm">
                     {estimate.lines.length
                       ? 'Sin partes confirmados'
@@ -214,7 +218,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                 </>
               ) : (
                 <>
-                  <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums md:text-3xl">
+                  <p className="text-primary text-lg font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-2xl">
                     {progress.toLocaleString('es-ES')} %
                   </p>
                   <progress
@@ -228,7 +232,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
             </section>
             <section className="min-w-0 space-y-1 p-3 md:p-5" aria-label="Importe aceptado">
               <h2 className="text-muted-foreground text-sm font-medium">Importe aceptado</h2>
-              <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums md:text-3xl">
+              <p className="text-primary text-lg font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-2xl">
                 {formatEuros(totals.subtotalCents)}
               </p>
               <p className="text-muted-foreground text-sm">Sin IVA</p>
@@ -347,7 +351,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                   <Link
                     to="/presupuestos/$estimateId"
                     params={{ estimateId: estimate.id }}
-                    className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                   >
                     Presupuesto {estimate.number}
                   </Link>
@@ -355,7 +359,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                     <Link
                       to="/trabajos/$workOrderId"
                       params={{ workOrderId: overview.workOrderId }}
-                      className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     >
                       Abrir trabajo
                     </Link>
@@ -363,7 +367,7 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                     <Link
                       to="/contratos/$contractId"
                       params={{ contractId: overview.contractId }}
-                      className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     >
                       Abrir contrato
                     </Link>
@@ -427,59 +431,62 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
         {reports.length === 0 ? (
           <p className="text-muted-foreground text-sm">Todavía no hay partes registrados.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="bg-card divide-border border-border divide-y rounded-lg border">
             {reports.map((report) => {
               const person = teamLabelById.get(report.actorId) ?? 'Persona del equipo'
               return (
-                <Card key={report.id}>
-                  <CardContent className="space-y-3 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h3 className="font-medium">Parte del {dateLabel(report.reportDate)}</h3>
-                        <p className="text-muted-foreground text-sm">Registrado por {person}</p>
-                      </div>
-                      <Badge
-                        variant={
-                          report.status === 'confirmed'
-                            ? statusVariantOf('completed')
-                            : statusVariantOf('draft')
-                        }
-                      >
-                        {report.status === 'confirmed' ? 'Confirmado' : 'Borrador'}
-                      </Badge>
+                <article key={report.id} className="space-y-3 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-medium">Parte del {dateLabel(report.reportDate)}</h3>
+                      <p className="text-muted-foreground text-sm">Registrado por {person}</p>
                     </div>
-                    {report.notes ? <p className="text-sm">{report.notes}</p> : null}
-                    {report.hours > 0 ? (
-                      <p className="text-sm">
-                        <span className="font-medium">Horas registradas: </span>
-                        {report.hours.toLocaleString('es-ES')}
-                      </p>
-                    ) : null}
-                    {report.materials ? (
-                      <p className="text-sm whitespace-pre-wrap">
-                        <span className="font-medium">Materiales: </span>
-                        {report.materials}
-                      </p>
-                    ) : null}
-                    {report.incidents ? (
-                      <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
-                        <span className="font-medium">Incidencias: </span>
-                        {report.incidents}
-                      </p>
-                    ) : null}
-                    {report.nextSteps ? (
-                      <p className="text-muted-foreground text-sm">
-                        <span className="font-medium">Próximos pasos: </span>
-                        {report.nextSteps}
-                      </p>
-                    ) : null}
-                    {report.visitId ? (
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">Evidencias de la visita vinculada</p>
-                        <ReportVisitPhotos tenantId={tenant.id} visitId={report.visitId} />
-                      </div>
-                    ) : null}
-                    {report.lines.length ? (
+                    <Badge
+                      variant={
+                        report.status === 'confirmed'
+                          ? statusVariantOf('completed')
+                          : statusVariantOf('draft')
+                      }
+                    >
+                      {report.status === 'confirmed' ? 'Confirmado' : 'Borrador'}
+                    </Badge>
+                  </div>
+                  {report.notes ? <p className="text-sm">{report.notes}</p> : null}
+                  {report.hours > 0 ? (
+                    <p className="text-sm">
+                      <span className="font-medium">Horas registradas: </span>
+                      {report.hours.toLocaleString('es-ES')}
+                    </p>
+                  ) : null}
+                  {report.materials ? (
+                    <p className="text-sm whitespace-pre-wrap">
+                      <span className="font-medium">Materiales: </span>
+                      {report.materials}
+                    </p>
+                  ) : null}
+                  {report.incidents ? (
+                    <p className="border-warning/40 bg-warning/5 rounded-lg border p-3 text-sm">
+                      <span className="font-medium">Incidencias: </span>
+                      {report.incidents}
+                    </p>
+                  ) : null}
+                  {report.nextSteps ? (
+                    <p className="text-muted-foreground text-sm">
+                      <span className="font-medium">Próximos pasos: </span>
+                      {report.nextSteps}
+                    </p>
+                  ) : null}
+                  {report.visitId ? (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Evidencias de la visita vinculada</p>
+                      <ReportVisitPhotos tenantId={tenant.id} visitId={report.visitId} />
+                    </div>
+                  ) : null}
+                  {report.lines.length ? (
+                    <details className="border-border border-t">
+                      <summary className="text-primary cursor-pointer py-3 text-sm font-medium hover:underline">
+                        Partidas del parte ({report.lines.length})
+                      </summary>
                       <ul className="divide-border divide-y text-sm">
                         {report.lines.map((line) => (
                           <li
@@ -493,9 +500,9 @@ export function ProjectDetailPage({ estimateId }: { estimateId: string }) {
                           </li>
                         ))}
                       </ul>
-                    ) : null}
-                  </CardContent>
-                </Card>
+                    </details>
+                  ) : null}
+                </article>
               )
             })}
           </div>

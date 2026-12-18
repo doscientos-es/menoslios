@@ -12,7 +12,7 @@ import {
 import { Archive, ArrowCounterClockwise, PencilSimple, UploadSimple } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { useSession } from '@/features/auth'
 import { formLimits } from '@/shared/domain/form-limits'
@@ -70,14 +70,45 @@ function ClientActions({
   )
 }
 
+type ClientListView = {
+  query: string
+  kindFilter: string
+  showArchived: boolean
+  page: number
+  pageSize: number
+}
+
+const initialView: ClientListView = {
+  query: '',
+  kindFilter: '',
+  showArchived: false,
+  page: 1,
+  pageSize: 10,
+}
+const ClientViewContext = createContext<{
+  view: ClientListView
+  remember: (view: ClientListView) => void
+} | null>(null)
+
+// Keep contact searches out of URLs and persistent browser storage.
+export function ClientListScope({ children }: { children: ReactNode }) {
+  const [view, remember] = useState(initialView)
+  return (
+    <ClientViewContext.Provider value={{ view, remember }}>{children}</ClientViewContext.Provider>
+  )
+}
+
 export function ClientsPage() {
+  const scope = useContext(ClientViewContext)
+  const view = scope?.view ?? initialView
+  const remember = scope?.remember
   const { clients, tenant } = useTenantData()
   const types = useQuery(clientTypesQuery(tenant.id))
   const contacts = useQuery(contactsStatusQuery(tenant.id, useSession()?.userId))
   const navigate = useNavigate()
   const [importOpen, setImportOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [showArchived, setShowArchived] = useState(false)
+  const [query, setQuery] = useState(view.query)
+  const [showArchived, setShowArchived] = useState(view.showArchived)
   const [toArchive, setToArchive] = useState<Client | null>(null)
   const [workbookOpen, setWorkbookOpen] = useState(false)
   const [contactsOpen, setContactsOpen] = useState(false)
@@ -93,7 +124,7 @@ export function ClientsPage() {
   const importKindFor = (sheet: string | null) =>
     importKinds[sheet ?? ''] ?? suggestClientType(sheet, types.data ?? [])?.value ?? ''
 
-  const [kindFilter, setKindFilter] = useState('')
+  const [kindFilter, setKindFilter] = useState(view.kindFilter)
   const typeLabels = new Map((types.data ?? []).map((type) => [type.value, type.label]))
   const visible = clients.filter(
     (client) =>
@@ -102,7 +133,16 @@ export function ClientsPage() {
       fuzzySearch(query, client.name, client.email, client.phone, client.taxId, client.address),
   )
   const hasClientsInView = clients.some((client) => Boolean(client.archivedAt) === showArchived)
-  const pager = usePagination(visible, `${query}\u0000${kindFilter}`)
+  const pager = usePagination(
+    visible,
+    JSON.stringify([query, kindFilter, showArchived]),
+    view.pageSize,
+    view.page,
+  )
+  const { page, pageSize } = pager
+  useEffect(() => {
+    remember?.({ query, kindFilter, showArchived, page, pageSize })
+  }, [remember, query, kindFilter, showArchived, page, pageSize])
   const columns = useTableColumns('clientes', clientColumns)
 
   function create() {

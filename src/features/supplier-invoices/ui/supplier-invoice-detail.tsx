@@ -136,35 +136,38 @@ export function SupplierInvoiceDetail({
             </Link>
           ) : null}
         </div>
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="grid gap-4 border-y py-4 text-sm wrap-anywhere tabular-nums sm:grid-cols-3">
           <div>
-            <dt className="text-muted-foreground">NIF</dt>
+            <dt className="text-muted-foreground mb-1 text-xs">NIF</dt>
             <dd>{invoice.tax_id}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Fecha de emisión</dt>
+            <dt className="text-muted-foreground mb-1 text-xs">Fecha de emisión</dt>
             <dd>{invoice.issue_date}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Fecha contable</dt>
+            <dt className="text-muted-foreground mb-1 text-xs">Fecha contable</dt>
             <dd>{invoice.accounting_date}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Concepto</dt>
+            <dt className="text-muted-foreground mb-1 text-xs">Concepto</dt>
             <dd>{invoice.concept}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Total</dt>
-            <dd>{formatEuros(total)}</dd>
+            <dt className="text-muted-foreground mb-1 text-xs">Total</dt>
+            <dd className="text-lg font-semibold">{formatEuros(total)}</dd>
           </div>
           {pendingTotal !== undefined ? (
             <div>
-              <dt className="text-muted-foreground">Pendiente</dt>
-              <dd>{formatEuros(pendingTotal)}</dd>
+              <dt className="text-muted-foreground mb-1 text-xs">Pendiente</dt>
+              <dd className="text-primary text-lg font-semibold">{formatEuros(pendingTotal)}</dd>
             </div>
           ) : null}
         </dl>
-        <ul className="text-sm" aria-label="Desglose de IVA">
+        <ul
+          className="text-muted-foreground space-y-1 text-sm tabular-nums"
+          aria-label="Desglose de IVA"
+        >
           {invoice.vat_breakdown?.map((tax) => (
             <li key={tax.rate}>
               IVA {tax.rate} % · Base {formatEuros(tax.baseCents)} · Cuota{' '}
@@ -187,14 +190,11 @@ export function SupplierInvoiceDetail({
               Reintentar carga de vencimientos
             </Button>
           ) : null}
-          <ul className="space-y-2 text-sm">
+          <ul className="divide-border divide-y text-sm tabular-nums">
             {dues.data?.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap justify-between gap-2 rounded-lg border p-3"
-              >
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <span>{row.due_date}</span>
-                <span>{formatEuros(row.amount_cents)}</span>
+                <span className="font-semibold">{formatEuros(row.amount_cents)}</span>
                 <span>
                   {row.pending_cents
                     ? formatEuros(row.pending_cents) +
