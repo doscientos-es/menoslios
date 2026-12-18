@@ -160,7 +160,7 @@ export function LedgerEntryDrawer({
         : 'Gasto'
   return (
     <DetailDrawer
-      className="max-sm:w-full max-sm:max-w-full"
+      className="max-sm:w-full! max-sm:max-w-full!"
       isOpen
       onOpenChange={(open) => {
         if (!open) onClose()
