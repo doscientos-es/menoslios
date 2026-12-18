@@ -240,7 +240,7 @@ function LedgerContent({
   )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [paidOn, setPaidOn] = useState('')
-  const [selection, setSelection] = useState<EntrySelection | null>(null)
+  const [entrySelection, setEntrySelection] = useState<EntrySelection | null>(null)
   function entryClick(entry: LedgerEntry) {
     return (event: import('react').MouseEvent) => {
       if (
@@ -256,7 +256,7 @@ function LedgerContent({
       event.currentTarget
         .querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')
         ?.focus({ preventScroll: true })
-      setSelection({ entry })
+      setEntrySelection({ entry })
     }
   }
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
@@ -891,7 +891,7 @@ function LedgerContent({
 
       {tab === 'calendario' ? (
         <PaymentCalendar
-          onOpenExpense={(expenseId, paidOn) => setSelection({ expenseId, paidOn })}
+          onOpenExpense={(expenseId, paidOn) => setEntrySelection({ expenseId, paidOn })}
           key={tenant.id}
           tenantId={tenant.id}
           defaultVatRate={tenant.defaultVatRate}
@@ -1447,7 +1447,7 @@ function LedgerContent({
                 <li key={entry.id} className="relative space-y-2 border-b py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <EntryTrigger entry={entry} onOpen={() => setSelection({ entry })} />
+                      <EntryTrigger entry={entry} onOpen={() => setEntrySelection({ entry })} />
                       <p className="text-muted-foreground text-xs">
                         {entry.date} · {entry.category}
                       </p>
@@ -1518,7 +1518,10 @@ function LedgerContent({
                         ),
                         concept: (
                           <TableCell>
-                            <EntryTrigger entry={entry} onOpen={() => setSelection({ entry })} />
+                            <EntryTrigger
+                              entry={entry}
+                              onOpen={() => setEntrySelection({ entry })}
+                            />
                             <div className="text-muted-foreground text-xs">{entry.category}</div>
                             {entry.counterpartyName ? (
                               <p className="text-muted-foreground text-xs wrap-anywhere">
@@ -1589,12 +1592,12 @@ function LedgerContent({
         )
       ) : null}
 
-      {selection ? (
+      {entrySelection ? (
         <LedgerEntryDrawer
-          selection={selection}
+          selection={entrySelection}
           tenantId={tenant.id}
           projects={projectsQuery.data ?? []}
-          onClose={() => setSelection(null)}
+          onClose={() => setEntrySelection(null)}
           onAttachments={isAdmin ? (entry) => setAttachments({ entry, pending: null }) : undefined}
           onEdit={isAdmin ? (entry) => void openEdit(entry) : undefined}
         />

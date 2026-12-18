@@ -160,6 +160,7 @@ export function LedgerEntryDrawer({
         : 'Gasto'
   return (
     <DetailDrawer
+      className="max-sm:w-full max-sm:max-w-full"
       isOpen
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -193,6 +194,7 @@ export function LedgerEntryDrawer({
         {entry && onAttachments ? (
           <Button
             variant="outline"
+            className="max-sm:min-h-11"
             onPress={() => {
               onClose()
               onAttachments(entry)
@@ -209,6 +211,7 @@ export function LedgerEntryDrawer({
         !entry.supplierFiscal &&
         onEdit ? (
           <Button
+            className="max-sm:min-h-11"
             onPress={() => {
               onClose()
               onEdit(entry)
