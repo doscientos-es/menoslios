@@ -90,7 +90,7 @@ vi.mock('@doscientos/ui', () => {
       mocks.actions.set(label, [...(mocks.actions.get(label) ?? []), onPress])
       return <button aria-label={label} disabled={isDisabled} />
     },
-    Input: () => null,
+    SearchField: () => null,
     PageHeader: Container,
     PageHeaderActions: Container,
     PageHeaderDescription: Container,
