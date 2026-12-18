@@ -15,7 +15,6 @@ export function LedgerEntryDates({
     | {
         value: string
         onChange: (value: string) => void
-        max: string
         invalid: boolean
       }
     | undefined
@@ -38,7 +37,7 @@ export function LedgerEntryDates({
             <FormField
               label="Fecha de pago"
               className="min-w-0 flex-1"
-              helper="Solo si el gasto ya se ha pagado."
+              helper="Opcional. Puedes indicar cuándo pagaste o cuándo prevés pagar."
               helperId={hintId}
             >
               <Input
@@ -47,7 +46,6 @@ export function LedgerEntryDates({
                 aria-label="Fecha de pago"
                 type="date"
                 value={payment.value}
-                max={payment.max}
                 aria-invalid={payment.invalid || undefined}
                 aria-describedby={payment.invalid ? hintId + ' ' + errorId : hintId}
                 onChange={(event) => payment.onChange(event.currentTarget.value)}
@@ -70,7 +68,7 @@ export function LedgerEntryDates({
           </div>
           {payment.invalid ? (
             <p id={errorId} role="alert" className="text-destructive mt-1 text-xs">
-              Introduce una fecha válida que no sea posterior a hoy.
+              Introduce una fecha válida.
             </p>
           ) : null}
         </div>

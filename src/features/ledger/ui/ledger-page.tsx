@@ -267,7 +267,6 @@ function LedgerContent({
   )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [paidOn, setPaidOn] = useState('')
-  const paymentDateLimit = todayInMadrid()
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
@@ -521,7 +520,7 @@ function LedgerContent({
       amountCents <= 0 ||
       amountCents > formLimits.monetaryAmount * 100 ||
       !validVat ||
-      (form.kind === 'expense' && !validLedgerPaidOn(paidOn, todayInMadrid())) ||
+      (form.kind === 'expense' && !validLedgerPaidOn(paidOn)) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(form.date)
     )
       return
@@ -1154,7 +1153,7 @@ function LedgerContent({
           parseEuros(form.amount) <= 0 ||
           parseEuros(form.amount) > formLimits.monetaryAmount * 100 ||
           !validVat ||
-          (form.kind === 'expense' && !validLedgerPaidOn(paidOn, paymentDateLimit))
+          (form.kind === 'expense' && !validLedgerPaidOn(paidOn))
         }
         onSubmit={() => void add()}
       >
@@ -1190,8 +1189,7 @@ function LedgerContent({
               ? {
                   value: paidOn,
                   onChange: setPaidOn,
-                  max: paymentDateLimit,
-                  invalid: !validLedgerPaidOn(paidOn, paymentDateLimit),
+                  invalid: !validLedgerPaidOn(paidOn),
                 }
               : undefined
           }

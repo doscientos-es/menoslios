@@ -170,7 +170,7 @@ export type LedgerEntry = {
   tenantId: string
   kind: LedgerKind
   date: string
-  /** A known expense payment date; explicit null clears it. Independent of date. */
+  /** Actual or expected expense payment date; explicit null clears it. Independent of date. */
   paidOn?: string | null
   concept: string
   category: string

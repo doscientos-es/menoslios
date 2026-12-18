@@ -203,8 +203,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
           <a href="#main-content" className="skip-link">
             Saltar al contenido
           </a>
-          <AppShellSidebar className="workspace-sidebar hidden h-full w-64 shrink-0 flex-col md:flex">
-            <div className="shrink-0 px-3 pt-4 pb-3">
+          <AppShellSidebar className="workspace-sidebar hidden h-full w-56 shrink-0 flex-col md:flex">
+            <div className="shrink-0 px-2 py-2">
               <Link
                 to="/"
                 aria-label="Ir al resumen"
@@ -232,7 +232,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
             <nav
               aria-label="Principal"
-              className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-1"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-2 py-1"
             >
               <FavoriteSidebarLinks items={navigationLayout.desktopFavorites} />
               {navigationLayout.desktopVisible.map((group) => (
@@ -254,7 +254,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <PlanBanner placement="sidebar" />
 
             <div className="border-border mt-auto shrink-0 border-t p-3">
-              <div className="flex items-center gap-1 px-2 pb-2">
+              <div className="flex items-center gap-1 pb-2">
                 <SaveStatusIndicator status={saveStatus} />
                 <div className="ml-auto flex items-center gap-1">
                   {can(session?.role, 'invoices:read') && session?.tenantId ? (
@@ -352,7 +352,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               id="main-content"
               tabIndex={-1}
               size={fullWidth ? 'full' : 'wide'}
-              className={`mx-auto p-4 md:px-6 md:py-6 ${fullWidth ? 'max-w-none' : 'workspace-content'}`}
+              className={`w-full p-4 md:px-6 md:py-6 ${fullWidth ? 'max-w-none' : 'workspace-content'}`}
             >
               <NavigationLayoutContext.Provider value={navigationLayout}>
                 {children}

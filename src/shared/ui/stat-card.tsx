@@ -40,9 +40,7 @@ export function StatCard({
 }) {
   if (variant === 'dashboard') {
     return (
-      <div
-        className={`border-border bg-card flex h-full min-w-0 flex-col rounded-lg border px-3 py-3 sm:px-4 ${className}`}
-      >
+      <div className={`border-border flex h-full min-w-0 flex-col border-b px-1 py-3 ${className}`}>
         <div className="flex min-w-0 flex-1 flex-row-reverse items-start justify-between gap-2">
           {icon ? (
             <span
@@ -75,7 +73,7 @@ export function StatCard({
 
   return (
     <div
-      className={`border-border bg-card flex min-w-0 items-center gap-3 rounded-xl border px-3.5 py-3 ${className}`}
+      className={`border-border flex min-w-0 items-center gap-3 border-b px-1 py-3 ${className}`}
     >
       {icon ? (
         <span
