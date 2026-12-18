@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { AiTestSettings } from '@/features/ai'
 import { useCompanyActions, useSession } from '@/features/auth'
 
+import { ChatGptSettings } from './chatgpt-settings'
 import { GoogleCalendarSettings } from './google-calendar-settings'
 import { TechnicianPractice } from './technician-practice'
 import { WorkerPhotoSettings } from './worker-photo-settings'
@@ -40,6 +41,7 @@ export function UserSettingsPage() {
       </Tabs>
       {selectedTab === 'integraciones' ? (
         <div className="grid gap-4 sm:grid-cols-2">
+          <ChatGptSettings />
           <GoogleCalendarSettings />
           {session?.tenantId ? (
             <AiTestSettings tenantId={session.tenantId} userId={session.userId} />

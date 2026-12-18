@@ -49,6 +49,7 @@ describe('package for the ChatGPT directory', () => {
               'billing:read',
               'visits:day',
               'visits:write',
+              'offline_access',
             ],
           },
         },

@@ -1,3 +1,4 @@
+import { finishMcpGoogle, clearMcpSession } from '@/shared/lib/mcp-session'
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
 import { signupSchema } from '../domain/credentials'
@@ -27,6 +28,7 @@ export function safeAuthRedirect(path: unknown): string {
 }
 
 export async function startGoogleAuth(redirect?: string, signup?: Signup): Promise<void> {
+  clearMcpSession()
   const pending: Pending = { redirect: safeAuthRedirect(redirect), ...(signup ? { signup } : {}) }
   sessionStorage.setItem(pendingKey, JSON.stringify(pending))
   try {
@@ -45,6 +47,7 @@ export async function startGoogleAuth(redirect?: string, signup?: Signup): Promi
 export async function finishGoogleAuth(code: string): Promise<string> {
   const raw = sessionStorage.getItem(pendingKey)
   sessionStorage.removeItem(pendingKey)
+  if (!raw && code && code.length <= 4096) return finishMcpGoogle(code)
   if (!raw || !code || code.length > 4096) throw new Error('Invalid OAuth return')
   const pending = JSON.parse(raw) as Pending
   const supabase = createBrowserSupabaseClient()

@@ -14,6 +14,7 @@ import { WorkspacePageHeading, WorkspacePageTabs } from '@/shared/ui/workspace-p
 import { version } from '../../../../package.json'
 import { patchTenant } from '../application/settings-actions'
 import { ChangelogSection } from './changelog-section'
+import { ChatGptSettings } from './chatgpt-settings'
 import { CompanyTab, OperatingDefaultsTab } from './company-tab'
 import { GoogleCalendarSettings } from './google-calendar-settings'
 import { GoogleContactsSettings } from './google-contacts-settings'
@@ -125,6 +126,7 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
             {contacts ? null : (
               <>
                 <StripeConnectSettings tenantId={tenant.id} />
+                <ChatGptSettings />
                 <GoogleCalendarSettings />
                 <AiTestSettings tenantId={tenant.id} userId={session?.userId} />
               </>

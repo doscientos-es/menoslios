@@ -24,7 +24,8 @@
               "visits:report_draft",
               "billing:read",
               "visits:day",
-              "visits:write"
+              "visits:write",
+              "offline_access"
             ]
           }
         }

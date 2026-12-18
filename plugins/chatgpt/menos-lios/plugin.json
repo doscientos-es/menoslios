@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Check operations and manage customers and draft quotes in Menos Líos.",
   "author": {
     "name": "Doscientos",
@@ -37,7 +37,7 @@
         "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
       },
       "publication": {
-        "release_notes": "Adds daily visits, reviewed starts, report notes and pending billing.",
+        "release_notes": "Adds renewable connections and account-level revocation.",
         "translations": {
           "es-ES": {
             "subtitle": "Tu oficina en ChatGPT",

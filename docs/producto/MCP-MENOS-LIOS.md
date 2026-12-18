@@ -9,7 +9,7 @@ El Worker MCP se despliega por separado de la aplicación. La publicación del p
 - Con permisos específicos de escritura, puede crear y modificar clientes y presupuestos en borrador, incluidas partidas existentes. Comprueba posibles clientes duplicados por NIF, correo o teléfono. La creación del presupuesto y sus partidas es atómica; requiere IVA, fecha y precios explícitos. No modifica presupuestos publicados.
 - También puede proponer partidas de un presupuesto y devolver un enlace de revisión. La propuesta temporal está vinculada al usuario y empresa que la solicitan, caduca a los 15 minutos y no se guarda en el catálogo, clientes ni presupuestos. Esta propuesta temporal solo se guarda si el usuario abre el editor y confirma; la herramienta de creación directa es independiente. También puedes preparar un trabajo desde una conversación pegada o un parte desde una nota dictada en ChatGPT. La revisión mediante enlace sigue disponible. Con el permiso adicional también puedes guardar anotaciones desde ChatGPT. no se programa nada automáticamente, no se envían documentos ni se emiten facturas.
 
-Conectar usa la sesión habitual de Menos Líos, incluso su opción de Google. El botón de consentimiento explica destino, datos y tiempo. ChatGPT recibe un token **opaco** del Worker, ligado exactamente a `https://mcp.menoslios.com/mcp`. Dura como máximo 15 minutos, o menos si caduca antes la autorización de Menos Líos; no tiene refresh token. Desconectar en ChatGPT elimina la copia del cliente; la conexión también caduca por sí sola. Volver a autorizar para ese cliente y recurso sustituye la autorización anterior. No hay token que copiar.
+Desde Ajustes → Integraciones se abre el catálogo de ChatGPT. La conexión requiere una sesión independiente con Google o contraseña. El Worker cifra la credencial de renovación de esa sesión en la autorización. ChatGPT recibe tokens opacos de acceso de hasta 15 minutos y de renovación rotativa hasta 90 días. Cada renovación comprueba usuario, empresa y permisos vigentes. Retirar acceso revoca las autorizaciones de ChatGPT de la cuenta. Las conexiones anteriores necesitan una nueva autorización.
 
 El Worker comprueba la sesión de Menos Líos con Supabase Auth al autorizar, guarda temporalmente la prueba de usuario cifrada dentro del grant (Cloudflare OAuth Provider) y usa esa prueba internamente para consultas con RLS. No recibe ni guarda el refresh token de la app, y jamás devuelve su JWT al cliente MCP. Cada consulta valida la membresía, el rol y el mismo acceso que usa Lía (`ai_my_access`), sin lista manual de empresas. Ninguna herramienta acepta la empresa como argumento; no hay credenciales de servicio o de administración de Supabase.
 
@@ -56,11 +56,11 @@ Conecta de nuevo la empresa y selecciona los permisos opcionales que necesites. 
 
 ### Siguientes entregas propuestas
 
-| Prioridad | Flujo                            | Prueba de aceptación                                                                                                                                                                      |
-| --------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1         | Continuidad de la conexión       | Renovación limitada y revocable sin volver a iniciar sesión a los 15 minutos. Comprobar rotación, cambio de empresa y retirada de permisos; no almacenar el refresh token de la app.      |
-| 2         | Presupuesto completo en borrador | Añadir o quitar partidas con precios conocidos, ver el antes y después y guardar un borrador de forma idempotente. Nunca publicar ni enviar automáticamente.                              |
-| 3         | Facturas, cobros y contratos     | Consultar vencidas, cobros pendientes y próximas visitas/renovaciones con permisos específicos, moneda e importes coherentes, y enlace al registro exacto. No emitir ni registrar cobros. |
+| Prioridad | Flujo | Prueba de aceptación |
+| --------- | ----- | -------------------- |
+
+| 2 | Presupuesto completo en borrador | Añadir o quitar partidas con precios conocidos, ver el antes y después y guardar un borrador de forma idempotente. Nunca publicar ni enviar automáticamente. |
+| 3 | Facturas, cobros y contratos | Consultar vencidas, cobros pendientes y próximas visitas/renovaciones con permisos específicos, moneda e importes coherentes, y enlace al registro exacto. No emitir ni registrar cobros. |
 
 Antes de añadir herramientas, verificar permisos por operación y por empresa, paginación,
 fechas y estados, respuestas sin resultados y revocación del acceso. Para acciones con
@@ -89,6 +89,6 @@ El smoke test empaqueta con `--dry-run` y ejecuta el Worker local con Cloudflare
 7. Validar en ChatGPT real: comprueba las herramientas publicadas, conecta con un propietario/admin con Lía, elige una empresa sin datos reales y prueba las lecturas y la revisión de presupuestos. Comprueba que otra empresa, un técnico, un admin sin Lía o un usuario que pierde acceso a Lía no reciben datos. Comprueba también el vencimiento, cancelar y desconectar. Verificar que la prueba de Supabase no aparece en el canje ni en resultados. Probar también el retorno a la pantalla de consentimiento por el login de Google y por email si aplica.
 8. Para parar: redeplegar con `MCP_ENABLED=false` o retirar el Custom Domain. No tocar el DNS ni la aplicación principal. No publicar el plugin para otros usuarios hasta validar OAuth en un navegador real, permisos y recuperación de errores.
 
-Para preparar el ZIP, verificar el dominio y completar la revisión, sigue la [guía del directorio de ChatGPT](MCP-CHATGPT-DIRECTORIO.md). Para sesiones más largas y revocación por conexión en Ajustes, diseñar una credencial interna de alcance mínimo dedicada; no prolongar indefinidamente el JWT de la app ni almacenar su refresh token.
+Para preparar el ZIP, verificar el dominio y completar la revisión, sigue la [guía del directorio de ChatGPT](MCP-CHATGPT-DIRECTORIO.md).
 
 Referencias: [MCP personalizado en ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server), [autenticación](https://developers.openai.com/plugins/build/auth), [publicación](https://developers.openai.com/plugins/deploy/submission), [Cloudflare OAuth Provider](https://github.com/cloudflare/workers-oauth-provider), [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
