@@ -9,7 +9,7 @@ import {
   useRelatedRecordCreation,
 } from '@/features/clients/ui/related-record-creation'
 import { loadScheduledPaymentsForPeriod } from '@/features/ledger/application/payment-calendar-actions'
-import { calendarItems as scheduledPaymentItems } from '@/features/ledger/domain/payment-calendar'
+import { scheduledPaymentItems } from '@/features/ledger/domain/payment-calendar'
 import { staffAbsencesQuery } from '@/features/staff-schedules/application/staff-schedule-actions'
 import { visitOverlapsVacation } from '@/features/vacations/application/vacation-actions'
 import {
@@ -199,7 +199,7 @@ export function AgendaPage({ global = false }: { global?: boolean } = {}) {
       showPayments ? loadScheduledPaymentsForPeriod(tenant.id, from, to) : Promise.resolve([]),
   })
   const paymentItems = showPayments
-    ? scheduledPaymentItems([], payments.data ?? []).filter((item) =>
+    ? scheduledPaymentItems(payments.data ?? [], 'due').filter((item) =>
         `${item.concept} ${item.party}`
           .toLocaleLowerCase('es')
           .includes(textFilter.trim().toLocaleLowerCase('es')),

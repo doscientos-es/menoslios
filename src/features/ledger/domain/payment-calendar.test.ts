@@ -123,3 +123,19 @@ it('keeps only outstanding instalments, unreversed payments and separate cash ev
     paid: 3500,
   })
 })
+
+it('shows a supplier advance and partial refund on their cash dates without duplicating an applied instalment', () => {
+  const items = calendarItems([], [], {
+    suppliers: [{ id: 'bill', supplier_name: 'Taller', number: '43', ledger_entry_id: 'linked' }],
+    dues: [{ id: 'settled', invoice_id: 'bill', due_date: '2026-12-10', pending_cents: 0 }],
+    supplierCash: [
+      { id: 'advance', kind: 'advance', effective_on: '2026-12-01', amount_cents: 5000 },
+      { id: 'refund', kind: 'refund', effective_on: '2026-12-05', amount_cents: 1250 },
+    ],
+  })
+  expect(items.map(({ date, paid, amount }) => [date, paid, amount])).toEqual([
+    ['2026-12-01', true, 5000],
+    ['2026-12-05', true, -1250],
+  ])
+  expect(calendarSummary(items, '2026-12', '2026-12-15')).toMatchObject({ paid: 3750, expense: 0 })
+})

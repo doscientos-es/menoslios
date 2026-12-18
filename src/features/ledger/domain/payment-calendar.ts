@@ -39,6 +39,12 @@ export type CalendarMovements = {
     suppliers: { name: string } | null
     supplier_payment_reversals: { id: string } | { id: string }[] | null
   }[]
+  supplierCash: {
+    id: string
+    kind: 'advance' | 'refund'
+    effective_on: string
+    amount_cents: number
+  }[]
   receipts: { id: string; invoice_id: string; payment_date: string; amount_cents: number }[]
   refunds: { id: string; invoice_id: string; refund_date: string; amount_cents: number }[]
 }
@@ -54,6 +60,28 @@ export type CalendarItem = {
   payment?: ScheduledPayment
   invoiceId?: string
   source?: 'manual' | 'supplier' | 'refund'
+}
+
+// The work agenda is a due-date view. Accounting uses the actual cash date for paid items.
+export function scheduledPaymentItems(
+  payments: ScheduledPayment[],
+  placement: 'due' | 'cash',
+): CalendarItem[] {
+  return payments
+    .filter((payment) => payment.status !== 'cancelled')
+    .map((payment) => ({
+      id: payment.id,
+      kind: 'expense',
+      date:
+        placement === 'cash' && payment.status === 'paid'
+          ? (payment.paid_on ?? payment.due_date)
+          : payment.due_date,
+      concept: payment.concept,
+      party: payment.supplier,
+      amount: Number(payment.amount_cents),
+      paid: payment.status === 'paid',
+      payment,
+    }))
 }
 
 export function calendarItems(
@@ -78,18 +106,7 @@ export function calendarItems(
         ]
       : []
   })
-  const expense: CalendarItem[] = payments
-    .filter((payment) => payment.status !== 'cancelled')
-    .map((payment) => ({
-      id: payment.id,
-      kind: 'expense',
-      date: payment.status === 'paid' ? (payment.paid_on ?? payment.due_date) : payment.due_date,
-      concept: payment.concept,
-      party: payment.supplier,
-      amount: Number(payment.amount_cents),
-      paid: payment.status === 'paid',
-      payment,
-    }))
+  const expense = scheduledPaymentItems(payments, 'cash')
 
   const linked = new Set(payments.map((p) => p.ledger_entry_id))
   const suppliers = new Map(movements.suppliers?.map((row) => [row.id, row]))
@@ -132,6 +149,19 @@ export function calendarItems(
       concept: settlement.suppliers?.name || 'Pago a proveedor',
       party: '',
       amount: Number(settlement.amount_cents),
+      paid: true,
+    })
+  }
+  for (const movement of movements.supplierCash ?? []) {
+    const refund = movement.kind === 'refund'
+    expense.push({
+      id: 'supplier-cash:' + movement.id,
+      kind: 'expense',
+      source: refund ? 'refund' : 'supplier',
+      date: movement.effective_on,
+      concept: refund ? 'Devolución de proveedor' : 'Anticipo a proveedor',
+      party: '',
+      amount: (refund ? -1 : 1) * Number(movement.amount_cents),
       paid: true,
     })
   }

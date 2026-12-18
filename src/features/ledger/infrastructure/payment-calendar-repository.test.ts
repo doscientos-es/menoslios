@@ -10,6 +10,7 @@ describe('payment calendar repository', () => {
       tenant_id: 'tenant-a',
     }))
     rows.push({ id: 'payment-other', tenant_id: 'tenant-b' })
+    const filterCash = vi.fn()
     const from = vi.fn((table: string) => {
       let tenant = ''
       let cursor = ''
@@ -20,6 +21,10 @@ describe('payment calendar repository', () => {
           return query
         },
         not: () => query,
+        in: (column: string, values: string[]) => {
+          filterCash(table, column, values, tenant)
+          return query
+        },
         order: () => query,
         limit: () => query,
         gt: (_column: string, value: string) => {
@@ -39,6 +44,12 @@ describe('payment calendar repository', () => {
       return query
     })
     const result = await loadPaymentCalendar('tenant-a', { from } as unknown as SupabaseClient)
+    expect(filterCash).toHaveBeenCalledExactlyOnceWith(
+      'active_supplier_balance_movements',
+      'kind',
+      ['advance', 'refund'],
+      'tenant-a',
+    )
     expect(result.payments).toHaveLength(501)
     expect(result.payments.at(-1)?.id).toBe('payment-0500')
     expect(from.mock.calls.filter(([table]) => table === 'scheduled_payments')).toHaveLength(2)

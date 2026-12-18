@@ -21,6 +21,7 @@ async function loadRows(
     | 'supplier_invoices'
     | 'supplier_due_balances'
     | 'supplier_payments'
+    | 'active_supplier_balance_movements'
     | 'invoice_payment_operations'
     | 'invoice_payment_refunds',
   tenantId: string,
@@ -34,6 +35,8 @@ async function loadRows(
     if (table === 'ledger_entries') query = query.eq('kind', 'expense').not('paid_on', 'is', null)
     if (table === 'supplier_invoices') query = query.eq('status', 'registered')
     if (table === 'supplier_due_balances') query = query.gt('pending_cents', 0)
+    if (table === 'active_supplier_balance_movements')
+      query = query.in('kind', ['advance', 'refund'])
     if (dueRange)
       query = query
         .gte('due_date', dueRange.from)
@@ -53,36 +56,54 @@ async function loadRows(
 }
 
 export async function loadPaymentCalendar(tenantId: string, db = createBrowserSupabaseClient()) {
-  const [invoices, payments, expenses, suppliers, dues, settlements, receipts, refunds] =
-    await Promise.all([
-      loadRows(
-        db,
-        'invoices',
-        tenantId,
-        'id,number,concept,due_date,total_cents,paid_cents,document_snapshot',
-      ),
-      loadRows(db, 'scheduled_payments', tenantId, scheduledPaymentColumns),
-      loadRows(db, 'ledger_entries', tenantId, 'id,concept,counterparty_name,paid_on,amount_cents'),
-      loadRows(db, 'supplier_invoices', tenantId, 'id,number,supplier_name,ledger_entry_id'),
-      loadRows(db, 'supplier_due_balances', tenantId, 'id,invoice_id,due_date,pending_cents'),
-      loadRows(
-        db,
-        'supplier_payments',
-        tenantId,
-        'id,paid_on,amount_cents,suppliers(name),supplier_payment_reversals(id)',
-      ),
-      loadRows(
-        db,
-        'invoice_payment_operations',
-        tenantId,
-        'id,invoice_id,payment_date,amount_cents',
-      ),
-      loadRows(db, 'invoice_payment_refunds', tenantId, 'id,invoice_id,refund_date,amount_cents'),
-    ])
+  const [
+    invoices,
+    payments,
+    expenses,
+    suppliers,
+    dues,
+    settlements,
+    supplierCash,
+    receipts,
+    refunds,
+  ] = await Promise.all([
+    loadRows(
+      db,
+      'invoices',
+      tenantId,
+      'id,number,concept,due_date,total_cents,paid_cents,document_snapshot',
+    ),
+    loadRows(db, 'scheduled_payments', tenantId, scheduledPaymentColumns),
+    loadRows(db, 'ledger_entries', tenantId, 'id,concept,counterparty_name,paid_on,amount_cents'),
+    loadRows(db, 'supplier_invoices', tenantId, 'id,number,supplier_name,ledger_entry_id'),
+    loadRows(db, 'supplier_due_balances', tenantId, 'id,invoice_id,due_date,pending_cents'),
+    loadRows(
+      db,
+      'supplier_payments',
+      tenantId,
+      'id,paid_on,amount_cents,suppliers(name),supplier_payment_reversals(id)',
+    ),
+    loadRows(
+      db,
+      'active_supplier_balance_movements',
+      tenantId,
+      'id,kind,effective_on,amount_cents',
+    ),
+    loadRows(db, 'invoice_payment_operations', tenantId, 'id,invoice_id,payment_date,amount_cents'),
+    loadRows(db, 'invoice_payment_refunds', tenantId, 'id,invoice_id,refund_date,amount_cents'),
+  ])
   return {
     invoices: invoices as CalendarInvoice[],
     payments: payments as ScheduledPayment[],
-    movements: { expenses, suppliers, dues, settlements, receipts, refunds } as CalendarMovements,
+    movements: {
+      expenses,
+      suppliers,
+      dues,
+      settlements,
+      supplierCash,
+      receipts,
+      refunds,
+    } as CalendarMovements,
   }
 }
 
