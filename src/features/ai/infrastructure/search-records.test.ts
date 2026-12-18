@@ -190,3 +190,24 @@ describe('AI database search', () => {
     )
   })
 })
+
+it('limits project and work lookups to the company and selects the right record identifier', async () => {
+  for (const type of ['trabajos', 'proyectos'] as const) {
+    const db = database([
+      [{ id: 'w', estimate_id: 'p', title: 'Montaje', status: 'ready', project_status: 'active' }],
+    ])
+    const result = await searchRecords(db.client, 'tenant-a', {
+      type,
+      query: 'a*b',
+      recordId: 'ref',
+    })
+    expect(result.matches[0]).toMatchObject({
+      name: 'Montaje',
+      id: type === 'trabajos' ? 'w' : 'p',
+    })
+    const params = db.urls[0]?.searchParams
+    expect(params?.get('tenant_id')).toBe('eq.tenant-a')
+    expect(params?.get(type === 'trabajos' ? 'id' : 'estimate_id')).toBe('eq.ref')
+    expect(params?.get('title')).toBe('ilike.%a\\*b%')
+  }
+})
