@@ -1,6 +1,8 @@
 # Publicar Menos Líos en el directorio de ChatGPT
 
-**Estado:** conector privado operativo y políticas específicas publicadas; faltan validar la cuenta de revisión y aportar el vídeo real. No se ha presentado ni publicado un plugin en el directorio.
+**DEV-246 · En pruebas.** El SDK MCP se ha probado con datos ficticios. El vídeo de desarrollo muestra esas pruebas y no sustituye un recorrido real en ChatGPT. Antes de registrar el plugin, quedan por verificar el consentimiento OAuth, las ocho peticiones de revisión y sus enlaces a los editores, y completar el escaneo del portal.
+
+Conserva las instrucciones de acceso y los datos de la cuenta de revisión únicamente en el campo privado del portal. Comprueba los textos públicos contra el Worker desplegado antes del envío. Este procedimiento no envía ni publica el plugin.
 
 ## 1. Generar y comprobar el borrador
 
@@ -9,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm mcp:plugin:package
 ```
 
-Genera `dist-plugins/menos-lios-0.2.3-draft.zip`. También puedes descargar ese mismo ZIP desde Artifacts en una ejecución verde de CI. En el [portal de plugins](https://platform.openai.com/plugins), sube el ZIP como borrador con MCP. La ficha y el icono se cargan desde el paquete; el servidor HTTPS es `https://mcp.menoslios.com/mcp` y la conexión usa OAuth con preferencia CIMD. No hace falta copiar un token ni usar una clave de Supabase o un usuario real. El bloque de OAuth de `mcp.json` es la extensión de OpenAI documentada y lo valida el portal; el esquema MCP genérico de Agent Plugins no reconoce esa extensión.
+Genera el ZIP `dist-plugins/menos-lios-<versión>-draft.zip` indicado por el comando. También puedes descargar ese mismo ZIP desde Artifacts en una ejecución verde de CI. En el [portal de plugins](https://platform.openai.com/plugins), sube el ZIP como borrador con MCP. La ficha y el icono se cargan desde el paquete; el servidor HTTPS es `https://mcp.menoslios.com/mcp` y la conexión usa OAuth con preferencia CIMD. No hace falta copiar un token ni usar una clave de Supabase o un usuario real. El bloque de OAuth de `mcp.json` es la extensión de OpenAI documentada y lo valida el portal; el esquema MCP genérico de Agent Plugins no reconoce esa extensión.
 
 La ficha anuncia las consultas y propuestas revisables de presupuestos, trabajos y partes. El permiso de stock también requiere Compras. El portal escanea todo lo que anuncie el Worker desplegado. Si se añaden herramientas o permisos antes del envío, revisar las descripciones, la ficha, los casos, el vídeo y la privacidad para que coincidan con el escaneo. No solicitar permisos que la versión publicada no utilice.
 
@@ -53,8 +55,8 @@ Una vez comprobado el vídeo en incógnito, genera el ZIP final. Por defecto uti
 pnpm mcp:plugin:package --review --recording-url $env:MCP_REVIEW_VIDEO_URL
 ```
 
-Sube `dist-plugins/menos-lios-0.2.3-review.zip` al **mismo** plugin. Confirma la identidad editora, enlaces, materiales y cuenta en los detalles privados; valida que las herramientas del escaneo son las esperadas. La persona responsable de Doscientos acepta las declaraciones del portal y pulsa **Submit for review**. La publicación es otro paso, una vez aprobada. No se automatizan estas decisiones.
+Sube el ZIP `dist-plugins/menos-lios-<versión>-review.zip` indicado por el comando al **mismo** plugin. Confirma la identidad editora, enlaces, materiales y cuenta en los detalles privados; valida que las herramientas del escaneo son las esperadas. La persona responsable de Doscientos acepta las declaraciones del portal y pulsa **Submit for review**. La publicación es otro paso, una vez aprobada. No se automatizan estas decisiones.
 
-Tras publicar, las actualizaciones de ficha, recursos o manifiesto se preparan en otro ZIP; los cambios en las herramientas alojadas se escanean desde el portal. Mientras tanto, se puede seguir usando la conexión privada del workspace.
+Tras publicar, las actualizaciones de ficha, recursos o manifiesto se preparan en otro ZIP; los cambios en las herramientas alojadas se escanean desde el portal. La conexión privada del workspace, cuando esté configurada, no equivale a una ficha publicada en el directorio.
 
 [Documentación de empaquetado](https://developers.openai.com/plugins/build/plugins) · [Envío al directorio](https://developers.openai.com/plugins/deploy/submission) · [Errores de validación](https://developers.openai.com/plugins/deploy/submission-errors)
