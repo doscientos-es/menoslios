@@ -21,7 +21,11 @@ export const Route = createFileRoute('/conexion-chatgpt')({
   }),
   beforeLoad: ({ context, location, search }) => {
     if (search.handle && !context.session) {
-      throw redirect({ to: '/entrar', search: { redirect: location.href }, replace: true })
+      throw redirect({
+        to: '/entrar',
+        search: { redirect: location.href },
+        replace: true,
+      })
     }
   },
   component: MenosLiosConsentPage,
@@ -42,6 +46,8 @@ function MenosLiosConsentPage() {
   const [error, setError] = useState('')
   const companies = session?.companies ?? []
   const selectedCompany = companies.find((company) => company.id === companyId)
+
+  const office = !!selectedCompany && ['owner', 'admin'].includes(selectedCompany.role)
 
   async function submit(decision: 'approve' | 'deny') {
     if (
@@ -82,12 +88,15 @@ function MenosLiosConsentPage() {
           decision,
           handle,
           renewal,
-          billingAccess,
+          billingAccess: office && billingAccess,
           dayAccess,
-          visitWrite,
+          visitWrite: dayAccess && visitWrite,
         }),
       })
-      const data = (await result.json()) as { redirectTo?: unknown; error?: unknown }
+      const data = (await result.json()) as {
+        redirectTo?: unknown
+        error?: unknown
+      }
       if (
         !result.ok ||
         typeof data.redirectTo !== 'string' ||
@@ -110,161 +119,162 @@ function MenosLiosConsentPage() {
   }
 
   return (
-    <main className="bg-background text-foreground mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-5 p-6">
-      <h1 className="text-2xl font-semibold">Conectar Menos Líos con ChatGPT</h1>
-      {!handle || !session ? (
-        <div className="space-y-4">
-          <p>Inicia la conexión desde ChatGPT. Este enlace no es válido por sí solo.</p>
-          <Link to="/" className="text-primary underline">
-            Volver a Menos Líos
-          </Link>
-        </div>
-      ) : (
-        <>
-          <p>
-            Has iniciado sesión como <strong>{session.email}</strong>.
-          </p>
-          <p>
-            ChatGPT solo tendrá acceso a las funciones permitidas en la empresa que elijas. No se
-            envían documentos desde ChatGPT.
-          </p>
-          <p className="text-muted-foreground text-sm">
-            La conexión se renueva hasta 90 días. Puedes retirarla desde Ajustes → Integraciones.
-            Verifica tu cuenta una vez para mantenerla separada de tu sesión habitual.
-          </p>
-          {google && google.user.id === session.userId ? (
-            <p>Cuenta verificada con Google.</p>
-          ) : (
-            <div className="grid gap-3">
-              <button
-                type="button"
-                className="border-border min-h-11 rounded-md border"
-                disabled={busy}
-                onClick={() => {
-                  setBusy(true)
-                  void beginMcpGoogle(handle).catch(() => {
-                    setBusy(false)
-                    setError('No se pudo abrir Google.')
-                  })
+    <main className="bg-muted/40 text-foreground h-dvh overflow-y-auto overscroll-contain px-3 py-4 sm:py-8">
+      <section className="bg-background border-border [&_input]:accent-primary [&_:focus-visible]:outline-primary mx-auto grid w-full max-w-xl grid-cols-1 gap-4 rounded-lg border p-4 text-sm sm:p-6 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_button:enabled]:cursor-pointer">
+        <header className="grid gap-1">
+          <h1 className="text-xl font-semibold tracking-tight">Conectar Menos Líos con ChatGPT</h1>
+          {session && handle && <p className="text-muted-foreground break-all">{session.email}</p>}
+        </header>
+        {!handle || !session ? (
+          <div className="space-y-4">
+            <p>Inicia la conexión desde ChatGPT. Este enlace no es válido por sí solo.</p>
+            <Link to="/" className="text-primary underline">
+              Volver a Menos Líos
+            </Link>
+          </div>
+        ) : (
+          <>
+            {google && google.user.id === session.userId ? (
+              <p>Cuenta verificada con Google.</p>
+            ) : (
+              <div className="grid gap-3">
+                <button
+                  type="button"
+                  className="border-border hover:bg-muted min-h-11 rounded-md border font-medium"
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true)
+                    void beginMcpGoogle(handle).catch(() => {
+                      setBusy(false)
+                      setError('No se pudo abrir Google.')
+                    })
+                  }}
+                >
+                  Continuar con Google
+                </button>
+                {!google && (
+                  <label className="grid gap-2">
+                    O usa tu contraseña de Menos Líos
+                    <input
+                      className="border-border min-h-11 min-w-0 rounded-md border px-3 text-base"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </label>
+                )}
+                {google && (
+                  <p role="alert">
+                    La cuenta no coincide. Vuelve a Google y elige {session.email}.
+                  </p>
+                )}
+              </div>
+            )}
+            <label className="flex flex-col gap-2 font-medium">
+              Empresa
+              <select
+                className="border-border bg-background min-h-11 w-full min-w-0 rounded-md border px-3"
+                value={companyId}
+                disabled={busy || !companies.length}
+                onChange={(event) => {
+                  setBillingAccess(false)
+                  setCompanyId(event.target.value)
+                  setDayAccess(false)
+                  setVisitWrite(false)
                 }}
               >
-                Continuar con Google
+                <option value="">Selecciona una empresa</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selectedCompany && !office ? (
+              <p className="text-muted-foreground text-sm">
+                Podrás preparar partes de visitas asignadas a ti o a tu equipo. No se conectarán los
+                datos de oficina.
+              </p>
+            ) : selectedCompany ? (
+              <p className="text-muted-foreground text-sm">
+                Podrás consultar proyectos y rentabilidades, y crear y modificar clientes y
+                presupuestos en borrador. También podrás preparar propuestas de trabajos y partes.
+              </p>
+            ) : null}
+            {selectedCompany && (
+              <fieldset className="border-border grid min-w-0 divide-y text-sm" disabled={busy}>
+                <legend className="font-semibold">Permisos opcionales de ChatGPT</legend>
+                {office && (
+                  <label className="hover:bg-muted/60 flex min-h-11 cursor-pointer items-center gap-3 py-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0"
+                      checked={billingAccess}
+                      onChange={(e) => setBillingAccess(e.target.checked)}
+                    />
+                    Consultar trabajos pendientes de facturación, bloqueos e importes de borradores.
+                  </label>
+                )}
+                <label className="hover:bg-muted/60 flex min-h-11 cursor-pointer items-center gap-3 py-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0"
+                    checked={dayAccess}
+                    onChange={(e) => {
+                      setDayAccess(e.target.checked)
+                      setVisitWrite(false)
+                    }}
+                  />
+                  Ver visitas, clientes, direcciones, horarios, notas y partes abiertos.
+                </label>
+                {dayAccess && (
+                  <label className="hover:bg-muted/60 flex min-h-11 cursor-pointer items-center gap-3 py-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0"
+                      checked={visitWrite}
+                      onChange={(e) => setVisitWrite(e.target.checked)}
+                    />
+                    Iniciar visitas y añadir texto a partes tras revisar la propuesta.
+                  </label>
+                )}
+              </fieldset>
+            )}
+            {!companies.length && <p>Tu cuenta no tiene acceso a ninguna empresa.</p>}
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              ChatGPT solo podrá actuar en la empresa elegida y no enviará documentos. La conexión
+              se renueva hasta 90 días. Puedes retirarla en Ajustes → Integraciones.
+            </p>
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="border-border flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                className="hover:bg-muted min-h-11 rounded-md px-4"
+                disabled={busy}
+                onClick={() => void submit('deny')}
+              >
+                Cancelar
               </button>
-              {!google && (
-                <label className="grid gap-2">
-                  O usa tu contraseña de Menos Líos
-                  <input
-                    className="border-border min-h-11 rounded-md border px-3"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </label>
-              )}
-              {google && (
-                <p role="alert">La cuenta no coincide. Vuelve a Google y elige {session.email}.</p>
-              )}
+              <button
+                type="button"
+                className="bg-primary text-primary-foreground min-h-11 rounded-md px-4 font-medium hover:opacity-90 disabled:opacity-50"
+                disabled={
+                  busy || !companyId || (google ? google.user.id !== session.userId : !password)
+                }
+                onClick={() => void submit('approve')}
+              >
+                {busy ? 'Conectando…' : 'Autorizar en ChatGPT'}
+              </button>
             </div>
-          )}
-          <label className="flex flex-col gap-2 font-medium">
-            Empresa
-            <select
-              className="border-border bg-background min-h-11 rounded-md border px-3"
-              value={companyId}
-              disabled={busy || !companies.length}
-              onChange={(event) => {
-                setBillingAccess(false)
-                setCompanyId(event.target.value)
-                setDayAccess(false)
-                setVisitWrite(false)
-              }}
-            >
-              <option value="">Selecciona una empresa</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {selectedCompany && !['owner', 'admin'].includes(selectedCompany.role) ? (
-            <p className="text-muted-foreground text-sm">
-              Podrás preparar partes de visitas asignadas a ti o a tu equipo. No se conectarán los
-              datos de oficina.
-            </p>
-          ) : selectedCompany ? (
-            <p className="text-muted-foreground text-sm">
-              Podrás consultar proyectos y rentabilidades, y crear y modificar clientes y
-              presupuestos en borrador. También podrás preparar propuestas de trabajos y partes.
-            </p>
-          ) : null}
-          {selectedCompany && (
-            <fieldset className="grid gap-3 text-sm" disabled={busy}>
-              <legend className="mb-2 font-medium">Permisos opcionales</legend>
-              {['admin', 'owner'].includes(selectedCompany.role) && (
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={billingAccess}
-                    onChange={(e) => setBillingAccess(e.target.checked)}
-                  />
-                  Consultar trabajos pendientes de facturación, bloqueos e importes de borradores.
-                </label>
-              )}
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={dayAccess}
-                  onChange={(e) => {
-                    setDayAccess(e.target.checked)
-                    setVisitWrite(false)
-                  }}
-                />
-                Consultar las visitas permitidas, con cliente, dirección, horario, notas y parte
-                abierto.
-              </label>
-              {dayAccess && (
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={visitWrite}
-                    onChange={(e) => setVisitWrite(e.target.checked)}
-                  />
-                  Permitir iniciar visitas y añadir texto a partes desde ChatGPT tras revisar la
-                  propuesta.
-                </label>
-              )}
-            </fieldset>
-          )}
-          {!companies.length && <p>Tu cuenta no tiene acceso a ninguna empresa.</p>}
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className="border-border min-h-11 rounded-md border px-4"
-              disabled={busy}
-              onClick={() => void submit('deny')}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="bg-primary text-primary-foreground min-h-11 rounded-md px-4 disabled:opacity-50"
-              disabled={
-                busy || !companyId || (google ? google.user.id !== session.userId : !password)
-              }
-              onClick={() => void submit('approve')}
-            >
-              {busy ? 'Conectando…' : 'Autorizar en ChatGPT'}
-            </button>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </section>
     </main>
   )
 }
