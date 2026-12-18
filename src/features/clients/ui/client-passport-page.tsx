@@ -105,7 +105,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
     <ContentError title="No se pudo cargar la ficha" onRetry={() => passport.refetch()} />
   ) : null
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-5">
       <nav
         aria-label="Ruta de clientes"
         className="text-muted-foreground flex flex-wrap gap-2 text-sm"
@@ -114,7 +114,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
           Clientes
         </Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground">
+        <span aria-current="page" className="text-foreground min-w-0 truncate">
           {client.name}
         </span>
       </nav>
@@ -127,7 +127,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
                 <Link
                   to="/clientes/$clientId/editar"
                   params={{ clientId }}
-                  className="text-primary text-sm font-medium hover:underline"
+                  className="bg-card border-border hover:bg-muted inline-flex min-h-10 items-center rounded-md border px-3 text-sm font-medium"
                 >
                   Editar cliente
                 </Link>
@@ -151,28 +151,29 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
           showSolicitudes={showSolicitudes}
         />
       </WorkspacePageTabs>
-      {client.email?.trim() ? (
-        <p className="text-muted-foreground max-w-2xl text-sm">{client.email.trim()}</p>
-      ) : null}
-      {kindLabel ? (
-        <p className="text-sm">
-          <span className="text-muted-foreground">Tipo de cliente: </span>
-          <span className="font-medium">{kindLabel}</span>
-          {canWrite ? (
-            <>
-              {' · '}
-              <Link
-                to="/clientes/$clientId/editar"
-                params={{ clientId }}
-                className="text-primary font-medium hover:underline"
-              >
-                Cambiar
-              </Link>
-            </>
-          ) : null}
-        </p>
-      ) : null}
-
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
+        {section !== 'ficha' && client.email?.trim() ? (
+          <p className="text-muted-foreground min-w-0 truncate text-sm">{client.email.trim()}</p>
+        ) : null}
+        {kindLabel ? (
+          <p className="bg-muted inline-flex flex-wrap items-center gap-1 rounded-md px-2.5 py-1 text-sm">
+            <span className="text-muted-foreground">Tipo de cliente: </span>
+            <span className="font-medium">{kindLabel}</span>
+            {canWrite ? (
+              <>
+                {' · '}
+                <Link
+                  to="/clientes/$clientId/editar"
+                  params={{ clientId }}
+                  className="text-primary font-medium hover:underline"
+                >
+                  Cambiar
+                </Link>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
       {section === 'ficha' ? (
         <section aria-label="Ficha" className="space-y-4">
           <Card>
@@ -180,10 +181,20 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
               <CardTitle>Contacto principal</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="grid min-w-0 gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
+                {!client.phone?.trim() && !client.email?.trim() ? (
+                  <p className="text-muted-foreground text-sm">
+                    Sin teléfono ni correo de contacto.
+                  </p>
+                ) : null}
                 {client.phone?.trim() ? (
-                  <div className="space-y-1">
-                    <p className="text-sm break-words">Teléfono: {client.phone}</p>
+                  <div className="min-w-0 space-y-2">
+                    <p className="text-sm font-semibold break-words tabular-nums">
+                      <span className="text-muted-foreground block text-xs font-medium">
+                        Teléfono
+                      </span>
+                      {client.phone}
+                    </p>
                     <ClientContactAction
                       value={client.phone}
                       href={phoneHref}
@@ -199,8 +210,13 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
                   </div>
                 ) : null}
                 {client.email?.trim() ? (
-                  <div className="space-y-1">
-                    <p className="text-sm break-all">Correo: {client.email}</p>
+                  <div className="min-w-0 space-y-2">
+                    <p className="text-sm font-semibold wrap-anywhere">
+                      <span className="text-muted-foreground block text-xs font-medium">
+                        Correo
+                      </span>
+                      {client.email}
+                    </p>
                     <ClientContactAction
                       value={client.email.trim()}
                       href={emailHref}
@@ -266,21 +282,21 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
               </CardHeader>
               <CardContent>
                 {activeContacts.length ? (
-                  <ul className="grid gap-3 sm:grid-cols-2">
+                  <ul className="divide-border divide-y">
                     {activeContacts.map((contact) => {
                       const phoneHref = contactTelLink(contact.phone)
                       const emailHref = contactMailtoLink(contact.email)
                       return (
                         <li
                           key={contact.id}
-                          className="border-border rounded-lg border p-3 text-sm"
+                          className="grid min-w-0 gap-2 py-4 text-sm first:pt-0 last:pb-0"
                         >
                           <p className="font-medium">{contact.name}</p>
                           <p className="text-muted-foreground">
                             {contactRoles.find((role) => role.value === contact.role)?.label}
                           </p>
                           {contact.phone ? (
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-2">
                               <p className="break-words">Teléfono: {contact.phone}</p>
                               <ClientContactAction
                                 value={contact.phone}
@@ -301,7 +317,7 @@ export function ClientPassportPage({ clientId }: { clientId: string }) {
                             label={`Abrir WhatsApp de ${contact.name}`}
                           />
                           {contact.email ? (
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-2">
                               <p className="break-all">Correo: {contact.email}</p>
                               <ClientContactAction
                                 value={contact.email.trim()}

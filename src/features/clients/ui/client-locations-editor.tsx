@@ -26,10 +26,7 @@ export function ClientLocationsEditor({
     onChange(locations.map((draft) => (draft.id === id ? update(draft) : draft)))
 
   return (
-    <section
-      className="border-border bg-card rounded-xl border p-4 sm:p-6"
-      aria-labelledby="client-locations-title"
-    >
+    <section className="min-w-0 py-5" aria-labelledby="client-locations-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="client-locations-title" className="text-base font-semibold">
           Centros de trabajo
@@ -67,7 +64,7 @@ export function ClientLocationsEditor({
         {locations.map((draft, index) => (
           <fieldset
             key={draft.id}
-            className="border-border grid min-w-0 gap-4 rounded-lg border p-4 sm:grid-cols-2"
+            className="border-border grid min-w-0 gap-4 rounded-lg border p-3 sm:grid-cols-2"
           >
             <legend className="px-1 text-sm font-medium">
               Centro {index + 1}

@@ -187,7 +187,7 @@ export function ClientForm({
         ? '[aria-label="Tipo de cliente"]'
         : `[name="${firstInvalid}"]`
     const control = fieldsRoot.current?.querySelector<HTMLElement>(selector)
-    control?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    control?.scrollIntoView({ block: 'center', behavior: 'auto' })
     control?.focus({ preventScroll: true })
   }, [fieldErrors, validationAttempt])
   const duplicates = findPotentialClientDuplicates(form, clients, tenant.id, persistedClientId)
@@ -250,8 +250,19 @@ export function ClientForm({
     }
   }
 
+  const sectionLayout =
+    variant === 'page'
+      ? 'grid min-w-0 items-start gap-4 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8'
+      : 'grid min-w-0 gap-4 py-5'
   const fields = (
-    <div ref={fieldsRoot} className="space-y-4">
+    <div
+      ref={fieldsRoot}
+      className={
+        variant === 'page'
+          ? 'border-border bg-card divide-border divide-y rounded-lg border px-4 sm:px-6'
+          : 'divide-border divide-y'
+      }
+    >
       {assistantStreaming ? (
         <div className="bg-muted flex items-center justify-between gap-3 rounded-lg p-3 text-sm">
           <output>El asistente está rellenando los datos. Puedes editarlos.</output>
@@ -262,17 +273,16 @@ export function ClientForm({
           ) : null}
         </div>
       ) : null}
-      <section
-        className="border-border bg-card rounded-xl border p-4 sm:p-6"
-        aria-labelledby="client-identity-title"
-      >
-        <h2 id="client-identity-title" className="text-base font-semibold">
-          Datos del cliente
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Identificación para presupuestos y facturas.
-        </p>
-        <div className="mt-4 grid gap-4">
+      <section className={sectionLayout} aria-labelledby="client-identity-title">
+        <div>
+          <h2 id="client-identity-title" className="text-base font-semibold">
+            Datos del cliente
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm leading-5">
+            El nombre aparecerá en presupuestos y facturas.
+          </p>
+        </div>
+        <div className="grid min-w-0 gap-4">
           <TextField
             label="Nombre"
             minLength={1}
@@ -320,19 +330,19 @@ export function ClientForm({
           />
         </div>
       </section>
-      <section
-        className="border-border bg-card rounded-xl border p-4 sm:p-6"
-        aria-labelledby="client-contact-title"
-      >
-        <h2 id="client-contact-title" className="text-base font-semibold">
-          Contacto
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Datos para comunicarse y enviar documentos.
-        </p>
-        <div className="mt-4 grid gap-4">
+      <section className={sectionLayout} aria-labelledby="client-contact-title">
+        <div>
+          <h2 id="client-contact-title" className="text-base font-semibold">
+            Contacto
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm leading-5">
+            Indica cómo contactar con el cliente.
+          </p>
+        </div>
+        <div className="grid min-w-0 gap-4">
           <TextField
             label="Teléfono"
+            autoComplete="tel"
             maxLength={formLimits.phone}
             type="tel"
             name="phone"
@@ -357,45 +367,44 @@ export function ClientForm({
             error={fieldErrors.email}
             onChange={set('email')}
           />
+          {duplicates.length ? (
+            <div
+              aria-live="polite"
+              className="border-warning/40 bg-warning/5 mt-4 rounded-lg border p-3 text-sm"
+            >
+              <p className="font-medium">Coincidencias para revisar</p>
+              <ul className="mt-1 list-inside list-disc">
+                {duplicates.map(({ client: match, reasons }) => (
+                  <li key={match.id}>
+                    <Link
+                      to="/clientes/$clientId"
+                      params={{ clientId: match.id }}
+                      className="text-primary break-words underline"
+                    >
+                      {match.name}
+                    </Link>{' '}
+                    ({reasons.join(', ')}){match.archivedAt ? ' · archivado' : ''}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground mt-1">
+                Un teléfono o email puede pertenecer a varias fichas. Puedes continuar tras revisar
+                los datos.
+              </p>
+            </div>
+          ) : null}
         </div>
-        {duplicates.length ? (
-          <div
-            aria-live="polite"
-            className="border-warning/40 bg-warning/5 mt-4 rounded-lg border p-3 text-sm"
-          >
-            <p className="font-medium">Coincidencias para revisar</p>
-            <ul className="mt-1 list-inside list-disc">
-              {duplicates.map(({ client: match, reasons }) => (
-                <li key={match.id}>
-                  <Link
-                    to="/clientes/$clientId"
-                    params={{ clientId: match.id }}
-                    className="text-primary break-words underline"
-                  >
-                    {match.name}
-                  </Link>{' '}
-                  ({reasons.join(', ')}){match.archivedAt ? ' · archivado' : ''}
-                </li>
-              ))}
-            </ul>
-            <p className="text-muted-foreground mt-1">
-              Un teléfono o email puede pertenecer a varias fichas. Revisa los datos; puedes
-              continuar.
-            </p>
-          </div>
-        ) : null}
       </section>
-      <section
-        className="border-border bg-card rounded-xl border p-4 sm:p-6"
-        aria-labelledby="client-address-title"
-      >
-        <h2 id="client-address-title" className="text-base font-semibold">
-          Direcciones y notas
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Ubicación principal, facturación y observaciones.
-        </p>
-        <div className="mt-4 grid gap-4">
+      <section className={sectionLayout} aria-labelledby="client-address-title">
+        <div>
+          <h2 id="client-address-title" className="text-base font-semibold">
+            Direcciones y notas
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm leading-5">
+            Ubicación principal, facturación y observaciones.
+          </p>
+        </div>
+        <div className="grid min-w-0 gap-4">
           <TextField
             label="Dirección principal de servicio"
             maxLength={formLimits.address}
@@ -414,20 +423,24 @@ export function ClientForm({
             value={form.billingAddress ?? ''}
             onChange={set('billingAddress')}
           />
-          <TextField
-            label="Código postal fiscal"
-            placeholder="Ej. 08300"
-            maxLength={32}
-            value={form.billingPostalCode ?? ''}
-            onChange={set('billingPostalCode')}
-          />
-          <TextField
-            label="Localidad fiscal"
-            placeholder="Ej. Mataró"
-            maxLength={160}
-            value={form.billingCity ?? ''}
-            onChange={set('billingCity')}
-          />
+          <div className="@container">
+            <div className="grid gap-4 @sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <TextField
+                label="Código postal fiscal"
+                placeholder="Ej. 08300"
+                maxLength={32}
+                value={form.billingPostalCode ?? ''}
+                onChange={set('billingPostalCode')}
+              />
+              <TextField
+                label="Localidad fiscal"
+                placeholder="Ej. Mataró"
+                maxLength={160}
+                value={form.billingCity ?? ''}
+                onChange={set('billingCity')}
+              />
+            </div>
+          </div>
           <TextareaField
             label="Notas"
             maxLength={formLimits.notes}
@@ -459,7 +472,7 @@ export function ClientForm({
   if (variant === 'page') {
     return (
       <form
-        className="mx-auto grid w-full max-w-4xl gap-5"
+        className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4"
         onSubmit={(event) => {
           event.preventDefault()
           void save()
@@ -474,7 +487,7 @@ export function ClientForm({
             {saveError}
           </p>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
           <Button type="button" variant="outline" onPress={onClose} isDisabled={isSaving}>
             Cancelar
           </Button>
