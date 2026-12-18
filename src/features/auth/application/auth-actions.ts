@@ -136,5 +136,6 @@ export async function updatePassword(password: string): Promise<ActionResult> {
 
 export async function signOut(): Promise<void> {
   clearEstimateHandoff()
-  await createBrowserSupabaseClient().auth.signOut()
+  // Ordinary logout ends this browser session, not a separately authorized ChatGPT connection.
+  await createBrowserSupabaseClient().auth.signOut({ scope: 'local' })
 }
