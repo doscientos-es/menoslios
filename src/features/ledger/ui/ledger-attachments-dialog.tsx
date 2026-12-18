@@ -7,7 +7,7 @@ import { receiptUpload } from '@/shared/domain/upload-file'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { useBrowserOnline } from '@/shared/lib/use-browser-online'
 import { newId, synchronizeStoreSaves } from '@/shared/store/store'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { UploadFileField } from '@/shared/ui/upload-file-field'
 
 import {
@@ -26,11 +26,13 @@ export function LedgerAttachmentsDialog({
   entry,
   userId,
   initialFile,
+  returnToEntry = false,
   onClose,
 }: {
   entry: LedgerEntry
   userId: string
   initialFile: PendingLedgerAttachment | null
+  returnToEntry?: boolean
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
@@ -66,7 +68,8 @@ export function LedgerAttachmentsDialog({
 
   return (
     <>
-      <FormDialog
+      <FormDrawer
+        cancelLabel={returnToEntry ? 'Volver al detalle' : 'Cerrar'}
         open
         onOpenChange={(open) => {
           if (!open) onClose()
@@ -196,7 +199,7 @@ export function LedgerAttachmentsDialog({
             </p>
           ) : null}
         </div>
-      </FormDialog>
+      </FormDrawer>
       <ConfirmDialog
         open={!!toRemove}
         onOpenChange={(open) => {

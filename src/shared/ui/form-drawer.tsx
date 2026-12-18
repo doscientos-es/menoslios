@@ -25,6 +25,7 @@ export function FormDrawer({
   title,
   description,
   submitLabel,
+  cancelLabel = 'Cancelar',
   submitHelp,
   submitDisabled = false,
   isSubmitting = false,
@@ -37,6 +38,7 @@ export function FormDrawer({
   title: string
   description?: string
   submitLabel: string
+  cancelLabel?: string
   submitHelp?: string | undefined
   submitDisabled?: boolean
   isSubmitting?: boolean
@@ -68,7 +70,11 @@ export function FormDrawer({
   }
 
   return (
-    <DetailDrawer isOpen={open} onOpenChange={requestOpenChange}>
+    <DetailDrawer
+      className="max-sm:w-full! max-sm:max-w-full!"
+      isOpen={open}
+      onOpenChange={requestOpenChange}
+    >
       <DetailDrawerHeader>
         <DrawerTitle>{title}</DrawerTitle>
         {description ? <DrawerDescription>{description}</DrawerDescription> : null}
@@ -108,7 +114,7 @@ export function FormDrawer({
                 isDisabled={isSubmitting}
                 onPress={() => requestOpenChange(false)}
               >
-                Cancelar
+                {cancelLabel}
               </Button>
               <Button
                 type="submit"

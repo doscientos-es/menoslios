@@ -6,7 +6,7 @@ import { formatEuros, parseEuros } from '@/shared/domain/money'
 import type { LedgerEntry } from '@/shared/domain/types'
 import { newId } from '@/shared/store/store'
 import { SelectField, TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import {
   allocateExpense,
@@ -20,9 +20,11 @@ import {
 
 export function ExpenseAllocationDialog({
   entry,
+  returnToEntry = false,
   onClose,
 }: {
   entry: LedgerEntry | null
+  returnToEntry?: boolean
   onClose: () => void
 }) {
   const [basis, setBasis] = useState('amount')
@@ -141,7 +143,8 @@ export function ExpenseAllocationDialog({
   }
 
   return (
-    <FormDialog
+    <FormDrawer
+      cancelLabel={returnToEntry ? 'Volver al detalle' : 'Cerrar'}
       open={!!entry}
       onOpenChange={(open) => {
         if (!open) {
@@ -153,6 +156,7 @@ export function ExpenseAllocationDialog({
           onClose()
         }
       }}
+      isSubmitting={busy}
       title="Imputar gasto"
       description={entry ? `${entry.concept} · Disponible: ${formatEuros(remaining)}` : ''}
       submitLabel="Imputar"
@@ -287,6 +291,6 @@ export function ExpenseAllocationDialog({
           </ul>
         ) : null}
       </div>
-    </FormDialog>
+    </FormDrawer>
   )
 }
