@@ -29,6 +29,8 @@ export type MenosLiosMcpScope =
   | 'profitability:read'
   | 'work:draft'
   | typeof mcpVisitReportScope
+  | 'visits:day'
+  | 'visits:write'
 
 /** Resolved server-side from an authenticated, company-specific grant, never from tool input. */
 export type MenosLiosMcpGrant = Readonly<{

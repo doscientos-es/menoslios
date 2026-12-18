@@ -11,5 +11,7 @@ export async function pilotFieldReportAccess(database: SupabaseClient, companyId
 }
 
 export function onlyFieldReport<T extends string>(scopes: readonly T[]): T[] {
-  return scopes.filter((scope) => scope === fieldReportScope)
+  return scopes.filter(
+    (scope) => scope === fieldReportScope || scope === 'visits:day' || scope === 'visits:write',
+  )
 }

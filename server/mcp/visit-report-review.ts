@@ -6,6 +6,7 @@ import {
   mcpVisitReportPagePath,
   mcpVisitReportScope,
 } from '../../src/shared/domain/mcp-visit-report'
+import { onlyFieldReport } from './field-consent'
 import type { MenosLiosMcpGrant } from './menoslios-mcp'
 import { appOrigin } from './pilot-config'
 
@@ -76,7 +77,7 @@ const reviewKey = (grant: ReviewIdentity, reviewId: string) =>
   `ml-visit-report-review:v1:${grant.userId}:${grant.companyId}:${reviewId}`
 
 /** Use the same assignment, company access, open-status and Lía gate as the app editor. */
-async function hasVisitReportAccess(db: SupabaseClient, companyId: string, visitId: string) {
+export async function hasVisitReportAccess(db: SupabaseClient, companyId: string, visitId: string) {
   const { data, error } = await db.rpc('ai_my_visit_report_access', {
     p_tenant: companyId,
     p_visit: visitId,
@@ -92,7 +93,10 @@ export function createVisitReportOperations(
     if (!grant.scopes.includes(mcpVisitReportScope)) throw new Error('Visit report access denied')
     const role = await visitReportConnectionRole(db, grant.companyId, grant.userId)
     // An old office token must not silently become a technician's grant after a role change.
-    if (!role || (role === 'assigned' && grant.scopes.length !== 1))
+    if (
+      !role ||
+      (role === 'assigned' && onlyFieldReport(grant.scopes).length !== grant.scopes.length)
+    )
       throw new Error('Visit report access denied')
     return role
   }

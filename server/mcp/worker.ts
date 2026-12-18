@@ -136,7 +136,13 @@ async function hasAllowedTokenClient(request: Request) {
 }
 
 const consentInput = z.discriminatedUnion('decision', [
-  z.object({ decision: z.literal('approve'), companyId: z.string().uuid(), handle: z.string() }),
+  z.object({
+    decision: z.literal('approve'),
+    dayAccess: z.boolean().optional(),
+    visitWrite: z.boolean().optional(),
+    companyId: z.string().uuid(),
+    handle: z.string(),
+  }),
   z.object({ decision: z.literal('deny'), handle: z.string() }),
 ])
 
@@ -204,7 +210,19 @@ async function consentHandler(request: Request, env: WorkerEnv) {
     const upstream = bearerPattern.exec(request.headers.get('Authorization') ?? '')?.[1]
     if (!upstream || upstream.length > 9000) return json({ error: 'sign_in_required' }, 401, cors)
     // Verify eligibility before consuming a one-use consent handle.
-    const grant = await createPilotGrant(config, result.data.companyId, upstream, [...pilotScopes])
+    const consent = result.data
+    const grant = await createPilotGrant(
+      config,
+      result.data.companyId,
+      upstream,
+      pilotScopes.filter((scope) =>
+        scope === 'visits:day'
+          ? consent.dayAccess
+          : scope === 'visits:write'
+            ? consent.dayAccess && consent.visitWrite
+            : true,
+      ),
+    )
     if (!grant) return json({ error: 'company_access_denied' }, 403, cors)
     const approved = await oauth.approveConsent(request, result.data.handle)
     const scopes = requestedReadScopes(approved.request.scope)?.filter((scope) =>
