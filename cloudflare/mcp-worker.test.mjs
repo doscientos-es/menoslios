@@ -726,6 +726,17 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     liaAccess = false
     assert.equal((await renew(refreshed.refresh_token)).status, 400)
     liaAccess = true
+    const rejectedOrigin = await dispatch('/disconnect', {
+      method: 'POST',
+      headers: { Origin: 'https://example.invalid', Authorization: 'Bearer ' + jwt },
+    })
+    assert.equal(rejectedOrigin.status, 403)
+    const missingIdentity = await dispatch('/disconnect', {
+      method: 'POST',
+      headers: { Origin: app },
+    })
+    assert.equal(missingIdentity.status, 401)
+    assert.ok(await kv.get(grantKey), 'rejected requests must preserve the current grant')
     const disconnect = await dispatch('/disconnect', {
       method: 'POST',
       headers: { Origin: app, Authorization: 'Bearer ' + jwt },
