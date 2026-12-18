@@ -20,6 +20,7 @@ import {
 } from '../../src/shared/domain/mcp-consent'
 import { mcpVisitReportReviewPath } from '../../src/shared/domain/mcp-visit-report'
 import { workReviewRequestSchema } from '../../src/shared/domain/mcp-work-review'
+import { dayOperations } from './day'
 import {
   estimateReviewRequest,
   getEstimateReview,
@@ -364,6 +365,7 @@ const providerOptions: OAuthProviderOptions<WorkerEnv> = {
           ...pilotReadOperations(database),
           prepareWork: (sessionGrant, proposal) =>
             stageWorkReview(database, env.OAUTH_KV, sessionGrant, proposal),
+          day: dayOperations(database, env.OAUTH_KV),
           visitReports: createVisitReportOperations(database, env.OAUTH_KV),
           prepareEstimate: (sessionGrant, proposal) =>
             stageEstimateReview(database, env.OAUTH_KV, sessionGrant, proposal),

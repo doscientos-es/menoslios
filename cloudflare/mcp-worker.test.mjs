@@ -21,7 +21,7 @@ const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
 const jwt = `${encode({ alg: 'ES256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600, sub: user })}.synthetic-signature`
 const publishableKey = 'sb_publishable_fake_key'
 const scopes =
-  'clients:read clients:write agenda:read office:read projects:read profitability:read estimates:draft estimates:write work:draft visits:report_draft'
+  'clients:read clients:write agenda:read office:read projects:read profitability:read estimates:draft estimates:write work:draft visits:report_draft visits:day visits:write'
 const centerId = '10000000-0000-4000-8000-000000000005'
 
 await test('Worker pilot uses consent, PKCE and an opaque resource token to read only the chosen company', async () => {
@@ -146,7 +146,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       ['/rest/v1/rpc/list_office_visits', '/rest/v1/rpc/my_assigned_visits'].includes(url.pathname)
     ) {
       const office = url.pathname.endsWith('/list_office_visits')
-      const period = url.searchParams.get('select')?.includes('client_name')
+      const period = office && url.searchParams.get('select')?.includes('client_name')
       assert.equal(role === 'technician', !office)
       assert.deepEqual(await request.json(), {
         p_tenant_id: tenant,
@@ -163,6 +163,10 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
           title: 'Visita ficticia',
           scheduled_start_at: '2026-12-03T10:00:00Z',
           scheduled_end_at: '2026-12-03T11:00:00Z',
+          address: 'Calle Uno',
+          timezone: 'Europe/Madrid',
+          priority: 'normal',
+          updated_at: '2026-12-03T08:00:00Z',
           notes: 'not-in-result',
         },
       ])
@@ -247,6 +251,11 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         'preparar_trabajo',
         'buscar_visitas_para_parte',
         'preparar_parte_visita',
+        'consultar_jornada',
+        'leer_parte_visita',
+        'proponer_inicio_visita',
+        'proponer_anotacion_parte',
+        'confirmar_cambio_visita',
       ],
     )
     assert.deepEqual(listed.tools[0]._meta.securitySchemes, [
@@ -594,7 +603,12 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         'Content-Type': 'application/json',
         Authorization: `Bearer ${jwt}`,
       },
-      body: JSON.stringify({ decision: 'approve', handle: fieldHandle, companyId: tenant }),
+      body: JSON.stringify({
+        decision: 'approve',
+        handle: fieldHandle,
+        companyId: tenant,
+        dayAccess: true,
+      }),
     })
     assert.equal(fieldDecision.status, 200, await fieldDecision.clone().text())
     const fieldReturn = new URL((await fieldDecision.json()).redirectTo)
@@ -615,7 +629,23 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     })
     assert.equal(fieldToken.status, 200, await fieldToken.clone().text())
     const field = await fieldToken.json()
-    assert.equal(field.scope, 'visits:report_draft')
+    assert.equal(field.scope, 'visits:report_draft visits:day')
+    const day = await mcp(
+      'tools/call',
+      { name: 'consultar_jornada', arguments: { day: '2026-12-03' } },
+      field.access_token,
+    )
+    assert.equal(day.structuredContent?.visits[0].address, 'Calle Uno')
+    assert.equal(
+      (
+        await mcp(
+          'tools/call',
+          { name: 'proponer_anotacion_parte', arguments: reportProposal },
+          field.access_token,
+        )
+      ).isError,
+      true,
+    )
     assert.equal((await mcp('tools/call', lookup, field.access_token)).isError, true)
     assert.equal((await mcp('tools/call', workTool, field.access_token)).isError, true)
     const ownVisits = await mcp(

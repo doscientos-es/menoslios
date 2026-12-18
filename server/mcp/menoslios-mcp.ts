@@ -8,6 +8,7 @@ import {
 import type { mcpVisitReportScope } from '../../src/shared/domain/mcp-visit-report'
 import type { WorkReviewInput } from '../../src/shared/domain/mcp-work-review'
 import { createClientInput, updateClientInput, type ClientWrites } from './client-write'
+import type { dayOperations } from './day'
 import {
   createEstimateInput,
   editLineInput,
@@ -192,6 +193,7 @@ export type MenosLiosMcpOperations = {
   clientWrites?: ClientWrites
   estimateWrites?: EstimateWrites
   officeReads?: MenosLiosOfficeReads
+  day?: ReturnType<typeof dayOperations>
   visitReports?: McpVisitReportOperations
   prepareEstimate?(grant: MenosLiosMcpGrant, input: EstimateDraftProposal): Promise<DraftReview>
   prepareWork?(grant: MenosLiosMcpGrant, input: WorkReviewInput): Promise<DraftReview>
@@ -634,7 +636,14 @@ export function createMenosLiosMcp(
   }
 
   if (operations.visitReports || authorization?.discoverVisitReportReview) {
-    registerVisitReportTools(server, grant, operations.visitReports, run, Boolean(authorization))
+    registerVisitReportTools(
+      server,
+      grant,
+      operations.visitReports,
+      run,
+      Boolean(authorization),
+      operations.day,
+    )
   }
   return server
 }
