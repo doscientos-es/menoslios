@@ -212,7 +212,7 @@ export function PaymentCalendar({
   function renderItem(item: CalendarItem) {
     return (
       <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center gap-2 py-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-32">
           <p className="text-sm font-medium wrap-anywhere">
             {item.kind === 'income' ? (
               <Link
@@ -226,7 +226,7 @@ export function PaymentCalendar({
               item.concept
             )}
           </p>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-xs wrap-anywhere">
             <time dateTime={item.date}>{dayFormat.format(calendarDate(item.date))}</time>
             {' · '}
             {item.source === 'manual' ? 'Gasto · ' : ''}
@@ -236,7 +236,7 @@ export function PaymentCalendar({
         </div>
         <span className="text-sm font-semibold tabular-nums">{signedAmount(item)}</span>
         {item.payment && !item.paid ? (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex w-full flex-wrap gap-1 sm:w-auto [&_button]:max-sm:min-h-11">
             <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => edit(item.payment)}>
               Editar
             </Button>
