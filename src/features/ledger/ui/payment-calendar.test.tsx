@@ -41,6 +41,17 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useQuery: () => ({
     data: {
+      movements: {
+        expenses: [
+          {
+            id: 'fuel',
+            concept: 'Gasóleo',
+            paid_on: '2026-12-10',
+            amount_cents: 5000,
+            counterparty_name: null,
+          },
+        ],
+      },
       invoices: [
         {
           id: 'invoice',
@@ -112,6 +123,11 @@ describe('payment calendar interactions', () => {
     event('expense:payment')
     expect(mocks.setForm).toHaveBeenCalledWith(
       expect.objectContaining({ id: payment.id, dueDate: payment.due_date }),
+    )
+    event('expense:ledger:fuel')
+    expect(mocks.setSelected).toHaveBeenLastCalledWith('expense:ledger:fuel')
+    expect(mocks.calendar?.items.find((i) => i.id === 'expense:ledger:fuel')?.start).toEqual(
+      new Date(2026, 11, 10),
     )
     event('expense:paid')
     expect(mocks.setSelected).toHaveBeenLastCalledWith('expense:paid')

@@ -1,0 +1,95 @@
+.payment-calendar {
+  container-type: inline-size;
+}
+.payment-grid .event-calendar {
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+.payment-grid .event-calendar__weekday {
+  background: var(--surface-subtle);
+}
+.payment-grid .event-calendar__month-day {
+  min-height: 6rem;
+}
+.payment-grid .event-calendar__month-day .event-calendar__day-header {
+  min-height: 0;
+  padding: 0;
+}
+.payment-grid .event-calendar__month-day .event-calendar__day-header button {
+  min-height: 1.75rem;
+  justify-content: flex-start;
+  padding-inline: 0.35rem;
+}
+.payment-grid .event-calendar__day-header[data-today='true'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.payment-grid .event-calendar__hours,
+.payment-day-count {
+  display: none;
+}
+.payment-grid .event-calendar__event {
+  margin-block: 0.2rem;
+  border-width: 0 0 0 3px;
+  border-radius: 0.25rem;
+}
+.payment-grid .event-calendar__event-body {
+  padding: 0.3rem 0.4rem;
+}
+.payment-grid .event-calendar__event[data-tone='success'] {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, var(--card));
+}
+.payment-grid .event-calendar__event[data-tone='muted'] {
+  border-color: var(--info);
+  background: color-mix(in srgb, var(--info) 8%, var(--card));
+}
+.payment-grid .event-calendar__schedule.is-all-day-only .event-calendar__all-day-cell {
+  min-height: 6rem;
+}
+@container (width < 51rem) {
+  .payment-grid--week {
+    display: none;
+  }
+  .payment-grid .event-calendar__month {
+    min-width: 0;
+  }
+  .payment-grid .event-calendar__weekday {
+    padding: 0.4rem 0;
+  }
+  .payment-grid .event-calendar__weekday-full,
+  .payment-grid .event-calendar__month-day .event-calendar__event {
+    display: none;
+  }
+  .payment-grid .event-calendar__weekday-short {
+    display: inline;
+  }
+  .payment-grid .event-calendar__month-day {
+    min-height: 0;
+    padding: 0;
+  }
+  .payment-grid .event-calendar__month-day .event-calendar__day-header button {
+    min-height: 3.25rem;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0;
+  }
+  .payment-day-count {
+    display: block;
+    min-width: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    border-radius: 1rem;
+    background: var(--foreground);
+    color: var(--card);
+  }
+}
+
+@container (width >= 51rem) {
+  .payment-grid .event-calendar__month-day .event-calendar__day-header[data-today='true'] {
+    width: 1.75rem;
+    border-radius: 50%;
+  }
+  .payment-grid .event-calendar__month-day .event-calendar__day-header[data-today='true'] button {
+    justify-content: center;
+  }
+}

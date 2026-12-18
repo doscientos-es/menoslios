@@ -11,6 +11,7 @@ export async function saveLedgerEntry(entry: LedgerEntry, queryClient: QueryClie
       : [entry, ...data.ledger],
   }))
   await synchronizeStoreSaves()
+  void queryClient.invalidateQueries({ queryKey: ['payment-calendar', entry.tenantId] })
   void queryClient.invalidateQueries({ queryKey: ['ledger-list', entry.tenantId] })
   void queryClient.invalidateQueries({ queryKey: ['accounting-projects', entry.tenantId] })
 }
