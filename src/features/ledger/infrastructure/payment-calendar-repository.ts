@@ -2,7 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
 
-import type { CalendarInvoice, ScheduledPayment } from '../domain/payment-calendar'
+import type {
+  CalendarInvoice,
+  CalendarMovements,
+  ScheduledPayment,
+} from '../domain/payment-calendar'
 
 const scheduledPaymentColumns =
   'id,tenant_id,concept,supplier,category,amount_cents,vat_rate,due_date,status,paid_on,ledger_entry_id'
@@ -10,7 +14,15 @@ const scheduledPaymentColumns =
 /** Keyset pagination avoids the API row limit and keeps the calendar complete. */
 async function loadRows(
   db: SupabaseClient,
-  table: 'invoices' | 'scheduled_payments',
+  table:
+    | 'invoices'
+    | 'scheduled_payments'
+    | 'ledger_entries'
+    | 'supplier_invoices'
+    | 'supplier_due_balances'
+    | 'supplier_payments'
+    | 'invoice_payment_operations'
+    | 'invoice_payment_refunds',
   tenantId: string,
   columns: string,
   dueRange?: { from: string; to: string },
@@ -19,6 +31,9 @@ async function loadRows(
   let cursor = ''
   for (;;) {
     let query = db.from(table).select(columns).eq('tenant_id', tenantId).order('id').limit(500)
+    if (table === 'ledger_entries') query = query.eq('kind', 'expense').not('paid_on', 'is', null)
+    if (table === 'supplier_invoices') query = query.eq('status', 'registered')
+    if (table === 'supplier_due_balances') query = query.gt('pending_cents', 0)
     if (dueRange)
       query = query
         .gte('due_date', dueRange.from)
@@ -38,16 +53,37 @@ async function loadRows(
 }
 
 export async function loadPaymentCalendar(tenantId: string, db = createBrowserSupabaseClient()) {
-  const [invoices, payments] = await Promise.all([
-    loadRows(
-      db,
-      'invoices',
-      tenantId,
-      'id,number,concept,due_date,total_cents,paid_cents,document_snapshot',
-    ),
-    loadRows(db, 'scheduled_payments', tenantId, scheduledPaymentColumns),
-  ])
-  return { invoices: invoices as CalendarInvoice[], payments: payments as ScheduledPayment[] }
+  const [invoices, payments, expenses, suppliers, dues, settlements, receipts, refunds] =
+    await Promise.all([
+      loadRows(
+        db,
+        'invoices',
+        tenantId,
+        'id,number,concept,due_date,total_cents,paid_cents,document_snapshot',
+      ),
+      loadRows(db, 'scheduled_payments', tenantId, scheduledPaymentColumns),
+      loadRows(db, 'ledger_entries', tenantId, 'id,concept,counterparty_name,paid_on,amount_cents'),
+      loadRows(db, 'supplier_invoices', tenantId, 'id,number,supplier_name,ledger_entry_id'),
+      loadRows(db, 'supplier_due_balances', tenantId, 'id,invoice_id,due_date,pending_cents'),
+      loadRows(
+        db,
+        'supplier_payments',
+        tenantId,
+        'id,paid_on,amount_cents,suppliers(name),supplier_payment_reversals(id)',
+      ),
+      loadRows(
+        db,
+        'invoice_payment_operations',
+        tenantId,
+        'id,invoice_id,payment_date,amount_cents',
+      ),
+      loadRows(db, 'invoice_payment_refunds', tenantId, 'id,invoice_id,refund_date,amount_cents'),
+    ])
+  return {
+    invoices: invoices as CalendarInvoice[],
+    payments: payments as ScheduledPayment[],
+    movements: { expenses, suppliers, dues, settlements, receipts, refunds } as CalendarMovements,
+  }
 }
 
 /** Only scheduled payments whose due date is visible; RLS restricts reads to the tenant's admins. */

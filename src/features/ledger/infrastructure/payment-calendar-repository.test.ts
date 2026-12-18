@@ -19,6 +19,7 @@ describe('payment calendar repository', () => {
           tenant = value
           return query
         },
+        not: () => query,
         order: () => query,
         limit: () => query,
         gt: (_column: string, value: string) => {
@@ -29,7 +30,7 @@ describe('payment calendar repository', () => {
         then: (resolve: (value: unknown) => unknown) =>
           Promise.resolve({
             data:
-              table === 'invoices'
+              table !== 'scheduled_payments'
                 ? []
                 : rows.filter((row) => row.tenant_id === tenant && row.id > cursor).slice(0, 500),
             error: null,
