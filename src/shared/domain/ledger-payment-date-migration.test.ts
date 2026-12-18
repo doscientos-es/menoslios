@@ -28,10 +28,10 @@ it('records manual expense payments without changing document dates or backfilli
       ).rows[0]
     expect(await lookup(1)).toEqual({ entry_date: '2026-11-25', paid_on: null })
     expect(await lookup(2)).toEqual({ entry_date: '2026-11-26', paid_on: null })
-    await db.exec("update public.ledger_entries set paid_on = '2026-12-01' where id = 1")
-    expect(await lookup(1)).toEqual({ entry_date: '2026-11-25', paid_on: '2026-12-01' })
+    await db.exec("update public.ledger_entries set paid_on = '2099-12-01' where id = 1")
+    expect(await lookup(1)).toEqual({ entry_date: '2026-11-25', paid_on: '2099-12-01' })
     await expect(
-      db.exec("update public.ledger_entries set paid_on = '2026-12-01' where id = 2"),
+      db.exec("update public.ledger_entries set paid_on = '2099-12-01' where id = 2"),
     ).rejects.toMatchObject({ code: '23514' })
     await expect(
       db.exec("update public.ledger_entries set paid_on = 'infinity' where id = 1"),
