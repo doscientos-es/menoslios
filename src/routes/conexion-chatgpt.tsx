@@ -7,7 +7,12 @@ import {
   mcpOrigin,
   validConsentHandle,
 } from '@/shared/domain/mcp-consent'
-import { createBrowserSupabaseClient } from '@/shared/lib/supabase/client'
+import {
+  beginMcpGoogle,
+  clearMcpSession,
+  googleSession,
+  passwordSession,
+} from '@/shared/lib/mcp-session'
 
 export const Route = createFileRoute('/conexion-chatgpt')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -25,7 +30,11 @@ export const Route = createFileRoute('/conexion-chatgpt')({
 function MenosLiosConsentPage() {
   const { handle } = Route.useSearch()
   const { session } = Route.useRouteContext()
-  const [companyId, setCompanyId] = useState('')
+  const [companyId, setCompanyId] = useState(
+    session?.companies.length === 1 ? (session.companies[0]?.id ?? '') : '',
+  )
+  const [password, setPassword] = useState('')
+  const google = googleSession(handle)
   const [billingAccess, setBillingAccess] = useState(false)
   const [dayAccess, setDayAccess] = useState(false)
   const [visitWrite, setVisitWrite] = useState(false)
@@ -45,14 +54,21 @@ function MenosLiosConsentPage() {
     setError('')
 
     try {
+      let renewal: string | undefined
       const headers = new Headers({ 'Content-Type': 'application/json' })
       if (decision === 'approve') {
-        const { data } = await createBrowserSupabaseClient().auth.getSession()
-        if (!data.session?.access_token || data.session.user.id !== session?.userId) {
-          setError('Tu sesión ha cambiado. Vuelve a iniciar la conexión desde ChatGPT.')
+        const delegated = google ?? (await passwordSession(session?.email ?? '', password))
+        setPassword('')
+        if (!delegated?.refresh_token || delegated.user.id !== session?.userId) {
+          setError(
+            google
+              ? 'Selecciona en Google la misma cuenta que usas en Menos Líos.'
+              : 'Comprueba tu contraseña o continúa con Google.',
+          )
           return
         }
-        headers.set('Authorization', `Bearer ${data.session.access_token}`)
+        renewal = delegated.refresh_token
+        headers.set('Authorization', 'Bearer ' + delegated.access_token)
       }
       const result = await fetch(new URL(consentApiPath, mcpOrigin), {
         method: 'POST',
@@ -61,7 +77,15 @@ function MenosLiosConsentPage() {
         referrerPolicy: 'no-referrer',
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ companyId, decision, handle, billingAccess, dayAccess, visitWrite }),
+        body: JSON.stringify({
+          companyId,
+          decision,
+          handle,
+          renewal,
+          billingAccess,
+          dayAccess,
+          visitWrite,
+        }),
       })
       const data = (await result.json()) as { redirectTo?: unknown; error?: unknown }
       if (
@@ -76,6 +100,7 @@ function MenosLiosConsentPage() {
         )
         return
       }
+      clearMcpSession()
       window.location.replace(data.redirectTo)
     } catch {
       setError('La conexión no está disponible. Vuelve a iniciarla desde ChatGPT.')
@@ -104,8 +129,44 @@ function MenosLiosConsentPage() {
             envían documentos desde ChatGPT.
           </p>
           <p className="text-muted-foreground text-sm">
-            El permiso dura hasta 15 minutos. El resultado de la autorización vuelve a chatgpt.com.
+            La conexión se renueva hasta 90 días. Puedes retirarla desde Ajustes → Integraciones.
+            Verifica tu cuenta una vez para mantenerla separada de tu sesión habitual.
           </p>
+          {google && google.user.id === session.userId ? (
+            <p>Cuenta verificada con Google.</p>
+          ) : (
+            <div className="grid gap-3">
+              <button
+                type="button"
+                className="border-border min-h-11 rounded-md border"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true)
+                  void beginMcpGoogle(handle).catch(() => {
+                    setBusy(false)
+                    setError('No se pudo abrir Google.')
+                  })
+                }}
+              >
+                Continuar con Google
+              </button>
+              {!google && (
+                <label className="grid gap-2">
+                  O usa tu contraseña de Menos Líos
+                  <input
+                    className="border-border min-h-11 rounded-md border px-3"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </label>
+              )}
+              {google && (
+                <p role="alert">La cuenta no coincide. Vuelve a Google y elige {session.email}.</p>
+              )}
+            </div>
+          )}
           <label className="flex flex-col gap-2 font-medium">
             Empresa
             <select
@@ -194,7 +255,9 @@ function MenosLiosConsentPage() {
             <button
               type="button"
               className="bg-primary text-primary-foreground min-h-11 rounded-md px-4 disabled:opacity-50"
-              disabled={busy || !companyId}
+              disabled={
+                busy || !companyId || (google ? google.user.id !== session.userId : !password)
+              }
               onClick={() => void submit('approve')}
             >
               {busy ? 'Conectando…' : 'Autorizar en ChatGPT'}
