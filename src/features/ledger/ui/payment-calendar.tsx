@@ -8,6 +8,7 @@ import { centsToInput, formatEuros, parseEuros } from '@/shared/domain/money'
 import { calendarDate, dateValue, moveDays } from '@/shared/lib/date-range'
 import {
   atCalendarMinutes,
+  calendarVisibleRange,
   type CalendarEvent,
   type EventCalendarView,
 } from '@/shared/lib/event-calendar'
@@ -33,6 +34,26 @@ import {
   type CalendarItem,
   type ScheduledPayment,
 } from '../domain/payment-calendar'
+
+import './payment-calendar.css'
+
+const dayFormat = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+function stateLabel(item: CalendarItem, today: string) {
+  if (item.source === 'refund') return 'Devuelto'
+  if (item.paid) return item.kind === 'income' ? 'Cobrado' : 'Pagado'
+  if (item.date < today) return 'Vencido'
+  return item.kind === 'income' ? 'Por cobrar' : 'Por pagar'
+}
+function signedAmount(item: CalendarItem) {
+  return (
+    ((item.kind === 'income' ? item.amount : -item.amount) < 0 ? '−' : '+') +
+    formatEuros(Math.abs(item.amount))
+  )
+}
 
 type PaymentForm = {
   id: string
@@ -64,17 +85,33 @@ export function PaymentCalendar({
   const saveStatus = useSaveStatus()
   const queryClient = useQueryClient()
   const queryKey = ['payment-calendar', tenantId]
-  const query = useQuery({ queryKey, queryFn: () => loadPaymentCalendar(tenantId) })
+  const query = useQuery({
+    queryKey,
+    queryFn: () => loadPaymentCalendar(tenantId),
+    refetchOnMount: 'always',
+  })
   const today = localToday()
-  const items = calendarItems(query.data?.invoices ?? [], query.data?.payments ?? [])
+  const items = calendarItems(
+    query.data?.invoices ?? [],
+    query.data?.payments ?? [],
+    query.data?.movements,
+    today,
+  )
   const itemsByEventId = new Map(items.map((item) => [`${item.kind}:${item.id}`, item]))
   const summary = calendarSummary(items, month, today)
   const net = summary.income - summary.expense
-  const monthly = items.filter((item) => item.date.startsWith(month))
-  const earlierOverdue = summary.overdue.filter((item) => !item.date.startsWith(month))
+  const range = calendarVisibleRange(date, view)
+  const visible = items.filter((item) =>
+    view === 'month'
+      ? item.date.startsWith(month)
+      : item.date >= range.from && item.date <= range.to,
+  )
+  const counts = new Map<string, number>()
+  for (const item of items) counts.set(item.date, (counts.get(item.date) ?? 0) + 1)
+  const earlierOverdue = summary.overdue.filter((item) => item.date.slice(0, 7) < month)
   const events: CalendarEvent[] = Array.from(itemsByEventId, ([id, item]) => ({
     id,
-    title: `${item.concept} · ${formatEuros(item.amount)}`,
+    title: `${item.concept} · ${signedAmount(item)}`,
     start: atCalendarMinutes(calendarDate(item.date), 0),
     end: atCalendarMinutes(calendarDate(moveDays(item.date, 1)), 0),
     allDay: true,
@@ -87,7 +124,7 @@ export function PaymentCalendar({
         : item.kind === 'income'
           ? 'success'
           : 'warning',
-    description: `${item.kind === 'income' ? 'Cobro' : 'Pago'} · ${item.party}`,
+    description: [stateLabel(item, today), item.party].filter(Boolean).join(' · '),
   }))
   const selected = selectedId ? itemsByEventId.get(selectedId) : undefined
   const amount = parseEuros(form?.amount ?? '')
@@ -127,7 +164,7 @@ export function PaymentCalendar({
             category: '',
             amount: '',
             vatRate: String(defaultVatRate),
-            dueDate: today,
+            dueDate: view === 'day' ? dateValue(date) : today,
           },
     )
   }
@@ -176,9 +213,13 @@ export function PaymentCalendar({
     return (
       <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center gap-2 py-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">
+          <p className="text-sm font-medium wrap-anywhere">
             {item.kind === 'income' ? (
-              <Link className="underline" to="/facturas/$invoiceId" params={{ invoiceId: item.id }}>
+              <Link
+                className="underline"
+                to="/facturas/$invoiceId"
+                params={{ invoiceId: item.invoiceId ?? item.id }}
+              >
                 {item.concept}
               </Link>
             ) : (
@@ -186,19 +227,14 @@ export function PaymentCalendar({
             )}
           </p>
           <p className="text-muted-foreground text-xs">
-            {item.date} · {item.kind === 'income' ? 'Cobro' : 'Pago'}
-            {item.party ? ` · ${item.party}` : ''} ·{' '}
-            {item.paid
-              ? `Pagado el ${item.payment?.paid_on}`
-              : item.date < today
-                ? 'Vencido'
-                : 'Pendiente'}
+            <time dateTime={item.date}>{dayFormat.format(calendarDate(item.date))}</time>
+            {' · '}
+            {item.source === 'manual' ? 'Gasto · ' : ''}
+            {stateLabel(item, today)}
+            {item.party ? ' · ' + item.party : ''}
           </p>
         </div>
-        <span className="text-sm font-semibold tabular-nums">
-          {item.kind === 'income' ? '+' : '−'}
-          {formatEuros(item.amount)}
-        </span>
+        <span className="text-sm font-semibold tabular-nums">{signedAmount(item)}</span>
         {item.payment && !item.paid ? (
           <div className="flex flex-wrap gap-1">
             <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => edit(item.payment)}>
@@ -234,17 +270,18 @@ export function PaymentCalendar({
   }
 
   return (
-    <section className="border-border bg-card space-y-4 rounded-xl border p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">Calendario contable</h2>
-          <p className="text-muted-foreground text-sm">
-            Facturas por cobrar y pagos previstos, ordenados por fecha de vencimiento.
-          </p>
-        </div>
-        <Button onPress={() => edit()}>Prever pago</Button>
-      </div>
-      <CalendarToolbar value={date} view={view} onDateChange={setDate} onViewChange={setView} />
+    <section className="payment-calendar space-y-4" aria-label="Calendario contable">
+      <CalendarToolbar
+        value={date}
+        view={view}
+        onDateChange={setDate}
+        onViewChange={setView}
+        actions={
+          <Button className="max-md:min-h-11" onPress={() => edit()}>
+            Prever pago
+          </Button>
+        }
+      />
       {query.isPending ? (
         <p className="text-sm">Cargando calendario…</p>
       ) : query.isError ? (
@@ -256,86 +293,127 @@ export function PaymentCalendar({
         </div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="border-border bg-muted/30 rounded-xl border p-4">
-              <p className="text-muted-foreground text-xs font-medium">Cobros pendientes del mes</p>
-              <p className="text-success mt-1 text-xl font-semibold tabular-nums">
-                {formatEuros(summary.income)}
-              </p>
-            </div>
-            <div className="border-border bg-muted/30 rounded-xl border p-4">
-              <p className="text-muted-foreground text-xs font-medium">Pagos previstos del mes</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
-                {formatEuros(summary.expense)}
-              </p>
-            </div>
-            <div className="border-border bg-muted/30 rounded-xl border p-4">
-              <p className="text-muted-foreground text-xs font-medium">Saldo previsto del mes</p>
-              <p
-                className={`mt-1 text-xl font-semibold tabular-nums ${net < 0 ? 'text-destructive' : 'text-success'}`}
-              >
-                {formatEuros(net)}
-              </p>
-            </div>
-            <div
-              className={`rounded-xl border p-4 ${summary.overdue.length ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/30'}`}
-            >
-              <p className="text-muted-foreground text-xs font-medium">Vencimientos pendientes</p>
-              <p
-                className={`mt-1 text-xl font-semibold tabular-nums ${summary.overdue.length ? 'text-destructive' : ''}`}
-              >
-                {summary.overdue.length}
-              </p>
-            </div>
+          <dl
+            className="grid grid-cols-2 gap-y-3 border-y py-3 lg:grid-cols-4 lg:divide-x"
+            aria-label="Resumen mensual"
+          >
+            {(
+              [
+                ['Por cobrar este mes', summary.income, 'text-success'],
+                ['Por pagar este mes', summary.expense, 'text-warning'],
+                ['Pagado este mes', summary.paid, ''],
+                ['Saldo previsto del mes', net, net < 0 ? 'text-destructive' : 'text-success'],
+              ] as const
+            ).map(([label, total, tone]) => (
+              <div key={label} className="min-w-0 pr-2 lg:px-4 lg:first:pl-0">
+                <dt className="text-muted-foreground text-xs">{label}</dt>
+                <dd
+                  className={
+                    'mt-1 text-lg font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-xl ' +
+                    tone
+                  }
+                >
+                  {formatEuros(total)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span>Gastos por fecha de pago</span>
+            <span className="sr-only">Saldo previsto = cobros pendientes − pagos previstos</span>
+            {summary.overdue.length > 0 ? (
+              <span className="text-destructive font-medium">
+                Vencidos en total · {summary.overdue.length}
+              </span>
+            ) : null}
           </div>
-          <p className="text-muted-foreground text-xs">
-            Solo se puede cambiar la fecha de los pagos pendientes.
-          </p>
-          <EventCalendar
-            allDayOnly
-            key={`${view}:${dateValue(date)}`}
-            value={date}
-            view={view}
-            items={events}
-            aria-label="Calendario contable"
-            onItemClick={(event) => {
-              const item = itemsByEventId.get(event.id)
-              if (item?.payment && event.editable) edit(item.payment)
-              else if (item) setSelectedId(event.id)
-            }}
-            onItemChange={(change) => {
-              const item = itemsByEventId.get(change.item.id)
-              if (item?.payment && !item.paid && !busy) edit(item.payment, dateValue(change.start))
-            }}
-            onDayClick={(day) => {
-              setDate(day)
-              setView('day')
-            }}
-          />
+          <div className={'payment-grid payment-grid--' + view}>
+            <EventCalendar
+              allDayOnly
+              renderDayLabel={
+                view === 'month'
+                  ? (day) => (
+                      <>
+                        {day.getDate()}
+                        {counts.has(dateValue(day)) ? (
+                          <span className="payment-day-count">{counts.get(dateValue(day))}</span>
+                        ) : null}
+                      </>
+                    )
+                  : undefined
+              }
+              renderItem={(event) => {
+                const item = itemsByEventId.get(event.id)
+                if (!item) return event.title
+                return (
+                  <span className="block w-full text-xs leading-snug" title={event.title}>
+                    <span className="block font-semibold wrap-anywhere tabular-nums">
+                      {signedAmount(item)}
+                    </span>
+                    <span className="block truncate">{item.concept}</span>
+                    <span className="block truncate text-[0.6875rem] font-medium">
+                      {stateLabel(item, today)}
+                    </span>
+                  </span>
+                )
+              }}
+              key={`${view}:${dateValue(date)}`}
+              value={date}
+              view={view}
+              items={events}
+              aria-label="Calendario contable"
+              onItemClick={(event) => {
+                const item = itemsByEventId.get(event.id)
+                if (item?.payment && event.editable) edit(item.payment)
+                else if (item) setSelectedId(event.id)
+              }}
+              onItemChange={(change) => {
+                const item = itemsByEventId.get(change.item.id)
+                if (item?.payment && !item.paid && !busy)
+                  edit(item.payment, dateValue(change.start))
+              }}
+              onDayClick={(day) => {
+                setDate(day)
+                setView('day')
+              }}
+            />
+          </div>
           {selected ? (
             <CalendarDetailsDialog
-              title="Detalle del vencimiento"
+              title="Detalle del movimiento"
               description={selected.concept}
               onClose={() => setSelectedId(null)}
             >
               <ul>{renderItem(selected)}</ul>
             </CalendarDetailsDialog>
           ) : null}
-          {earlierOverdue.length ? (
-            <section className="border-destructive/20 bg-destructive/5 rounded-xl border px-4">
-              <h3 className="py-3 font-semibold">Vencidos de meses anteriores</h3>
+          {view === 'month' && earlierOverdue.length ? (
+            <details className="border-t">
+              <summary className="text-destructive cursor-pointer py-3 text-sm font-medium">
+                Vencidos de meses anteriores · {earlierOverdue.length}
+              </summary>
               <ul className="divide-border divide-y">{earlierOverdue.map(renderItem)}</ul>
-            </section>
+            </details>
           ) : null}
-          <section className="border-border rounded-xl border px-4">
+          <section className="border-t">
             <div className="flex items-center justify-between gap-3 py-3">
-              <h3 className="font-semibold">Movimientos del mes</h3>
-              <span className="text-muted-foreground text-xs">{monthly.length} vencimientos</span>
+              <h3 className="font-semibold">
+                {view === 'month'
+                  ? 'Movimientos del mes'
+                  : view === 'week'
+                    ? 'Movimientos de la semana'
+                    : 'Movimientos del día'}
+              </h3>
+              <span className="text-muted-foreground text-xs">
+                {visible.length} {visible.length === 1 ? 'movimiento' : 'movimientos'}
+              </span>
             </div>
-            {monthly.length ? (
-              <ul className="divide-border divide-y">{monthly.map(renderItem)}</ul>
+            {visible.length ? (
+              <ul className="divide-border divide-y">{visible.map(renderItem)}</ul>
             ) : (
-              <p className="text-muted-foreground py-3 text-sm">No hay vencimientos este mes.</p>
+              <p className="text-muted-foreground py-3 text-sm">
+                No hay movimientos en este periodo.
+              </p>
             )}
           </section>
         </>
