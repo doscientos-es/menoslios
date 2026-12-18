@@ -1,6 +1,49 @@
 {
   "releases": [
     {
+      "version": "0.0.159",
+      "date": "2026-12-18",
+      "title": "v0.0.159",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Agrupar filtros y exportación de facturas recibidas"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Separar acciones en móvil y acotar el buscador en escritorio",
+            "Admitir fechas previstas de pago en gastos manuales"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "807b904522fded36132f71e964f34bf891fd4aad",
+          "type": "fix",
+          "scope": "DEV-255",
+          "breaking": false,
+          "description": "Separar acciones en móvil y acotar el buscador en escritorio"
+        },
+        {
+          "sha": "6cec7a65fc0a199a855afe89b7120a5124698cd4",
+          "type": "feat",
+          "scope": "DEV-255",
+          "breaking": false,
+          "description": "Agrupar filtros y exportación de facturas recibidas"
+        },
+        {
+          "sha": "96d96296e6ac41fbe98651b6937b01223014a371",
+          "type": "fix",
+          "scope": "DEV-255",
+          "breaking": false,
+          "description": "Admitir fechas previstas de pago en gastos manuales"
+        }
+      ]
+    },
+    {
       "version": "0.0.157",
       "date": "2026-12-18",
       "title": "v0.0.157",

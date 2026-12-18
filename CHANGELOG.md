@@ -2,6 +2,17 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-18 — v0.0.159
+
+### Nuevas funciones
+
+- Agrupar filtros y exportación de facturas recibidas
+
+### Correcciones
+
+- Separar acciones en móvil y acotar el buscador en escritorio
+- Admitir fechas previstas de pago en gastos manuales
+
 ## 2026-12-18 — v0.0.157
 
 ### Nuevas funciones
