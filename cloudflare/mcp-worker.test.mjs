@@ -41,7 +41,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
         client_id: clientId,
         client_name: 'ChatGPT',
         redirect_uris: [redirectUri],
-        grant_types: ['authorization_code'],
+        grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
         token_endpoint_auth_method: 'private_key_jwt',
         token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
@@ -55,6 +55,11 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       })
     }
     assert.equal(url.origin, supabase)
+    if (url.pathname === '/auth/v1/token') {
+      const { refresh_token } = await request.json()
+      assert.ok(['separate-session', 'rotated-session'].includes(refresh_token))
+      return Response.json({ access_token: jwt, refresh_token: 'rotated-session' })
+    }
     assert.equal(request.headers.get('authorization'), `Bearer ${jwt}`)
     assert.equal(request.headers.get('apikey'), publishableKey)
     if (url.pathname === '/auth/v1/user') {
@@ -588,7 +593,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     // A technician can accept just the assigned report scope from a wider OAuth request.
     role = 'technician'
     const fieldRequest = new URLSearchParams(authorization)
-    fieldRequest.set('scope', [...new Set([...scopes.split(' '), 'visits:report_draft'])].join(' '))
+    fieldRequest.set('scope', [...new Set([...scopes.split(' '), 'offline_access'])].join(' '))
     const fieldConsent = await dispatch(`/authorize?${fieldRequest}`)
     assert.equal(fieldConsent.status, 303)
     const fieldHandle = new URL(fieldConsent.headers.get('location')).searchParams.get('handle')
@@ -607,6 +612,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       body: JSON.stringify({
         decision: 'approve',
         handle: fieldHandle,
+        renewal: 'separate-session',
         companyId: tenant,
         dayAccess: true,
       }),
@@ -630,7 +636,7 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
     })
     assert.equal(fieldToken.status, 200, await fieldToken.clone().text())
     const field = await fieldToken.json()
-    assert.equal(field.scope, 'visits:report_draft visits:day')
+    assert.equal(field.scope, 'visits:report_draft visits:day offline_access')
     const day = await mcp(
       'tools/call',
       { name: 'consultar_jornada', arguments: { day: '2026-12-03' } },
@@ -667,6 +673,49 @@ await test('Worker pilot uses consent, PKCE and an opaque resource token to read
       field.access_token,
     )
     assert.equal(otherReport.isError, true)
+    async function renew(token) {
+      const assertionProof =
+        proof.split('.')[0] +
+        '.' +
+        encode({
+          iss: clientId,
+          sub: clientId,
+          aud: issuer,
+          iat: now,
+          exp: now + 60,
+          jti: randomBytes(16).toString('base64url'),
+        })
+      return dispatch('/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: token,
+          client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+          client_assertion:
+            assertionProof +
+            '.' +
+            sign('RSA-SHA256', Buffer.from(assertionProof), privateKey).toString('base64url'),
+          resource,
+        }),
+      })
+    }
+    assert.ok(field.refresh_token)
+    const rotated = await renew(field.refresh_token)
+    assert.equal(rotated.status, 200, await rotated.clone().text())
+    const refreshed = await rotated.json()
+    assert.notEqual(refreshed.refresh_token, field.refresh_token)
+    assert.equal(refreshed.scope, field.scope)
+    assert.equal((await mcp('tools/call', lookup, refreshed.access_token)).isError, true)
+    liaAccess = false
+    assert.equal((await renew(refreshed.refresh_token)).status, 400)
+    liaAccess = true
+    const disconnect = await dispatch('/disconnect', {
+      method: 'POST',
+      headers: { Origin: app, Authorization: 'Bearer ' + jwt },
+    })
+    assert.equal(disconnect.status, 200)
+    assert.equal((await renew(refreshed.refresh_token)).status, 400)
     assert.equal(observed, 1)
   } finally {
     await worker.dispose()

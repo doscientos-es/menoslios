@@ -56,7 +56,10 @@ type WorkerEnv = PilotEnv & {
   MCP_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> }
 }
 
-const challenge = `Bearer resource_metadata="${mcpOrigin}${mcpMetadataPath}", scope="${pilotScopes.join(' ')}"`
+const renewableGrant = pilotGrantSchema.extend({ renewal: z.string().min(8).max(4096).optional() })
+const grantLifetime = 90 * 86400
+const discoveryScopes = [...pilotScopes, 'offline_access']
+const challenge = `Bearer resource_metadata="${mcpOrigin}${mcpMetadataPath}", scope="${discoveryScopes.join(' ')}"`
 const bearerPattern = /^Bearer ([A-Za-z0-9._~-]+)$/i
 const maxBodyBytes = 16_384
 
@@ -139,6 +142,7 @@ async function hasAllowedTokenClient(request: Request) {
 const consentInput = z.discriminatedUnion('decision', [
   z.object({
     decision: z.literal('approve'),
+    renewal: z.string().min(8).max(4096).optional(),
     billingAccess: z.boolean().optional(),
     dayAccess: z.boolean().optional(),
     visitWrite: z.boolean().optional(),
@@ -174,7 +178,8 @@ async function consentHandler(request: Request, env: WorkerEnv) {
 
     try {
       const auth = await oauth.parseAuthRequest(request)
-      if (!requestedReadScopes(auth.scope)) return json({ error: 'invalid_scope' }, 400)
+      if (!requestedReadScopes(auth.scope.filter((s) => s !== 'offline_access')))
+        return json({ error: 'invalid_scope' }, 400)
       const consent = await oauth.beginConsent(auth)
       const target = new URL(consentPagePath, appOrigin)
       target.searchParams.set('handle', consent.handle)
@@ -187,6 +192,19 @@ async function consentHandler(request: Request, env: WorkerEnv) {
     }
   }
 
+  if (url.pathname === '/disconnect') {
+    if (request.headers.get('Origin') !== appOrigin) return json({ error: 'invalid_origin' }, 403)
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+    const jwt = bearerPattern.exec(request.headers.get('Authorization') ?? '')?.[1]
+    if (request.method !== 'POST' || !jwt) return json({ error: 'unauthorized' }, 401, cors)
+    const { data, error } = await userDatabase(config, jwt).auth.getUser(jwt)
+    if (error || !data.user) return json({ error: 'unauthorized' }, 401, cors)
+    const grants = await oauth.listUserGrants(data.user.id)
+    for (const g of grants.items)
+      if (g.clientId === oauthClientId && g.userId === data.user.id)
+        await oauth.revokeGrant(g.id, data.user.id)
+    return json({ revoked: true }, 200, cors)
+  }
   if (url.pathname !== consentApiPath) return json({ error: 'not_found' }, 404)
   if (request.headers.get('Origin') !== appOrigin) return json({ error: 'invalid_origin' }, 403)
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
@@ -229,11 +247,13 @@ async function consentHandler(request: Request, env: WorkerEnv) {
     )
     if (!grant) return json({ error: 'company_access_denied' }, 403, cors)
     const approved = await oauth.approveConsent(request, result.data.handle)
-    const scopes = requestedReadScopes(approved.request.scope)?.filter((scope) =>
-      grant.scopes.includes(scope),
-    )
+    const scopes = requestedReadScopes(
+      approved.request.scope.filter((s) => s !== 'offline_access'),
+    )?.filter((scope) => grant.scopes.includes(scope))
     if (
       !scopes?.length ||
+      (approved.request.scope.length > 0 &&
+        approved.request.scope.every((s) => s === 'offline_access')) ||
       approved.request.clientId !== oauthClientId ||
       approved.request.redirectUri !== oauthCallback
     ) {
@@ -243,8 +263,11 @@ async function consentHandler(request: Request, env: WorkerEnv) {
       request: approved.request,
       userId: grant.userId,
       metadata: {},
-      scope: scopes,
-      props: { ...grant, scopes },
+      scope:
+        consent.renewal && approved.request.scope.includes('offline_access')
+          ? [...scopes, 'offline_access']
+          : scopes,
+      props: { ...grant, scopes, renewal: consent.renewal },
       revokeExistingGrants: true,
     })
     if (!isChatGptCallback(redirectTo)) return json({ error: 'invalid_consent' }, 400, cors)
@@ -382,27 +405,59 @@ const providerOptions: OAuthProviderOptions<WorkerEnv> = {
   tokenEndpoint: `${mcpOrigin}/token`,
   clientIdMetadataDocumentEnabled: true,
   resourceMetadata: { resource: mcpResource, resource_name: 'Menos Líos' },
-  scopesSupported: [...pilotScopes],
+  scopesSupported: discoveryScopes,
   accessTokenTTL: maxPilotTokenSeconds,
-  refreshTokenTTL: 0,
-  tokenExchangeCallback({ props, clientId, grantType, resource, requestedScope }) {
-    const grant = pilotGrantSchema.safeParse(props)
+  refreshTokenTTL: grantLifetime,
+  async tokenExchangeCallback({ props, clientId, grantType, resource, requestedScope, env }) {
+    const grant = renewableGrant.safeParse(props)
     if (
       clientId !== oauthClientId ||
-      grantType !== GrantType.AUTHORIZATION_CODE ||
+      (grantType !== GrantType.AUTHORIZATION_CODE && grantType !== GrantType.REFRESH_TOKEN) ||
       resource !== mcpResource ||
       !grant.success
     ) {
       throw new OAuthError('invalid_grant', { description: 'Start a new Menos Líos connection.' })
     }
-    const lifetime = remainingTokenSeconds(grant.data.upstreamExpiresAt)
-    const scopes = grant.data.scopes.filter((scope) => requestedScope.includes(scope))
+    let current = grant.data
+    if (grantType === GrantType.REFRESH_TOKEN) {
+      const config = readPilotConfig(env)
+      const invalid = () =>
+        new OAuthError('invalid_grant', { description: 'Reconnect Menos Líos.' })
+      if (!config || !current.renewal) throw invalid()
+      const response = await fetch(config.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { apikey: config.publishableKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: current.renewal }),
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!response.ok) throw invalid()
+      const rotated = z
+        .object({
+          access_token: z.string().min(20).max(9000),
+          refresh_token: z.string().min(8).max(4096),
+        })
+        .safeParse(await response.json())
+      if (!rotated.success) throw invalid()
+      const next = await createPilotGrant(
+        config,
+        current.companyId,
+        rotated.data.access_token,
+        current.scopes,
+      )
+      if (!next || next.userId !== current.userId || next.scopes.length !== current.scopes.length)
+        throw invalid()
+      current = { ...next, renewal: rotated.data.refresh_token }
+    }
+    const lifetime = remainingTokenSeconds(current.upstreamExpiresAt)
+    const scopes = current.scopes.filter((scope) => requestedScope.includes(scope))
     if (lifetime < 60 || !scopes.length)
       throw new OAuthError('invalid_grant', { description: 'Start a new Menos Líos connection.' })
     return {
       accessTokenTTL: lifetime,
-      refreshTokenTTL: 0,
-      accessTokenProps: { ...grant.data, scopes },
+      refreshTokenTTL: current.renewal ? grantLifetime : 0,
+      ...(grantType === GrantType.REFRESH_TOKEN ? { newProps: current } : {}),
+      accessTokenProps: pilotGrantSchema.parse({ ...current, scopes }),
     }
   },
 }
