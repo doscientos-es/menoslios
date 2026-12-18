@@ -26,7 +26,7 @@ export function VisualRadioGroup<Value extends string>({
 
   return (
     <fieldset className={className ?? 'min-w-0'}>
-      <legend className="text-muted-foreground mb-2 text-xs font-medium">{label}</legend>
+      <legend className="text-foreground mb-2 text-[13px] leading-5 font-medium">{label}</legend>
       <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid gap-3 sm:grid-cols-2'}>
         {options.map((option) => {
           const key = `${id}-${option.value}`
@@ -43,14 +43,14 @@ export function VisualRadioGroup<Value extends string>({
                 aria-describedby={`${key}-description`}
                 className="peer sr-only"
               />
-              <span className="border-border bg-card peer-checked:border-primary peer-checked:ring-primary/20 peer-focus-visible:ring-ring hover:border-primary/50 block h-full overflow-hidden rounded-xl border peer-checked:ring-2 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2">
+              <span className="border-border bg-card peer-checked:border-primary peer-checked:ring-primary/20 peer-focus-visible:ring-ring hover:border-primary/50 peer-checked:bg-primary/5 block h-full overflow-hidden rounded-lg border peer-checked:ring-2 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2">
                 <span className="border-border bg-muted/40 block border-b p-3">
                   {option.illustration}
                 </span>
                 <span className={compact ? 'block space-y-1 p-2.5' : 'block space-y-1 p-3'}>
                   <span
                     id={`${key}-label`}
-                    className="flex items-center justify-between gap-1.5 text-sm font-semibold"
+                    className="flex items-center justify-between gap-1.5 text-sm font-semibold wrap-anywhere"
                   >
                     {option.label}
                     <span

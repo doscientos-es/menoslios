@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { PasswordField, SelectField, TextField } from './form'
+import { PasswordField, SelectField, TextareaField, TextField } from './form'
 
 describe('TextField', () => {
   const render = (value: string) =>
@@ -115,4 +115,28 @@ describe('SelectField', () => {
     expect(html).toContain('value="Sin equipo"')
     expect(html).toContain('disabled')
   })
+})
+
+describe('Accessible field messages', () => {
+  it.each([PasswordField, TextareaField, TextField])(
+    'links help and inline errors to %p',
+    (Control) => {
+      const html = renderToStaticMarkup(
+        <Control
+          label="Datos"
+          placeholder="Completa el campo"
+          value=""
+          onChange={() => undefined}
+          helper="Ayuda"
+          error="Revisa los datos"
+        />,
+      )
+      const ids =
+        html.match(/<(?:input|textarea)[^>]*aria-describedby="([^"]+)"/)?.[1]?.split(' ') ?? []
+      expect(ids).toHaveLength(2)
+      for (const id of ids) expect(html).toContain(`id="${id}"`)
+      expect(html).toContain('role="alert"')
+      expect(html).toContain('aria-invalid="true"')
+    },
+  )
 })

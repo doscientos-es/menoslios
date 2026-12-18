@@ -18,20 +18,30 @@ import {
   SelectValue,
   Textarea,
 } from '@doscientos/ui'
+import { CaretDown, WarningCircle } from '@phosphor-icons/react'
 import { useId, type ReactNode } from 'react'
 
 import { fuzzySearch } from '../domain/fuzzy-search'
 
-function Helper({ children }: { children: ReactNode }) {
-  return <span className="text-muted-foreground/80 text-xs font-normal">{children}</span>
+function Helper({ children, id }: { children: ReactNode; id?: string | undefined }) {
+  return (
+    <span id={id} className="text-muted-foreground block text-xs leading-5 font-normal">
+      {children}
+    </span>
+  )
 }
 
 /** Mensaje de error reutilizable. No renderiza nada si no hay error. */
 function FieldError({ id, children }: { id?: string; children?: string | undefined }) {
   if (!children) return null
   return (
-    <span id={id} role="alert" className="text-destructive mt-1 block text-xs">
-      {children}
+    <span
+      id={id}
+      role="alert"
+      className="text-destructive flex items-start gap-1.5 text-xs leading-5 font-medium"
+    >
+      <WarningCircle aria-hidden="true" weight="fill" className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
     </span>
   )
 }
@@ -52,22 +62,18 @@ export function FormField({
   className?: string | undefined
 }) {
   return (
-    <label className={`flex flex-col gap-1.5 ${className ?? ''}`}>
-      <span className="text-muted-foreground text-xs font-medium">
+    <label className={`flex min-w-0 flex-col gap-1.5 ${className ?? ''}`}>
+      <span className="text-foreground text-[13px] leading-5 font-medium">
         {label}
         {required ? (
-          <span aria-hidden="true" title="Obligatorio">
+          <span className="text-destructive" aria-hidden="true" title="Obligatorio">
             {' '}
             *
           </span>
         ) : null}
       </span>
       {children}
-      {helper ? (
-        <span id={helperId}>
-          <Helper>{helper}</Helper>
-        </span>
-      ) : null}
+      {helper ? <Helper id={helperId}>{helper}</Helper> : null}
     </label>
   )
 }
@@ -135,7 +141,10 @@ export function TextField({
     >
       <div className="relative">
         {icon ? (
-          <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center">
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center"
+          >
             {icon}
           </span>
         ) : null}
@@ -210,10 +219,11 @@ export function PasswordField({
   error?: string | undefined
 }) {
   const id = useId()
+  const helperId = useId()
   const errorId = useId()
   return (
     <Field className={`gap-1.5 ${className ?? ''}`} data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id} className="text-muted-foreground text-xs font-medium">
+      <FieldLabel htmlFor={id} className="text-foreground text-[13px] leading-5 font-medium">
         {label}
       </FieldLabel>
       <PasswordInput
@@ -224,10 +234,12 @@ export function PasswordField({
         placeholder={placeholder}
         value={value}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={
+          [error && errorId, helper && helperId].filter(Boolean).join(' ') || undefined
+        }
         onChange={(event) => onChange(event.target.value)}
       />
-      {helper ? <Helper>{helper}</Helper> : null}
+      {helper ? <Helper id={helperId}>{helper}</Helper> : null}
       <FieldError id={errorId}>{error}</FieldError>
     </Field>
   )
@@ -272,6 +284,7 @@ export function SelectField({
         aria-label={label}
         isDisabled={isDisabled}
         isInvalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
         selectedKey={selectedKey}
         defaultFilter={(text, query) => fuzzySearch(query, text)}
         menuTrigger="focus"
@@ -284,14 +297,18 @@ export function SelectField({
           <Button
             variant="ghost"
             aria-label={`Mostrar opciones de ${label.toLocaleLowerCase('es')}`}
-            className="absolute top-0 right-0 h-full w-9 px-0"
+            className="absolute top-0 right-0 h-full w-10 px-0"
           >
-            ⌄
+            <CaretDown aria-hidden="true" className="text-muted-foreground size-4" />
           </Button>
         </div>
         <ComboboxContent>
           <ComboboxList
-            emptyState={<p className="text-muted-foreground p-3 text-sm">No hay coincidencias.</p>}
+            emptyState={
+              <p className="text-muted-foreground p-3 text-sm">
+                No hay coincidencias. Prueba con otra búsqueda.
+              </p>
+            }
           >
             {options.map((option) => (
               <ComboboxItem
@@ -310,6 +327,7 @@ export function SelectField({
         aria-label={label}
         isDisabled={isDisabled}
         isInvalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
         selectedKey={selectedKey}
         onSelectionChange={(key) => {
           if (key === null) return
@@ -343,8 +361,8 @@ export function SelectField({
     )
   }
   return (
-    <Field className={className} data-invalid={error ? true : undefined}>
-      <FieldTitle className="text-muted-foreground text-xs">{label}</FieldTitle>
+    <Field className={`min-w-0 gap-1.5 ${className ?? ''}`} data-invalid={error ? true : undefined}>
+      <FieldTitle className="text-foreground text-[13px] leading-5 font-medium">{label}</FieldTitle>
       {control}
       {errorText}
     </Field>
@@ -375,11 +393,16 @@ export function TextareaField({
   error?: string | undefined
 }) {
   const errorId = useId()
+  const helperId = useId()
+  const id = useId()
   const control = (
     <Textarea
+      id={id}
       aria-label={label}
       aria-invalid={error ? true : undefined}
-      aria-describedby={error ? errorId : undefined}
+      aria-describedby={
+        [error && errorId, helper && helperId].filter(Boolean).join(' ') || undefined
+      }
       value={value}
       placeholder={placeholder}
       {...(maxLength === undefined ? {} : { maxLength })}
@@ -393,15 +416,18 @@ export function TextareaField({
     return (
       <div className={className}>
         {control}
+        {helper ? <Helper id={helperId}>{helper}</Helper> : null}
         {errorText}
       </div>
     )
   }
   return (
-    <Field className={className} data-invalid={error ? true : undefined}>
-      <FieldTitle className="text-muted-foreground text-xs">{label}</FieldTitle>
+    <Field className={`min-w-0 gap-1.5 ${className ?? ''}`} data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor={id} className="text-foreground text-[13px] leading-5 font-medium">
+        {label}
+      </FieldLabel>
       {control}
-      {helper ? <Helper>{helper}</Helper> : null}
+      {helper ? <Helper id={helperId}>{helper}</Helper> : null}
       {errorText}
     </Field>
   )

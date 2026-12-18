@@ -7,6 +7,7 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from '@doscientos/ui'
+import { CircleNotch } from '@phosphor-icons/react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 
 import { DiscardConfirm } from './discard-confirm'
@@ -82,7 +83,10 @@ export function FormDrawer({
             {children}
           </fieldset>
           {submitHelp ? (
-            <output id={submitHelpId} className="text-muted-foreground mt-4 text-xs">
+            <output
+              id={submitHelpId}
+              className="text-muted-foreground bg-muted/50 mt-4 block rounded-md px-3 py-2 text-xs leading-5"
+            >
               {submitHelp}
             </output>
           ) : null}
@@ -100,6 +104,7 @@ export function FormDrawer({
             <>
               <Button
                 variant="outline"
+                className="max-sm:min-h-11"
                 isDisabled={isSubmitting}
                 onPress={() => requestOpenChange(false)}
               >
@@ -107,9 +112,16 @@ export function FormDrawer({
               </Button>
               <Button
                 type="submit"
+                className="max-sm:min-h-11"
                 {...(submitHelp ? { 'aria-describedby': submitHelpId } : {})}
                 isDisabled={submitDisabled || isSubmitting}
               >
+                {isSubmitting ? (
+                  <CircleNotch
+                    aria-hidden="true"
+                    className="size-4 shrink-0 motion-safe:animate-spin"
+                  />
+                ) : null}
                 {submitLabel}
               </Button>
             </>
