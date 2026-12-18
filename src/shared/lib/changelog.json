@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.0.157",
+      "date": "2026-12-18",
+      "title": "v0.0.157",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Mejorar navegación, formularios y fichas de gestión (DEV-248) (#242)"
+          ]
+        },
+        {
+          "title": "Correcciones",
+          "items": [
+            "Mejorar el consentimiento en móvil sin ampliar permisos por defecto (#243)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "2763c8b2957f95b8caace3afef620db5f0a0c571",
+          "type": "fix",
+          "scope": "mcp",
+          "breaking": false,
+          "description": "Mejorar el consentimiento en móvil sin ampliar permisos por defecto (#243)"
+        },
+        {
+          "sha": "3fe3cf7ae941c0068f6d3cb123589485a2c28721",
+          "type": "feat",
+          "scope": "ui",
+          "breaking": false,
+          "description": "Mejorar navegación, formularios y fichas de gestión (DEV-248) (#242)"
+        }
+      ]
+    },
+    {
       "version": "0.0.156",
       "date": "2026-12-18",
       "title": "v0.0.156",

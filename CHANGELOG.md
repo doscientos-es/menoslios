@@ -2,6 +2,16 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-18 — v0.0.157
+
+### Nuevas funciones
+
+- Mejorar navegación, formularios y fichas de gestión (DEV-248) (#242)
+
+### Correcciones
+
+- Mejorar el consentimiento en móvil sin ampliar permisos por defecto (#243)
+
 ## 2026-12-18 — v0.0.156
 
 ### Nuevas funciones
