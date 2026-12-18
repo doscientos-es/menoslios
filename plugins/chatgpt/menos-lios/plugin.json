@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "menos-lios",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Check operations and manage customers and draft quotes in Menos Líos.",
   "author": {
     "name": "Doscientos",
@@ -14,19 +14,20 @@
       "interface": {
         "displayName": "Menos Líos",
         "shortDescription": "Your office in ChatGPT",
-        "longDescription": "Check projects, profitability, customers, jobs and quotes. Create or update customers and draft quotes when you ask. Prepare jobs and visit reports for review in Menos Líos. Requires Lía and respects your account permissions.",
+        "longDescription": "Check projects, profitability, customers, jobs and quotes. Create or update customers and draft quotes when you ask. Check billing blockers, start visits and append report notes after review. Requires Lía and respects your account permissions.",
         "developerName": "Doscientos",
         "category": "Business & Operations",
         "capabilities": [
           "Check projects, profitability, customers, schedules, jobs, quotes and catalog items",
           "Create and update customers and draft quotes",
-          "Prepare jobs and visit reports for review"
+          "Prepare jobs and visit reports for review",
+          "Check billing blockers, start visits and append notes with optional permissions"
         ],
         "websiteURL": "https://www.menoslios.com/mcp",
         "supportURL": "https://doscientos.es/contact",
         "defaultPrompt": [
           "¿Qué trabajos tengo mañana en la agenda de Menos Líos?",
-          "Busca un cliente por su nombre en Menos Líos.",
+          "¿Qué trabajos están pendientes de facturar y qué falta para cada uno?",
           "Te voy a pegar un aviso: conviértelo en un trabajo para revisar, sin programarlo."
         ],
         "brandColor": "#2A4227",
@@ -36,11 +37,11 @@
         "termsOfServiceURL": "https://www.menoslios.com/condiciones-mcp"
       },
       "publication": {
-        "release_notes": "Adds project profitability and customer and draft quote management.",
+        "release_notes": "Adds daily visits, reviewed starts, report notes and pending billing.",
         "translations": {
           "es-ES": {
             "subtitle": "Tu oficina en ChatGPT",
-            "description": "Consulta proyectos, rentabilidades, clientes, trabajos y presupuestos. Pide crear o modificar clientes y presupuestos en borrador. Prepara trabajos y partes para revisarlos en Menos Líos. Requiere Lía activa y respeta los permisos de tu cuenta."
+            "description": "Consulta proyectos, rentabilidades, clientes, trabajos y presupuestos. Pide crear o modificar clientes y presupuestos en borrador. Consulta bloqueos de facturación, inicia visitas y añade notas al parte con permisos opcionales. Requiere Lía activa y respeta los permisos de tu cuenta."
           }
         }
       },

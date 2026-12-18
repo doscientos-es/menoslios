@@ -17,6 +17,9 @@ export const pilotScopes = [
   'estimates:write',
   'work:draft',
   mcpVisitReportScope,
+  'billing:read',
+  'visits:day',
+  'visits:write',
 ] as const
 const uuid = z.string().uuid()
 export const pilotGrantSchema = z.object({

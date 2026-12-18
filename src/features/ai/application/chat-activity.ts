@@ -23,6 +23,8 @@ const searchTopic: Record<SearchType, string> = {
   presupuestos: 'los presupuestos',
   inventario: 'el inventario',
   catalogo: 'el catálogo',
+  trabajos: 'los trabajos',
+  proyectos: 'los proyectos',
 }
 
 const preparing: Record<string, string> = {

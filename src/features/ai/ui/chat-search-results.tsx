@@ -25,6 +25,16 @@ const schema = z.object({
 })
 
 const copy = {
+  trabajos: {
+    title: 'Trabajos encontrados',
+    empty: 'No encontré trabajos que coincidan.',
+    open: 'Abrir trabajo',
+  },
+  proyectos: {
+    title: 'Proyectos encontrados',
+    empty: 'No encontré proyectos que coincidan.',
+    open: 'Abrir proyecto',
+  },
   clientes: {
     title: 'Clientes encontrados',
     empty: 'No encontré clientes que coincidan.',
@@ -212,7 +222,15 @@ export function ChatSearchResults({
           }
           return (
             <li key={id}>
-              {type === 'presupuestos' ? (
+              {type === 'trabajos' ? (
+                <Link {...shared} to="/trabajos/$workOrderId" params={{ workOrderId: id }}>
+                  {caption}
+                </Link>
+              ) : type === 'proyectos' ? (
+                <Link {...shared} to="/proyectos/$estimateId" params={{ estimateId: id }}>
+                  {caption}
+                </Link>
+              ) : type === 'presupuestos' ? (
                 <Link {...shared} to="/presupuestos/$estimateId" params={{ estimateId: id }}>
                   {caption}
                 </Link>

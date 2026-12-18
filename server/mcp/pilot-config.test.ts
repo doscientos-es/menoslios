@@ -34,6 +34,9 @@ describe('private pilot configuration', () => {
       'estimates:write',
       'work:draft',
       'visits:report_draft',
+      'billing:read',
+      'visits:day',
+      'visits:write',
     ])
     expect(requestedReadScopes(['clients:read'])).toEqual(['clients:read'])
     expect(requestedReadScopes(['estimates:draft'])).toEqual(['estimates:draft'])

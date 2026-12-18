@@ -24,6 +24,22 @@ export async function searchRecords(
 ) {
   const pageSize = pagination?.size ?? limit
   const { type, query, clientId, status, recordId } = input
+  if (type === 'trabajos' || type === 'proyectos') {
+    const data = await searchOperations(client, tenantId, type, query, recordId, clientId)
+    const projects = type === 'proyectos'
+    const id = projects ? 'estimate_id' : 'id'
+    const rows = (data ?? []) as unknown as Record<string, unknown>[]
+    return {
+      type,
+      matches: rows.slice(0, limit).map((row) => ({
+        id: String(row[id]),
+        name: String(row.title),
+        status: projects ? row.project_status : row.status,
+        ...(projects ? { number: row.estimate_number, clientName: row.client_name } : {}),
+      })),
+      truncated: rows.length > limit,
+    }
+  }
   if (type === 'clientes') {
     const { data, error } = await client.rpc('search_lia_clients', {
       p_tenant_id: tenantId,
@@ -142,4 +158,33 @@ export async function searchRecords(
     }),
     truncated: rows.length > pageSize,
   }
+}
+
+export async function searchOperations(
+  client: SupabaseClient,
+  tenantId: string,
+  type: 'proyectos' | 'trabajos',
+  query: string,
+  recordId?: string | null,
+  clientId?: string | null,
+  status?: string,
+) {
+  const projects = type === 'proyectos'
+  const id = projects ? 'estimate_id' : 'id'
+  const request = client
+    .from(projects ? 'accepted_project_overview' : 'work_orders')
+    .select(
+      projects ? 'estimate_id,title,estimate_number,client_name,project_status' : 'id,title,status',
+    )
+    .eq('tenant_id', tenantId)
+  if (recordId) request.eq(id, recordId)
+  if (clientId && !projects) request.eq('client_id', clientId)
+  if (status && !projects) request.eq('status', status)
+  if (query) request.ilike('title', '%' + query.replace(/[\\%_*]/g, '\\$&') + '%')
+  const { data, error } = await request
+    .order(projects ? 'accepted_at' : 'created_at', { ascending: false })
+    .order(id)
+    .limit(limit + 1)
+  if (error) throw Error('No se pudieron consultar los datos.')
+  return data ?? []
 }

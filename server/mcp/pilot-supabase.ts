@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
+import { queryWorkBillingQueue } from '../../src/features/invoices/infrastructure/work-billing-queue-query'
 import { clientWriteOperations } from './client-write'
 import { estimateWriteOperations } from './estimate-write'
 import { onlyFieldReport, pilotFieldReportAccess } from './field-consent'
@@ -82,6 +83,27 @@ export function pilotReadOperations(database: SupabaseClient): MenosLiosMcpOpera
   }
 
   return {
+    async billingQueue(grant, page, workId) {
+      await requireCompanyAccess(grant)
+      const result = await queryWorkBillingQueue(database, grant.companyId, page, workId)
+      return {
+        summary: result.summary,
+        nextPage: result.hasNext ? page + 1 : null,
+        work: result.items.map(({ id, title, clientName, completedAt, items, evidence }) => ({
+          id,
+          title,
+          clientName,
+          completedAt,
+          missingReports: evidence.missingReports,
+          pendingBillingDecisions: evidence.pendingBillingDecisions,
+          items: items.slice(0, 10).map(({ label, action }) => ({
+            label,
+            action: action.kind === 'prepare' ? { kind: action.kind } : action,
+          })),
+          truncated: items.length > 10,
+        })),
+      }
+    },
     officeReads: officeReadOperations(database, requireCompanyAccess),
     clientWrites: clientWriteOperations(database, requireCompanyAccess),
     estimateWrites: estimateWriteOperations(database, requireCompanyAccess),

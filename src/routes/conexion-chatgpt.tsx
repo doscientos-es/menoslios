@@ -26,6 +26,9 @@ function MenosLiosConsentPage() {
   const { handle } = Route.useSearch()
   const { session } = Route.useRouteContext()
   const [companyId, setCompanyId] = useState('')
+  const [billingAccess, setBillingAccess] = useState(false)
+  const [dayAccess, setDayAccess] = useState(false)
+  const [visitWrite, setVisitWrite] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const companies = session?.companies ?? []
@@ -58,7 +61,7 @@ function MenosLiosConsentPage() {
         referrerPolicy: 'no-referrer',
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ companyId, decision, handle }),
+        body: JSON.stringify({ companyId, decision, handle, billingAccess, dayAccess, visitWrite }),
       })
       const data = (await result.json()) as { redirectTo?: unknown; error?: unknown }
       if (
@@ -109,7 +112,12 @@ function MenosLiosConsentPage() {
               className="border-border bg-background min-h-11 rounded-md border px-3"
               value={companyId}
               disabled={busy || !companies.length}
-              onChange={(event) => setCompanyId(event.target.value)}
+              onChange={(event) => {
+                setBillingAccess(false)
+                setCompanyId(event.target.value)
+                setDayAccess(false)
+                setVisitWrite(false)
+              }}
             >
               <option value="">Selecciona una empresa</option>
               {companies.map((company) => (
@@ -119,10 +127,10 @@ function MenosLiosConsentPage() {
               ))}
             </select>
           </label>
-          {selectedCompany?.role === 'user' ? (
+          {selectedCompany && !['owner', 'admin'].includes(selectedCompany.role) ? (
             <p className="text-muted-foreground text-sm">
-              Solo podrás preparar partes de visitas asignadas a ti o a tu equipo. No se conectarán
-              los datos de oficina.
+              Podrás preparar partes de visitas asignadas a ti o a tu equipo. No se conectarán los
+              datos de oficina.
             </p>
           ) : selectedCompany ? (
             <p className="text-muted-foreground text-sm">
@@ -130,6 +138,44 @@ function MenosLiosConsentPage() {
               presupuestos en borrador. También podrás preparar propuestas de trabajos y partes.
             </p>
           ) : null}
+          {selectedCompany && (
+            <fieldset className="grid gap-3 text-sm" disabled={busy}>
+              <legend className="mb-2 font-medium">Permisos opcionales</legend>
+              {['admin', 'owner'].includes(selectedCompany.role) && (
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={billingAccess}
+                    onChange={(e) => setBillingAccess(e.target.checked)}
+                  />
+                  Consultar trabajos pendientes de facturación, bloqueos e importes de borradores.
+                </label>
+              )}
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={dayAccess}
+                  onChange={(e) => {
+                    setDayAccess(e.target.checked)
+                    setVisitWrite(false)
+                  }}
+                />
+                Consultar las visitas permitidas, con cliente, dirección, horario, notas y parte
+                abierto.
+              </label>
+              {dayAccess && (
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={visitWrite}
+                    onChange={(e) => setVisitWrite(e.target.checked)}
+                  />
+                  Permitir iniciar visitas y añadir texto a partes desde ChatGPT tras revisar la
+                  propuesta.
+                </label>
+              )}
+            </fieldset>
+          )}
           {!companies.length && <p>Tu cuenta no tiene acceso a ninguna empresa.</p>}
           {error && (
             <p role="alert" className="text-destructive">

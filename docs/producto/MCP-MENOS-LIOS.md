@@ -1,13 +1,13 @@
 # MCP de Menos Líos para ChatGPT
 
-**Estado:** Worker y pantalla de consentimiento implementados en este repositorio. El Worker no se despliega desde CI, está deshabilitado por defecto en el fichero de ejemplo. No está publicado en el directorio de ChatGPT.
+El Worker MCP se despliega por separado de la aplicación. La publicación del paquete en el directorio de ChatGPT requiere su propia revisión.
 
 ## Qué autoriza la conexión
 
-- Usa una sola empresa, elegida explícitamente. Las herramientas de oficina requieren que seas propietario o administrador y tengas acceso vigente a Lía en esa empresa. Los técnicos con acceso a Lía solo pueden preparar partes de visitas asignadas. Forma parte del mismo módulo, sin alta o precio aparte. No consume créditos de Lía: las consultas son directas y las propuestas las prepara el cliente MCP.
+- Usa una sola empresa, elegida explícitamente. Las herramientas de oficina requieren que seas propietario o administrador y tengas acceso vigente a Lía en esa empresa. Los técnicos con acceso a Lía trabajan sobre sus visitas asignadas o las de su equipo, con permisos opcionales de jornada. Forma parte del mismo módulo, sin alta o precio aparte. No consume créditos de Lía: las consultas son directas y las propuestas las prepara el cliente MCP.
 - Además de clientes y agenda, hay permisos separados para consultar proyectos y rentabilidades; el permiso de oficina permite consultar trabajos, presupuestos, catálogo y stock con resultados acotados. Las conexiones anteriores deben volver a autorizar para usar las nuevas herramientas.
 - Con permisos específicos de escritura, puede crear y modificar clientes y presupuestos en borrador, incluidas partidas existentes. Comprueba posibles clientes duplicados por NIF, correo o teléfono. La creación del presupuesto y sus partidas es atómica; requiere IVA, fecha y precios explícitos. No modifica presupuestos publicados.
-- También puede proponer partidas de un presupuesto y devolver un enlace de revisión. La propuesta temporal está vinculada al usuario y empresa que la solicitan, caduca a los 15 minutos y no se guarda en el catálogo, clientes ni presupuestos. Esta propuesta temporal solo se guarda si el usuario abre el editor y confirma; la herramienta de creación directa es independiente. También puedes preparar un trabajo desde una conversación pegada o un parte desde una nota dictada en ChatGPT. Revisas y guardas tú en Menos Líos; no se programa nada automáticamente, no se envían documentos ni se emiten facturas.
+- También puede proponer partidas de un presupuesto y devolver un enlace de revisión. La propuesta temporal está vinculada al usuario y empresa que la solicitan, caduca a los 15 minutos y no se guarda en el catálogo, clientes ni presupuestos. Esta propuesta temporal solo se guarda si el usuario abre el editor y confirma; la herramienta de creación directa es independiente. También puedes preparar un trabajo desde una conversación pegada o un parte desde una nota dictada en ChatGPT. La revisión mediante enlace sigue disponible. Con el permiso adicional también puedes guardar anotaciones desde ChatGPT. no se programa nada automáticamente, no se envían documentos ni se emiten facturas.
 
 Conectar usa la sesión habitual de Menos Líos, incluso su opción de Google. El botón de consentimiento explica destino, datos y tiempo. ChatGPT recibe un token **opaco** del Worker, ligado exactamente a `https://mcp.menoslios.com/mcp`. Dura como máximo 15 minutos, o menos si caduca antes la autorización de Menos Líos; no tiene refresh token. Desconectar en ChatGPT elimina la copia del cliente; la conexión también caduca por sí sola. Volver a autorizar para ese cliente y recurso sustituye la autorización anterior. No hay token que copiar.
 
@@ -43,6 +43,16 @@ no haya más filas. La consulta de un solo día sigue siendo compatible.
 - **Operaciones:** agenda por fechas, búsqueda de trabajos y proyectos, preparación de trabajos
   y de partes de visita. Preparar no equivale a programar, cerrar ni enviar.
 - **Oficina:** búsqueda de catálogo, stock y rentabilidad de proyectos, con permisos separados.
+
+### Probar la jornada y la cola de facturación
+
+Conecta de nuevo la empresa y selecciona los permisos opcionales que necesites. Cambiar de empresa desmarca los permisos. Si el cliente solicita una lista fija de permisos, actualiza el paquete o la configuración antes de conectar.
+
+1. «¿Qué visitas tengo hoy? Ordénalas por hora local y dime dónde ir». Con `visits:day`, `consultar_jornada` devuelve páginas de 50 visitas y hasta 500 caracteres de notas por visita. Oficina ve la agenda de empresa. `leer_parte_visita` devuelve el parte abierto que consta en servidor.
+2. «Quiero empezar la visita de las diez». `proponer_inicio_visita` usa la versión de la visita planificada. Si la empresa exige ubicación usa la app.
+3. «He cambiado el filtro en 40 minutos. Falta comprobar la presión mañana. Enséñame cómo queda». `proponer_anotacion_parte` conserva la lista de comprobación y el texto previo. Tiempo y materiales son texto, sin movimientos de stock.
+4. Tras revisar, confirma el cambio. Las dos propuestas requieren `visits:write` además de la lectura. `confirmar_cambio_visita` recibe un identificador temporal vinculado al usuario y empresa y una confirmación afirmativa. La propuesta caduca en cinco minutos. ChatGPT debe pedir el sí en conversación. El servidor comprueba la propuesta y los permisos, pero no puede verificar el diálogo. Si cambia la revisión, vuelve a leer antes de proponer. Revisa los datos locales, fotos y cierre en la app.
+5. «¿Qué trabajos terminados están pendientes de facturación y qué los bloquea?». Con `billing:read`, `consultar_trabajos_por_facturar` comparte la cola de Lía. Examina hasta 200 trabajos recientes o uno concreto, en páginas de 20 y hasta 10 conceptos por trabajo. Respeta las marcas de resultados parciales. No emite ni envía documentos.
 
 ### Siguientes entregas propuestas
 

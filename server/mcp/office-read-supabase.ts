@@ -1,7 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
-import { searchRecords } from '../../src/features/ai/infrastructure/search-records'
+import {
+  searchOperations,
+  searchRecords,
+} from '../../src/features/ai/infrastructure/search-records'
 import { loadAccountingProjectTargets } from '../../src/features/ledger/infrastructure/accounting-project-repository'
 import { loadProjectSummary } from '../../src/features/ledger/infrastructure/accounting-project-summary-repository'
 import {
@@ -42,10 +45,6 @@ const workRow = z.object({
   status: z.enum(officeWorkStatuses),
 })
 
-function literalPattern(query: string) {
-  return `%${query.replace(/[\\%_*]/g, '\\$&')}%`
-}
-
 /** Existing Lía search and tenant-scoped app tables, reduced to the fields these tools need. */
 export function officeReadOperations(
   database: SupabaseClient,
@@ -54,16 +53,7 @@ export function officeReadOperations(
   return {
     async listProjects(grant, query) {
       await requireCompanyAccess(grant)
-      const request = database
-        .from('accepted_project_overview')
-        .select('estimate_id,title,estimate_number,client_name,project_status')
-        .eq('tenant_id', grant.companyId)
-      if (query) request.ilike('title', literalPattern(query))
-      const { data, error } = await request
-        .order('accepted_at', { ascending: false })
-        .order('estimate_id')
-        .limit(limit + 1)
-      if (error) throw new Error('Could not read projects')
+      const data = await searchOperations(database, grant.companyId, 'proyectos', query ?? '')
       const rows = z
         .array(
           z.object({
@@ -173,18 +163,15 @@ export function officeReadOperations(
     },
     async listWork(grant, { query, status, clientId }) {
       await requireCompanyAccess(grant)
-      const request = database
-        .from('work_orders')
-        .select('id,title,status')
-        .eq('tenant_id', grant.companyId)
-      if (status) request.eq('status', status)
-      if (clientId) request.eq('client_id', clientId)
-      if (query) request.ilike('title', literalPattern(query))
-      const { data, error } = await request
-        .order('created_at', { ascending: false })
-        .order('id')
-        .limit(limit + 1)
-      if (error) throw new Error('Could not read work orders')
+      const data = await searchOperations(
+        database,
+        grant.companyId,
+        'trabajos',
+        query ?? '',
+        null,
+        clientId,
+        status,
+      )
       const rows = workRow.array().parse(data ?? [])
       return {
         work: rows.slice(0, limit).map((row) => ({

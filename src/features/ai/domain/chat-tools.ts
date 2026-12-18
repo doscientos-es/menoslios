@@ -14,7 +14,7 @@ export const purchaseProposalSchema = receiptSuggestionSchema.extend({
 })
 
 export const searchRecordsSchema = z.object({
-  type: z.enum(['clientes', 'presupuestos', 'inventario', 'catalogo']),
+  type: z.enum(['clientes', 'presupuestos', 'inventario', 'catalogo', 'trabajos', 'proyectos']),
   query: z.string().trim().max(formLimits.searchQuery),
   recordId: z.string().uuid().nullable().optional(),
   clientId: z.string().uuid().nullable().optional(),
