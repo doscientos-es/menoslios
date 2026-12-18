@@ -202,7 +202,7 @@ async function consentHandler(request: Request, env: WorkerEnv) {
     const grantIds = []
     let cursor: string | undefined
     do {
-      const grants = await oauth.listUserGrants(data.user.id, { cursor })
+      const grants = await oauth.listUserGrants(data.user.id, cursor ? { cursor } : undefined)
       for (const grant of grants.items) {
         if (grant.clientId === oauthClientId && grant.userId === data.user.id)
           grantIds.push(grant.id)
