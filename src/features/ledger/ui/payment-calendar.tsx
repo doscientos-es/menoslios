@@ -68,9 +68,11 @@ type PaymentForm = {
 export function PaymentCalendar({
   tenantId,
   defaultVatRate,
+  onOpenExpense,
 }: {
   tenantId: string
   defaultVatRate: number
+  onOpenExpense?: (id: string, paidOn: string) => void
 }) {
   const [date, setDate] = useState(() => calendarDate(localToday()))
   const [form, setForm] = useState<PaymentForm | null>(null)
@@ -210,6 +212,7 @@ export function PaymentCalendar({
   }
 
   function renderItem(item: CalendarItem) {
+    const entryId = item.ledgerEntryId ?? item.payment?.ledger_entry_id
     return (
       <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center gap-2 py-3">
         <div className="min-w-0 flex-1 basis-32">
@@ -222,6 +225,15 @@ export function PaymentCalendar({
               >
                 {item.concept}
               </Link>
+            ) : entryId && onOpenExpense ? (
+              <button
+                type="button"
+                className="cursor-pointer text-left underline-offset-4 hover:underline max-md:min-h-10"
+                aria-haspopup="dialog"
+                onClick={() => onOpenExpense(entryId, item.date)}
+              >
+                {item.concept}
+              </button>
             ) : (
               item.concept
             )}
@@ -364,7 +376,9 @@ export function PaymentCalendar({
               aria-label="Calendario contable"
               onItemClick={(event) => {
                 const item = itemsByEventId.get(event.id)
-                if (item?.payment && event.editable) edit(item.payment)
+                const entryId = item?.ledgerEntryId ?? item?.payment?.ledger_entry_id
+                if (item && entryId && onOpenExpense) onOpenExpense(entryId, item.date)
+                else if (item?.payment && event.editable) edit(item.payment)
                 else if (item) setSelectedId(event.id)
               }}
               onItemChange={(change) => {

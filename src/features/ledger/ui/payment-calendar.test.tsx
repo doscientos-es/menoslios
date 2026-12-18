@@ -171,3 +171,15 @@ describe('payment calendar interactions', () => {
     expect(payment.due_date).toBe('2026-11-13')
   })
 })
+
+it('opens the matching ledger detail from a manual payment without editing it', () => {
+  mocks.index = 0
+  const open = vi.fn()
+  renderToStaticMarkup(
+    <PaymentCalendar tenantId="tenant" defaultVatRate={21} onOpenExpense={open} />,
+  )
+  const event = mocks.calendar?.items.find((i) => i.id === 'expense:ledger:fuel')
+  if (!event) throw new Error('Missing expense')
+  mocks.calendar?.onItemClick(event)
+  expect(open).toHaveBeenCalledWith('fuel', '2026-12-10')
+})

@@ -58,6 +58,7 @@ export type CalendarItem = {
   amount: number
   paid: boolean
   payment?: ScheduledPayment
+  ledgerEntryId?: string
   invoiceId?: string
   source?: 'manual' | 'supplier' | 'refund'
 }
@@ -117,6 +118,7 @@ export function calendarItems(
       id: 'ledger:' + entry.id,
       kind: 'expense',
       source: 'manual',
+      ledgerEntryId: entry.id,
       date: entry.paid_on,
       concept: entry.concept,
       party: entry.counterparty_name ?? '',

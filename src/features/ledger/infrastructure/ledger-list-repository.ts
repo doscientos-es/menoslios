@@ -106,3 +106,15 @@ function dateSearchFilter(value: string): string | undefined {
   }
   return undefined
 }
+
+export async function getLedgerExpense(tenantId: string, id: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('ledger_entries')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .eq('kind', 'expense')
+    .eq('id', id)
+    .single()
+  if (error || !data) throw new Error('No se pudo consultar el gasto.')
+  return mapEntry(data)
+}

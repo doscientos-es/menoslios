@@ -1,4 +1,5 @@
 export {
+  getLedgerExpense,
   listLedgerEntries,
   listLedgerEntriesForExport,
 } from '../infrastructure/ledger-list-repository'
