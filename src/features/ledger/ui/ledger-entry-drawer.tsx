@@ -15,7 +15,7 @@ import { formatEuros } from '@/shared/domain/money'
 import type { LedgerEntry } from '@/shared/domain/types'
 import { calendarDate } from '@/shared/lib/date-range'
 
-import { getLedgerExpense } from '../application/ledger-list-actions'
+import { getLedgerExpense, getRecordedExpensePaymentDate } from '../application/ledger-list-actions'
 import { isManualPaymentPending, localToday } from '../domain/payment-calendar'
 
 export type EntrySelection =
@@ -46,12 +46,14 @@ export function EntryDetails({
   entry,
   paidOn,
   paymentRecorded = false,
+  paymentDatePlaceholder = 'Sin fecha registrada',
   project,
   today = localToday(),
 }: {
   entry: LedgerEntry
   paidOn?: string | null | undefined
   paymentRecorded?: boolean | undefined
+  paymentDatePlaceholder?: string | undefined
   project?: string | undefined
   today?: string
 }) {
@@ -72,7 +74,7 @@ export function EntryDetails({
             paymentDate && !paymentRecorded && isManualPaymentPending(paymentDate, today)
               ? 'Pago previsto'
               : 'Fecha de pago',
-            paymentDate ? dateFormat.format(calendarDate(paymentDate)) : 'Sin fecha registrada',
+            paymentDate ? dateFormat.format(calendarDate(paymentDate)) : paymentDatePlaceholder,
           ],
         ]
       : []),
@@ -173,6 +175,7 @@ function AmountRow({ label, cents }: { label: string; cents: number }) {
 export function LedgerEntryDrawer({
   selection,
   tenantId,
+  canReadScheduledPayments,
   projects,
   onClose,
   onEdit,
@@ -180,6 +183,7 @@ export function LedgerEntryDrawer({
 }: {
   selection: EntrySelection
   tenantId: string
+  canReadScheduledPayments: boolean
   projects: readonly { id: string; title: string }[]
   onClose: () => void
   onEdit?: ((entry: LedgerEntry) => void) | undefined
@@ -193,6 +197,17 @@ export function LedgerEntryDrawer({
     gcTime: 0,
   })
   const entry = 'entry' in selection ? selection.entry : query.data
+  const paymentEntryId =
+    canReadScheduledPayments && 'entry' in selection && entry?.kind === 'expense' && !entry.paidOn
+      ? entry.id
+      : null
+  const paymentQuery = useQuery({
+    queryKey: ['ledger-recorded-expense-payment', tenantId, paymentEntryId],
+    enabled: !!paymentEntryId,
+    queryFn: async () =>
+      paymentEntryId ? getRecordedExpensePaymentDate(tenantId, paymentEntryId) : null,
+    gcTime: 0,
+  })
   const title =
     entry?.kind === 'income'
       ? entry.amountCents < 0
@@ -217,12 +232,31 @@ export function LedgerEntryDrawer({
       </DetailDrawerHeader>
       <DetailDrawerBody>
         {entry ? (
-          <EntryDetails
-            entry={entry}
-            paidOn={'paidOn' in selection ? selection.paidOn : undefined}
-            paymentRecorded={'paymentRecorded' in selection ? selection.paymentRecorded : undefined}
-            project={projects.find((p) => p.id === entry.estimateId)?.title}
-          />
+          <>
+            <EntryDetails
+              entry={entry}
+              paidOn={'paidOn' in selection ? selection.paidOn : paymentQuery.data}
+              paymentRecorded={
+                'paymentRecorded' in selection ? selection.paymentRecorded : !!paymentQuery.data
+              }
+              paymentDatePlaceholder={
+                paymentEntryId && paymentQuery.isPending
+                  ? 'Consultando fecha…'
+                  : paymentEntryId && paymentQuery.isError
+                    ? 'No disponible'
+                    : undefined
+              }
+              project={projects.find((p) => p.id === entry.estimateId)?.title}
+            />
+            {paymentEntryId && paymentQuery.isError ? (
+              <div role="alert">
+                No se pudo consultar la fecha de pago.{' '}
+                <Button variant="ghost" onPress={() => void paymentQuery.refetch()}>
+                  Reintentar
+                </Button>
+              </div>
+            ) : null}
+          </>
         ) : query.isError ? (
           <div role="alert">
             No se pudo cargar el gasto.{' '}

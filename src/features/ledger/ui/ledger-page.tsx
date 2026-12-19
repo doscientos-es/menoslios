@@ -1598,6 +1598,7 @@ function LedgerContent({
         <LedgerEntryDrawer
           selection={entrySelection}
           tenantId={tenant.id}
+          canReadScheduledPayments={isAdmin}
           projects={projectsQuery.data ?? []}
           onClose={() => setEntrySelection(null)}
           onAttachments={isAdmin ? (entry) => setAttachments({ entry, pending: null }) : undefined}

@@ -118,3 +118,15 @@ export async function getLedgerExpense(tenantId: string, id: string) {
   if (error || !data) throw new Error('No se pudo consultar el gasto.')
   return mapEntry(data)
 }
+
+export async function getRecordedExpensePaymentDate(tenantId: string, ledgerEntryId: string) {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from('scheduled_payments')
+    .select('paid_on')
+    .eq('tenant_id', tenantId)
+    .eq('ledger_entry_id', ledgerEntryId)
+    .eq('status', 'paid')
+    .maybeSingle()
+  if (error) throw new Error('No se pudo consultar la fecha de pago.')
+  return typeof data?.paid_on === 'string' ? data.paid_on : null
+}
