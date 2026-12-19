@@ -113,9 +113,9 @@ it.each([
 ] as const)('separates %s from the supplier invoice total', (label, supplierFiscal) => {
   const entry = { ...expense, amountCents: supplierFiscal.grossCents, supplierFiscal }
   const body = renderToStaticMarkup(<EntryDetails entry={entry} />)
-  const [total, externalVat] = body.split('IVA no incluido en el total de la factura')
+  const [total, externalVat] = body.split('IVA no incluido en el total')
   expect(total).toContain('<dt>IVA en factura</dt><dd>' + formatEuros(0))
-  expect(total).toContain('<dt>Total factura</dt><dd>' + formatEuros(10000))
+  expect(total).toContain('<dt>Total</dt><dd>' + formatEuros(10000))
   expect(total).not.toContain(formatEuros(2100))
   expect(externalVat).toContain('<dt>' + label + '</dt><dd>' + formatEuros(2100))
 })
@@ -135,9 +135,9 @@ it('shows surcharges in the gross and subtracts withholding only from the amount
   for (const [label, cents] of [
     ['IVA en factura', 2100],
     ['Recargo de equivalencia', 520],
-    ['Total factura', 12620],
+    ['Total', 12620],
     ['Retención', -1500],
-    ['Importe a pagar', 11120],
+    ['Neto tras retención', 11120],
   ] as const) {
     expect(body).toContain('<dt>' + label + '</dt><dd>' + formatEuros(cents))
   }

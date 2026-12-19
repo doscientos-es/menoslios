@@ -133,19 +133,19 @@ export function EntryDetails({
             </div>
           )}
           <div className="flex justify-between gap-3 border-t pt-3 font-semibold">
-            <dt>{fiscal ? 'Total factura' : 'Total'}</dt>
+            <dt>Total</dt>
             <dd>{formatEuros(entry.amountCents)}</dd>
           </div>
           {fiscal && fiscal.withholdingCents !== 0 ? (
             <>
               <AmountRow label="Retención" cents={-fiscal.withholdingCents} />
-              <AmountRow label="Importe a pagar" cents={fiscal.payableCents} />
+              <AmountRow label="Neto tras retención" cents={fiscal.payableCents} />
             </>
           ) : null}
         </dl>
         {fiscal && (fiscal.selfAssessedCents !== 0 || fiscal.customsVatCents !== 0) ? (
           <div className="text-muted-foreground space-y-2 border-t pt-3">
-            <h4 className="font-medium">IVA no incluido en el total de la factura</h4>
+            <h4 className="font-medium">IVA no incluido en el total</h4>
             <dl className="space-y-2 tabular-nums">
               {fiscal.selfAssessedCents !== 0 ? (
                 <AmountRow label="IVA autorrepercutido" cents={fiscal.selfAssessedCents} />
