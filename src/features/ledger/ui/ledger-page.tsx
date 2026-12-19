@@ -17,7 +17,7 @@ import {
 import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
@@ -86,6 +86,7 @@ import { ledgerPeriods, ledgerScope } from '../domain/ledger-quarter'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
 import { LedgerEntryDates } from './ledger-entry-dates'
+import { LedgerEntryDrawer, EntryTrigger, type EntrySelection } from './ledger-entry-drawer'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
 import { ledgerTabs, type LedgerSearch, type LedgerTab } from './ledger-tabs'
 import { LedgerVatFields } from './ledger-vat-fields'
@@ -125,34 +126,6 @@ const ledgerColumns = [
   { id: 'vat', label: 'IVA', headClassName: 'text-right' },
   { id: 'total', label: 'Total', headClassName: 'text-right' },
 ] as const
-
-function FiscalDetails({ entry }: { entry: LedgerEntry }) {
-  if (
-    !entry.counterpartyName &&
-    !entry.counterpartyTaxId &&
-    !entry.documentNumber &&
-    !entry.vatBreakdown?.length
-  )
-    return null
-  return (
-    <details className="text-muted-foreground mt-1 text-xs">
-      <summary className="cursor-pointer">Datos fiscales</summary>
-      {entry.counterpartyName ? (
-        <p>
-          {entry.kind === 'expense' ? 'Proveedor' : 'Cliente'}: {entry.counterpartyName}
-        </p>
-      ) : null}
-      {entry.counterpartyTaxId ? <p>NIF: {entry.counterpartyTaxId}</p> : null}
-      {entry.documentNumber ? <p>Documento: {entry.documentNumber}</p> : null}
-      {entry.vatBreakdown?.map((line, index) => (
-        <p key={index}>
-          IVA {line.rate} % · Base {formatEuros(line.baseCents)} · Cuota{' '}
-          {formatEuros(line.vatCents)}
-        </p>
-      ))}
-    </details>
-  )
-}
 
 export function LedgerPage() {
   const { ledger, tenant } = useTenantData()
@@ -248,7 +221,7 @@ function LedgerContent({
   const quarter = period?.fiscalQuarter ?? null
   const projectsQuery = useQuery({
     ...accountingProjectsQuery(tenant.id),
-    enabled: isList || report,
+    enabled: isList || report || tab === 'calendario',
   })
   const categories = useMemo(
     () => [...new Set(ledger.map((entry) => entry.category).filter(Boolean))].sort(),
@@ -267,6 +240,25 @@ function LedgerContent({
   )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [paidOn, setPaidOn] = useState('')
+  const [entrySelection, setEntrySelection] = useState<EntrySelection | null>(null)
+  function entryClick(entry: LedgerEntry) {
+    return (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        !(event.target instanceof Element) ||
+        !event.currentTarget.contains(event.target) ||
+        event.target.closest(
+          'button,a,input,select,textarea,summary,[role="button"],[data-entry-actions]',
+        ) ||
+        window.getSelection()?.toString()
+      )
+        return
+      event.currentTarget
+        .querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')
+        ?.focus({ preventScroll: true })
+      setEntrySelection({ entry })
+    }
+  }
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
@@ -899,6 +891,9 @@ function LedgerContent({
 
       {tab === 'calendario' ? (
         <PaymentCalendar
+          onOpenExpense={(expenseId, paidOn, paymentRecorded) =>
+            setEntrySelection({ expenseId, paidOn, paymentRecorded })
+          }
           key={tenant.id}
           tenantId={tenant.id}
           defaultVatRate={tenant.defaultVatRate}
@@ -1451,17 +1446,18 @@ function LedgerContent({
           <>
             <ul className="space-y-3 md:hidden">
               {visible.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="border-border bg-card space-y-3 rounded-lg border p-4 shadow-(--ui-shadow-hairline)"
-                >
+                <li key={entry.id} className="relative space-y-2 border-b py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-medium">{entry.concept}</p>
+                      <EntryTrigger entry={entry} onOpen={() => setEntrySelection({ entry })} />
                       <p className="text-muted-foreground text-xs">
                         {entry.date} · {entry.category}
                       </p>
-                      <FiscalDetails entry={entry} />
+                      {entry.counterpartyName ? (
+                        <p className="text-muted-foreground text-xs wrap-anywhere">
+                          {entry.counterpartyName}
+                        </p>
+                      ) : null}
                     </div>
                     <p className="shrink-0 text-right font-semibold tabular-nums">
                       {(entry.kind === 'income' ? entry.amountCents > 0 : entry.amountCents < 0)
@@ -1473,7 +1469,7 @@ function LedgerContent({
                       </span>
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative flex flex-wrap items-center justify-between gap-2">
                     <Badge
                       variant={
                         entry.kind === 'income' && entry.amountCents > 0 ? 'success' : 'danger'
@@ -1512,7 +1508,7 @@ function LedgerContent({
               </TableHeader>
               <TableBody>
                 {visible.map((entry) => (
-                  <TableRow key={entry.id}>
+                  <TableRow key={entry.id} className="cursor-pointer" onClick={entryClick(entry)}>
                     <TableColumnsCells
                       columns={columns}
                       cells={{
@@ -1524,9 +1520,16 @@ function LedgerContent({
                         ),
                         concept: (
                           <TableCell>
-                            {entry.concept}
+                            <EntryTrigger
+                              entry={entry}
+                              onOpen={() => setEntrySelection({ entry })}
+                            />
                             <div className="text-muted-foreground text-xs">{entry.category}</div>
-                            <FiscalDetails entry={entry} />
+                            {entry.counterpartyName ? (
+                              <p className="text-muted-foreground text-xs wrap-anywhere">
+                                {entry.counterpartyName}
+                              </p>
+                            ) : null}
                           </TableCell>
                         ),
                         kind: (
@@ -1566,7 +1569,7 @@ function LedgerContent({
                       }}
                     />
                     <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1">
+                      <div data-entry-actions className="inline-flex items-center gap-1">
                         {attachmentButton(entry)}
                         {allocateButton(entry)}
                         {editButton(entry)}
@@ -1591,6 +1594,17 @@ function LedgerContent({
         )
       ) : null}
 
+      {entrySelection ? (
+        <LedgerEntryDrawer
+          selection={entrySelection}
+          tenantId={tenant.id}
+          canReadScheduledPayments={isAdmin}
+          projects={projectsQuery.data ?? []}
+          onClose={() => setEntrySelection(null)}
+          onAttachments={isAdmin ? (entry) => setAttachments({ entry, pending: null }) : undefined}
+          onEdit={isAdmin ? (entry) => void openEdit(entry) : undefined}
+        />
+      ) : null}
       <ExpenseAllocationDialog entry={toAllocate} onClose={() => setToAllocate(null)} />
       {isAdmin && session?.userId && attachments?.entry.tenantId === tenant.id ? (
         <LedgerAttachmentsDialog

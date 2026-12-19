@@ -63,7 +63,10 @@ vi.mock('@tanstack/react-query', () => ({
           document_snapshot: null,
         },
       ],
-      payments: [payment, { ...payment, id: 'paid', status: 'paid' }],
+      payments: [
+        payment,
+        { ...payment, id: 'paid', status: 'paid', ledger_entry_id: 'paid-ledger' },
+      ],
     },
   }),
 }))
@@ -170,4 +173,20 @@ describe('payment calendar interactions', () => {
     expect(mocks.save).not.toHaveBeenCalled()
     expect(payment.due_date).toBe('2026-11-13')
   })
+})
+
+it('opens the matching ledger detail from a manual payment without editing it', () => {
+  mocks.index = 0
+  const open = vi.fn()
+  renderToStaticMarkup(
+    <PaymentCalendar tenantId="tenant" defaultVatRate={21} onOpenExpense={open} />,
+  )
+  const event = mocks.calendar?.items.find((i) => i.id === 'expense:ledger:fuel')
+  if (!event) throw new Error('Missing expense')
+  mocks.calendar?.onItemClick(event)
+  expect(open).toHaveBeenCalledWith('fuel', '2026-12-10', false)
+  const paid = mocks.calendar?.items.find((i) => i.id === 'expense:paid')
+  if (!paid) throw new Error('Missing paid expense')
+  mocks.calendar?.onItemClick(paid)
+  expect(open).toHaveBeenCalledWith('paid-ledger', payment.due_date, true)
 })

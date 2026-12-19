@@ -1,4 +1,6 @@
 export {
+  getLedgerExpense,
+  getRecordedExpensePaymentDate,
   listLedgerEntries,
   listLedgerEntriesForExport,
 } from '../infrastructure/ledger-list-repository'

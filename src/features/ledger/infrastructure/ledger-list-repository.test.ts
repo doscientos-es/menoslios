@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listLedgerEntries } from './ledger-list-repository'
+import { getRecordedExpensePaymentDate, listLedgerEntries } from './ledger-list-repository'
 
 const { query, from } = vi.hoisted(() => {
   const query = {
@@ -12,6 +12,7 @@ const { query, from } = vi.hoisted(() => {
     or: vi.fn(),
     order: vi.fn(),
     range: vi.fn(),
+    maybeSingle: vi.fn(),
   }
   return { query, from: vi.fn() }
 })
@@ -113,6 +114,29 @@ describe('ledger list repository', () => {
     })
     expect(query.or).toHaveBeenCalledWith(
       'concept.ilike."%2026-11-04%",category.ilike."%2026-11-04%",kind.ilike."%2026-11-04%",counterparty_name.ilike."%2026-11-04%",counterparty_tax_id.ilike."%2026-11-04%",document_number.ilike."%2026-11-04%",entry_date.eq.2026-11-04',
+    )
+  })
+})
+
+describe('recorded expense payment date', () => {
+  it('only reads the selected tenant’s settled scheduled payment', async () => {
+    query.maybeSingle.mockResolvedValue({ data: { paid_on: '2027-01-01' }, error: null })
+    await expect(getRecordedExpensePaymentDate('tenant', 'entry-1')).resolves.toBe('2027-01-01')
+    expect(from).toHaveBeenCalledWith('scheduled_payments')
+    expect(query.select).toHaveBeenCalledWith('paid_on')
+    expect(query.eq.mock.calls).toEqual([
+      ['tenant_id', 'tenant'],
+      ['ledger_entry_id', 'entry-1'],
+      ['status', 'paid'],
+    ])
+  })
+
+  it('distinguishes no linked settlement from a failed lookup', async () => {
+    query.maybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    query.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'Offline' } })
+    await expect(getRecordedExpensePaymentDate('tenant', 'entry-1')).resolves.toBeNull()
+    await expect(getRecordedExpensePaymentDate('tenant', 'entry-1')).rejects.toThrow(
+      'No se pudo consultar la fecha de pago.',
     )
   })
 })
