@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-19 — v0.0.162
+
+### Nuevas funciones
+
+- Abrir el detalle del gasto desde apuntes y calendario
+
 ## 2026-12-18 — v0.0.160
 
 ### Nuevas funciones

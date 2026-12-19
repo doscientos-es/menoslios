@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.162",
+      "date": "2026-12-19",
+      "title": "v0.0.162",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "Abrir el detalle del gasto desde apuntes y calendario"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "d9ce67cb7247e30b3afc929632f00805bb516777",
+          "type": "feat",
+          "scope": "DEV-257",
+          "breaking": false,
+          "description": "Abrir el detalle del gasto desde apuntes y calendario"
+        }
+      ]
+    },
+    {
       "version": "0.0.160",
       "date": "2026-12-18",
       "title": "v0.0.160",
