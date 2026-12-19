@@ -72,7 +72,7 @@ export function PaymentCalendar({
 }: {
   tenantId: string
   defaultVatRate: number
-  onOpenExpense?: (id: string, paidOn: string) => void
+  onOpenExpense?: (id: string, paidOn: string, paymentRecorded: boolean) => void
 }) {
   const [date, setDate] = useState(() => calendarDate(localToday()))
   const [form, setForm] = useState<PaymentForm | null>(null)
@@ -230,7 +230,7 @@ export function PaymentCalendar({
                 type="button"
                 className="cursor-pointer text-left underline-offset-4 hover:underline max-md:min-h-10"
                 aria-haspopup="dialog"
-                onClick={() => onOpenExpense(entryId, item.date)}
+                onClick={() => onOpenExpense(entryId, item.date, item.payment?.status === 'paid')}
               >
                 {item.concept}
               </button>
@@ -377,7 +377,8 @@ export function PaymentCalendar({
               onItemClick={(event) => {
                 const item = itemsByEventId.get(event.id)
                 const entryId = item?.ledgerEntryId ?? item?.payment?.ledger_entry_id
-                if (item && entryId && onOpenExpense) onOpenExpense(entryId, item.date)
+                if (item && entryId && onOpenExpense)
+                  onOpenExpense(entryId, item.date, item.payment?.status === 'paid')
                 else if (item?.payment && event.editable) edit(item.payment)
                 else if (item) setSelectedId(event.id)
               }}

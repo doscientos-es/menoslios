@@ -891,7 +891,9 @@ function LedgerContent({
 
       {tab === 'calendario' ? (
         <PaymentCalendar
-          onOpenExpense={(expenseId, paidOn) => setEntrySelection({ expenseId, paidOn })}
+          onOpenExpense={(expenseId, paidOn, paymentRecorded) =>
+            setEntrySelection({ expenseId, paidOn, paymentRecorded })
+          }
           key={tenant.id}
           tenantId={tenant.id}
           defaultVatRate={tenant.defaultVatRate}

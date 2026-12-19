@@ -13,11 +13,14 @@ import { useQuery } from '@tanstack/react-query'
 import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
 import { formatEuros } from '@/shared/domain/money'
 import type { LedgerEntry } from '@/shared/domain/types'
-import { calendarDate, todayInMadrid } from '@/shared/lib/date-range'
+import { calendarDate } from '@/shared/lib/date-range'
 
 import { getLedgerExpense } from '../application/ledger-list-actions'
+import { isManualPaymentPending, localToday } from '../domain/payment-calendar'
 
-export type EntrySelection = { entry: LedgerEntry } | { expenseId: string; paidOn: string }
+export type EntrySelection =
+  | { entry: LedgerEntry }
+  | { expenseId: string; paidOn: string; paymentRecorded: boolean }
 const dateFormat = new Intl.DateTimeFormat('es-ES', {
   day: 'numeric',
   month: 'long',
@@ -42,14 +45,22 @@ export function EntryTrigger({ entry, onOpen }: { entry: LedgerEntry; onOpen: ()
 export function EntryDetails({
   entry,
   paidOn,
+  paymentRecorded = false,
   project,
+  today = localToday(),
 }: {
   entry: LedgerEntry
   paidOn?: string | null | undefined
+  paymentRecorded?: boolean | undefined
   project?: string | undefined
+  today?: string
 }) {
   const expense = entry.kind === 'expense'
   const paymentDate = paidOn ?? entry.paidOn
+  const fiscal = entry.supplierFiscal
+  const supplierVat = fiscal
+    ? fiscal.supportedCents - fiscal.selfAssessedCents - fiscal.customsVatCents
+    : 0
   const rows = [
     [
       expense ? 'Fecha de factura' : 'Fecha del apunte',
@@ -58,7 +69,9 @@ export function EntryDetails({
     ...(expense
       ? [
           [
-            paymentDate && paymentDate > todayInMadrid() ? 'Pago previsto' : 'Fecha de pago',
+            paymentDate && !paymentRecorded && isManualPaymentPending(paymentDate, today)
+              ? 'Pago previsto'
+              : 'Fecha de pago',
             paymentDate ? dateFormat.format(calendarDate(paymentDate)) : 'Sin fecha registrada',
           ],
         ]
@@ -94,11 +107,13 @@ export function EntryDetails({
             <dt>Base imponible</dt>
             <dd>{formatEuros(ledgerNetCents(entry))}</dd>
           </div>
-          {entry.supplierFiscal ? (
-            <div className="flex justify-between gap-3">
-              <dt>IVA soportado</dt>
-              <dd>{formatEuros(ledgerVatCents(entry))}</dd>
-            </div>
+          {fiscal ? (
+            <>
+              <AmountRow label="IVA en factura" cents={supplierVat} />
+              {fiscal.surchargeCents !== 0 ? (
+                <AmountRow label="Recargo de equivalencia" cents={fiscal.surchargeCents} />
+              ) : null}
+            </>
           ) : entry.vatBreakdown?.length ? (
             entry.vatBreakdown.map((line, index) => (
               <div key={index} className="flex justify-between gap-3">
@@ -118,11 +133,39 @@ export function EntryDetails({
             </div>
           )}
           <div className="flex justify-between gap-3 border-t pt-3 font-semibold">
-            <dt>Total</dt>
+            <dt>{fiscal ? 'Total factura' : 'Total'}</dt>
             <dd>{formatEuros(entry.amountCents)}</dd>
           </div>
+          {fiscal && fiscal.withholdingCents !== 0 ? (
+            <>
+              <AmountRow label="Retención" cents={-fiscal.withholdingCents} />
+              <AmountRow label="Importe a pagar" cents={fiscal.payableCents} />
+            </>
+          ) : null}
         </dl>
+        {fiscal && (fiscal.selfAssessedCents !== 0 || fiscal.customsVatCents !== 0) ? (
+          <div className="text-muted-foreground space-y-2 border-t pt-3">
+            <h4 className="font-medium">IVA no incluido en el total de la factura</h4>
+            <dl className="space-y-2 tabular-nums">
+              {fiscal.selfAssessedCents !== 0 ? (
+                <AmountRow label="IVA autorrepercutido" cents={fiscal.selfAssessedCents} />
+              ) : null}
+              {fiscal.customsVatCents !== 0 ? (
+                <AmountRow label="IVA de aduanas" cents={fiscal.customsVatCents} />
+              ) : null}
+            </dl>
+          </div>
+        ) : null}
       </section>
+    </div>
+  )
+}
+
+function AmountRow({ label, cents }: { label: string; cents: number }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt>{label}</dt>
+      <dd>{formatEuros(cents)}</dd>
     </div>
   )
 }
@@ -177,6 +220,7 @@ export function LedgerEntryDrawer({
           <EntryDetails
             entry={entry}
             paidOn={'paidOn' in selection ? selection.paidOn : undefined}
+            paymentRecorded={'paymentRecorded' in selection ? selection.paymentRecorded : undefined}
             project={projects.find((p) => p.id === entry.estimateId)?.title}
           />
         ) : query.isError ? (

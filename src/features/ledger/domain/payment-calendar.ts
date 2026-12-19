@@ -123,7 +123,7 @@ export function calendarItems(
       concept: entry.concept,
       party: entry.counterparty_name ?? '',
       amount: Number(entry.amount_cents),
-      paid: entry.paid_on <= today,
+      paid: !isManualPaymentPending(entry.paid_on, today),
     })
   }
   for (const due of movements.dues ?? []) {
@@ -204,6 +204,11 @@ export function calendarSummary(items: CalendarItem[], month: string, today: str
       .reduce((total, item) => total + item.amount, 0),
     overdue,
   }
+}
+
+/** Manual expenses infer status by date; explicitly scheduled payments retain their status. */
+export function isManualPaymentPending(paymentDate: string, today: string): boolean {
+  return paymentDate > today
 }
 
 /** Local calendar date, not UTC: a late evening must not become tomorrow. */
