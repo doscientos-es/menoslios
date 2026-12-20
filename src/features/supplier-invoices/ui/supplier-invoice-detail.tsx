@@ -7,6 +7,7 @@ import { centsToInput, formatEuros } from '@/shared/domain/money'
 import { receiptUpload } from '@/shared/domain/upload-file'
 import { todayInMadrid } from '@/shared/lib/date-range'
 import { SelectField, TextField } from '@/shared/ui/form'
+import { FormDrawer } from '@/shared/ui/form-drawer'
 import { UploadFileField } from '@/shared/ui/upload-file-field'
 
 import {
@@ -73,6 +74,23 @@ export function SupplierInvoiceDetail({
   const dueIds = new Set(dues.data?.map((row) => row.id))
   const pendingTotal = dues.data?.reduce((sum, row) => sum + row.pending_cents, 0)
   const total = invoice.total_cents ?? 0
+  const today = todayInMadrid()
+  const entered = Object.entries(amounts).filter(([, value]) => value.trim())
+  const allocation: Record<string, number> = {}
+  for (const [id, value] of entered) {
+    const cents = getCents(value)
+    const due = paymentOptions.data?.find((option) => option.id === id)
+    if (cents && due && cents <= due.pending_cents) allocation[id] = cents
+  }
+  const invalidAmounts = !!paymentOptions.data && Object.keys(allocation).length !== entered.length
+  const paymentTotal = Object.values(allocation).reduce((sum, cents) => sum + cents, 0)
+  const validPayment =
+    !!supplierId &&
+    date.length === 10 &&
+    date <= today &&
+    !paymentOptions.isError &&
+    !invalidAmounts &&
+    paymentTotal > 0
 
   function operation(payload: unknown) {
     const fingerprint = JSON.stringify(payload)
@@ -179,7 +197,15 @@ export function SupplierInvoiceDetail({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-medium">Vencimientos</h3>
             {pendingTotal && !paying ? (
-              <Button size="sm" isDisabled={pending} onPress={() => setPaying(true)}>
+              <Button
+                size="sm"
+                isDisabled={pending}
+                onPress={() => {
+                  setError('')
+                  setDate(todayInMadrid())
+                  setPaying(true)
+                }}
+              >
                 Registrar pago
               </Button>
             ) : null}
@@ -206,97 +232,109 @@ export function SupplierInvoiceDetail({
           </ul>
         </section>
 
-        {paying ? (
-          <fieldset disabled={pending} className="space-y-3 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">Aplicar un pago del proveedor</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
+        <FormDrawer
+          open={paying}
+          onOpenChange={(open) => {
+            setPaying(open)
+            if (!open) {
+              setAmounts({})
+              setDate(todayInMadrid())
+              setMethod('transfer')
+              setError('')
+            }
+          }}
+          title="Registrar pago a proveedor"
+          description={invoice.supplier_name ?? 'Proveedor de la factura'}
+          cancelLabel="Volver a la factura"
+          submitLabel="Registrar pago"
+          isSubmitting={pending}
+          isDirty={
+            Object.values(amounts).some((value) => value.trim()) ||
+            date !== today ||
+            method !== 'transfer'
+          }
+          submitDisabled={pending || !validPayment}
+          onSubmit={() => {
+            if (!validPayment) return
+            void perform(async () => {
+              await recordSupplierPayment(
+                tenantId,
+                operation([date, method, allocation]),
+                supplierId,
+                date,
+                method,
+                allocation,
+              )
+              lastOperation.current = null
+              setPaying(false)
+              setAmounts({})
+              setDate(todayInMadrid())
+              setMethod('transfer')
+              invalidateSupplierInvoices(client, tenantId)
+            })
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label="Fecha de pago"
+              type="date"
+              value={date}
+              max={today}
+              error={date > today ? 'Introduce la fecha en que se hizo el pago.' : undefined}
+              placeholder="dd/mm/aaaa"
+              onChange={setDate}
+            />
+            <SelectField
+              label="Método de pago"
+              options={methods}
+              value={method}
+              onChange={setMethod}
+              placeholder="Selecciona"
+            />
+          </div>
+          {paymentOptions.isPending ? <output>Cargando saldos…</output> : null}
+          {paymentOptions.isError ? (
+            <Button type="button" variant="outline" onPress={() => void paymentOptions.refetch()}>
+              Reintentar carga de saldos
+            </Button>
+          ) : null}
+          {paymentOptions.data?.length === 0 ? (
+            <p className="text-sm">El proveedor no tiene vencimientos pendientes.</p>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {paymentOptions.data?.map((term) => (
               <TextField
-                label="Fecha de pago"
-                type="date"
-                value={date}
-                placeholder="dd/mm/aaaa"
-                onChange={setDate}
-              />
-              <SelectField
-                label="Método de pago"
-                options={methods}
-                value={method}
-                onChange={setMethod}
-                placeholder="Selecciona"
-              />
-            </div>
-            {paymentOptions.isPending ? <output>Cargando saldos…</output> : null}
-            {paymentOptions.isError ? (
-              <Button type="button" variant="outline" onPress={() => void paymentOptions.refetch()}>
-                Reintentar carga de saldos
-              </Button>
-            ) : null}
-            {paymentOptions.data?.length === 0 ? (
-              <p className="text-sm">El proveedor no tiene vencimientos pendientes.</p>
-            ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {paymentOptions.data?.map((term) => (
-                <TextField
-                  key={term.id}
-                  label={
-                    term.number +
-                    ' · ' +
-                    term.due_date +
-                    ' · pendiente ' +
-                    formatEuros(term.pending_cents)
-                  }
-                  value={amounts[term.id] ?? ''}
-                  placeholder={centsToInput(term.pending_cents)}
-                  inputMode="decimal"
-                  onChange={(value) => setAmounts((current) => ({ ...current, [term.id]: value }))}
-                />
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                isDisabled={pending || !paymentOptions.data?.length}
-                onPress={() =>
-                  void perform(async () => {
-                    const selected: Record<string, number> = {}
-                    for (const [id, amount] of Object.entries(amounts)) {
-                      if (!amount.trim()) continue
-                      const cents = getCents(amount)
-                      const term = paymentOptions.data?.find((item) => item.id === id)
-                      if (!cents || !term || cents > term.pending_cents)
-                        throw new Error('Revisa los importes y los saldos pendientes.')
-                      selected[id] = cents
-                    }
-                    if (!date || Object.keys(selected).length === 0)
-                      throw new Error('Indica la fecha y al menos un importe.')
-                    await recordSupplierPayment(
-                      tenantId,
-                      operation([date, method, selected]),
-                      supplierId,
-                      date,
-                      method,
-                      selected,
-                    )
-                    lastOperation.current = null
-                    setPaying(false)
-                    setAmounts({})
-                    invalidateSupplierInvoices(client, tenantId)
-                  })
+                key={term.id}
+                label={
+                  term.number +
+                  ' · ' +
+                  term.due_date +
+                  ' · pendiente ' +
+                  formatEuros(term.pending_cents)
                 }
-              >
-                Confirmar pago
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                isDisabled={pending}
-                onPress={() => setPaying(false)}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </fieldset>
-        ) : null}
+                value={amounts[term.id] ?? ''}
+                placeholder={centsToInput(term.pending_cents)}
+                inputMode="decimal"
+                onChange={(value) => setAmounts((current) => ({ ...current, [term.id]: value }))}
+              />
+            ))}
+          </div>
+
+          {invalidAmounts ? (
+            <p role="alert" className="text-destructive text-sm">
+              Revisa los importes y los saldos pendientes.
+            </p>
+          ) : null}
+          <div className="flex justify-between gap-3 border-t pt-3 text-sm font-semibold tabular-nums">
+            <span>Total del pago</span>
+            <span>{formatEuros(paymentTotal)}</span>
+          </div>
+          {error ? (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          ) : null}
+        </FormDrawer>
 
         <section className="space-y-3 border-t pt-4">
           <h3 className="font-medium">Historial de pagos</h3>
@@ -492,7 +530,7 @@ export function SupplierInvoiceDetail({
         {supplierId ? (
           <SupplierTreasury tenantId={tenantId} supplierId={supplierId} invoiceId={invoice.id} />
         ) : null}
-        {error ? (
+        {error && !paying ? (
           <p role="alert" className="text-destructive text-sm">
             {error}
           </p>

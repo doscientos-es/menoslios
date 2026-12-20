@@ -7,7 +7,7 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from '@doscientos/ui'
-import { CaretRight, Paperclip, PencilSimple } from '@phosphor-icons/react'
+import { CaretRight } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 
 import { ledgerNetCents, ledgerVatCents } from '@/shared/domain/estimate'
@@ -17,6 +17,7 @@ import { calendarDate } from '@/shared/lib/date-range'
 
 import { getLedgerExpense, getRecordedExpensePaymentDate } from '../application/ledger-list-actions'
 import { isManualPaymentPending, localToday } from '../domain/payment-calendar'
+import { EntryLinks, EntryFooter, type EntryActions } from './ledger-entry-actions'
 
 export type EntrySelection =
   | { entry: LedgerEntry }
@@ -178,16 +179,14 @@ export function LedgerEntryDrawer({
   canReadScheduledPayments,
   projects,
   onClose,
-  onEdit,
-  onAttachments,
+  actionsFor,
 }: {
   selection: EntrySelection
   tenantId: string
   canReadScheduledPayments: boolean
   projects: readonly { id: string; title: string }[]
   onClose: () => void
-  onEdit?: ((entry: LedgerEntry) => void) | undefined
-  onAttachments?: ((entry: LedgerEntry) => void) | undefined
+  actionsFor: (entry: LedgerEntry) => EntryActions
 }) {
   const id = 'expenseId' in selection ? selection.expenseId : null
   const query = useQuery({
@@ -208,6 +207,7 @@ export function LedgerEntryDrawer({
       paymentEntryId ? getRecordedExpensePaymentDate(tenantId, paymentEntryId) : null,
     gcTime: 0,
   })
+  const actions = entry ? actionsFor(entry) : null
   const title =
     entry?.kind === 'income'
       ? entry.amountCents < 0
@@ -256,6 +256,7 @@ export function LedgerEntryDrawer({
                 </Button>
               </div>
             ) : null}
+            {actions ? <EntryLinks entry={entry} actions={actions} /> : null}
           </>
         ) : query.isError ? (
           <div role="alert">
@@ -269,35 +270,8 @@ export function LedgerEntryDrawer({
         )}
       </DetailDrawerBody>
       <DetailDrawerFooter>
-        {entry && onAttachments ? (
-          <Button
-            variant="outline"
-            className="max-sm:min-h-11"
-            onPress={() => {
-              onClose()
-              onAttachments(entry)
-            }}
-          >
-            <Paperclip size={16} aria-hidden="true" />
-            Justificantes
-          </Button>
-        ) : null}
-        {entry &&
-        entry.amountCents > 0 &&
-        !entry.milestoneId &&
-        entry.kind === 'expense' &&
-        !entry.supplierFiscal &&
-        onEdit ? (
-          <Button
-            className="max-sm:min-h-11"
-            onPress={() => {
-              onClose()
-              onEdit(entry)
-            }}
-          >
-            <PencilSimple size={16} aria-hidden="true" />
-            Modificar
-          </Button>
+        {actions ? (
+          <EntryFooter actions={actions} onClose={onClose} />
         ) : (
           <Button variant="outline" onPress={onClose}>
             Cerrar

@@ -2,7 +2,6 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  IconButton,
   Input,
   Table,
   TableBody,
@@ -14,10 +13,10 @@ import {
   TabsTrigger,
   toast,
 } from '@doscientos/ui'
-import { ArrowsSplit, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
+import { Plus } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
@@ -57,6 +56,7 @@ import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { FormField, SelectField, TextField } from '@/shared/ui/form'
 import { FormDrawer } from '@/shared/ui/form-drawer'
 import { ImportDialog } from '@/shared/ui/import-dialog'
+import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
 import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-footer'
@@ -85,6 +85,7 @@ import { validLedgerPaidOn } from '../domain/ledger-payment-date'
 import { ledgerPeriods, ledgerScope } from '../domain/ledger-quarter'
 import { ExpenseAllocationDialog } from './expense-allocation-dialog'
 import { LedgerAttachmentsDialog } from './ledger-attachments-dialog'
+import { EntryMenu, type EntryActions } from './ledger-entry-actions'
 import { LedgerEntryDates } from './ledger-entry-dates'
 import { LedgerEntryDrawer, EntryTrigger, type EntrySelection } from './ledger-entry-drawer'
 import { LedgerSummary, useLedgerSummaryEditor } from './ledger-summary'
@@ -240,25 +241,26 @@ function LedgerContent({
   )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [paidOn, setPaidOn] = useState('')
-  const [entrySelection, setEntrySelection] = useState<EntrySelection | null>(null)
-  function entryClick(entry: LedgerEntry) {
-    return (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        !(event.target instanceof Element) ||
-        !event.currentTarget.contains(event.target) ||
-        event.target.closest(
-          'button,a,input,select,textarea,summary,[role="button"],[data-entry-actions]',
-        ) ||
-        window.getSelection()?.toString()
-      )
-        return
-      event.currentTarget
-        .querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')
-        ?.focus({ preventScroll: true })
-      setEntrySelection({ entry })
+  const [entrySelection, updateEntrySelection] = useState<EntrySelection | null>(null)
+  const entryOrigin = useRef<HTMLElement | null>(null)
+  function setEntrySelection(next: EntrySelection | null) {
+    if (next && !entrySelection) {
+      entryOrigin.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
     }
+    updateEntrySelection(next)
   }
+  function closeEntry() {
+    setEntrySelection(null)
+    const trigger = entryOrigin.current
+    entryOrigin.current = null
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected && document.activeElement === document.body) {
+        trigger.focus({ preventScroll: true })
+      }
+    })
+  }
+
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
@@ -292,6 +294,12 @@ function LedgerContent({
   const [form, setForm] = useState<ReceiptFields>(() =>
     receiptDefaults('expense', tenant.defaultVatRate),
   )
+  const [initialForm, setInitialForm] = useState<ReceiptFields | null>(null)
+  const initializeForm = useCallback((fields: ReceiptFields) => {
+    setInitialForm(fields)
+    setForm(fields)
+  }, [])
+
   const purchaseHandoffHandled = useRef(false)
 
   // Consume the one-shot handoff written by Lía before opening the existing review form.
@@ -314,14 +322,16 @@ function LedgerContent({
     }
     const suggestion: ReceiptSuggestion = handoff.suggestion
     setPaidOn('')
-    setForm(applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion))
+    initializeForm(
+      applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion),
+    )
     setReceipt(handoff.file)
     setReceiptMaterials(suggestion.materials ?? [])
     setReceiptSelections({})
     setReceiptCreateChoices(new Set())
     setAddMaterialsToStock(true)
     setDialogOpen(true)
-  }, [isAdmin, navigate, search.purchase, tenant.defaultVatRate])
+  }, [initializeForm, isAdmin, navigate, search.purchase, tenant.defaultVatRate])
 
   const reversedDates = Boolean(fromDate && toDate && fromDate > toDate)
   // The list can filter on entry_date directly. Reports also need supplier tax periods.
@@ -426,10 +436,10 @@ function LedgerContent({
       setReceiptSelections({})
       setReceiptCreateChoices(new Set())
       setAddMaterialsToStock(true)
-      setForm(receiptDefaults(kind, tenant.defaultVatRate))
+      initializeForm(receiptDefaults(kind, tenant.defaultVatRate))
       setDialogOpen(true)
     },
-    [tenant.defaultVatRate],
+    [initializeForm, tenant.defaultVatRate],
   )
 
   const newEntry = search.nuevo === 'supplier' ? undefined : search.nuevo
@@ -474,7 +484,7 @@ function LedgerContent({
     setPaidOn(entry.paidOn ?? '')
     setReceipt(null)
     setReceiptMaterials([])
-    setForm({
+    initializeForm({
       kind: entry.kind,
       date: entry.date,
       concept: entry.concept,
@@ -543,6 +553,7 @@ function LedgerContent({
           return
         }
         await saveLedgerEntry(entry, queryClient)
+        if (entrySelection) setEntrySelection({ entry })
         setDialogOpen(false)
         setEditing(null)
         toast.success('Movimiento actualizado')
@@ -769,55 +780,29 @@ function LedgerContent({
     setToDelete(entry)
   }
 
-  function attachmentButton(entry: LedgerEntry) {
-    if (!isAdmin) return null
-    return (
-      <IconButton
-        label="Justificantes"
-        variant="outline"
-        onPress={() => setAttachments({ entry, pending: null })}
-      >
-        <Paperclip aria-hidden="true" className="size-4" />
-      </IconButton>
-    )
-  }
-
-  function allocateButton(entry: LedgerEntry) {
-    if (entry.kind !== 'expense' || !isAdmin) return null
-    return (
-      <IconButton
-        label="Imputar"
-        variant="outline"
-        isDisabled={saveStatus.state !== 'saved'}
-        onPress={() => setToAllocate(entry)}
-      >
-        <ArrowsSplit aria-hidden="true" className="size-4" />
-      </IconButton>
-    )
-  }
-
-  function editButton(entry: LedgerEntry) {
+  function entryActions(entry: LedgerEntry): EntryActions {
     const editable =
-      entry.kind !== 'income' ||
-      (protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id))
-    if (!isAdmin || !editable) return null
-    return (
-      <IconButton label="Modificar" variant="outline" onPress={() => void openEdit(entry)}>
-        <PencilSimple aria-hidden="true" className="size-4" />
-      </IconButton>
-    )
+      entry.kind === 'income'
+        ? protectedIncomeIdsQuery.isSuccess && !protectedIncomeIds.has(entry.id)
+        : !entry.supplierFiscal
+    return {
+      edit:
+        isAdmin && editable && entry.amountCents > 0 && !entry.milestoneId
+          ? () => void openEdit(entry)
+          : undefined,
+      attachments: isAdmin ? () => setAttachments({ entry, pending: null }) : undefined,
+      allocate: isAdmin && entry.kind === 'expense' ? () => setToAllocate(entry) : undefined,
+      allocationDisabled: saveStatus.state !== 'saved',
+      remove: () => void confirmDeletion(entry),
+    }
   }
-
-  function deleteButton(entry: LedgerEntry) {
+  function entryMenu(entry: LedgerEntry) {
     return (
-      <IconButton
-        label="Eliminar"
-        variant="ghost"
-        className="text-destructive"
-        onPress={() => void confirmDeletion(entry)}
-      >
-        <Trash aria-hidden="true" className="size-4" />
-      </IconButton>
+      <EntryMenu
+        entry={entry}
+        actions={entryActions(entry)}
+        onOpen={() => setEntrySelection({ entry })}
+      />
     )
   }
 
@@ -1107,6 +1092,7 @@ function LedgerContent({
             () =>
               Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+                queryClient.invalidateQueries({ queryKey: ['payment-calendar', tenant.id] }),
                 queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenant.id] }),
               ]),
             () => undefined,
@@ -1116,6 +1102,7 @@ function LedgerContent({
 
       <FormDrawer
         open={dialogOpen}
+        cancelLabel={entrySelection ? 'Volver al detalle' : 'Cancelar'}
         onOpenChange={(open) => {
           setDialogOpen(open)
           if (!open) {
@@ -1139,7 +1126,11 @@ function LedgerContent({
                   : 'Añadir ingreso'
         }
         isSubmitting={adding}
-        isDirty={!!receipt || (form.kind === 'expense' && paidOn !== (editing?.paidOn ?? ''))}
+        isDirty={
+          !!receipt ||
+          JSON.stringify(form) !== JSON.stringify(initialForm) ||
+          (form.kind === 'expense' && paidOn !== (editing?.paidOn ?? ''))
+        }
         submitDisabled={
           analyzingReceipt ||
           !form.concept.trim() ||
@@ -1483,10 +1474,7 @@ function LedgerContent({
                           ? 'Abono de proveedor'
                           : 'Gasto'}
                     </Badge>
-                    {attachmentButton(entry)}
-                    {allocateButton(entry)}
-                    {editButton(entry)}
-                    {deleteButton(entry)}
+                    {entryMenu(entry)}
                   </div>
                 </li>
               ))}
@@ -1508,7 +1496,7 @@ function LedgerContent({
               </TableHeader>
               <TableBody>
                 {visible.map((entry) => (
-                  <TableRow key={entry.id} className="cursor-pointer" onClick={entryClick(entry)}>
+                  <NavigableTableRow key={entry.id} onOpen={() => setEntrySelection({ entry })}>
                     <TableColumnsCells
                       columns={columns}
                       cells={{
@@ -1569,14 +1557,9 @@ function LedgerContent({
                       }}
                     />
                     <TableCell className="text-right">
-                      <div data-entry-actions className="inline-flex items-center gap-1">
-                        {attachmentButton(entry)}
-                        {allocateButton(entry)}
-                        {editButton(entry)}
-                        {deleteButton(entry)}
-                      </div>
+                      <div className="inline-flex items-center gap-1">{entryMenu(entry)}</div>
                     </TableCell>
-                  </TableRow>
+                  </NavigableTableRow>
                 ))}
               </TableBody>
               <TableTotalsFooter
@@ -1594,20 +1577,24 @@ function LedgerContent({
         )
       ) : null}
 
-      {entrySelection ? (
+      {entrySelection && !attachments && !toAllocate && !dialogOpen && !toDelete ? (
         <LedgerEntryDrawer
           selection={entrySelection}
           tenantId={tenant.id}
           canReadScheduledPayments={isAdmin}
           projects={projectsQuery.data ?? []}
-          onClose={() => setEntrySelection(null)}
-          onAttachments={isAdmin ? (entry) => setAttachments({ entry, pending: null }) : undefined}
-          onEdit={isAdmin ? (entry) => void openEdit(entry) : undefined}
+          onClose={closeEntry}
+          actionsFor={entryActions}
         />
       ) : null}
-      <ExpenseAllocationDialog entry={toAllocate} onClose={() => setToAllocate(null)} />
+      <ExpenseAllocationDialog
+        returnToEntry={!!entrySelection}
+        entry={toAllocate}
+        onClose={() => setToAllocate(null)}
+      />
       {isAdmin && session?.userId && attachments?.entry.tenantId === tenant.id ? (
         <LedgerAttachmentsDialog
+          returnToEntry={!!entrySelection}
           key={attachments.entry.id}
           entry={attachments.entry}
           userId={session.userId}
@@ -1628,11 +1615,13 @@ function LedgerContent({
         onConfirm={() => {
           if (!toDelete) return
           const id = toDelete.id
+          setEntrySelection(null)
           updateTenantData((d) => ({ ...d, ledger: d.ledger.filter((l) => l.id !== id) }))
           void synchronizeStoreSaves().then(
             () =>
               Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['ledger-list', tenant.id] }),
+                queryClient.invalidateQueries({ queryKey: ['payment-calendar', tenant.id] }),
                 queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenant.id] }),
               ]),
             (error: unknown) =>

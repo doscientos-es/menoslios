@@ -114,7 +114,7 @@ describe('payment calendar interactions', () => {
     mocks.index = 0
     mocks.calendar = null
   })
-  it('edits a pending payment on click, but selects invoices and paid payments for viewing', () => {
+  it('opens a consistent detail for pending payments, paid expenses and invoices', () => {
     const markup = renderToStaticMarkup(<PaymentCalendar tenantId="tenant" defaultVatRate={21} />)
     expect(markup).toContain('Calendario contable')
     expect(markup).toContain('Saldo previsto del mes')
@@ -124,9 +124,7 @@ describe('payment calendar interactions', () => {
       mocks.calendar?.onItemClick(item)
     }
     event('expense:payment')
-    expect(mocks.setForm).toHaveBeenCalledWith(
-      expect.objectContaining({ id: payment.id, dueDate: payment.due_date }),
-    )
+    expect(mocks.setSelected).toHaveBeenLastCalledWith('expense:payment')
     event('expense:ledger:fuel')
     expect(mocks.setSelected).toHaveBeenLastCalledWith('expense:ledger:fuel')
     expect(mocks.calendar?.items.find((i) => i.id === 'expense:ledger:fuel')?.start).toEqual(
@@ -136,7 +134,7 @@ describe('payment calendar interactions', () => {
     expect(mocks.setSelected).toHaveBeenLastCalledWith('expense:paid')
     event('income:invoice')
     expect(mocks.setSelected).toHaveBeenLastCalledWith('income:invoice')
-    expect(mocks.setForm).toHaveBeenCalledTimes(1)
+    expect(mocks.setForm).not.toHaveBeenCalled()
     expect(mocks.save).not.toHaveBeenCalled()
   })
   it('only moves pending payments, without inventing durations or altering invoices and paid expenses', () => {

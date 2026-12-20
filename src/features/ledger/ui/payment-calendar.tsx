@@ -1,4 +1,14 @@
-import { Button, ConfirmDialog, toast } from '@doscientos/ui'
+import {
+  Button,
+  ConfirmDialog,
+  toast,
+  DetailDrawer,
+  DetailDrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+  DetailDrawerBody,
+  DetailDrawerFooter,
+} from '@doscientos/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -14,11 +24,9 @@ import {
 } from '@/shared/lib/event-calendar'
 import { useActionLock } from '@/shared/lib/use-action-lock'
 import { newId, refreshStore, useSaveStatus } from '@/shared/store/store'
-import { CalendarDetailsDialog } from '@/shared/ui/calendar-details-dialog'
 import { CalendarToolbar } from '@/shared/ui/calendar-toolbar'
 import { EventCalendar } from '@/shared/ui/event-calendar'
 import { TextField } from '@/shared/ui/form'
-import { FormDialog } from '@/shared/ui/form-dialog'
 import { FormDrawer } from '@/shared/ui/form-drawer'
 
 import {
@@ -27,6 +35,7 @@ import {
   saveScheduledPayment,
   settleScheduledPayment,
 } from '../application/payment-calendar-actions'
+import { validLedgerPaidOn } from '../domain/ledger-payment-date'
 import {
   calendarItems,
   calendarSummary,
@@ -129,6 +138,20 @@ export function PaymentCalendar({
     description: [stateLabel(item, today), item.party].filter(Boolean).join(' · '),
   }))
   const selected = selectedId ? itemsByEventId.get(selectedId) : undefined
+  const original = form ? itemsByEventId.get('expense:' + form.id)?.payment : undefined
+  const dirtyForm =
+    !!form &&
+    (original
+      ? form.concept !== original.concept ||
+        form.supplier !== original.supplier ||
+        form.category !== original.category ||
+        parseEuros(form.amount) !== Number(original.amount_cents) ||
+        Number(form.vatRate) !== Number(original.vat_rate) ||
+        form.dueDate !== original.due_date
+      : Boolean(form.concept || form.supplier || form.category || form.amount) ||
+        form.vatRate !== String(defaultVatRate) ||
+        form.dueDate !== (view === 'day' ? dateValue(date) : today))
+
   const amount = parseEuros(form?.amount ?? '')
   const vatRate = Number((form?.vatRate ?? '').replace(',', '.'))
   const valid =
@@ -144,10 +167,12 @@ export function PaymentCalendar({
     Number.isFinite(vatRate) &&
     vatRate >= 0 &&
     vatRate <= 100 &&
-    /^\d{4}-\d{2}-\d{2}$/.test(form.dueDate)
+    Boolean(form.dueDate) &&
+    validLedgerPaidOn(form.dueDate)
+
+  const validSettlement = Boolean(paidOn) && validLedgerPaidOn(paidOn) && paidOn <= today
 
   function edit(payment?: ScheduledPayment, dueDate?: string) {
-    setSelectedId(null)
     setForm(
       payment
         ? {
@@ -176,8 +201,13 @@ export function PaymentCalendar({
     setBusy(true)
     try {
       await action()
+      await Promise.allSettled([
+        queryClient.invalidateQueries({ queryKey }),
+        queryClient.invalidateQueries({ queryKey: ['ledger-list', tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ['accounting-projects', tenantId] }),
+        refreshStore(),
+      ])
       close()
-      await Promise.all([queryClient.invalidateQueries({ queryKey }), refreshStore()])
       toast.success(success)
     } catch (error) {
       toast.error('No se pudo guardar', {
@@ -190,7 +220,7 @@ export function PaymentCalendar({
   }
 
   function save() {
-    if (!form || !valid) return
+    if (!form || !valid || busy) return
     void run(
       () =>
         saveScheduledPayment({
@@ -211,72 +241,32 @@ export function PaymentCalendar({
     )
   }
 
-  function renderItem(item: CalendarItem) {
+  function openItem(item: CalendarItem) {
     const entryId = item.ledgerEntryId ?? item.payment?.ledger_entry_id
+    if (entryId && onOpenExpense) onOpenExpense(entryId, item.date, item.payment?.status === 'paid')
+    else setSelectedId(item.kind + ':' + item.id)
+  }
+
+  function renderItem(item: CalendarItem) {
     return (
-      <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center gap-2 py-3">
-        <div className="min-w-0 flex-1 basis-32">
-          <p className="text-sm font-medium wrap-anywhere">
-            {item.kind === 'income' ? (
-              <Link
-                className="underline"
-                to="/facturas/$invoiceId"
-                params={{ invoiceId: item.invoiceId ?? item.id }}
-              >
-                {item.concept}
-              </Link>
-            ) : entryId && onOpenExpense ? (
-              <button
-                type="button"
-                className="cursor-pointer text-left underline-offset-4 hover:underline max-md:min-h-10"
-                aria-haspopup="dialog"
-                onClick={() => onOpenExpense(entryId, item.date, item.payment?.status === 'paid')}
-              >
-                {item.concept}
-              </button>
-            ) : (
-              item.concept
-            )}
-          </p>
+      <li key={item.kind + ':' + item.id} className="flex items-start gap-3 py-3">
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            className="cursor-pointer text-left text-sm font-medium underline-offset-4 hover:underline max-md:min-h-10"
+            aria-haspopup="dialog"
+            onClick={() => openItem(item)}
+          >
+            {item.concept}
+          </button>
           <p className="text-muted-foreground text-xs wrap-anywhere">
             <time dateTime={item.date}>{dayFormat.format(calendarDate(item.date))}</time>
             {' · '}
-            {item.source === 'manual' ? 'Gasto · ' : ''}
             {stateLabel(item, today)}
             {item.party ? ' · ' + item.party : ''}
           </p>
         </div>
-        <span className="text-sm font-semibold tabular-nums">{signedAmount(item)}</span>
-        {item.payment && !item.paid ? (
-          <div className="flex w-full flex-wrap gap-1 sm:w-auto [&_button]:max-sm:min-h-11">
-            <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => edit(item.payment)}>
-              Editar
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              isDisabled={busy}
-              onPress={() => {
-                setSelectedId(null)
-                setCancelling(item.payment ?? null)
-              }}
-            >
-              Anular
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              isDisabled={busy || saveStatus.state !== 'saved'}
-              onPress={() => {
-                setSelectedId(null)
-                setPaidOn(localToday())
-                setPaying(item.payment ?? null)
-              }}
-            >
-              Registrar pago
-            </Button>
-          </div>
-        ) : null}
+        <span className="shrink-0 text-sm font-semibold tabular-nums">{signedAmount(item)}</span>
       </li>
     )
   }
@@ -376,11 +366,7 @@ export function PaymentCalendar({
               aria-label="Calendario contable"
               onItemClick={(event) => {
                 const item = itemsByEventId.get(event.id)
-                const entryId = item?.ledgerEntryId ?? item?.payment?.ledger_entry_id
-                if (item && entryId && onOpenExpense)
-                  onOpenExpense(entryId, item.date, item.payment?.status === 'paid')
-                else if (item?.payment && event.editable) edit(item.payment)
-                else if (item) setSelectedId(event.id)
+                if (item) openItem(item)
               }}
               onItemChange={(change) => {
                 const item = itemsByEventId.get(change.item.id)
@@ -393,14 +379,90 @@ export function PaymentCalendar({
               }}
             />
           </div>
-          {selected ? (
-            <CalendarDetailsDialog
-              title="Detalle del movimiento"
-              description={selected.concept}
-              onClose={() => setSelectedId(null)}
+          {selected && !form && !paying && !cancelling ? (
+            <DetailDrawer
+              className="max-sm:w-full! max-sm:max-w-full!"
+              isOpen
+              onOpenChange={(open) => {
+                if (!open) setSelectedId(null)
+              }}
             >
-              <ul>{renderItem(selected)}</ul>
-            </CalendarDetailsDialog>
+              <DetailDrawerHeader>
+                <DrawerTitle>
+                  {selected.payment && !selected.paid
+                    ? 'Pago previsto'
+                    : selected.kind === 'income'
+                      ? 'Cobro'
+                      : 'Pago'}
+                </DrawerTitle>
+                <DrawerDescription>{selected.concept}</DrawerDescription>
+              </DetailDrawerHeader>
+              <DetailDrawerBody>
+                <p className="mb-5 text-3xl font-semibold tracking-tight tabular-nums">
+                  {signedAmount(selected)}
+                </p>
+                <dl className="divide-y border-y text-sm">
+                  <div className="flex justify-between gap-3 py-3">
+                    <dt>{selected.paid ? 'Fecha del movimiento' : 'Vencimiento'}</dt>
+                    <dd>{dayFormat.format(calendarDate(selected.date))}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-3">
+                    <dt>Estado</dt>
+                    <dd>{stateLabel(selected, today)}</dd>
+                  </div>
+                  {selected.party ? (
+                    <div className="flex justify-between gap-3 py-3">
+                      <dt>{selected.kind === 'income' ? 'Cliente' : 'Proveedor'}</dt>
+                      <dd className="wrap-anywhere">{selected.party}</dd>
+                    </div>
+                  ) : null}
+                  {selected.payment?.category ? (
+                    <div className="flex justify-between gap-3 py-3">
+                      <dt>Categoría</dt>
+                      <dd>{selected.payment.category}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </DetailDrawerBody>
+              <DetailDrawerFooter>
+                {selected.payment && !selected.paid ? (
+                  <>
+                    <Button
+                      variant="ghost"
+                      className="text-destructive"
+                      isDisabled={busy}
+                      onPress={() => setCancelling(selected.payment ?? null)}
+                    >
+                      Anular previsión
+                    </Button>
+                    <Button
+                      variant="outline"
+                      isDisabled={busy}
+                      onPress={() => edit(selected.payment)}
+                    >
+                      Modificar
+                    </Button>
+                    <Button
+                      isDisabled={busy || saveStatus.state !== 'saved'}
+                      onPress={() => {
+                        setPaidOn(localToday())
+                        setPaying(selected.payment ?? null)
+                      }}
+                    >
+                      Registrar pago
+                    </Button>
+                  </>
+                ) : selected.kind === 'income' ? (
+                  <Link
+                    className="font-medium underline underline-offset-4"
+                    to="/facturas/$invoiceId"
+                    params={{ invoiceId: selected.invoiceId ?? selected.id }}
+                  >
+                    Ver factura
+                  </Link>
+                ) : null}
+              </DetailDrawerFooter>
+            </DetailDrawer>
           ) : null}
           {view === 'month' && earlierOverdue.length ? (
             <details className="border-t">
@@ -434,7 +496,9 @@ export function PaymentCalendar({
         </>
       )}
       <FormDrawer
+        cancelLabel={selected ? 'Volver al detalle' : 'Cancelar'}
         open={!!form}
+        isDirty={dirtyForm}
         onOpenChange={(open) => {
           if (!open) setForm(null)
         }}
@@ -494,7 +558,8 @@ export function PaymentCalendar({
           </>
         ) : null}
       </FormDrawer>
-      <FormDialog
+      <FormDrawer
+        cancelLabel={selected ? 'Volver al detalle' : 'Cancelar'}
         open={!!paying}
         onOpenChange={(open) => {
           if (!open) setPaying(null)
@@ -505,11 +570,12 @@ export function PaymentCalendar({
             ? `Se añadirá un gasto de ${formatEuros(paying.amount_cents)} al libro. No lo registres si ya existe como apunte.`
             : ''
         }
+        isDirty={paidOn !== today}
         submitLabel="Registrar pago"
-        submitDisabled={!/^\d{4}-\d{2}-\d{2}$/.test(paidOn) || saveStatus.state !== 'saved'}
+        submitDisabled={!validSettlement || saveStatus.state !== 'saved'}
         isSubmitting={busy}
         onSubmit={() => {
-          if (paying)
+          if (paying && validSettlement && saveStatus.state === 'saved')
             void run(
               () => settleScheduledPayment(tenantId, paying.id, paidOn),
               'Pago registrado',
@@ -522,9 +588,15 @@ export function PaymentCalendar({
           type="date"
           placeholder="dd/mm/aaaa"
           value={paidOn}
+          max={today}
+          error={
+            paidOn > today
+              ? 'Introduce la fecha en que se hizo el pago. Para una fecha futura, modifica la previsión.'
+              : undefined
+          }
           onChange={setPaidOn}
         />
-      </FormDialog>
+      </FormDrawer>
       <ConfirmDialog
         open={!!cancelling}
         onOpenChange={(open) => {
@@ -542,7 +614,10 @@ export function PaymentCalendar({
             void run(
               () => cancelScheduledPayment(tenantId, cancelling.id),
               'Previsión anulada',
-              () => setCancelling(null),
+              () => {
+                setSelectedId(null)
+                setCancelling(null)
+              },
             )
         }}
       />

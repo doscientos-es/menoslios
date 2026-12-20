@@ -26,6 +26,7 @@ export function invalidateSupplierInvoices(
   affectsLedger = false,
 ) {
   void client.invalidateQueries({ queryKey: ['supplier-invoices', tenantId] })
+  void client.invalidateQueries({ queryKey: ['payment-calendar', tenantId] })
   if (affectsLedger) {
     void client.invalidateQueries({ queryKey: ['ledger-list', tenantId] })
     void client.invalidateQueries({ queryKey: ['accounting-projects', tenantId] })
