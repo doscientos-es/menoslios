@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-20 — v0.0.164
+
+### Nuevas funciones
+
+- DEV-260 · Unificar los flujos diarios de Contabilidad (#249)
+
 ## 2026-12-19 — v0.0.162
 
 ### Nuevas funciones

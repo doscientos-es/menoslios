@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.164",
+      "date": "2026-12-20",
+      "title": "v0.0.164",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-260 · Unificar los flujos diarios de Contabilidad (#249)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "856f793fe53cfae00687ee528986980a7f602cc1",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-260 · Unificar los flujos diarios de Contabilidad (#249)"
+        }
+      ]
+    },
+    {
       "version": "0.0.162",
       "date": "2026-12-19",
       "title": "v0.0.162",
