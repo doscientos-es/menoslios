@@ -73,6 +73,7 @@ export function FormDrawer({
     <DetailDrawer
       className="max-sm:w-full! max-sm:max-w-full!"
       isOpen={open}
+      showCloseButton={!isSubmitting}
       onOpenChange={requestOpenChange}
     >
       <DetailDrawerHeader>
