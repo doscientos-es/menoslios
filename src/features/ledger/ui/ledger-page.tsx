@@ -16,7 +16,7 @@ import {
 import { Plus } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   applyReceiptSuggestion,
@@ -56,6 +56,7 @@ import { FilterDisclosure } from '@/shared/ui/filter-disclosure'
 import { FormField, SelectField, TextField } from '@/shared/ui/form'
 import { FormDrawer } from '@/shared/ui/form-drawer'
 import { ImportDialog } from '@/shared/ui/import-dialog'
+import { NavigableTableRow } from '@/shared/ui/navigable-table-row'
 import { EmptyPanel } from '@/shared/ui/page-states'
 import { TableColumnsCells, TableColumnsHeader, useTableColumns } from '@/shared/ui/table-columns'
 import { TableTotalsFooter, TableTotalsLine } from '@/shared/ui/table-totals-footer'
@@ -240,25 +241,26 @@ function LedgerContent({
   )
   const [dialogOpen, setDialogOpen] = useState(false)
   const [paidOn, setPaidOn] = useState('')
-  const [entrySelection, setEntrySelection] = useState<EntrySelection | null>(null)
-  function entryClick(entry: LedgerEntry) {
-    return (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        !(event.target instanceof Element) ||
-        !event.currentTarget.contains(event.target) ||
-        event.target.closest(
-          'button,a,input,select,textarea,summary,[role="button"],[data-entry-actions]',
-        ) ||
-        window.getSelection()?.toString()
-      )
-        return
-      event.currentTarget
-        .querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')
-        ?.focus({ preventScroll: true })
-      setEntrySelection({ entry })
+  const [entrySelection, updateEntrySelection] = useState<EntrySelection | null>(null)
+  const entryOrigin = useRef<HTMLElement | null>(null)
+  function setEntrySelection(next: EntrySelection | null) {
+    if (next && !entrySelection) {
+      entryOrigin.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
     }
+    updateEntrySelection(next)
   }
+  function closeEntry() {
+    setEntrySelection(null)
+    const trigger = entryOrigin.current
+    entryOrigin.current = null
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected && document.activeElement === document.body) {
+        trigger.focus({ preventScroll: true })
+      }
+    })
+  }
+
   const [editing, setEditing] = useState<LedgerEntry | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [toDelete, setToDelete] = useState<LedgerEntry | null>(null)
@@ -292,6 +294,12 @@ function LedgerContent({
   const [form, setForm] = useState<ReceiptFields>(() =>
     receiptDefaults('expense', tenant.defaultVatRate),
   )
+  const [initialForm, setInitialForm] = useState<ReceiptFields | null>(null)
+  const initializeForm = useCallback((fields: ReceiptFields) => {
+    setInitialForm(fields)
+    setForm(fields)
+  }, [])
+
   const purchaseHandoffHandled = useRef(false)
 
   // Consume the one-shot handoff written by Lía before opening the existing review form.
@@ -314,14 +322,16 @@ function LedgerContent({
     }
     const suggestion: ReceiptSuggestion = handoff.suggestion
     setPaidOn('')
-    setForm(applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion))
+    initializeForm(
+      applyReceiptSuggestion(receiptDefaults('expense', tenant.defaultVatRate), suggestion),
+    )
     setReceipt(handoff.file)
     setReceiptMaterials(suggestion.materials ?? [])
     setReceiptSelections({})
     setReceiptCreateChoices(new Set())
     setAddMaterialsToStock(true)
     setDialogOpen(true)
-  }, [isAdmin, navigate, search.purchase, tenant.defaultVatRate])
+  }, [initializeForm, isAdmin, navigate, search.purchase, tenant.defaultVatRate])
 
   const reversedDates = Boolean(fromDate && toDate && fromDate > toDate)
   // The list can filter on entry_date directly. Reports also need supplier tax periods.
@@ -426,10 +436,10 @@ function LedgerContent({
       setReceiptSelections({})
       setReceiptCreateChoices(new Set())
       setAddMaterialsToStock(true)
-      setForm(receiptDefaults(kind, tenant.defaultVatRate))
+      initializeForm(receiptDefaults(kind, tenant.defaultVatRate))
       setDialogOpen(true)
     },
-    [tenant.defaultVatRate],
+    [initializeForm, tenant.defaultVatRate],
   )
 
   const newEntry = search.nuevo === 'supplier' ? undefined : search.nuevo
@@ -474,7 +484,7 @@ function LedgerContent({
     setPaidOn(entry.paidOn ?? '')
     setReceipt(null)
     setReceiptMaterials([])
-    setForm({
+    initializeForm({
       kind: entry.kind,
       date: entry.date,
       concept: entry.concept,
@@ -1116,7 +1126,11 @@ function LedgerContent({
                   : 'Añadir ingreso'
         }
         isSubmitting={adding}
-        isDirty={!!receipt || (form.kind === 'expense' && paidOn !== (editing?.paidOn ?? ''))}
+        isDirty={
+          !!receipt ||
+          JSON.stringify(form) !== JSON.stringify(initialForm) ||
+          (form.kind === 'expense' && paidOn !== (editing?.paidOn ?? ''))
+        }
         submitDisabled={
           analyzingReceipt ||
           !form.concept.trim() ||
@@ -1482,7 +1496,7 @@ function LedgerContent({
               </TableHeader>
               <TableBody>
                 {visible.map((entry) => (
-                  <TableRow key={entry.id} className="cursor-pointer" onClick={entryClick(entry)}>
+                  <NavigableTableRow key={entry.id} onOpen={() => setEntrySelection({ entry })}>
                     <TableColumnsCells
                       columns={columns}
                       cells={{
@@ -1543,11 +1557,9 @@ function LedgerContent({
                       }}
                     />
                     <TableCell className="text-right">
-                      <div data-entry-actions className="inline-flex items-center gap-1">
-                        {entryMenu(entry)}
-                      </div>
+                      <div className="inline-flex items-center gap-1">{entryMenu(entry)}</div>
                     </TableCell>
-                  </TableRow>
+                  </NavigableTableRow>
                 ))}
               </TableBody>
               <TableTotalsFooter
@@ -1571,7 +1583,7 @@ function LedgerContent({
           tenantId={tenant.id}
           canReadScheduledPayments={isAdmin}
           projects={projectsQuery.data ?? []}
-          onClose={() => setEntrySelection(null)}
+          onClose={closeEntry}
           actionsFor={entryActions}
         />
       ) : null}
