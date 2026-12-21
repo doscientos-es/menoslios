@@ -5,11 +5,11 @@ import type { ReactNode } from 'react'
 
 import { brand } from '@/shared/lib/brand'
 
-import type { NavTo } from './navigation-model'
+import type { NavigationItem, NavTo } from './navigation-model'
 
 export type { NavTo } from './navigation-model'
 
-export type NavItem = { to: NavTo; label: string; icon: ReactNode; mobileLabel?: string }
+export type NavItem = Omit<NavigationItem, 'icon'> & { icon: ReactNode }
 
 export function initials(name: string) {
   return (

@@ -42,6 +42,7 @@ export type NavigationItem = {
   label: string
   icon: NavigationIcon
   mobileLabel?: string
+  canHide?: boolean
 }
 
 type NavigationGroup = {
@@ -75,7 +76,7 @@ const navigationGroups: readonly NavigationGroup[] = [
     items: [
       { to: '/presupuestos', label: 'Presupuestos', mobileLabel: 'Presup.', icon: 'estimates' },
       { to: '/contratos', label: 'Contratos', icon: 'contracts' },
-      { to: '/clientes', label: 'Clientes', icon: 'clients' },
+      { to: '/clientes', label: 'Clientes', icon: 'clients', canHide: false },
       { to: '/catalogo', label: 'Catálogo', icon: 'catalog' },
       { to: '/proveedores', label: 'Proveedores', icon: 'clients' },
     ],
@@ -123,6 +124,7 @@ const settingsItem: NavigationItem = { to: '/ajustes', label: 'Ajustes', icon: '
 
 /** UI visibility only; backend authorization remains authoritative. */
 const requiredPermissions: Partial<Record<NavTo, Permission>> = {
+  '/clientes': 'clients:read',
   '/trabajadores': 'team:manage',
   '/calendario': 'calendar:global',
   '/proyectos': 'work:read',

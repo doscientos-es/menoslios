@@ -1,4 +1,4 @@
-export type Destination = { to: string; label: string }
+export type Destination = { to: string; label: string; canHide?: boolean }
 export type NavigationGroup<T extends Destination = Destination> = {
   id: string
   label: string
@@ -66,7 +66,8 @@ export function resolveNavigationLayout<T extends Destination>(
   }))
   const hidden = new Set(prefs.desktopHidden)
   const favoriteIds = new Set(prefs.desktopFavorites)
-  const isFavorite = (item: T) => favoriteIds.has(item.to) && !hidden.has(item.to)
+  const isHidden = (item: T) => item.canHide !== false && hidden.has(item.to)
+  const isFavorite = (item: T) => favoriteIds.has(item.to) && !isHidden(item)
   const favorites = orderBy(
     desktop.flatMap((group) => group.items.filter(isFavorite)),
     prefs.desktopFavorites,
@@ -83,10 +84,10 @@ export function resolveNavigationLayout<T extends Destination>(
     desktopVisible: desktop
       .map((group) => ({
         ...group,
-        items: group.items.filter((item) => !hidden.has(item.to) && !isFavorite(item)),
+        items: group.items.filter((item) => !isHidden(item) && !isFavorite(item)),
       }))
       .filter((group) => group.items.length > 0),
-    desktopHidden: desktop.flatMap((group) => group.items.filter((item) => hidden.has(item.to))),
+    desktopHidden: desktop.flatMap((group) => group.items.filter(isHidden)),
   }
 }
 
