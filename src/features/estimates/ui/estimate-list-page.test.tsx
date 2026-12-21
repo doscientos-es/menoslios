@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { can } from '@/features/auth/domain/permissions'
 import type { Estimate } from '@/shared/domain/types'
+import type { SelectField } from '@/shared/ui/form'
 
 const draft: Estimate = {
   id: 'draft',
@@ -34,6 +35,10 @@ const mocks = vi.hoisted(() => ({
   clientId: '',
   format: 'sections' as 'sections' | 'table',
   selectLabels: [] as string[],
+  clientPicker: null as Pick<
+    Parameters<typeof SelectField>[0],
+    'value' | 'options' | 'searchable' | 'placeholder' | 'emptyMessage' | 'onChange'
+  > | null,
   picker: null as {
     value: 'sections' | 'table'
     onChange: (value: 'sections' | 'table') => void
@@ -54,7 +59,13 @@ vi.mock('react', async (original) => ({
   useState: (initial: unknown) => {
     const index = mocks.stateIndex++
     // Order of useState calls: query, creating, newClientId, newTitle, creatingClient, toDelete, newFormat.
-    if (index === 2) return [mocks.clientId, vi.fn()]
+    if (index === 2)
+      return [
+        mocks.clientId,
+        (value: string) => {
+          mocks.clientId = value
+        },
+      ]
     if (index === 6)
       return [
         mocks.format,
@@ -136,8 +147,9 @@ vi.mock('@/shared/store/store', () => ({
 vi.mock('../application/estimate-actions', () => ({ deleteEstimate: mocks.remove }))
 vi.mock('@/features/clients/ui/client-form-dialog', () => ({ ClientFormDialog: () => null }))
 vi.mock('@/shared/ui/form', () => ({
-  SelectField: (props: { label: string; onChange: (value: string) => void }) => {
+  SelectField: (props: Parameters<typeof SelectField>[0]) => {
     mocks.selectLabels.push(props.label)
+    if (props.label === 'Cliente') mocks.clientPicker = props
     return null
   },
   TextField: () => null,
@@ -180,6 +192,7 @@ beforeEach(() => {
   mocks.clientId = ''
   mocks.format = 'sections'
   mocks.selectLabels = []
+  mocks.clientPicker = null
   mocks.picker = null
   mocks.form = null
   mocks.invoices = []
@@ -198,8 +211,17 @@ describe('estimate list actions', () => {
     { format: 'sections', purpose: 'contract' },
     { format: 'table', purpose: 'work' },
   ] as const)('creates the $purpose type with its $format format', ({ format, purpose }) => {
-    mocks.clientId = 'client'
     renderToStaticMarkup(<EstimateListPage />)
+    expect(mocks.clientPicker).toMatchObject({
+      value: '',
+      options: [{ value: 'client', label: 'Cliente' }],
+      searchable: true,
+      placeholder: 'Selecciona un cliente',
+      emptyMessage: 'No se encontraron clientes',
+    })
+    mocks.form?.onSubmit()
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    mocks.clientPicker?.onChange('client')
     expect(mocks.picker?.value).toBe('sections')
     expect(mocks.selectLabels).not.toContain('Tipo de presupuesto')
     mocks.picker?.onChange(format)
