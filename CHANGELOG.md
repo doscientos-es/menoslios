@@ -2,6 +2,12 @@
 
 <!-- generado desde Git con Conventional Commits; no editar a mano -->
 
+## 2026-12-21 — v0.0.166
+
+### Nuevas funciones
+
+- DEV-305 Aplica las migraciones antes de publicar el Worker (#252)
+
 ## 2026-12-21 — v0.0.165
 
 ### Correcciones

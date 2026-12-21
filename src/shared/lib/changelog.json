@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "0.0.166",
+      "date": "2026-12-21",
+      "title": "v0.0.166",
+      "sections": [
+        {
+          "title": "Nuevas funciones",
+          "items": [
+            "DEV-305 Aplica las migraciones antes de publicar el Worker (#252)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "fd58b5a3e149be15e0c376f374eeed91f73139d3",
+          "type": "feat",
+          "scope": null,
+          "breaking": false,
+          "description": "DEV-305 Aplica las migraciones antes de publicar el Worker (#252)"
+        }
+      ]
+    },
+    {
       "version": "0.0.165",
       "date": "2026-12-21",
       "title": "v0.0.165",
