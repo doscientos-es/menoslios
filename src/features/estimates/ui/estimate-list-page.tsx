@@ -675,10 +675,10 @@ export function EstimateListPage() {
             <SelectField
               label="Cliente"
               value={newClientId}
-              options={[
-                ...(newClientId ? [] : [{ value: '', label: 'Selecciona un cliente' }]),
-                ...activeClients.map((c) => ({ value: c.id, label: c.name })),
-              ]}
+              placeholder="Selecciona un cliente"
+              emptyMessage="No se encontraron clientes"
+              searchable
+              options={activeClients.map((client) => ({ value: client.id, label: client.name }))}
               onChange={setNewClientId}
             />
             <button

@@ -261,6 +261,7 @@ export function SelectField({
   className,
   controlClassName,
   searchable,
+  emptyMessage,
   error,
 }: {
   label: string
@@ -273,6 +274,7 @@ export function SelectField({
   className?: string
   controlClassName?: string
   searchable?: boolean
+  emptyMessage?: string
   error?: string | undefined
 }) {
   const errorId = useId()
@@ -288,6 +290,7 @@ export function SelectField({
         selectedKey={selectedKey}
         defaultFilter={(text, query) => fuzzySearch(query, text)}
         menuTrigger="focus"
+        allowsEmptyCollection={emptyMessage !== undefined}
         onSelectionChange={(key) => {
           if (key !== null) onChange(key === NONE_KEY ? '' : String(key))
         }}
@@ -306,7 +309,7 @@ export function SelectField({
           <ComboboxList
             emptyState={
               <p className="text-muted-foreground p-3 text-sm">
-                No hay coincidencias. Prueba con otra búsqueda.
+                {emptyMessage ?? 'No hay coincidencias. Prueba con otra búsqueda.'}
               </p>
             }
           >
