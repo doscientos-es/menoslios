@@ -132,13 +132,15 @@ function OrderedLinks({
                   <Star aria-hidden="true" weight={isFavorite ? 'fill' : 'regular'} />
                 </IconButton>
               )}
-              <IconButton
-                variant="ghost"
-                label={isHidden ? `Mostrar ${item.label}` : `Ocultar ${item.label}`}
-                onPress={() => onVisibilityChange(item.to, isHidden)}
-              >
-                {isHidden ? <EyeSlash aria-hidden="true" /> : <Eye aria-hidden="true" />}
-              </IconButton>
+              {item.canHide !== false ? (
+                <IconButton
+                  variant="ghost"
+                  label={isHidden ? `Mostrar ${item.label}` : `Ocultar ${item.label}`}
+                  onPress={() => onVisibilityChange(item.to, isHidden)}
+                >
+                  {isHidden ? <EyeSlash aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                </IconButton>
+              ) : null}
               {items.length > 1 ? (
                 <OrderButtons
                   label={item.label}

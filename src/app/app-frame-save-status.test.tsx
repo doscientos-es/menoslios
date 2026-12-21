@@ -11,9 +11,11 @@ const state = vi.hoisted(() => ({
   canReadInvoices: true,
   canEditSettings: true,
   canReadWork: true,
+  canReadClients: true,
   showAccountMenu: false,
   companies: [] as Array<{ id: string; name: string; role: 'admin' }>,
   canPermission(permission: string) {
+    if (permission === 'clients:read') return this.canReadClients
     return permission === 'vacations:manage'
       ? this.canManageVacations
       : permission === 'invoices:read'
@@ -266,7 +268,10 @@ describe('estado de guardado en la aplicación', () => {
     vi.stubGlobal('window', {
       localStorage: {
         getItem: () =>
-          JSON.stringify({ desktopHidden: ['/clientes', '/trabajos'], mobile: ['/clientes'] }),
+          JSON.stringify({
+            desktopHidden: ['/facturas', '/clientes', '/trabajos'],
+            mobile: ['/clientes'],
+          }),
       },
     })
     state.canReadWork = false
@@ -276,7 +281,9 @@ describe('estado de guardado en la aplicación', () => {
       const others = desktop.slice(desktop.indexOf('<details'))
       expect(others).toMatch(/^<details(?=[^>]*>)(?![^>]* open)[^>]*><summary/)
       expect(others).toContain('Otros')
-      expect(others).toContain('href="/clientes"')
+      expect(others).toContain('href="/facturas"')
+      expect(others).not.toContain('href="/clientes"')
+      expect(desktop.slice(0, desktop.indexOf('<details'))).toContain('>Clientes</a>')
       expect(desktop.match(/href="\/clientes"/g)).toHaveLength(1)
       expect(desktop).not.toContain('href="/calendario"')
       const mobile = html.slice(html.indexOf('aria-label="Navegación móvil"'))
@@ -284,6 +291,15 @@ describe('estado de guardado en la aplicación', () => {
     } finally {
       state.canReadWork = true
       vi.unstubAllGlobals()
+    }
+  })
+
+  it('omits Clientes when the account cannot open the directory', () => {
+    state.canReadClients = false
+    try {
+      expect(renderToStaticMarkup(<AppFrame>Contenido</AppFrame>)).not.toContain('href="/clientes"')
+    } finally {
+      state.canReadClients = true
     }
   })
 

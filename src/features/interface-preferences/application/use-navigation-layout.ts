@@ -89,7 +89,8 @@ export function useNavigationLayout<T extends MobileDestination>({
       update({ desktopItems: keepHiddenOrder(ids, prefs.desktopItems) })
     },
     setDesktopVisibility(to: string, visible: boolean) {
-      if (!groups.some((group) => group.items.some((item) => item.to === to))) return
+      const item = layout.desktop.flatMap((group) => group.items).find((item) => item.to === to)
+      if (!item || item.canHide === false) return
       const hidden = new Set(prefs.desktopHidden)
       if (visible) hidden.delete(to)
       else hidden.add(to)
