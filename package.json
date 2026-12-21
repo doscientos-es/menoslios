@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "pnpm changelog:sync --soft && vite",
     "build": "pnpm changelog:sync --soft && pnpm typecheck && pnpm build:assets",
+    "deploy:workers": "node scripts/deploy-migrations.mjs && wrangler deploy",
     "build:assets": "pnpm config:public:check && vite build",
     "config:public:check": "node scripts/check-public-configuration.mjs",
     "preview": "vite preview",
