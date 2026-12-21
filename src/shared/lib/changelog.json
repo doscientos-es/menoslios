@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.0.165",
+      "date": "2026-12-21",
+      "title": "v0.0.165",
+      "sections": [
+        {
+          "title": "Correcciones",
+          "items": [
+            "Separar la ayuda de la búsqueda de clientes (#251)",
+            "Mantener Clientes visible en el menú lateral (#250)"
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "sha": "a32b860addc53e32c8975c284c023bc26925b815",
+          "type": "fix",
+          "scope": "DEV-300",
+          "breaking": false,
+          "description": "Separar la ayuda de la búsqueda de clientes (#251)"
+        },
+        {
+          "sha": "b92d6faf5b6208022c3d4adf45510feb7a1ed9e0",
+          "type": "fix",
+          "scope": "DEV-299",
+          "breaking": false,
+          "description": "Mantener Clientes visible en el menú lateral (#250)"
+        }
+      ]
+    },
+    {
       "version": "0.0.164",
       "date": "2026-12-20",
       "title": "v0.0.164",
