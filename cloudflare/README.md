@@ -1,7 +1,15 @@
 # MenosLíos en Cloudflare Workers
 
-Workers Builds: directorio raíz del repositorio, `pnpm run build` y
-`pnpm exec wrangler deploy`. Para previews, usar `pnpm exec wrangler versions upload`.
+Workers Builds: directorio raíz del repositorio, `pnpm run build` como comando de
+compilación y `pnpm deploy:workers` como comando de despliegue de producción. Para
+previews, usar `pnpm exec wrangler versions upload`.
+
+Guarda `SUPABASE_MIGRATION_DB_URL` como secreto de **Workers Builds** para producción
+con la conexión PostgreSQL directa o el **Session pooler** del proyecto
+`vqyicgarlksirpzrngut` en el puerto 5432. El comando aplica las migraciones
+versionadas antes de publicar el Worker. Si ese paso falla, Cloudflare conserva
+la versión activa. Los cambios de esquema deben ser compatibles con esa versión
+durante la publicación.
 El frontend necesita `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en
 tiempo de compilación, además de las otras variables VITE que se utilicen.
 
