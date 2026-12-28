@@ -356,3 +356,9 @@ cuerpos, correos, IP, tokens, URL ni errores brutos. El registro es asíncrono y
 necesita acceso a la base de datos con el secreto de servidor ya existente:
 si faltan el binding o Supabase, la bandeja no es una prueba de salud y se deben
 consultar los diagnósticos del despliegue.
+
+## Novedades de producto
+
+La vista editorial lee `src/features/product-updates/updates.json`. Mantiene separado el historial técnico de Git. Edita el JSON mediante una PR siguiendo la [skill de changelog](https://github.com/doscientos-es/skills/tree/main/skills/product-changelog); incluye solo notas verificadas para todos los usuarios. Las capturas aprobadas se guardan en `public/novedades/`. El estado de lectura es una preferencia local por usuario, sin datos de negocio.
+
+Valida el contenido con `node scripts/validate-product-updates.mjs src/features/product-updates/updates.json`.
