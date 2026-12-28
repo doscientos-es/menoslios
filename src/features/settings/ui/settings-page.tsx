@@ -86,7 +86,7 @@ function SettingsContent({ tenant }: { tenant: Tenant }) {
 
   return (
     <div className={editsCompany ? 'max-w-5xl space-y-4' : 'max-w-3xl space-y-6'}>
-      <WorkspacePageHeading title="Ajustes" />
+      {tab !== 'novedades' ? <WorkspacePageHeading title="Ajustes" /> : null}
 
       {tab !== 'novedades' ? (
         <WorkspacePageTabs>

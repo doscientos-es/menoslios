@@ -9,6 +9,7 @@ import {
   AppShellSidebar,
   toast,
 } from '@doscientos/ui'
+import { Megaphone } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -36,6 +37,7 @@ import {
 import { NavigationLayoutContext, useNavigationLayout } from '@/features/interface-preferences'
 import { ContractInvoiceNotifications } from '@/features/invoices'
 import { useModuleEnabled, useStaffModule } from '@/features/product-modules'
+import { productUpdates, useProductUpdatesRead } from '@/features/product-updates'
 import { platformAccessQuery } from '@/features/superadmin'
 import { PendingAbsenceNotifications } from '@/features/vacations'
 import { brand } from '@/shared/lib/brand'
@@ -62,6 +64,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const data = useTenantData()
   const session = useSession()
   const { tenant } = data
+  const { unread } = useProductUpdatesRead(productUpdates, 'menoslios', session?.userId ?? null)
   const activeBrandColor = session?.tenantId === tenant.id ? tenant.brandColor : undefined
   useLayoutEffect(
     () => applyDocumentBrandTheme(document.documentElement.style, activeBrandColor),
@@ -278,6 +281,16 @@ export function AppFrame({ children }: { children: ReactNode }) {
                   ) : null}
                 </div>
               </div>
+              {canSeeSettings ? (
+                <Link
+                  to="/ajustes"
+                  search={{ tab: 'novedades' }}
+                  className="text-muted-foreground hover:bg-muted flex items-center gap-2 rounded-md px-3 py-2 text-sm"
+                >
+                  <Megaphone className="size-4" aria-hidden="true" />
+                  Novedades{unread > 0 ? ` (${unread})` : ''}
+                </Link>
+              ) : null}
               <DropdownMenuTrigger>
                 <Button
                   variant="ghost"
